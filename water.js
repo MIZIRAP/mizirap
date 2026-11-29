@@ -45,12 +45,24 @@ function stopWaterListeners() {
 }
 
 document.addEventListener('viewChanged', (e) => {
-    if (e.detail.viewId === 'view-dashboard') {
+    if (e.detail.viewId === 'view-water') {
         startWaterListeners(currentUid);
     } else {
         stopWaterListeners();
     }
 });
+
+// Close any open swipe card when touching outside its row (single delegated listener)
+document.addEventListener('touchstart', (e) => {
+    const logList = document.getElementById("water-history-list");
+    if (!logList) return;
+    logList.querySelectorAll('[data-water-swipe-item]').forEach(wrapper => {
+        const card = wrapper.querySelector('[data-water-swipe-card]');
+        if (card && !wrapper.contains(e.target) && card.style.transform === 'translateX(-72px)') {
+            card.style.transform = `translateX(0px)`;
+        }
+    });
+}, { passive: true });
 
 
 function setupWaterUI(uid) {
@@ -409,6 +421,7 @@ function updateWaterUI() {
 
                 const wrapper = document.createElement("div");
                 wrapper.className = "relative w-full shrink-0";
+                wrapper.dataset.waterSwipeItem = "1";
 
                 const delBtn = document.createElement("button");
                 delBtn.className = "absolute right-4 top-1/2 -translate-y-1/2 w-12 h-12 bg-red-500 rounded-2xl text-white flex items-center justify-center z-0 active:bg-red-600 transition-colors";
@@ -433,6 +446,7 @@ function updateWaterUI() {
 
                 const card = document.createElement("div");
                 card.className = "relative z-10 flex items-center justify-between p-4 rounded-2xl bg-[#F7F9FF] w-full touch-pan-y";
+                card.dataset.waterSwipeCard = "1";
                 card.style.boxShadow = "4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF";
 
                 let iconClass = "text-[#3B82F6]";
@@ -485,13 +499,6 @@ function updateWaterUI() {
                     }
                     currentX = 0;
                 });
-
-                // Close swipe when clicking outside
-                document.addEventListener('touchstart', (e) => {
-                    if(!wrapper.contains(e.target) && card.style.transform === 'translateX(-72px)') {
-                        card.style.transform = `translateX(0px)`;
-                    }
-                }, {passive: true});
 
                 wrapper.appendChild(delBtn);
                 wrapper.appendChild(card);

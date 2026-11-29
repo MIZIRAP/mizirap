@@ -1,6 +1,5 @@
 import { db, auth } from "./firebase-config.js";
 import { doc, getDoc, setDoc, collection, addDoc, serverTimestamp, getDocs, writeBatch, increment, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { getDailySummaryRef } from "./dashboard.js";
 import { aiCreateNewProgram, aiAddDayToProgram, aiAddExerciseToDay, aiDeleteDay, aiGetSplits, aiGetUserWorkoutContext, aiRemoveExerciseFromDay, aiUpdateExerciseSets } from "./workout.js";
 
@@ -164,7 +163,6 @@ async function buildAiContext() {
     }
 
     let ctx = "CTX:\n";
-    console.time("[ai-latency] buildAiContext");
     try {
         const todayStart = new Date();
         todayStart.setHours(0,0,0,0);
@@ -233,7 +231,6 @@ async function buildAiContext() {
     } catch(err) {
         console.error("Context build error:", err);
     }
-    console.timeEnd("[ai-latency] buildAiContext");
 
     _cachedContext = systemInstruction + "\n\n" + ctx;
     _cachedContextAt = now;

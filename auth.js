@@ -156,7 +156,7 @@ export function setupAuthUI() {
                     forgotMsg.className = "font-label-sm min-h-[20px] mb-4 text-primary";
                     setTimeout(closeForgotModal, 3000);
                 } catch (err) {
-                    forgotMsg.textContent = getFriendlyError(err.code);
+                    forgotMsg.textContent = turkceHataMesaji(err.code);
                     forgotMsg.className = "font-label-sm min-h-[20px] mb-4 text-error";
                 } finally {
                     forgotSend.disabled = false;
