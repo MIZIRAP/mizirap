@@ -85,11 +85,17 @@ export const CalculatorEngine = {
     },
 
     calculateBodyFat: (waist, neck, height, hip, gender) => {
+        if ((gender === 'm' && waist - neck <= 0) || (gender !== 'm' && waist + hip - neck <= 0)) {
+            return { value: '--', unit: '', text: 'Geçerli ölçüm girin' };
+        }
         let bodyFat = 0;
         if (gender === 'm') {
             bodyFat = 495 / (1.0324 - 0.19077 * Math.log10(waist - neck) + 0.15456 * Math.log10(height)) - 450;
         } else {
             bodyFat = 495 / (1.29579 - 0.35004 * Math.log10(waist + hip - neck) + 0.22100 * Math.log10(height)) - 450;
+        }
+        if (!Number.isFinite(bodyFat)) {
+            return { value: '--', unit: '', text: 'Geçerli ölçüm girin' };
         }
         
         let category = '';
@@ -366,7 +372,7 @@ export function initTools(uid) {
             if (parts.length === 3) {
                 ageVal = new Date().getFullYear() - parseInt(parts[2], 10);
             } else {
-                const dateObj = new Date(dobEl.value);
+                const dateObj = new Date(dobVal);
                 if(!isNaN(dateObj.getTime())) {
                      ageVal = new Date().getFullYear() - dateObj.getFullYear();
                 }
@@ -403,11 +409,6 @@ export function initTools(uid) {
             }
         }
 
-        // Reset result
-        document.getElementById('tool-result-value').textContent = '--';
-        document.getElementById('tool-result-unit').textContent = '';
-        document.getElementById('tool-result-text').textContent = 'Bekleniyor';
-
         // Show/hide fields
         const allFields = ['height', 'weight', 'waist', 'hip', 'neck', 'age', 'wrist', 'weight_lifted', 'reps', 'training_time', 'activity_level', 'goal', 'workout_type', 'gender'];
         allFields.forEach(f => {
@@ -428,6 +429,14 @@ export function initTools(uid) {
             }
         });
 
+        if (toolId === 'bodyfat' && inputs.gender === 'm') {
+            const hipRow = document.getElementById('input-row-hip');
+            if (hipRow) {
+                hipRow.classList.add('hidden');
+                hipRow.classList.remove('flex');
+            }
+        }
+
         // Hide/show the inputs container based on if any number input is shown
         const numberInputs = config.fields.filter(f => !['gender', 'activity_level', 'goal', 'workout_type'].includes(f));
         const container = document.getElementById('tool-inputs-container');
@@ -436,6 +445,8 @@ export function initTools(uid) {
         } else {
             container.classList.add('hidden');
         }
+
+        window.calculateTool();
 
         const overlay = document.getElementById('tool-sheet-overlay');
         const sheet = document.getElementById('tool-sheet');
@@ -496,10 +507,7 @@ export function initTools(uid) {
 
         document.getElementById(`tool-${type}-display`).textContent = inputs[type];
         
-        // Reset result
-        document.getElementById('tool-result-value').textContent = '--';
-        document.getElementById('tool-result-unit').textContent = '';
-        document.getElementById('tool-result-text').textContent = 'Bekleniyor';
+        if (currentActiveTool) window.calculateTool();
     };
 
     window.setToolGender = (gender) => {
@@ -532,21 +540,22 @@ export function initTools(uid) {
             }
         }
         
-        document.getElementById('tool-result-value').textContent = '--';
-        document.getElementById('tool-result-unit').textContent = '';
-        document.getElementById('tool-result-text').textContent = 'Bekleniyor';
+        if (currentActiveTool) window.calculateTool();
     };
 
     window.setToolActivity = (val) => {
         inputs.activity_level = parseFloat(val);
+        if (currentActiveTool) window.calculateTool();
     };
 
     window.setToolGoal = (val) => {
         inputs.goal = val;
+        if (currentActiveTool) window.calculateTool();
     };
 
     window.setToolWorkoutType = (val) => {
         inputs.workout_type = val;
+        if (currentActiveTool) window.calculateTool();
     };
 
     window.calculateTool = () => {
