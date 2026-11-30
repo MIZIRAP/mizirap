@@ -6,12 +6,10 @@ import { initWater, clearWater } from "./water.js";
 import { initProfile, clearProfile } from "./profile.js";
 import { initCalories } from "./calories.js";
 import { initFinance } from "./finance.js";
-import { initTools } from "./tools.js";
 import { clearAllListeners, clearAllFirestoreListeners } from "./listenerManager.js";
 import { clearSharedState } from "./sharedState.js";
 import { initWorkout, renderSplitView } from "./workout.js";
 import "./activeSession.js";
-import { initAiChat } from "./ai-chat.js";
 // ---------- DOM referansları ----------
 const authScreen = document.getElementById("auth-screen");
 const appScreen = document.getElementById("app-screen");
@@ -68,10 +66,8 @@ onAuthStateChanged(auth, async (user) => {
             setTimeout(() => initProfile(user.uid), 20);
             setTimeout(() => {
                 initWorkout(user.uid);
-                initAiChat(user.uid);
                 initCalories(user.uid);
                 initFinance(user.uid);
-                initTools(user.uid);
             }, 50);
 
 
@@ -143,6 +139,26 @@ window.openProgressDetail = async function(exerciseId, exerciseName, category) {
     }
 };
 
+let aiChatInitPromise = null;
+async function lazyToggleAiChatPanel() {
+    const uid = localStorage.getItem('uid');
+    if (!uid) return;
+    if (!aiChatInitPromise) {
+        aiChatInitPromise = import('./ai-chat.js').then(m => {
+            m.initAiChat(uid);
+            return m;
+        }).catch(err => {
+            aiChatInitPromise = null;
+            console.error("ai-chat modülü yüklenemedi:", err);
+        });
+    }
+    await aiChatInitPromise;
+    if (window.toggleAiChatPanel && window.toggleAiChatPanel !== lazyToggleAiChatPanel) {
+        window.toggleAiChatPanel();
+    }
+}
+window.toggleAiChatPanel = lazyToggleAiChatPanel;
+
 // ---------- Sekme (view) geçişleri (Uygulama İçi, History API Destekli) ----------
 window.showView = async function(viewId) {
     // Dinleyiciler artık her modülün kendi viewChanged eventi içinde yönetiliyor (Zombie Listener Hijyeni).
@@ -180,6 +196,11 @@ window.showView = async function(viewId) {
                 case 'view-history': {
                     const { initHistory } = await import('./history.js');
                     initHistory(uid);
+                    break;
+                }
+                case 'view-tools': {
+                    const { initTools } = await import('./tools.js');
+                    initTools(uid);
                     break;
                 }
             }
