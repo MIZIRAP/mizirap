@@ -5597,7 +5597,7 @@
         <div id="tool-sheet-overlay" class="fixed inset-0 bg-black/40 z-50 hidden opacity-0 transition-opacity duration-300" onclick="window.closeTool()"></div>
 
         <!-- Dynamic Tool Bottom Sheet -->
-        <div id="tool-sheet" class="fixed left-1/2 -translate-x-1/2 bg-[#F7F9FF] z-50 hidden transform translate-y-full transition-transform duration-300 flex flex-col" style="background-color: #F0F2F8; box-shadow: 0px 8px 30px rgba(0, 0, 0, 0.12); bottom: calc(env(safe-area-inset-bottom, 0px) + 100px); width: calc(100% - 24px); max-width: 420px; border-radius: 32px; max-height: calc(100dvh - env(safe-area-inset-bottom, 0px) - 120px);">
+        <div id="tool-sheet" class="fixed left-1/2 -translate-x-1/2 bg-[#F7F9FF] z-50 hidden transform translate-y-full transition-transform duration-300 flex flex-col" style="background-color: #F0F2F8; box-shadow: 0px 8px 30px rgba(0, 0, 0, 0.12); bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); width: calc(100% - 24px); max-width: 420px; border-radius: 32px; max-height: calc(100dvh - env(safe-area-inset-bottom, 0px) - 104px);">
             <!-- Drag Handle -->
             <div class="w-full flex justify-center py-6" onclick="window.closeTool()">
                 <div class="w-12 h-1.5 bg-[#D1D5DB] rounded-full"></div>
@@ -5923,7 +5923,7 @@
 
     <!-- AI Chat Button -->
     <!-- Main Floating Bottom Navbar -->
-    <div id="main-bottom-navbar" class="hidden absolute flex items-center bg-[#F0F2F8] px-2" style="bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); left: 50%; transform: translateX(-50%); width: 90%; max-width: 380px; height: 72px; border-radius: 36px; z-index: 70; box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px #FFFFFF;">
+    <div id="main-bottom-navbar" class="hidden fixed flex items-center bg-[#F0F2F8] px-2" style="bottom: env(safe-area-inset-bottom, 0px); left: 50%; transform: translateX(-50%); width: 90%; max-width: 380px; height: 72px; border-radius: 36px; z-index: 70; box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px #FFFFFF;">
         
         <!-- Left Side: 4 Nav Items -->
         <div class="flex-1 flex justify-between items-center px-3 h-full">
