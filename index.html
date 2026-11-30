@@ -5594,17 +5594,17 @@
 
 
         <!-- Dynamic Tool Bottom Sheet Overlay -->
-        <div id="tool-sheet-overlay" class="fixed inset-0 bg-black/40 z-50 hidden opacity-0 transition-opacity duration-300" style="z-index: 80;" onclick="window.closeTool()"></div>
+        <div id="tool-sheet-overlay" class="fixed inset-0 bg-black/40 z-50 hidden opacity-0 transition-opacity duration-300" onclick="window.closeTool()"></div>
 
         <!-- Dynamic Tool Bottom Sheet -->
-        <div id="tool-sheet" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[#F7F9FF] rounded-t-[32px] z-50 hidden transform translate-y-full transition-transform duration-300 flex flex-col" style="background-color: #F0F2F8; box-shadow: 0px -8px 30px rgba(0, 0, 0, 0.05); height: 85dvh; max-height: 700px; z-index: 80;">
+        <div id="tool-sheet" class="fixed left-1/2 -translate-x-1/2 bg-[#F7F9FF] z-50 hidden transform translate-y-full transition-transform duration-300 flex flex-col" style="background-color: #F0F2F8; box-shadow: 0px 8px 30px rgba(0, 0, 0, 0.12); bottom: calc(env(safe-area-inset-bottom, 0px) + 100px); width: calc(100% - 24px); max-width: 420px; border-radius: 32px; max-height: calc(100dvh - env(safe-area-inset-bottom, 0px) - 120px);">
             <!-- Drag Handle -->
             <div class="w-full flex justify-center py-6" onclick="window.closeTool()">
                 <div class="w-12 h-1.5 bg-[#D1D5DB] rounded-full"></div>
             </div>
             
             <!-- Content -->
-            <div class="flex-1 overflow-y-auto px-6 pb-6 flex flex-col" style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 104px);">
+            <div class="flex-1 overflow-y-auto px-6 pb-6 flex flex-col">
                 <h2 id="tool-sheet-title" class="text-[#1F2937] font-[700] text-[20px] leading-[28px] text-center mb-6" style="font-family: 'Plus Jakarta Sans', sans-serif;">Hesaplayıcı</h2>
                 
                 <!-- Result Circle -->
