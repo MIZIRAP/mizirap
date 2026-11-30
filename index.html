@@ -7,8 +7,6 @@
     <meta name="description" content="MIZIRAP: Kişisel antrenman, kalori, su ve yaşam takip asistanı.">
     <title>My Life Dashboard</title>
     <link href="tailwind-build.css?v=20260920" rel="stylesheet" />
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:wght,FILL@100..700,0..1&display=block">
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -36,13 +34,37 @@
       }
     }
     </script>
-    <link rel="modulepreload" href="app.js?v=1790841342">
-    <link rel="modulepreload" href="dashboard.js">
-    <link rel="modulepreload" href="firebase-config.js">
-    <link rel="modulepreload" href="auth.js">
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block" rel="stylesheet">
+    <link rel="modulepreload" href="app.js?v=20260930-3">
+    <link rel="modulepreload" href="dashboard.js?v=1790841342">
+    <link rel="modulepreload" href="firebase-config.js?v=1790841342">
+    <link rel="modulepreload" href="auth.js?v=1790841342">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=add,calendar_today,chevron_right,delete,fitness_center,remove,restart_alt,search,star&display=block" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+    (function(){
+        var done = function(){ document.documentElement.classList.add('icons-ready'); };
+        if (document.fonts && document.fonts.load) {
+            Promise.race([
+                document.fonts.load('24px "Material Symbols Rounded"'),
+                new Promise(function(r){ setTimeout(r, 2500); })
+            ]).then(done, done);
+        } else { done(); }
+        var loadedScripts = {};
+        window.__loadScript = function(src) {
+            if (loadedScripts[src]) return loadedScripts[src];
+            loadedScripts[src] = new Promise(function(resolve, reject) {
+                var s = document.createElement('script');
+                s.src = src;
+                s.async = true;
+                s.onload = resolve;
+                s.onerror = reject;
+                document.head.appendChild(s);
+            });
+            return loadedScripts[src];
+        };
+    })();
+    </script>
 
     <!-- PWA Settings -->
     <link rel="manifest" href="manifest.json">
@@ -56,6 +78,18 @@
     <!-- Ana Stil Dosyası (Custom CSS) -->
     <link href="style.css" rel="stylesheet" />
     <style>
+        html:not(.icons-ready) .material-symbols-rounded,
+        html:not(.icons-ready) .material-symbols-outlined {
+            opacity: 0;
+            display: inline-block;
+            width: 1em;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+        .material-symbols-rounded,
+        .material-symbols-outlined {
+            transition: opacity 0.15s ease-out;
+        }
         .material-symbols-rounded {
             font-family: "Material Symbols Rounded" !important;
         }
@@ -186,10 +220,7 @@
 </style>
     <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js" defer></script>
 
-    <!-- Muscle Map Scripts -->
-    <script src="https://cdn.jsdelivr.net/npm/@panzoom/panzoom/dist/panzoom.min.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
-    <script src="assets/exercises/muscle-map.js" defer></script>
+    <!-- Muscle Map, Panzoom & Chart.js are lazy-loaded on demand via window.__loadScript -->
 
 
     <script type="module" src="app.js?v=20260930-3"></script>
@@ -4975,33 +5006,38 @@
 
             document.getElementById('sheet-exercise-name').innerText = name;
 
-            // Render the interactive SVG instead of static image
-            if (typeof renderMuscleMap === 'function') {
-                renderMuscleMap(name);
+            // Render the interactive SVG instead of static image (lazy-load scripts on first open)
+            Promise.all([
+                window.__loadScript('assets/exercises/muscle-map.js'),
+                window.__loadScript('https://cdn.jsdelivr.net/npm/@panzoom/panzoom/dist/panzoom.min.js')
+            ]).then(() => {
+                if (typeof renderMuscleMap === 'function') {
+                    renderMuscleMap(name);
 
-                // Initialize Panzoom
-                const mapElement = document.getElementById('sheet-interactive-map');
+                    // Initialize Panzoom
+                    const mapElement = document.getElementById('sheet-interactive-map');
 
-                // Destroy previous instance if exists to prevent memory leaks
-                if (window.currentPanzoom) {
-                    window.currentPanzoom.destroy();
+                    // Destroy previous instance if exists to prevent memory leaks
+                    if (window.currentPanzoom) {
+                        window.currentPanzoom.destroy();
+                    }
+
+                    window.currentPanzoom = Panzoom(mapElement, {
+                        maxScale: 4,
+                        minScale: 0.8,
+                        contain: 'outside',
+                        step: 0.2
+                    });
+
+                    // Bind buttons
+                    document.getElementById('zoom-in').onclick = () => window.currentPanzoom.zoomIn();
+                    document.getElementById('zoom-out').onclick = () => window.currentPanzoom.zoomOut();
+                    document.getElementById('zoom-reset').onclick = () => window.currentPanzoom.reset();
+
+                    // Add wheel support
+                    mapElement.parentElement.addEventListener('wheel', window.currentPanzoom.zoomWithWheel);
                 }
-
-                window.currentPanzoom = Panzoom(mapElement, {
-                    maxScale: 4,
-                    minScale: 0.8,
-                    contain: 'outside',
-                    step: 0.2
-                });
-
-                // Bind buttons
-                document.getElementById('zoom-in').onclick = () => window.currentPanzoom.zoomIn();
-                document.getElementById('zoom-out').onclick = () => window.currentPanzoom.zoomOut();
-                document.getElementById('zoom-reset').onclick = () => window.currentPanzoom.reset();
-
-                // Add wheel support
-                mapElement.parentElement.addEventListener('wheel', window.currentPanzoom.zoomWithWheel);
-            }
+            }).catch(err => console.warn('Muscle map scripts could not be loaded:', err));
 
 
             let legendHtml = `

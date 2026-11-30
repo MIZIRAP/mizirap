@@ -117,8 +117,16 @@ window.updateExChartFilter = function(filterVal, skipRender = false) {
     }
 };
 
-function renderChart() {
+async function renderChart() {
     if (!currentExerciseDetail || !currentExerciseDetail.entries || currentExerciseDetail.entries.length === 0) return;
+    if (!window.Chart && window.__loadScript) {
+        try {
+            await window.__loadScript('https://cdn.jsdelivr.net/npm/chart.js');
+        } catch (err) {
+            console.warn("Chart.js could not be loaded:", err);
+            return;
+        }
+    }
     
     // Sort chronological for chart
     const entries = [...currentExerciseDetail.entries].sort((a,b) => new Date(a.date) - new Date(b.date));
