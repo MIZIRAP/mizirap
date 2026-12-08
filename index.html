@@ -3702,20 +3702,6 @@
     </button>
 </section>
 
-<!-- Subscriptions Section -->
-<section id="finance-subscriptions-section" class="flex flex-col gap-3">
-    <div class="flex items-center justify-between px-1">
-        <div class="flex items-center gap-2">
-            <h3 class="text-h2 font-bold text-[#1E293B]">Abonelikler</h3>
-            <span id="finance-subs-count" class="px-2 py-0.5 rounded-full text-[11px] font-bold text-[#3B82F6]" style="background-color:#3B82F61A;">0</span>
-        </div>
-    </div>
-    <p class="text-[11px] text-[#64748B] px-1">Aboneliği silmek geçmişte üretilmiş işlemleri silmez.</p>
-    <div class="flex flex-col gap-3" id="finance-subscriptions-list">
-        <div class="text-xs text-[#64748B] italic px-1">Henüz aylık abonelik yok.</div>
-    </div>
-</section>
-
 <!-- History Log -->
 <section class="flex flex-col gap-4"><h3 class="text-h2 font-bold text-[#1E293B]">Son İşlemler</h3><div class="flex flex-col gap-4" id="finance-recent-transactions">
     <div class="flex justify-center items-center py-8"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div>
@@ -4197,6 +4183,20 @@
         </div>
     </section>
 
+    <!-- Subscriptions Section (Moved to Aylık Analiz / Finans Detayı) -->
+    <section id="finance-subscriptions-section" class="flex flex-col gap-3">
+        <div class="flex items-center justify-between px-1">
+            <div class="flex items-center gap-2">
+                <h3 class="text-h2 font-bold text-[#1E293B]">Abonelikler</h3>
+                <span id="finance-subs-count" class="px-2 py-0.5 rounded-full text-[11px] font-bold text-[#3B82F6]" style="background-color:#3B82F61A;">0</span>
+            </div>
+        </div>
+        <p class="text-[11px] text-[#64748B] px-1">Aboneliği silmek geçmişte üretilmiş işlemleri silmez.</p>
+        <div class="flex flex-col gap-3" id="finance-subscriptions-list">
+            <div class="text-xs text-[#64748B] italic px-1">Henüz aylık abonelik yok.</div>
+        </div>
+    </section>
+
     <!-- History Log: Gelirlerim -->
     <section class="flex flex-col gap-4">
         <h3 class="text-h2 font-bold text-[#1E293B]">Gelirlerim</h3>
@@ -4667,25 +4667,25 @@
             </div>
 
             <!-- Monthly Subscription Toggle (Expense only) -->
-            <div id="tx-subscription-row" class="flex flex-col gap-3 rounded-2xl p-3.5 bg-[#F0F2F8]" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
+            <div id="tx-subscription-row" class="flex flex-col rounded-2xl bg-[#F0F2F8]" style="padding: 8px 12px; gap: 6px; box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
                 <div class="flex items-center justify-between gap-2">
-                    <div class="flex flex-col gap-0.5 pr-2">
-                        <span class="text-xs font-bold text-[#1E293B]">Aylık abonelik</span>
-                        <span id="tx-subscription-hint" class="text-[11px] font-medium text-[#64748B]">Kapalı (tek seferlik işlem)</span>
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-xs font-bold text-[#1E293B] whitespace-nowrap">Aylık abonelik</span>
+                        <span id="tx-subscription-hint" class="text-[10px] font-medium text-[#64748B] truncate">Kapalı</span>
                     </div>
-                    <label for="tx-is-subscription" class="relative inline-flex items-center cursor-pointer shrink-0" style="width: 46px; height: 26px;">
+                    <label for="tx-is-subscription" class="relative inline-flex items-center cursor-pointer shrink-0" style="width: 38px; height: 22px;">
                         <input id="tx-is-subscription" type="checkbox" class="sr-only">
-                        <span id="tx-sub-track" style="display: block; width: 46px; height: 26px; border-radius: 9999px; background-color: #CBD5E1; transition: background-color 0.2s ease; position: relative;">
-                            <span id="tx-sub-knob" style="display: block; width: 20px; height: 20px; border-radius: 9999px; background-color: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25); position: absolute; top: 3px; left: 3px; transition: transform 0.2s ease;"></span>
+                        <span id="tx-sub-track" style="display: block; width: 38px; height: 22px; border-radius: 9999px; background-color: #CBD5E1; transition: background-color 0.2s ease; position: relative;">
+                            <span id="tx-sub-knob" style="display: block; width: 16px; height: 16px; border-radius: 9999px; background-color: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25); position: absolute; top: 3px; left: 3px; transition: transform 0.2s ease;"></span>
                         </span>
                     </label>
                 </div>
-                <div id="tx-subscription-day-row" class="hidden flex-col gap-1.5 pt-2 border-t border-[#D1D9E6]/60">
-                    <div class="flex items-center justify-between gap-3">
-                        <label for="tx-subscription-day" class="text-xs font-bold text-[#1E293B]">Her ayın günü</label>
-                        <select id="tx-subscription-day" class="rounded-xl px-3 py-1.5 text-xs font-bold text-[#1E293B] bg-[#F0F2F8] border-none outline-none" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;"></select>
+                <div id="tx-subscription-day-row" class="hidden flex-col" style="gap: 2px; padding-top: 6px; border-top: 1px solid rgba(209, 217, 230, 0.6);">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="tx-subscription-day" class="text-[11px] font-bold text-[#1E293B] whitespace-nowrap">Her ayın günü</label>
+                        <select id="tx-subscription-day" class="rounded-xl text-[11px] font-bold text-[#1E293B] bg-[#F0F2F8] border-none outline-none" style="padding: 3px 8px; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;"></select>
                     </div>
-                    <span class="text-[10px] font-medium text-[#64748B]">31 gibi günler kısa aylarda ayın son gününe düşer.</span>
+                    <span class="text-[10px] font-medium text-[#64748B]" style="line-height: 1.2;">31 gibi günler kısa aylarda ayın son gününe düşer.</span>
                 </div>
             </div>
         </div>

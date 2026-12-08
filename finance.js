@@ -131,8 +131,11 @@ document.addEventListener('visibilitychange', () => {
 });
 
 document.addEventListener('viewChanged', (e) => {
-    if (e.detail.viewId === 'view-finance') {
+    if (e.detail.viewId === 'view-finance' || e.detail.viewId === 'view-finance-detail') {
         startFinanceListeners(currentUid);
+        if (e.detail.viewId === 'view-finance-detail') {
+            renderSubscriptions();
+        }
     } else {
         stopFinanceListeners();
     }
@@ -333,7 +336,7 @@ function updateSubscriptionToggleVisibility() {
 
     const isChecked = Boolean(isNewFinanceTx && isExpense && check && check.checked === true);
     if (track) track.style.backgroundColor = isChecked ? '#3B82F6' : '#CBD5E1';
-    if (knob) knob.style.transform = isChecked ? 'translateX(20px)' : 'translateX(0px)';
+    if (knob) knob.style.transform = isChecked ? 'translateX(16px)' : 'translateX(0px)';
 
     if (dayRow) {
         if (isChecked) {
@@ -348,9 +351,9 @@ function updateSubscriptionToggleVisibility() {
     if (hint) {
         if (isChecked) {
             const chosenDay = daySelect && daySelect.value ? parseInt(daySelect.value, 10) : new Date().getDate();
-            hint.textContent = `Her ayın ${chosenDay}. günü otomatik gider işlenir`;
+            hint.textContent = `Her ayın ${chosenDay}. günü`;
         } else {
-            hint.textContent = 'Kapalı (tek seferlik işlem)';
+            hint.textContent = 'Kapalı';
         }
     }
 }
@@ -765,6 +768,7 @@ function renderTransactions(isFromScroll = false) {
                     <div class="flex items-center gap-2">
                         <p class="text-xs text-[#64748B] whitespace-nowrap">${dateFormatted}</p>
                         <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#E0E5EC] text-[#64748B] font-medium truncate max-w-[80px]">${pm.name}</span>
+                        ${tx.subscriptionId ? '<span class="text-[10px] font-semibold rounded" style="padding: 1px 6px; background-color: #3B82F61A; color: #3B82F6;">Abonelik</span>' : ''}
                     </div>
                 </div>
             </div>
@@ -1239,6 +1243,7 @@ async function saveTransaction() {
 let currentDetailDate = new Date();
 
 export function renderFinanceDetail() {
+    renderSubscriptions();
     const monthSelectorEl = document.getElementById('fd-month-selector');
     const catDistributionEl = document.getElementById('fd-category-distribution');
     const monthlyStatusEl = document.getElementById('fd-monthly-status');
