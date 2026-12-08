@@ -15,9 +15,11 @@ Antrenman, kalori, su, finans, kitap/film ve alışveriş takibini tek çatı al
 
 ## 3. Dosya Ağacı ve Sorumlulukları
 *   `index.html`: Tek ve ana HTML dosyası. Tüm sekmelerin tasarımlarını ve bottom navbar'ı barındırır.
+
 *   `app.js`: Ana entry point. Auth durumu, History API (yönlendirme) ve lazy load sekme geçişlerini yönetir.
 *   `ai-chat.js`: AI Asistanının (Gemini) sohbet, UI ve takım çantası (function calling) mantığını içerir.
 *   `dashboard.js`: Ana özet ekranı. Widget sıralama (SortableJS) ve günlük özet migration'larını (auto-heal dahil) barındırır.
+*   `morningBrief.js`: Dashboard "Sabah Brifingi" modülü. Saf `buildBrief(input)` fonksiyonu (25 senaryo, yerel tarih, >=2 bileşen başarı yüzdesi), minimum Firestore okuması, tam modal / kompakt kart geçişi (`localStorage` `brief-{uid}-{YYYY-MM-DD}`), hızlı eylemler (`openActiveSession` + `#btn-water-250`) ve localhost `?briefDemo=1..25` demo kancasını içerir.
 *   `calories.js`: Besin arama, kütüphane ve porsiyon kaydetme.
 *   `workout.js`: Antrenman programı (split) yönetimi.
 *   `activeSession.js`: Aktif antrenman oturumlarının sayacı ve set kayıtları.

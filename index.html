@@ -30,7 +30,8 @@
         "./finance.js": "./finance.js?v=1790841342",
         "./tools.js": "./tools.js?v=1790841342",
         "./ai-chat.js": "./ai-chat.js?v=1790841342",
-        "./activeSession.js": "./activeSession.js?v=1790841342"
+        "./activeSession.js": "./activeSession.js?v=1790841342",
+        "./morningBrief.js": "./morningBrief.js?v=1790841342"
       }
     }
     </script>
@@ -502,6 +503,9 @@
         </header>
 
         <main class="px-6 pt-4 pb-[100px] max-w-md mx-auto flex flex-col gap-6">
+            <!-- Morning Brief Compact Card Slot -->
+            <div id="morning-brief-compact-slot" class="hidden w-full"></div>
+
             <!-- Featured Workout Card -->
             <div class="neon-card cursor-pointer nav-tab w-full rounded-[24px]" style="background-color: #F0F2F8; box-shadow: 6px 6px 12px rgba(0, 0, 0, 0.08), -6px -6px 12px rgba(255, 255, 255, 0.8);" data-target="view-workout">
                 <div class="bg-[#F0F2F8] rounded-[21px] p-6 flex justify-between items-start w-full">
@@ -5594,6 +5598,15 @@
     </div>
 
 
+
+        <!-- Morning Brief Bottom Sheet Modal -->
+        <div id="morning-brief-modal" class="hidden fixed inset-0 z-50 flex items-end justify-center">
+            <div id="morning-brief-backdrop" class="absolute inset-0 bg-black/20 backdrop-blur-sm z-10 opacity-0 transition-opacity duration-300"></div>
+            <div id="morning-brief-content" class="mzr-sheet-content relative bg-[#F0F2F8] p-6 z-20 flex flex-col items-center transform transition-transform duration-300 translate-y-full">
+                <div id="morning-brief-handle" class="w-12 h-1.5 bg-[#D1D5DB] rounded-full mb-4 cursor-pointer shrink-0"></div>
+                <div id="morning-brief-body" class="w-full"></div>
+            </div>
+        </div>
 
         <!-- Dynamic Tool Bottom Sheet Overlay -->
         <div id="tool-sheet-overlay" class="fixed inset-0 bg-black/40 z-50 hidden opacity-0 transition-opacity duration-300" onclick="window.closeTool()"></div>

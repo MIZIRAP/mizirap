@@ -32,6 +32,7 @@ let currentDashboardData = {
 
 let currentUid = null;
 let currentListenerDateStr = null;
+let morningBriefStarted = false;
 
 export async function initDashboard(uid) {
     currentUid = uid;
@@ -395,6 +396,10 @@ export function clearDashboard() {
     };
     
     // Reset grids to hidden state to prevent flash for next user
+    if (morningBriefStarted) {
+        morningBriefStarted = false;
+        import('./morningBrief.js').then(m => m.clearMorningBrief && m.clearMorningBrief()).catch(() => {});
+    }
 }
 
 function renderDashboard() {
@@ -458,5 +463,14 @@ function renderDashboard() {
         if(statBalance) statBalance.textContent = formatCurrency(Number(currentDashboardData.monthlyBalance) || 0);
     } catch(e) {
         console.error("Finance format error:", e);
+    }
+
+    document.dispatchEvent(new CustomEvent('dashboardDataUpdated', { detail: { ...currentDashboardData } }));
+
+    if (currentUid && !morningBriefStarted) {
+        morningBriefStarted = true;
+        import('./morningBrief.js')
+            .then(m => m.initMorningBrief && m.initMorningBrief(currentUid, currentDashboardData))
+            .catch(err => console.warn('Morning brief yüklenemedi:', err));
     }
 }
