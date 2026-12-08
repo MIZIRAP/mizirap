@@ -28,6 +28,7 @@ let currentDashboardData = {
 
 let currentUid = null;
 let currentListenerDateStr = null;
+let widgetSortingListenersBound = false;
 
 export async function initDashboard(uid) {
     currentUid = uid;
@@ -303,7 +304,7 @@ async function initWidgetSorting(uid) {
     }
 
     if (typeof Sortable === 'undefined' && window.__loadScript) {
-        try { await window.__loadScript(window.__SORTABLE_URL || 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js'); } catch(e) {}
+        try { await window.__loadScript(window.__SORTABLE_URL || 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js'); } catch(e) { console.warn("SortableJS yüklenemedi:", e); }
     }
 
     if (typeof Sortable !== 'undefined') {
@@ -329,39 +330,44 @@ async function initWidgetSorting(uid) {
         if (grid) dashboardSortable = new Sortable(grid, sortableOptions);
         if (bottomGrid) bottomWidgetsSortable = new Sortable(bottomGrid, sortableOptions);
 
-        // Click outside to exit edit mode
-        document.addEventListener('click', async (e) => {
-            if (window.isEditMode) {
-                const isWidget = e.target.closest('[data-widget-id]');
-                if (!isWidget) {
-                    window.isEditMode = false;
-                    if (grid) grid.classList.remove('widget-edit-mode');
-                    if (bottomGrid) bottomGrid.classList.remove('widget-edit-mode');
-                    if (dashboardSortable) dashboardSortable.option("delay", 500);
-                    if (bottomWidgetsSortable) bottomWidgetsSortable.option("delay", 500);
-                    
-                    // Save new order
-                    const updates = {};
-                    if (grid) updates.widgetOrder = Array.from(grid.children).map(child => child.dataset.widgetId).filter(Boolean);
-                    if (bottomGrid) updates.bottomWidgetOrder = Array.from(bottomGrid.children).map(child => child.dataset.widgetId).filter(Boolean);
-                    
-                    try {
-                        const docRef = doc(db, "users", uid, "profile", "data");
-                        await updateDoc(docRef, updates);
-                        updateSharedProfile(updates);
-                    } catch(err) {
-                        console.error("Sıralama kaydedilemedi", err);
+        if (!widgetSortingListenersBound) {
+            widgetSortingListenersBound = true;
+            // Click outside to exit edit mode
+            document.addEventListener('click', async (e) => {
+                if (window.isEditMode) {
+                    const isWidget = e.target.closest('[data-widget-id]');
+                    if (!isWidget) {
+                        window.isEditMode = false;
+                        if (grid) grid.classList.remove('widget-edit-mode');
+                        if (bottomGrid) bottomGrid.classList.remove('widget-edit-mode');
+                        if (dashboardSortable) dashboardSortable.option("delay", 500);
+                        if (bottomWidgetsSortable) bottomWidgetsSortable.option("delay", 500);
+                        
+                        // Save new order
+                        const updates = {};
+                        if (grid) updates.widgetOrder = Array.from(grid.children).map(child => child.dataset.widgetId).filter(Boolean);
+                        if (bottomGrid) updates.bottomWidgetOrder = Array.from(bottomGrid.children).map(child => child.dataset.widgetId).filter(Boolean);
+                        
+                        if (currentUid) {
+                            try {
+                                const docRef = doc(db, "users", currentUid, "profile", "data");
+                                await updateDoc(docRef, updates);
+                                updateSharedProfile(updates);
+                            } catch(err) {
+                                console.error("Sıralama kaydedilemedi", err);
+                            }
+                        }
                     }
                 }
-            }
-        });
+            });
 
-        // Prevent native context menu on widgets (e.g. mobile long press text selection/image drag popup)
-        document.addEventListener('contextmenu', (e) => {
-            if (e.target.closest('[data-widget-id]')) {
-                e.preventDefault();
-            }
-        });
+            // Prevent native context menu on widgets (e.g. mobile long press text selection/image drag popup)
+            document.addEventListener('contextmenu', (e) => {
+                if (e.target.closest('[data-widget-id]')) {
+                    e.preventDefault();
+                }
+            });
+        }
 
     }
 }
