@@ -1,4 +1,4 @@
-import { auth, db } from "./firebase-config.js";
+import { db } from "./firebase-config.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { calculateE1RM } from './activeSession.js';

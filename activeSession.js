@@ -14,8 +14,8 @@
 import { db, auth } from './firebase-config.js';
 import {
     doc, collection, setDoc, getDoc, getDocs, writeBatch,
-    query, where, orderBy, limit,
-    serverTimestamp, deleteDoc
+    query, where,
+    serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { getDailySummaryRef } from './dashboard.js';
 

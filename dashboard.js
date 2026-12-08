@@ -1,6 +1,6 @@
-import { auth, db } from "./firebase-config.js";
-import { collection, doc, updateDoc, setDoc, getDoc, getDocs, onSnapshot, query, orderBy, where, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml, formatDate, formatCurrency } from "./utils.js";
+import { db } from "./firebase-config.js";
+import { collection, doc, updateDoc, setDoc, getDoc, getDocs, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { formatCurrency } from "./utils.js";
 import { calcBalance } from "./finance.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { registerFirestoreListener } from "./listenerManager.js";

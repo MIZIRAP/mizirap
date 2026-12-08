@@ -1,6 +1,6 @@
-import { auth, db } from "./firebase-config.js";
+import { db } from "./firebase-config.js";
 import { formatDate, formatCurrency, escapeHtml, validatePositiveNumber, formatLocalDateYMD, getPendingSubscriptionOccurrences, getNextSubscriptionDateStr } from "./utils.js";
-import { collection, doc, addDoc, setDoc, updateDoc, deleteDoc, getDocs, getDoc, query, orderBy, limit, serverTimestamp, onSnapshot, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, doc, setDoc, updateDoc, deleteDoc, getDocs, getDoc, query, orderBy, limit, serverTimestamp, onSnapshot, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { setSharedState } from "./sharedState.js";
 import { getDailySummaryRef } from "./dashboard.js";

@@ -1,4 +1,4 @@
-import { formatDate, formatCurrency } from "./utils.js";
+import { formatDate } from "./utils.js";
 import { db } from "./firebase-config.js";
 import { collection, query, orderBy, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
