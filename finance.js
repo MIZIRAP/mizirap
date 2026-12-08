@@ -13,6 +13,8 @@ let financePaymentMethods = [];
 let financeTransactions = [];
 let financeSubscriptions = [];
 let isGeneratingSubscriptions = false;
+let subDayManuallyChanged = false;
+let pendingDeleteSubId = null;
 let expenseChartInstance = null;
 
 let currentEditFinanceTxId = null;
@@ -39,6 +41,8 @@ document.addEventListener('click', (e) => {
 
         const subCheck = document.getElementById('tx-is-subscription');
         if (subCheck) subCheck.checked = false;
+        subDayManuallyChanged = false;
+        syncSubscriptionDayFromDate(true);
         updateSubscriptionToggleVisibility();
 
         openModal('finance-add-tx-modal');
@@ -252,38 +256,102 @@ function setupFinanceModals() {
         saveTxBtn.addEventListener('click', saveTransaction);
     }
 
-    // Subscription Toggle visibility on tx-type & tx-date change
+    // Subscription Toggle & Day Selector (1-31)
+    const subDaySelect = document.getElementById('tx-subscription-day');
+    if (subDaySelect && subDaySelect.options.length === 0) {
+        for (let d = 1; d <= 31; d++) {
+            const opt = document.createElement('option');
+            opt.value = String(d);
+            opt.textContent = `${d}. gün`;
+            subDaySelect.appendChild(opt);
+        }
+        subDaySelect.value = String(new Date().getDate());
+        subDaySelect.addEventListener('change', () => {
+            subDayManuallyChanged = true;
+            updateSubscriptionToggleVisibility();
+        });
+    }
+    const subCheckEl = document.getElementById('tx-is-subscription');
+    if (subCheckEl) {
+        subCheckEl.addEventListener('change', updateSubscriptionToggleVisibility);
+    }
     document.querySelectorAll('input[name="tx-type"]').forEach(r => {
         r.addEventListener('change', updateSubscriptionToggleVisibility);
     });
     const txDateInput = document.getElementById('tx-date');
     if (txDateInput) {
-        txDateInput.addEventListener('change', updateSubscriptionToggleVisibility);
+        txDateInput.addEventListener('change', () => {
+            syncSubscriptionDayFromDate(false);
+            updateSubscriptionToggleVisibility();
+        });
     }
+
+    // 2-Option Subscription Delete Modal buttons
+    const delSubBackdrop = document.getElementById('finance-sub-delete-backdrop');
+    const delSubCancel = document.getElementById('finance-sub-del-cancel-btn');
+    const delSubOnly = document.getElementById('finance-sub-del-only-btn');
+    const delSubAll = document.getElementById('finance-sub-del-all-btn');
+    if (delSubBackdrop) delSubBackdrop.addEventListener('click', () => closeModal('finance-sub-delete-modal'));
+    if (delSubCancel) delSubCancel.addEventListener('click', () => closeModal('finance-sub-delete-modal'));
+    if (delSubOnly) delSubOnly.addEventListener('click', () => executeDeleteSubscription(false));
+    if (delSubAll) delSubAll.addEventListener('click', () => executeDeleteSubscription(true));
+}
+
+function syncSubscriptionDayFromDate(force = false) {
+    if (!force && subDayManuallyChanged) return;
+    const subDaySelect = document.getElementById('tx-subscription-day');
+    const dateEl = document.getElementById('tx-date');
+    if (!subDaySelect) return;
+    let day = new Date().getDate();
+    if (dateEl && dateEl.value) {
+        const parsed = parseInt(dateEl.value.split('-')[2], 10);
+        if (!isNaN(parsed) && parsed >= 1 && parsed <= 31) day = parsed;
+    }
+    subDaySelect.value = String(day);
 }
 
 function updateSubscriptionToggleVisibility() {
     const row = document.getElementById('tx-subscription-row');
+    const dayRow = document.getElementById('tx-subscription-day-row');
+    const daySelect = document.getElementById('tx-subscription-day');
     const check = document.getElementById('tx-is-subscription');
+    const track = document.getElementById('tx-sub-track');
+    const knob = document.getElementById('tx-sub-knob');
     const hint = document.getElementById('tx-subscription-hint');
     const typeEl = document.querySelector('input[name="tx-type"]:checked');
-    const dateEl = document.getElementById('tx-date');
     if (!row) return;
 
     const isExpense = !typeEl || typeEl.value === 'expense';
     if (isNewFinanceTx && isExpense) {
         row.classList.remove('hidden');
         row.classList.add('flex');
-        if (hint && dateEl && dateEl.value) {
-            const day = parseInt(dateEl.value.split('-')[2], 10);
-            if (!isNaN(day)) {
-                hint.textContent = `Her ayın ${day}. günü otomatik gider işlenir`;
-            }
-        }
     } else {
         row.classList.add('hidden');
         row.classList.remove('flex');
         if (check) check.checked = false;
+    }
+
+    const isChecked = Boolean(isNewFinanceTx && isExpense && check && check.checked === true);
+    if (track) track.style.backgroundColor = isChecked ? '#3B82F6' : '#CBD5E1';
+    if (knob) knob.style.transform = isChecked ? 'translateX(20px)' : 'translateX(0px)';
+
+    if (dayRow) {
+        if (isChecked) {
+            dayRow.classList.remove('hidden');
+            dayRow.classList.add('flex');
+        } else {
+            dayRow.classList.add('hidden');
+            dayRow.classList.remove('flex');
+        }
+    }
+
+    if (hint) {
+        if (isChecked) {
+            const chosenDay = daySelect && daySelect.value ? parseInt(daySelect.value, 10) : new Date().getDate();
+            hint.textContent = `Her ayın ${chosenDay}. günü otomatik gider işlenir`;
+        } else {
+            hint.textContent = 'Kapalı (tek seferlik işlem)';
+        }
     }
 }
 
@@ -388,6 +456,12 @@ function closeModal(id) {
     if (backdrop) backdrop.classList.add("opacity-0");
 
     el.classList.add("opacity-0");
+    if (id === 'finance-add-tx-modal') {
+        const subCheck = document.getElementById('tx-is-subscription');
+        if (subCheck) subCheck.checked = false;
+        subDayManuallyChanged = false;
+        updateSubscriptionToggleVisibility();
+    }
     setTimeout(() => {
         el.classList.remove("flex");
         el.classList.add("hidden");
@@ -1016,7 +1090,7 @@ async function saveTransaction() {
 
     try {
         const subCheckEl = document.getElementById('tx-is-subscription');
-        const createAsSubscription = Boolean(isNewFinanceTx && type === 'expense' && subCheckEl && subCheckEl.checked);
+        const createAsSubscription = Boolean(isNewFinanceTx && type === 'expense' && subCheckEl && subCheckEl.checked === true);
         const now = new Date();
         const targetMonth = now.getMonth();
         const targetYear = now.getFullYear();
@@ -1025,8 +1099,11 @@ async function saveTransaction() {
 
         if (createAsSubscription) {
             const subId = "sub_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+            const subDayEl = document.getElementById('tx-subscription-day');
+            const parsedSelectDay = subDayEl ? parseInt(subDayEl.value, 10) : NaN;
             const dateParts = (dateStr || '').split('-').map(Number);
-            const dayOfMonth = (dateParts.length === 3 && !isNaN(dateParts[2])) ? dateParts[2] : now.getDate();
+            const fallbackDay = (dateParts.length === 3 && !isNaN(dateParts[2])) ? dateParts[2] : now.getDate();
+            const dayOfMonth = (!isNaN(parsedSelectDay) && parsedSelectDay >= 1 && parsedSelectDay <= 31) ? parsedSelectDay : fallbackDay;
             const occurrences = getPendingSubscriptionOccurrences({
                 startDateStr: dateStr,
                 dayOfMonth,
@@ -1145,6 +1222,8 @@ async function saveTransaction() {
             titleEl.value = '';
             const subCheckReset = document.getElementById('tx-is-subscription');
             if (subCheckReset) subCheckReset.checked = false;
+            subDayManuallyChanged = false;
+            updateSubscriptionToggleVisibility();
 
             closeModal('finance-add-tx-modal');
         }, 1000);
@@ -1907,17 +1986,66 @@ function renderSubscriptions() {
 
         const delBtn = card.querySelector('.sub-delete-btn');
         if (delBtn) {
-            delBtn.onclick = async () => {
+            delBtn.onclick = () => {
                 if (!currentUid) return;
-                if (!confirm("Bu aboneliği silmek istiyor musunuz? Geçmişte üretilmiş işlemler silinmez.")) return;
-                try {
-                    await deleteDoc(doc(db, "users", currentUid, "finance_subscriptions", sub.id));
-                } catch (err) {
-                    console.error("Abonelik silme hatası:", err);
-                }
+                pendingDeleteSubId = sub.id;
+                const descEl = document.getElementById('finance-sub-delete-desc');
+                if (descEl) descEl.textContent = `"${sub.title || 'Abonelik'}" için silme yöntemini seçin.`;
+                openModal('finance-sub-delete-modal');
             };
         }
 
         listEl.appendChild(card);
     });
+}
+
+async function executeDeleteSubscription(deleteGeneratedTxs) {
+    if (!currentUid || !pendingDeleteSubId) return;
+    const subId = pendingDeleteSubId;
+    pendingDeleteSubId = null;
+    closeModal('finance-sub-delete-modal');
+
+    try {
+        if (!deleteGeneratedTxs) {
+            await deleteDoc(doc(db, "users", currentUid, "finance_subscriptions", subId));
+            return;
+        }
+
+        const txSnap = await getDocs(query(
+            collection(db, "users", currentUid, "finance_transactions"),
+            where("subscriptionId", "==", subId)
+        ));
+        const deletedIds = new Set();
+        const refsToDelete = [];
+        txSnap.forEach(d => {
+            deletedIds.add(d.id);
+            refsToDelete.push(d.ref);
+        });
+        refsToDelete.push(doc(db, "users", currentUid, "finance_subscriptions", subId));
+
+        // 400'lük writeBatch parçalarıyla sil
+        const CHUNK_SIZE = 400;
+        for (let i = 0; i < refsToDelete.length; i += CHUNK_SIZE) {
+            const batch = writeBatch(db);
+            const slice = refsToDelete.slice(i, i + CHUNK_SIZE);
+            slice.forEach(ref => batch.delete(ref));
+            await batch.commit();
+        }
+
+        // Mevcut manuel silme yolundaki (finance.js:604-614) aynı aylık bakiye güncellemesi
+        const now = new Date();
+        const targetMonth = now.getMonth();
+        const targetYear = now.getFullYear();
+        const currentMonthTxs = financeTransactions.filter(t => {
+            if (deletedIds.has(t.id)) return false;
+            if (!t.dateStr) return false;
+            const d = new Date(t.dateStr);
+            if (isNaN(d.getTime())) return false;
+            return d.getMonth() === targetMonth && d.getFullYear() === targetYear;
+        });
+        await setDoc(getDailySummaryRef(currentUid), { monthlyBalance: calcBalance(currentMonthTxs) }, { merge: true });
+    } catch (err) {
+        console.error("Abonelik silme hatası:", err);
+        alert("Abonelik silinirken bir hata oluştu.");
+    }
 }
