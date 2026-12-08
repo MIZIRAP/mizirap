@@ -25,6 +25,9 @@ function isCacheFirstRequest(url) {
     if (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/10.14.1/')) {
         return true;
     }
+    if (url.hostname === 'cdn.jsdelivr.net' && /@\d+\./.test(url.pathname)) {
+        return true;
+    }
     if (url.origin === self.location.origin) {
         return /\.(css|png|jpg|jpeg|svg|webp|ico|woff2?)$/i.test(url.pathname);
     }

@@ -8,8 +8,6 @@ import { initCalories } from "./calories.js";
 import { initFinance } from "./finance.js";
 import { clearAllListeners, clearAllFirestoreListeners } from "./listenerManager.js";
 import { clearSharedState } from "./sharedState.js";
-import { initWorkout, renderSplitView } from "./workout.js";
-import "./activeSession.js";
 // ---------- DOM referansları ----------
 const authScreen = document.getElementById("auth-screen");
 const appScreen = document.getElementById("app-screen");
@@ -65,7 +63,6 @@ onAuthStateChanged(auth, async (user) => {
             setTimeout(() => initWater(user.uid), 10);
             setTimeout(() => initProfile(user.uid), 20);
             setTimeout(() => {
-                initWorkout(user.uid);
                 initCalories(user.uid);
                 initFinance(user.uid);
             }, 50);
@@ -128,6 +125,7 @@ onAuthStateChanged(auth, async (user) => {
 
 // ---------- Lazy Load State ----------
 const loadedModules = {};
+let _renderSplitView = null;
 
 // ---------- Global Proxy Fonksiyonlar ----------
 window.openProgressDetail = async function(exerciseId, exerciseName, category) {
@@ -203,6 +201,15 @@ window.showView = async function(viewId) {
                     initTools(uid);
                     break;
                 }
+                case 'view-workout': {
+                    const [workoutMod] = await Promise.all([
+                        import('./workout.js'),
+                        window.__loadScript ? window.__loadScript(window.__SORTABLE_URL || 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js').catch(() => {}) : Promise.resolve()
+                    ]);
+                    _renderSplitView = workoutMod.renderSplitView;
+                    workoutMod.initWorkout(uid);
+                    break;
+                }
             }
             loadedModules[viewId] = true;
         } catch (err) {
@@ -237,8 +244,8 @@ window.showView = async function(viewId) {
 
         window.scrollTo(0,0);
         
-        if (viewId === 'view-workout') {
-            renderSplitView();
+        if (viewId === 'view-workout' && _renderSplitView) {
+            _renderSplitView();
         }
 
 

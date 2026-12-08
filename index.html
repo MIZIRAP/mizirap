@@ -51,6 +51,7 @@
             ]).then(done, done);
         } else { done(); }
         var loadedScripts = {};
+        window.__SORTABLE_URL = 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js';
         window.__loadScript = function(src) {
             if (loadedScripts[src]) return loadedScripts[src];
             loadedScripts[src] = new Promise(function(resolve, reject) {
@@ -223,9 +224,7 @@
         .chevron { transition: transform 0.3s ease; }
         .expanded > .accordion-header .chevron { transform: rotate(180deg); }
 </style>
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js" defer></script>
-
-    <!-- Muscle Map, Panzoom & Chart.js are lazy-loaded on demand via window.__loadScript -->
+    <!-- Sortable, Muscle Map, Panzoom & Chart.js are lazy-loaded on demand via window.__loadScript -->
 
 
     <script type="module" src="app.js?v=20260930-3"></script>
@@ -379,48 +378,10 @@
     </style>
 
     <style>
-        .material-symbols-rounded {
-            font-family: "Material Symbols Rounded" !important;
-        }
-
-        .gradient-border {
-            position: relative;
-            background: #F0F2F8;
-            background-clip: padding-box;
-            border: 2px solid transparent;
-            border-radius: 32px;
-        }
-        .gradient-border::before {
-            content: '';
-            position: absolute;
-            top: 0; right: 0; bottom: 0; left: 0;
-            z-index: -1;
-            margin: -2px;
-            border-radius: inherit;
-            background: linear-gradient(to right, #4A90E2, #50E3C2);
-        }
-        .neo-button {
-            background-color: #F0F2F8;
-            transition: all 0.2s ease-in-out;
-            box-shadow: 6px 6px 12px rgba(0,0,0,0.08), -6px -6px 12px rgba(255,255,255,0.7);
-        }
-        .neo-button:active {
-            box-shadow: inset 4px 4px 8px rgba(0,0,0,0.06), inset -4px -4px 8px rgba(255,255,255,0.7) !important;
-            transform: scale(0.98);
-        }
-    </style>
-
-    <style>
         .gradient-bg {
             background: linear-gradient(135deg, rgba(113,42,226,0.15) 0%, rgba(59,130,246,0.15) 50%, rgba(34,197,94,0.15) 100%);
             background-size: 200% 200%;
             animation: gradientShift 10s ease infinite;
-        }
-
-        @keyframes gradientShift {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
         }
     </style>
 </head>

@@ -651,6 +651,10 @@ async function initToolsSorting(uid) {
         grid.classList.remove('opacity-0');
     }
 
+    if (typeof Sortable === 'undefined' && window.__loadScript) {
+        try { await window.__loadScript(window.__SORTABLE_URL || 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js'); } catch(e) {}
+    }
+
     if (typeof Sortable !== 'undefined') {
         const sortableOptions = {
             animation: 300,
