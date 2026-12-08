@@ -18,6 +18,7 @@ import {
     serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { getDailySummaryRef } from './dashboard.js';
+import { formatLocalDateYMD } from './utils.js';
 
 // ─── Utilities ─────────────────────────────────────────────────────────────
 export function calculateE1RM(weight, reps, rpe) {
@@ -541,8 +542,7 @@ async function finishSession() {
             : 0;
             
         // Fix: Use local time for calendar day grouping (prevents UTC shift bugs where morning/afternoon split across UTC midnight)
-        const now = new Date();
-        const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const dateStr = formatLocalDateYMD();
         const currentMonthStr = dateStr.substring(0, 7);
         const sessionName = _day ? _day.name : "İsimsiz Antrenman";
 

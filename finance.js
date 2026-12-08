@@ -1025,11 +1025,7 @@ export function renderTxModalOptions() {
 
     const dateInput = document.getElementById('tx-date');
     if(dateInput && !dateInput.value) {
-        const today = new Date();
-        const yyyy = today.getFullYear();
-        const mm = String(today.getMonth() + 1).padStart(2, '0');
-        const dd = String(today.getDate()).padStart(2, '0');
-        dateInput.value = `${yyyy}-${mm}-${dd}`;
+        dateInput.value = formatLocalDateYMD();
     }
     if (typeof updateFinanceDateDisplay === 'function') updateFinanceDateDisplay();
 }

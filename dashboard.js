@@ -1,17 +1,13 @@
 import { db } from "./firebase-config.js";
 import { collection, doc, updateDoc, setDoc, getDoc, getDocs, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { formatCurrency } from "./utils.js";
+import { formatCurrency, formatLocalDateYMD } from "./utils.js";
 import { calcBalance } from "./finance.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { registerFirestoreListener } from "./listenerManager.js";
 
 // Helper for other modules to get the current daily summary doc reference
 export function getDailySummaryRef(uid) {
-    const d = new Date();
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    const todayStr = `${yyyy}-${mm}-${dd}`;
+    const todayStr = formatLocalDateYMD();
     return doc(db, 'users', uid, 'summary', `daily-${todayStr}`);
 }
 
@@ -56,12 +52,6 @@ export async function initDashboard(uid) {
             // Auto-heal calories if they fell out of sync due to previous bugs
             setTimeout(async () => {
                 try {
-                    const d = new Date();
-                    const yyyy = d.getFullYear();
-                    const mm = String(d.getMonth() + 1).padStart(2, '0');
-                    const dd = String(d.getDate()).padStart(2, '0');
-                    const todayStr = `${yyyy}-${mm}-${dd}`;
-                    
                     const todayStart = new Date();
                     todayStart.setHours(0, 0, 0, 0);
                     const calQ = query(
@@ -107,8 +97,7 @@ export async function initDashboard(uid) {
 
 function startDashboardListener(uid) {
     if (!uid) return;
-    const d = new Date();
-    currentListenerDateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    currentListenerDateStr = formatLocalDateYMD();
     const dailyRef = getDailySummaryRef(uid);
     registerFirestoreListener('dashboard', onSnapshot(dailyRef, (docSnap) => {
         try {
@@ -142,8 +131,7 @@ document.addEventListener('visibilitychange', () => {
 
 function checkAndRefreshDashboardListener() {
     if (!currentUid) return;
-    const d = new Date();
-    const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const todayStr = formatLocalDateYMD();
     if (currentListenerDateStr && currentListenerDateStr !== todayStr) {
         currentDashboardData = {
             waterAmount: 0,
