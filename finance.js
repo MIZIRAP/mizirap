@@ -768,7 +768,7 @@ function renderTransactions(isFromScroll = false) {
                     <div class="flex items-center gap-2">
                         <p class="text-xs text-[#64748B] whitespace-nowrap">${dateFormatted}</p>
                         <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#E0E5EC] text-[#64748B] font-medium truncate max-w-[80px]">${pm.name}</span>
-                        ${tx.subscriptionId ? '<span class="text-[10px] font-semibold rounded" style="padding: 1px 6px; background-color: #3B82F61A; color: #3B82F6;">Abonelik</span>' : ''}
+                        ${tx.subscriptionId ? '<span class="text-[10px] font-semibold rounded" style="padding: 1px 6px; background-color: #3B82F61A; color: #3B82F6;">Sabit Gider</span>' : ''}
                     </div>
                 </div>
             </div>
@@ -1929,7 +1929,7 @@ function renderSubscriptions() {
     }
 
     if (financeSubscriptions.length === 0) {
-        listEl.innerHTML = '<div class="text-xs text-[#64748B] italic px-1">Henüz aylık abonelik yok.</div>';
+        listEl.innerHTML = '<div class="text-xs text-[#64748B] italic px-1">Henüz aylık sabit gider yok.</div>';
         return;
     }
 
@@ -1960,7 +1960,7 @@ function renderSubscriptions() {
                     <span class="material-symbols-rounded text-[18px] ${isActive ? 'text-[#3B82F6]' : 'text-[#64748B]'}">${escapeHtml(cat.icon || 'receipt_long')}</span>
                 </div>
                 <div class="flex flex-col min-w-0">
-                    <span class="text-sm font-bold text-[#1E293B] truncate">${escapeHtml(sub.title || 'Abonelik')}</span>
+                    <span class="text-sm font-bold text-[#1E293B] truncate">${escapeHtml(sub.title || 'Sabit Gider')}</span>
                     <span class="text-[11px] font-medium text-[#64748B] truncate">Her ayın ${Number(sub.dayOfMonth || 1)}. günü${nextLabel ? ' • ' + escapeHtml(nextLabel) : ''}</span>
                 </div>
             </div>
@@ -1995,7 +1995,7 @@ function renderSubscriptions() {
                 if (!currentUid) return;
                 pendingDeleteSubId = sub.id;
                 const descEl = document.getElementById('finance-sub-delete-desc');
-                if (descEl) descEl.textContent = `"${sub.title || 'Abonelik'}" için silme yöntemini seçin.`;
+                if (descEl) descEl.textContent = `"${sub.title || 'Sabit Gider'}" için silme yöntemini seçin.`;
                 openModal('finance-sub-delete-modal');
             };
         }
@@ -2051,6 +2051,6 @@ async function executeDeleteSubscription(deleteGeneratedTxs) {
         await setDoc(getDailySummaryRef(currentUid), { monthlyBalance: calcBalance(currentMonthTxs) }, { merge: true });
     } catch (err) {
         console.error("Abonelik silme hatası:", err);
-        alert("Abonelik silinirken bir hata oluştu.");
+        alert("Sabit gider silinirken bir hata oluştu.");
     }
 }
