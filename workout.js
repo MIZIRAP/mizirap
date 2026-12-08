@@ -10,7 +10,6 @@ let splits = [];
 let activeSplitId = null;
 let activeDayId = null;
 let currentWorkoutLog = null;
-let lastWorkoutLog = null;
 
 let callback = null;
 
@@ -1556,8 +1555,6 @@ function renderSplitEditView() {
         const splitCard = document.createElement('div');
         splitCard.className = `split-card w-full max-w-[342px] mx-auto flex flex-col items-center ${isSplitOpen ? 'expanded' : ''}`;
 
-        const splitInitial = (split.name || 'S').charAt(0).toUpperCase();
-
         let daysHtml = '';
         if (!split.days || split.days.length === 0) {
             daysHtml = `<p class="text-label-sm text-on-surface-variant font-label-sm text-center w-full py-4">Henüz gün eklenmemiş</p>`;
@@ -1578,8 +1575,6 @@ function renderSplitEditView() {
                 } else {
                     exHtml = `<div class="flex flex-col gap-3 w-full items-center ex-list" id="ex-list-${split.id}-${dayIdx}">`;
                     day.exercises.forEach((ex, exIdx) => {
-                        const exAccordionKey = `${split.id}-${dayIdx}-${exIdx}`;
-                        const isExOpen = _openExAccordions.has(exAccordionKey);
                         const initial = (ex.name || 'E').charAt(0).toUpperCase();
                         const sets = ex.defaultSets || 3;
 
@@ -3451,11 +3446,7 @@ window.renderProgressList = function() {
 let selectedProgressIds = new Set();
 
 const deleteProgressModal = document.getElementById('deleteProgressModal');
-const deleteProgressBackdrop = document.getElementById('delete-progress-backdrop');
 const deleteProgressModalContent = document.getElementById('deleteProgressModalContent');
-const closeDeleteProgressHandle = document.getElementById('close-delete-progress-handle');
-const closeDeleteProgressBtn = document.getElementById('close-delete-progress-btn');
-const deleteProgressList = document.getElementById('delete-progress-list');
 const deleteProgressSubmit = document.getElementById('delete-progress-submit');
 const deleteProgressCount = document.getElementById('delete-progress-count');
 const deleteProgressSelectAll = document.getElementById('delete-progress-select-all');
@@ -3463,7 +3454,6 @@ const deleteProgressSelectAll = document.getElementById('delete-progress-select-
 const confirmDeleteModal = document.getElementById('confirmDeleteModal');
 const confirmDeleteBackdrop = document.getElementById('confirm-delete-backdrop');
 const confirmDeleteModalContent = document.getElementById('confirmDeleteModalContent');
-const confirmDeleteCancel = document.getElementById('confirm-delete-cancel');
 const confirmDeleteYes = document.getElementById('confirm-delete-yes');
 
 function openDeleteProgressModal() {

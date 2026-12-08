@@ -15,7 +15,6 @@ let financeSubscriptions = [];
 let isGeneratingSubscriptions = false;
 let subDayManuallyChanged = false;
 let pendingDeleteSubId = null;
-let expenseChartInstance = null;
 
 let currentEditFinanceTxId = null;
 let currentTxType = 'expense';
@@ -1293,10 +1292,6 @@ export function renderFinanceDetail() {
 
     // Format helpers
     const formatTL = (val) => '₺' + new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val);
-    const formatK = (val) => {
-        if(val >= 1000) return (val/1000).toFixed(1).replace('.0', '') + 'k';
-        return val.toString();
-    };
 
     const gradientColors = [
         "linear-gradient(to right, #A855F7, #3B82F6)",

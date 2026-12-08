@@ -12,10 +12,6 @@ let yagGoal = 66;
 
 let dailyLogs = [];
 let libraryFoods = [];
-let unsubscribeLogs = null;
-let unsubscribeSettings = null;
-let unsubWeeklyLogs = null;
-let libraryLoadedFromServer = false;
 let weeklyLogs = [];
 let currentUid = null;
 let currentEditLogId = null;

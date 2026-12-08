@@ -7,7 +7,6 @@ import { getDailySummaryRef } from "./dashboard.js";
 let moviesUnsubscribe = null;
 let currentMovies = [];
 let currentUid = null;
-let onChangeCb = null;
 let activeMovie = null; // for edit modal
 
 let currentFilterCategory = 'Tümü';
@@ -143,9 +142,6 @@ function renderMoviesView() {
         let shouldShow = true;
         const type = movie.type;
         const status = movie.status;
-
-        // Missing type or status means it's an old legacy entry
-        const isLegacy = (!type || !status);
 
         if (currentFilterCategory === 'Tümü') {
             shouldShow = true; // All show here, including legacy

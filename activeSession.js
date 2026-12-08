@@ -33,7 +33,6 @@ let _splitId = null;
 let _dayId = null;
 let _day = null;           // full day object { id, name, exercises[] }
 let _sessionId = null;     // Firestore doc id under workout_logs
-let _sessionDocRef = null;
 let _sessionDoc = null;
 
 document.addEventListener('click', (e) => {
@@ -483,18 +482,6 @@ function sessionSetRPE(exId, setIdx, rpe) {
 };
 
 
-function sessionAddSet(exId) {
-    const state = _exState[exId];
-    if (!state) return;
-    const lastSet = state.sets[state.sets.length - 1] || { weight: 60, reps: 8 };
-    state.sets.push({
-        weight: lastSet.weight,
-        reps:   lastSet.reps,
-        rpe:    null
-    });
-    _renderSets(exId);
-};
-
 function getCategoryAndEquipment(exName) {
     const data = window.EXERCISE_MUSCLE_MAPPING ? window.EXERCISE_MUSCLE_MAPPING[exName] : null;
     let category = "Diğer";
@@ -864,19 +851,6 @@ async function finishSession() {
         }
     }
 };
-
-function _updateExAccordionHeader(exId) {
-    const state = _exState[exId];
-    if (!state) return;
-    const totalSets = state.sets.length;
-    const card = document.getElementById(`session-card-${exId}`);
-    if (!card) return;
-    const counterEl = card.querySelector('.shrink-0 .font-label-sm');
-    if (counterEl) {
-        counterEl.textContent = `${totalSets} Set`;
-        counterEl.className = `font-label-sm text-label-sm text-on-surface-variant`;
-    }
-}
 
 // Separate targeted refresh functions to avoid cross-contamination
 function _refreshWeightRepsDisplay(exId, setIdx, set) {
