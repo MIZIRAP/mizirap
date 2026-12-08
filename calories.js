@@ -1,6 +1,6 @@
 import { db } from "./firebase-config.js";
-import { collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, limit, where, serverTimestamp, writeBatch, getDocsFromCache, getDocsFromServer, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml, validatePositiveNumber } from "./utils.js";
+import { collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy, limit, where, serverTimestamp, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { escapeHtml, formatLocalDateYMD } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { setSharedState } from "./sharedState.js";
 import { getDailySummaryRef } from "./dashboard.js";
@@ -12,10 +12,6 @@ let yagGoal = 66;
 
 let dailyLogs = [];
 let libraryFoods = [];
-let unsubscribeLogs = null;
-let unsubscribeSettings = null;
-let unsubWeeklyLogs = null;
-let libraryLoadedFromServer = false;
 let weeklyLogs = [];
 let currentUid = null;
 let currentEditLogId = null;
@@ -569,8 +565,7 @@ if (caloriesGoalBackdrop) {
                     yag: y
                 };
                 if (isNewLog) {
-                    const d = new Date();
-                    const todayStr = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                    const todayStr = formatLocalDateYMD();
                     logEntry.createdAt = serverTimestamp();
                     logEntry.type = "Food";
                     logEntry.dateStr = todayStr;
@@ -779,8 +774,7 @@ if (caloriesGoalBackdrop) {
             const originalText = quickAddSaveBtn.innerHTML;
             quickAddSaveBtn.innerHTML = "Ekleniyor...";
             try {
-                const d = new Date();
-                const todayStr = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                const todayStr = formatLocalDateYMD();
                 const batch = writeBatch(db);
                 const logRef = doc(collection(db, "users", currentUid, "calorieLogs"));
                 batch.set(logRef, {
@@ -936,13 +930,12 @@ function renderLogs() {
                 const batch = writeBatch(db);
                 batch.delete(doc(db, "users", currentUid, "calorieLogs", log.id));
 
-                const d = new Date();
-                const todayStr = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                const todayStr = formatLocalDateYMD();
                 
                 // If it's today's log, decrement today's summary
                 if (log.createdAt && log.createdAt.toDate) {
                     const logDate = log.createdAt.toDate();
-                    const logDateStr = logDate.getFullYear() + '-' + String(logDate.getMonth() + 1).padStart(2, '0') + '-' + String(logDate.getDate()).padStart(2, '0');
+                    const logDateStr = formatLocalDateYMD(logDate);
                     if (logDateStr === todayStr) {
                         batch.set(getDailySummaryRef(currentUid), { caloriesConsumed: increment(-Number(log.kcal || 0)) }, { merge: true });
                     }

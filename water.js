@@ -1,6 +1,5 @@
-import { auth, db } from "./firebase-config.js";
-import { collection, doc, addDoc, setDoc, deleteDoc, updateDoc, onSnapshot, query, orderBy, limit, serverTimestamp, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml, handleFormSubmit } from "./utils.js";
+import { db } from "./firebase-config.js";
+import { collection, doc, onSnapshot, query, orderBy, limit, serverTimestamp, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { setSharedState } from "./sharedState.js";
 import { getDailySummaryRef } from "./dashboard.js";
@@ -140,7 +139,6 @@ function setupWaterUI(uid) {
 
 
     // Event Listeners for Custom Add Modal
-    const customBtn = document.getElementById("water-custom-btn");
     const customModal = document.getElementById("water-custom-modal");
     const customModalContent = document.getElementById("water-custom-modal-content");
     const customBackdrop = document.getElementById("water-custom-backdrop");
@@ -274,7 +272,6 @@ function setupWaterUI(uid) {
     }
 
     // Event Listener for Daily Goal Modal
-    const goalBtn = document.getElementById("water-goal-btn");
     const modal = document.getElementById("water-goal-modal");
     const modalContent = document.getElementById("water-goal-modal-content");
     const backdrop = document.getElementById("water-goal-backdrop");
@@ -284,7 +281,6 @@ function setupWaterUI(uid) {
     const saveBtn = document.getElementById("water-goal-save");
     const amountDisplay = document.getElementById("water-goal-amount-display");
     const closeHandle = document.getElementById("water-goal-close-handle");
-    const presetBtns = document.querySelectorAll(".water-goal-preset");
 
     let tempGoal = dailyGoal;
 

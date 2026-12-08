@@ -1,5 +1,5 @@
 import { db } from "./firebase-config.js";
-import { collection, onSnapshot, serverTimestamp, doc, updateDoc, writeBatch, addDoc, deleteDoc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, onSnapshot, serverTimestamp, doc, writeBatch, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
@@ -7,7 +7,6 @@ import { getDailySummaryRef } from "./dashboard.js";
 let moviesUnsubscribe = null;
 let currentMovies = [];
 let currentUid = null;
-let onChangeCb = null;
 let activeMovie = null; // for edit modal
 
 let currentFilterCategory = 'Tümü';
@@ -143,9 +142,6 @@ function renderMoviesView() {
         let shouldShow = true;
         const type = movie.type;
         const status = movie.status;
-
-        // Missing type or status means it's an old legacy entry
-        const isLegacy = (!type || !status);
 
         if (currentFilterCategory === 'Tümü') {
             shouldShow = true; // All show here, including legacy

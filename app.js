@@ -1,5 +1,5 @@
 import { auth } from "./firebase-config.js";
-import { onAuthStateChanged, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { setupAuthUI } from "./auth.js";
 import { initDashboard, clearDashboard } from "./dashboard.js";
 import { initWater, clearWater } from "./water.js";
@@ -113,6 +113,7 @@ onAuthStateChanged(auth, async (user) => {
 
         // Temizlik işlemleri (Logout sonrası state sıfırlama)
         clearAllListeners();
+        clearAllFirestoreListeners();
         clearSharedState();
         clearDashboard();
         clearWater();
@@ -204,7 +205,7 @@ window.showView = async function(viewId) {
                 case 'view-workout': {
                     const [workoutMod] = await Promise.all([
                         import('./workout.js'),
-                        window.__loadScript ? window.__loadScript(window.__SORTABLE_URL || 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js').catch(() => {}) : Promise.resolve()
+                        window.__loadScript ? window.__loadScript(window.__SORTABLE_URL || 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js').catch((e) => console.warn("SortableJS yüklenemedi:", e)) : Promise.resolve()
                     ]);
                     _renderSplitView = workoutMod.renderSplitView;
                     workoutMod.initWorkout(uid);

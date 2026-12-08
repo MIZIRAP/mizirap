@@ -1,4 +1,4 @@
-import { auth, db } from "./firebase-config.js";
+import { db } from "./firebase-config.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { calculateE1RM } from './activeSession.js';
@@ -631,9 +631,12 @@ export function clearTools() {
 }
 
 let toolsSortable = null;
+let toolsSortingListenerBound = false;
+let currentToolsUid = null;
 
 async function initToolsSorting(uid) {
     if (!uid) return;
+    currentToolsUid = uid;
     const grid = document.getElementById("tools-grid");
     if (!grid) return;
 
@@ -652,7 +655,7 @@ async function initToolsSorting(uid) {
     }
 
     if (typeof Sortable === 'undefined' && window.__loadScript) {
-        try { await window.__loadScript(window.__SORTABLE_URL || 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js'); } catch(e) {}
+        try { await window.__loadScript(window.__SORTABLE_URL || 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js'); } catch(e) { console.warn("SortableJS yüklenemedi:", e); }
     }
 
     if (typeof Sortable !== 'undefined') {
@@ -675,29 +678,34 @@ async function initToolsSorting(uid) {
         };
         toolsSortable = new Sortable(grid, sortableOptions);
 
-        document.addEventListener('click', async (e) => {
-            if (grid.classList.contains('widget-edit-mode')) {
-                const isTool = e.target.closest('[data-tool-id]');
-                if (!isTool) {
-                    window.isEditMode = false;
-                    grid.classList.remove('widget-edit-mode');
-                    if (toolsSortable) toolsSortable.option("delay", 500);
+        if (!toolsSortingListenerBound) {
+            toolsSortingListenerBound = true;
+            document.addEventListener('click', async (e) => {
+                if (grid.classList.contains('widget-edit-mode')) {
+                    const isTool = e.target.closest('[data-tool-id]');
+                    if (!isTool) {
+                        window.isEditMode = false;
+                        grid.classList.remove('widget-edit-mode');
+                        if (toolsSortable) toolsSortable.option("delay", 500);
 
-                    const updates = {
-                        toolsOrder: Array.from(grid.children)
-                            .filter(child => child.dataset && child.dataset.toolId)
-                            .map(child => child.dataset.toolId)
-                    };
+                        const updates = {
+                            toolsOrder: Array.from(grid.children)
+                                .filter(child => child.dataset && child.dataset.toolId)
+                                .map(child => child.dataset.toolId)
+                        };
 
-                    try {
-                        const docRef = doc(db, "users", uid, "profile", "data");
-                        await updateDoc(docRef, updates);
-                        updateSharedProfile(updates);
-                    } catch(err) {
-                        console.error("Araç sıralaması kaydedilemedi", err);
+                        if (currentToolsUid) {
+                            try {
+                                const docRef = doc(db, "users", currentToolsUid, "profile", "data");
+                                await updateDoc(docRef, updates);
+                                updateSharedProfile(updates);
+                            } catch(err) {
+                                console.error("Araç sıralaması kaydedilemedi", err);
+                            }
+                        }
                     }
                 }
-            }
-        });
+            });
+        }
     }
 }

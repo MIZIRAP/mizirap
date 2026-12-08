@@ -1,6 +1,6 @@
-import { auth, db } from "./firebase-config.js";
+import { db } from "./firebase-config.js";
 import { formatDate, formatCurrency, escapeHtml, validatePositiveNumber, formatLocalDateYMD, getPendingSubscriptionOccurrences, getNextSubscriptionDateStr } from "./utils.js";
-import { collection, doc, addDoc, setDoc, updateDoc, deleteDoc, getDocs, getDoc, query, orderBy, limit, serverTimestamp, onSnapshot, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, doc, setDoc, updateDoc, deleteDoc, getDocs, getDoc, query, orderBy, limit, serverTimestamp, onSnapshot, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { setSharedState } from "./sharedState.js";
 import { getDailySummaryRef } from "./dashboard.js";
@@ -15,7 +15,6 @@ let financeSubscriptions = [];
 let isGeneratingSubscriptions = false;
 let subDayManuallyChanged = false;
 let pendingDeleteSubId = null;
-let expenseChartInstance = null;
 
 let currentEditFinanceTxId = null;
 let currentTxType = 'expense';
@@ -1026,11 +1025,7 @@ export function renderTxModalOptions() {
 
     const dateInput = document.getElementById('tx-date');
     if(dateInput && !dateInput.value) {
-        const today = new Date();
-        const yyyy = today.getFullYear();
-        const mm = String(today.getMonth() + 1).padStart(2, '0');
-        const dd = String(today.getDate()).padStart(2, '0');
-        dateInput.value = `${yyyy}-${mm}-${dd}`;
+        dateInput.value = formatLocalDateYMD();
     }
     if (typeof updateFinanceDateDisplay === 'function') updateFinanceDateDisplay();
 }
@@ -1293,10 +1288,6 @@ export function renderFinanceDetail() {
 
     // Format helpers
     const formatTL = (val) => '₺' + new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val);
-    const formatK = (val) => {
-        if(val >= 1000) return (val/1000).toFixed(1).replace('.0', '') + 'k';
-        return val.toString();
-    };
 
     const gradientColors = [
         "linear-gradient(to right, #A855F7, #3B82F6)",

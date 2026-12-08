@@ -1,119 +1,150 @@
-# MIZIRAP - Proje Hafızası (Project Context / Memory)
+# MIZIRAP — Proje Hafızası (Project Context)
 
-Son Güncelleme: 2026-09-30
-Commit Hash (Tarama Zamanı): edf17fd
+- **Son Güncelleme:** 2026-12-08
+- **Referans Commit (Temizlik Dalı):** `020f5a7` (baz `main`: `f9a1796`)
+- **Doğrulama:** Bu belge doğrudan kaynak kod taranarak güncellenmiştir. `MIZIRAP-context.md`, `MIZIRAP-firestore-baseline.md` ve `MIZIRAP-daily-goal-popup-tasarim-ozeti.md` belgelerindeki geçerli bilgiler bu dosyada birleştirilmiştir.
 
-Bu dosya, projeyi anlamak için gerekli temel mimari, yapısal bilgileri, alınan kararları ve proje hafızasını içeren güncel belgedir. Sadece okuma (read-only) taraması ile proje kod tabanı doğrulanarak hazırlanmıştır.
+---
 
 ## 1. Projenin Amacı ve Kapsamı
-Antrenman, kalori, su, finans, kitap/film ve alışveriş takibini tek çatı altında toplayan kişisel bir yaşam/sağlık uygulamasıdır. Gemini destekli yapay zeka asistanı sayesinde kullanıcılar doğal dille harcama ekleyebilir, su/kalori kaydı yapabilir, hedeflerini güncelleyebilir ve kişisel beslenme koçluğu alabilirler. Uygulama, Firebase üzerinde çalışan ve GitHub Pages'te barındırılan mobil odaklı bir Progressive Web App'tir (PWA).
+MIZIRAP; antrenman, kalori, su, finans (aylık sabit gider/abonelik dahil), kitap/film, alışveriş ve sağlık araçlarını tek çatı altında toplayan mobil öncelikli bir PWA (Progressive Web App) uygulamasıdır. Gemini API destekli yapay zeka asistanı ile doğal dille kayıt ekleme, hedef güncelleme ve antrenman programı yönetimi yapılabilir.
+
+---
 
 ## 2. Mimari Genel Bakış
-*   **SPA ve Yönlendirme:** Tek sayfa uygulaması (SPA) yapısındadır. Yönlendirme (routing), özel bir History API tabanlı mekanizma ile `app.js` üzerinden sağlanır.
-*   **Veri Akışı:** Firebase Firestore (NoSQL) üzerinden asenkron veri senkronizasyonu yapılır. Dashboard, ilgili belgeleri `onSnapshot` ile dinleyerek gerçek zamanlı güncellenir.
-*   **Bileşen İlişkisi:** Her modül bağımsız bir JS dosyasıdır. Modüller sekme geçişlerinde lazy load ile yüklenir. Ortak durum (state) `sharedState.js` üzerinden, olay dinleyicileri (zombie listener hijyeni için) `listenerManager.js` ile yönetilir. Ana denetleyici `app.js`'dir.
+- **SPA ve Yönlendirme (`app.js`):** Tek sayfa uygulamasıdır. Görünümler `index.html` içinde `<div class="view hidden" id="view-...">` bloklarıdır. `window.showView(viewId)` aktif görünümü açar, History API (`pushState` / `popstate`) ile cihaz geri tuşunu destekler ve `viewChanged` `CustomEvent` fırlatır.
+- **Başlangıç vs Lazy Load:**
+  - Oturum açıldığında statik olarak yüklenip başlatılan modüller: `dashboard.js`, `water.js`, `profile.js`, `calories.js`, `finance.js` (`auth.js`, `sharedState.js`, `listenerManager.js`, `firebase-config.js` ile birlikte).
+  - İlgili sekmeye veya özelliğe ilk girildiğinde dinamik `import()` ile yüklenen modüller: `books.js`, `movies.js`, `shopping.js`, `history.js`, `tools.js`, `workout.js` (+ `activeSession.js`), `exerciseDetail.js`, `ai-chat.js`.
+- **Veri Akışı ve Önbellek:** Firebase Firestore v10.14.1 (`persistentLocalCache` + `persistentMultipleTabManager`) ile çevrimdışı destek aktiftir. Dashboard (`users/{uid}/summary/daily-{YYYY-MM-DD}`) gerçek zamanlı `onSnapshot` ile dinlenir. Ortak profil/durum `sharedState.js`, dinleyici iptalleri `listenerManager.js` ile yönetilir.
+- **PWA / Service Worker (`sw.js`):** `mizirap-static-v1` önbelleği ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları ve yerel statik varlıklar (`css`, görseller) için **cache-first**; aynı kök HTML/JS için **network-first** (önbellek yedekli) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
 
-## 3. Dosya Ağacı ve Sorumlulukları
-*   `index.html`: Tek ve ana HTML dosyası. Tüm sekmelerin tasarımlarını ve bottom navbar'ı barındırır.
-*   `app.js`: Ana entry point. Auth durumu, History API (yönlendirme) ve lazy load sekme geçişlerini yönetir.
-*   `ai-chat.js`: AI Asistanının (Gemini) sohbet, UI ve takım çantası (function calling) mantığını içerir.
-*   `dashboard.js`: Ana özet ekranı. Widget sıralama (SortableJS) ve günlük özet migration'larını (auto-heal dahil) barındırır.
-*   `calories.js`: Besin arama, kütüphane ve porsiyon kaydetme.
-*   `workout.js`: Antrenman programı (split) yönetimi.
-*   `activeSession.js`: Aktif antrenman oturumlarının sayacı ve set kayıtları.
-*   `exerciseDetail.js`: Egzersiz görselleri (kas haritası) ve panzoom modülü.
-*   `finance.js`: Gelir/gider işlemleri, kural bazlı kategorizasyon ve aylık abonelik giderleri (`finance_subscriptions` + deterministik `sub_{subId}_{YYYY-MM}` üretimi).
-*   `shopping.js`: Market/alışveriş listesi yönetimi.
-*   `books.js` & `movies.js`: Okuma ve izleme listesi (durum bazlı).
-*   `water.js`: Basit su takibi ve animasyonları.
-*   `tools.js`: Vücut kitle indeksi vb. ekstra araçlar.
-*   `profile.js`: API anahtarı girişi ve kullanıcı ayarları.
-*   `sharedState.js`: Profil verisi önbelleği ve paylaşımlı stateler (fetchSharedProfile vb.).
-*   `listenerManager.js`: Firestore onSnapshot ve DOM listener'larının sayfa değişimlerinde temizlenmesini sağlar.
-*   `tailwind3-cli.exe` & `build-css.bat`: Tailwind statik build araçları.
-*   `firebase-config.js`: Firebase başlatma ayarları.
+---
 
-## 4. Kullanılan Teknoloji Yığını ve Seçim Nedenleri
-*   **Frontend:** HTML5, Vanilla JavaScript (ES6+), Vanilla CSS (Custom Neumorphism).
-*   **CSS Framework:** Kısmi Tailwind CSS. (`tailwind3-cli.exe` ile offline build edilerek `tailwind-build.css` oluşturulur).
-*   **Backend (BaaS):** Firebase v10.14.1 (Auth, Firestore).
-*   **Yapay Zeka:** Gemini API (`gemini-3.5-flash-lite` ve fallback olarak `gemini-3.6-flash`).
-*   **Harici Kütüphaneler:**
-    *   `SortableJS`: Dashboard widget'larını sürükle-bırak (500ms gecikme ile) ile kişiselleştirmek için.
-    *   `Chart.js`: Finans grafiklerini çizmek için.
-    *   `Panzoom`: Egzersiz görsellerinde yakınlaştırma için.
-    *   `CollectAPI`: Döviz/altın kurları için (anahtarlar `tools.js` içinde kullanılıyor).
+## 3. Dosya Ağacı ve Satır Sayıları (Kod Tabanı)
 
-## 5. Firestore Veri Şeması ve Yollar
-Tüm yollar `users/{uid}/` altındadır. Temel koleksiyonlar:
-*   `summary/daily-{YYYY-MM-DD}`: Günlük su ve kalori tüketim özetleri. (Dashboard tarafından dinlenir).
-*   `profile/data`: Widget sıralamaları (`widgetOrder`, `bottomWidgetOrder`) ve temel kullanıcı ayarları.
-*   `settings/aiAssistant`: Gemini API anahtarının (geminiApiKey) tutulduğu belge.
-*   `settings/calories` & `settings/water`: Günlük makro/kalori ve su hedefleri.
-*   `calorieLogs`: `name`, `kcal`, `protein`, `karb`, `yag`, `grams`, `dateStr`, `createdAt`, `type` ('Food').
-*   `waterLogs`: `amount`, `createdAt`.
-*   `finance_transactions`: `amount`, `type`, `categoryId`, `paymentMethodId`, `description`, `dateStr`, `createdAt`.
-*   `shoppingList`: `title`, `done`, `createdAt`.
-*   `books` / `movies`: `title`, `status`, `createdAt`, `updatedAt` vb.
-*   `splits`: Antrenman programları.
+| Dosya | Satır | Sorumluluk |
+|---|---|---|
+| `index.html` | 6054 | Tüm görünümler, modallar, `importmap`, `modulepreload`, inline `<style>` ve egzersiz kas haritası sheet betiği |
+| `workout.js` | 4089 | Antrenman programı (split) yönetimi, egzersiz kütüphanesi, AI program yardımcıları |
+| `finance.js` | 2048 | Gelir/gider, kategoriler, ödeme yöntemleri, CollectAPI altın/gümüş kurları, aylık sabit gider/abonelik motoru |
+| `calories.js` | 1352 | Günlük kalori/makro takibi, besin kütüphanesi (`assets/foods-tr.json` + Firestore `foodLibrary`) |
+| `ai-chat.js` | 1288 | Gemini sohbet paneli, bağlam toplama (`Promise.all`), 20 araçlı Function Calling ve dayanıklılık katmanı |
+| `activeSession.js` | 1027 | Aktif antrenman oturumu sayacı, set/ağırlık/RPE kayıtları, e1RM hesabı |
+| `tools.js` | 712 | 14 sağlık/performans hesaplayıcısı (anlık hesaplama, "Hesapla" düğmesi yok), sürükle-bırak sıralama |
+| `books.js` | 585 | Kitap okuma listesi, sayfa ilerlemesi ve okuma kayıtları |
+| `water.js` | 584 | Günlük su takibi, ilerleme halkası ve hedef modalı |
+| `profile.js` | 574 | Profil bilgileri, şifre/ad güncelleme, sağlık özeti, Gemini API anahtarı ayarı |
+| `movies.js` | 556 | Film/dizi izleme listesi, sezon/bölüm takibi |
+| `dashboard.js` | 457 | Günlük özet ekranı, migration/auto-heal, gece yarısı yenileme, SortableJS widget sıralama |
+| `app.js` | 301 | Giriş noktası, `onAuthStateChanged`, History API yönlendirme, lazy-load yöneticisi |
+| `assets/exercises/muscle-map.js` | 296 | Etkileşimli SVG kas haritası verisi ve `renderMuscleMap()` |
+| `exerciseDetail.js` | 272 | Egzersiz ilerleme detay modalı ve Chart.js grafiği |
+| `shopping.js` | 266 | Alışveriş listesi yönetimi |
+| `auth.js` | 233 | Giriş, kayıt, Google ile giriş, e-posta doğrulama ve şifre sıfırlama UI |
+| `utils.js` | 228 | `formatCurrency`, `formatDate`, `escapeHtml`, `validatePositiveNumber`, `formatLocalDateYMD`, abonelik tarih motoru |
+| `history.js` | 218 | Geçmiş özet görünümü (kalori, su, finans, kitap) |
+| `sharedState.js` | 96 | Paylaşımlı profil önbelleği (`fetchSharedProfile`/`updateSharedProfile`) ve modüller arası state |
+| `sw.js` | 78 | PWA Service Worker |
+| `listenerManager.js` | 59 | `activeListeners` ve `firestoreListeners` (Map) merkezi dinleyici yönetimi |
+| `firebase-config.js` | 18 | Firebase başlatma ve çoklu sekme kalıcı önbellek |
+| `style.css` | 118 | Özel CSS (scroll gizleme, su halkası, widget sürükle-bırak, ghost sınıfları) |
+| `tailwind.config.js` / `input.css` / `tailwind-build.css` | — | Statik Tailwind v3 derlemesi (`build-css.bat` / `tailwind3-cli.exe`) |
+| `assets/foods-tr.json` | — | Yerel Türkçe besin veritabanı |
+| `manifest.json`, `icon-192.png`, `icon-512.png` | — | PWA manifesti ve uygulama ikonları |
 
-## 6. Yönlendirme (Route) ve State Listesi
-*   **Route Sistemi:** `app.js` içerisindeki `window.showView(viewId)` ve `window.addEventListener("popstate")` (History API) kullanılarak sağlanır. Tüm sekmeler `<div class="view hidden" id="view-...">` şeklindedir ve sadece aktif olanın `hidden` sınıfı kaldırılır. Geçişlerde `viewChanged` CustomEvent fırlatılır.
-*   **Listener Hijyeni:** `listenerManager.js` sayesinde `viewChanged` event'ine bağlı olarak eski sekmenin Firestore dinleyicileri (onSnapshot) temizlenir.
+---
 
-## 7. AI Asistan (Gemini) Detayı
-*   **Akış:** Kullanıcı mesajı UI'dan alınır -> `buildAiContext()` ile mevcut state çekilir -> Mesaj ve context Gemini API'ye gönderilir -> Araç (Function Calling) gerekiyorsa Firestore'a yazılır -> Sonuç döndürülür.
-*   **Latency (Gecikme) Zinciri:** `buildAiContext()` içerisindeki 5 farklı koleksiyon okuması (`calorieLogs`, `dailySummary`, `finance_categories`, `finance_payment_methods`, `books`) `Promise.all` ile paralelleştirilmiştir.
-*   **Araçlar (Function Calling):**
-    *   `addShoppingItems`, `addFinanceTransaction`, `addWaterLog`, `addCalorieLog`
-    *   `get_calorie_goal`, `update_calorie_goal`, `update_water_goal`, `update_profile_data`
-    *   Antrenman: `create_new_program`, `add_day_to_program`, `add_exercise_to_day`, `get_user_workout_context`, `delete_day_from_program`, `remove_exercise_from_day`, `update_exercise_sets`.
-*   **Model ve Dayanıklılık:** `gemini-3.5-flash-lite` varsayılandır. 6000ms offline timeout'lar kullanılır. `slice(-10)` ile geçmiş 10 mesaj bağlamda tutulur.
-*   **API Anahtarı:** UI üzerinden (Profil) girilir, Firebase `settings/aiAssistant` yoluna kaydedilir ve oradan okunarak istemci tarafında API çağrısında kullanılır (Serverless BaaS kısıtlaması nedeniyle kabul edilen bir güvenlik tavizi).
+## 4. Teknoloji Yığını ve Harici Kütüphaneler (Gerçek Konumlar)
+- **Frontend:** HTML5, Vanilla JS (ES6 Modülleri), Tailwind CSS v3 (offline CLI build), özel CSS.
+- **Backend (BaaS):** Firebase v10.14.1 (`firebase-app.js`, `firebase-auth.js`, `firebase-firestore.js` — `gstatic.com`).
+- **SortableJS (`1.15.6` sabitli):** `index.html` (`window.__SORTABLE_URL`) üzerinden talep üzerine yüklenir; `dashboard.js`, `tools.js` ve `app.js` (`view-workout`) tarafından kullanılır.
+- **Chart.js (sürümsüz CDN — `https://cdn.jsdelivr.net/npm/chart.js`):** Yalnızca `exerciseDetail.js` içinde egzersiz ilerleme grafiği için talep üzerine yüklenir (finans grafiklerinde kullanılmaz).
+- **Panzoom (sürümsüz CDN — `https://cdn.jsdelivr.net/npm/@panzoom/panzoom/dist/panzoom.min.js`):** Yalnızca `index.html` içindeki `openExerciseSheet` betiğinde `assets/exercises/muscle-map.js` ile birlikte talep üzerine yüklenir.
+- **CollectAPI (`https://api.collectapi.com/economy/goldPrice`):** Yalnızca `finance.js` içinde altın/gümüş fiyatları için kullanılır; API anahtarı Firestore'dan okunur (kaynak kodda sabit değildir).
+- **Fontlar:** Google Fonts — `Plus Jakarta Sans`, `Material Symbols Rounded`, `Material Symbols Outlined` (kısıtlı ikon alt kümesi) + FOUT önleme (`icons-ready` sınıfı).
 
-## 8. Stil Sistemi ve Tasarım Rehberi
-*   **Kısıtlar:** Arayüz `max-w-[420px]` içinde simüle edilir. "Geri" butonu kullanılmaz, swipe-to-go-back ve bottom-navbar navige eder.
-*   **Neumorphism:** `style.css` içerisinde tanımlı `neo-surface`, `neo-inset`, `neo-surface-small` gibi gölge sınıfları kullanılır.
-*   **Renk Paleti:** Özel renkler (background `#F0F2F8`, on-background, neon-purple, vb.) `tailwind.config.js` içinde tanımlıdır.
-*   **Yeni Modül Referansı:** Yeni bir modül eklenecekse, `shopping.js` veya `water.js` gibi basit, kendi `initXXX` fonksiyonu ve dinleyici temizleme mantığı olan dosyalar kopyalanarak referans alınmalıdır.
+---
 
-## 9. Kilometre Taşları ve Yapılmış Önemli İşler
-*   Dashboard, Workout, Calories, Water, Finance, Shopping, Books/Movies, Tools ve Profile modüllerinin temel özellikleri tamamlandı.
-*   Neumorphism stili ve Swipe-to-go-back mekanizması kuruldu.
-*   AI Asistan entegrasyonu (çoklu araç çağrısı, PPL oluşturma, beslenme koçluğu) eklendi.
-*   **iOS Safari Sabit Alt Menü Düzeltmesi (Fix):** PWA başlatıldığında oluşan viewport hatalarına karşı body `relative 100dvh` yapıldı ve navbar `absolute` ile sabitlendi.
-*   **Dashboard Oto-İyileştirme (Auto-Heal):** Kalori toplamı hatalarını ve Race-condition'ı önlemek için Firestore `increment()` kullanıldı, `dashboard.js` içerisine hatalı toplamı arka planda gerçek loglarla eşitleyen auto-heal mekanizması eklendi.
+## 5. Firestore Veri Şeması (`users/{uid}/...`)
+- `summary/daily-{YYYY-MM-DD}`: Günlük özet (`waterAmount`, `waterGoal`, `caloriesConsumed`, `caloriesGoal`, `activeSplitName`, `monthlyBalance`, `activeBookRead`, `activeBookTotal`, `activeMovieTitle`, `activeMovieSeason`, `activeMovieEpisode`, `activeMovieType`).
+- `summary/exerciseProgressIndex`: Egzersiz ilerleme dizini.
+- `profile/data`: Kullanıcı fiziksel profili, hedefler, `widgetOrder`, `bottomWidgetOrder`, `toolsOrder`.
+- `settings/aiAssistant`: `geminiApiKey` (istemci tarafı kullanım, serverless kısıtı).
+- `settings/calories`, `settings/water`: Günlük kalori/makro ve su hedefleri.
+- `calorieLogs`: `name`, `kcal`, `protein`, `karb`, `yag`, `amount`, `dateStr`, `createdAt`, `type` (`'Food'`).
+- `foodLibrary`: Kullanıcının özel besin kütüphanesi.
+- `waterLogs`: `amount`, `type`, `icon`, `createdAt`.
+- `finance_transactions`: `title`, `amount`, `type` (`'income'|'expense'`), `categoryId`, `paymentMethodId`, `dateStr`, `createdAt`, isteğe bağlı `subscriptionId`, `subscriptionMonth`.
+- `finance_categories`, `finance_payment_methods`: Kullanıcı finans tanımları.
+- `finance_subscriptions`: Aylık sabit giderler (`title`, `amount`, `categoryId`, `paymentMethodId`, `dayOfMonth` [1-31], `startDateStr`, `active`, `lastGeneratedMonth`, `createdAt`). Deterministik işlem üretimi: `sub_{subId}_{YYYY-MM}` (en fazla 24 ay geriye, yerel tarih motoru `utils.js`).
+- `shoppingList`: `title`/`name`, `done`, `createdAt`.
+- `books`, `book_logs`: Kitap arşivi ve okuma geçmişi.
+- `movies`: Film/dizi arşivi (`type`, `status`, `season`, `episode` vb.).
+- `splits`, `workout_logs`, `exerciseProgress`: Antrenman programları, seans kayıtları ve hareket bazlı ilerleme.
 
-## 10. Önemli Teknik ve Tasarım Kararları
-*   **Mobil Odaklılık (Katı Kısıt):** Masaüstü (responsive) deneyimi desteklenmez. Arayüz `max-w-[420px]` içinde simüle edilir.
-*   **Neumorphism Stili:** Tailwind'in gölgeleri yerine custom `box-shadow` yapıları zorunludur.
-*   **Loading UX:** "0" verilerinin yanıltıcı görünmesini engellemek için yükleme anlarında iskelet yükleyici (skeleton loader) tercih edilmiştir.
-*   **History API:** Uygulama içi geri dönüşler donanımsal/native geri butonu ile çalışır.
+---
 
-## 11. Denenip Terk Edilen Yaklaşımlar (Yapılmayacaklar)
-*   **Tailwind CDN:** Performans ve çevrimdışı çalışma kısıtları nedeniyle terk edildi, yerini lokal CLI build işlemine (`build-css.bat`) bıraktı.
-*   **Sınırsız AI Geçmişi:** Model bağlamının şişmesi nedeniyle tüm sohbeti göndermekten vazgeçildi, `slice(-10)` ile son 10 mesaja sınırlandı.
-*   **PowerShell ile Dosya Düzenleme:** Türkçe karakter ve encoding (mojibake) bozulmaları nedeniyle kesinlikle TERK EDİLDİ. (Sadece yerleşik str_replace veya write_to_file araçları kullanılmalı).
+## 6. AI Asistan (Gemini) Detayı (`ai-chat.js`)
+- **Modeller:** Birincil `gemini-3.5-flash-lite`, yedek (fallback) `gemini-3.6-flash`.
+- **Dayanıklılık Sabitleri:**
+  - İstek başına zaman aşımı: `_REQUEST_TIMEOUT_MS = 30_000` (30 sn).
+  - Maksimum tekrar deneme: `_MAX_RETRIES = 3`, üstel bekleme `_RETRY_DELAYS = [1000, 2000, 4000]` ms (+ rastgele jitter).
+  - Toplam süre sınırı (tüm denemeler + yedek model dahil): `_TOTAL_DEADLINE_MS = 60_000` (60 sn).
+- **Bağlam:** `buildAiContext()` içinde Firestore okumaları `Promise.all` ile paralelleştirilmiştir; sohbet geçmişi `slice(-10)` ile son 10 mesajla sınırlıdır.
+- **Gerçek Araç Listesi (20 araç):**
+  - Kayıt ekleme: `addShoppingItems`, `addFinanceTransaction`, `addWaterLog`, `addCalorieLog`
+  - Hedefler: `get_calorie_goal`, `update_calorie_goal`, `get_water_goal`, `update_water_goal`
+  - Kitap/Medya: `add_book`, `update_book_progress`, `add_media`, `update_media_status`
+  - Antrenman: `create_new_program`, `add_day_to_program`, `add_exercise_to_day`, `delete_day`, `list_programs`, `get_user_workout_context`, `remove_exercise_from_day`, `update_exercise_sets`
 
-## 12. Bilinen Sorunlar ve Teknik Borç
-*   **(ÇÖZÜLDÜ) AI Yanıt Gecikmesi (Latency):** `ai-chat.js` içerisindeki `buildAiContext()` fonksiyonunda yapılan 5 adet Firestore okumasının asenkron `await` zinciri ile yapılması paralelleştirilerek hızlandırıldı.
-*   **(ÇÖZÜLDÜ) Dashboard Kalori Senkronizasyon Sorunu (Yansımama Hatası):** Öğünlerin kalori sayfasına işlenip Dashboard'a yansımaması sorunu üç koldan çözüldü: (1) `dashboard.js` migration `runDashboardMigration` işleminde `increment` değerlerinin ezilmemesi için önceden var olan değerler korundu. (2) Çevrimdışı durumlardaki `null` `createdAt` sebebiyle oluşan Auto-Heal hataları düzeltildi ve sorgular `dateStr` alanına geçirildi (Bkz: `dashboard.js:58`, `ai-chat.js:926` dateStr düzeltmesi). (3) Uygulamanın gece yarısını geçmesi durumunda UI'ın eski günü göstermemesi için listener yenileme eklendi (`dashboard.js:110` `checkAndRefreshDashboardListener`).
-*   **Tarayıcı Önbellekleme Sorunu:** Uygulamada `sw.js` (Service Worker) bulunmamakta, `index.html` içinde `app.js` `?v=20260930-3` gibi statik bir cache-buster ile çağrılmaktadır. (Son düzenlemelerde `manifest.json` ve `firebase.json`'da cache yapılandırmaları iyileştirilse de PWA tarafında sw.js eksik).
-*   **Tüm Logları Çekme (Verimsizlik):** `dashboard.js` içindeki su migration (`waterQ`) ve bazı diğer hesaplamalar (örn. geçmiş aylar için) tüm koleksiyonu çekmektedir, bu büyük veri setlerinde kilitlenmelere yol açabilir.
-*   **(ÇÖZÜLDÜ) `dashboard.js` Eksik `limit` Importu:** `initDashboard` (auto-heal) ve `runDashboardMigration` içinde çağrılan `limit(100)` için eksik Firestore SDK `limit` importu eklendi.
-*   **(ÇÖZÜLDÜ) `water.js` Dinleyici ve `touchstart` Sızıntısı:** `viewChanged` dinleyicisi `'view-dashboard'` yerine `'view-water'` olarak düzeltildi; `updateWaterUI` içinde her render'da eklenen `document` `touchstart` dinleyicisi tekil delegasyonla değiştirildi.
-*   **(ÇÖZÜLDÜ) `auth.js` Şifre Sıfırlama Hata Fonksiyonu:** `setupAuthUI` şifre sıfırlama `catch` bloğundaki tanımsız `getFriendlyError` çağrısı `turkceHataMesaji` olarak düzeltildi.
-*   **(ÇÖZÜLDÜ) `ai-chat.js` Temizliği:** `buildAiContext` içindeki geçici `console.time`/`console.timeEnd` çağrıları ve kullanılmayan `fetchSharedProfile`/`updateSharedProfile` importu kaldırıldı.
+---
 
-## 13. Açık TODO'lar ve Öncelik Sırası
-1. **(ÇÖZÜLDÜ)** AI asistan latency darboğazı `Promise.all` ile giderildi.
-2. **ORTA:** `index.html`'deki statik cache-buster parametresini otomatik hale getirmek veya PWA Service Worker ile tam offline dinamik güncellemeleri sağlamak.
-3. **ORTA:** Firestore üzerinde tüm logları çekmek yerine Firebase Cloud Functions veya client-side aggregration yöntemleri ile belge okuma sayısını azaltmak.
-4. **DÜŞÜK:** Aktif antrenman (workout) seans yönetiminin test edilip edge case'lerinin çözülmesi.
+## 7. `importmap` ve Sürümleme Kuralı
+`index.html` içindeki `<script type="importmap">`, tüm yerel ES modüllerini (`./app.js` dahil 20 modül) aynı `?v=` sürüm parametresine eşler (güncel: `?v=20261208-1`).
+- **Kural:** Yeni bir `.js` dosyası veya yerel `import` eklendiğinde, mutlaka `index.html` içindeki `importmap`'e `./dosya.js` anahtarı eklenmelidir (eksik anahtar aynı modülün hem sürümlü hem sürümsüz çift yüklenmesine yol açabilir).
+- **Sürüm güncelleme:** Önbellek kırmak gerektiğinde `?v=` değeri `importmap`, `modulepreload`, `<script type="module" src="app.js?v=...">` ve (CSS değiştiyse) `tailwind-build.css?v=...` satırlarında **tek seferde ve tutarlı** güncellenmelidir.
 
-## 14. Geliştirici Kısıtlamaları (BUNLARI ASLA YAPMA)
-*   **Yanlış Branch'e Push Yapma (ÇOK KRİTİK):** Canlı site (GitHub Pages) `main` branch'inden beslenmektedir. Çalışmalarınızı mutlaka `main` branch'ine pushlamalı veya çalıştığınız dalı iş bitiminde `main` ile birleştirmelisiniz.
-*   **PowerShell Düzenlemesi:** Dosyaları değiştirmek için `Set-Content` veya `-replace` ASLA KULLANMA.
-*   **Tasarım Dışına Çıkma:** Yeni modüller mevcut yapıların kopyalanıp uyarlanmasıyla yapılmalı, düz ve klasik buton/kart tasarımları kullanılmamalıdır.
-*   **Veri Migration'ı:** Aksi açıkça istenmedikçe Firestore üzerindeki mevcut kullanıcı veri yapısını değiştirecek köklü hareketlerden kaçın.
-*   **Varsayılan API Anahtarı Kodlama:** API anahtarları asla kaynak koda hardcoded olarak yazılmamalıdır (Profile UI'dan alınır).
+---
+
+## 8. Yayın (Hosting) Durumu
+- Depoda hem **Firebase Hosting** yapılandırması (`firebase.json`, `.firebaserc` -> proje `mylife-bfacc`) hem de eski belgelerde **GitHub Pages** (`main` dalı) referansları bulunmaktadır. `.github/workflows/` dosyaları daha önce bilinçli olarak kaldırılmıştır (`0ff4d4c` — yalnızca manuel yayın).
+- **Aktif canlı kullanım adresi:** `doğrulanamadı: kullanıcı teyit edecek` (GitHub Pages mi, Firebase Hosting mi).
+
+---
+
+## 9. Stil Sistemi, Yeniden Tasarım ve UI Notları
+- **Mobil Odaklılık:** Masaüstü sürümü yoktur; arayüz mobil çerçeve (`max-w-[420px]`) içinde çalışır. Uygulama içi "Geri" düğmesi yerine History API + cihaz geri hareketi kullanılır.
+- **Mevcut Stil ve Yeniden Tasarım (Stitch):** Mevcut sürümde `#F0F2F8` zemin ve neumorphism (`neo-surface`, `neo-inset`) gölgeleri kullanılmaktadır. Ancak **eski katı neumorphism kuralı bırakılmıştır**: önümüzdeki yeniden tasarım çalışması `STITCH_PAKETI.md` üzerinden planlanmaktadır.
+- **Günlük Hedef (Daily Goal) Popup Referansı:** Su (`#water-goal-modal`) ve Kalori (`#calories-goal-modal`) hedef modalları bottom-sheet (`fixed inset-0 z-50 flex items-end justify-center`, 300ms `translate-y` + backdrop geçişi, üstte drag handle, ortada `-` / `+` kontrollü sayaç, altta tek birincil Kaydet düğmesi) yapısındadır. Yeni bir modal türetilecekse Tailwind sınıfları ve `aria-label` desteği nedeniyle `#calories-goal-modal` temel alınmalıdır.
+- **Araçlar (`tools.js`):** 14 hesaplayıcı girdi değişiminde ve açılışta anlık hesaplar ("Hesapla" düğmesi kaldırılmıştır); `#tool-sheet` alt navbar üstünde açılır.
+- **Finans Sabit Giderler:** Aylık abonelikler arayüzde "Aylık Sabit Gider" olarak adlandırılır, Aylık Analiz ekranında yönetilir, 1–31 gün seçici ve 2 seçenekli silme (yalnızca kuralı sil / üretilmiş işlemleri de sil) sunar.
+
+---
+
+## 10. Denenip Terk Edilen Yaklaşımlar (Yapılmayacaklar)
+- **Tailwind CDN:** Performans ve çevrimdışı çalışma nedeniyle terk edildi; lokal `tailwind3-cli.exe` (`build-css.bat`) kullanılır.
+- **Sınırsız AI Geçmişi:** Bağlam şişmesi nedeniyle terk edildi; `slice(-10)` uygulanır.
+- **Sınırsız API Beklemesi:** 503/429 yoğunluk hatalarında arayüzün kilitlenmemesi için 30 sn istek / 60 sn toplam süre sınırı ve 3 tekrar deneme (fallback model dahil) uygulanır.
+- **PowerShell ile Dosya Düzenleme:** Türkçe karakter/UTF-8 (mojibake) bozulması nedeniyle kesinlikle kullanılmaz.
+
+---
+
+## 11. Bilinen Sorunlar, Teknik Borç ve Açık TODO'lar
+- **Firestore Okuma Verimliliği (Sınırsız `getDocs` ve Tekrarlı Dinleyiciler):**
+  - `dashboard.js` (`runDashboardMigration`: `waterLogs`, `books`, `movies`, `finance_transactions`), `ai-chat.js` (`finance_categories`, `finance_payment_methods`, `books`, `movies`, `calorieLogs`), `finance.js` (`resetFinanceData`, abonelik sorguları) ve `workout.js` (`openExerciseHistory`: `workout_logs`) `limit()` olmadan `getDocs` çağırmaktadır.
+  - `history.js`, `sharedState.js` kısmen kullansa da kendi `onSnapshot` dinleyicilerini açmaktadır; `calories.js` günlük ve haftalık loglar için iki ayrı `calorieLogs` dinleyicisi kullanır.
+- **UTC Tarih Hatası (`calories.js`):** Haftalık kalori grafiğinde (`calories.js` satır ~1310) `toISOString().split('T')[0]` kullanılmaktadır; gece yarısına yakın saatlerde UTC kaymasına yol açabilir (`formatLocalDateYMD` ile değiştirilmesi önerilir).
+- **Modül İçi Inline Handler Uyumsuzluğu:** `index.html`'de satır içi `onclick` ile çağrılan `applySplitSelection()`, `openNewFoodModal()` ve `renderFinanceDetail()` fonksiyonları ES modül kapsamında tanımlı olup `window.*` üzerine atanmamıştır (tıklandığında `ReferenceError` riski).
+- **Çağrılmayan `clear*` Fonksiyonları:** `clearBooks`, `clearCalories`, `clearFinance`, `clearMovies`, `clearShopping`, `clearTools`, `clearWorkout` dışa aktarılmış ancak `app.js` çıkış akışında çağrılmamaktadır (`localStorage.uid` varken sayfa yenilendiği için mevcut durumda maskeleniyor).
+- **Sürümsüz CDN'ler:** `exerciseDetail.js` (`chart.js`) ve `index.html` (`@panzoom/panzoom`) sürüm sabitlemesi olmadan yüklenmektedir.
+- **Başlangıç Yükü:** `index.html` ~506 KB (6054 satır); `calories.js` ve `finance.js` ilk açılışta statik yüklenir (lazy-load adayları).
+- **Eski `workout.js` Ölü Blokları:** Kullanılmayan eski esneme/core oynatıcı ve eski split modal fonksiyonları (`openEditTemplateView`, `openSplitSelectionModal`, `openExerciseHistory` vb.) ile HTML'de karşılığı olmayan 50+ `getElementById` çağrısı temizlenmeyi bekliyor.
+
+---
+
+## 12. Geliştirici Kısıtlamaları (BUNLARI ASLA YAPMA)
+- **PowerShell ile dosya düzenleme yapma** (`Set-Content`, `-replace` vb. yasak — UTF-8/Türkçe karakterleri bozar).
+- **API anahtarı veya sır bilgisini kaynak koda gömme** (Gemini ve CollectAPI anahtarları Firestore'dan okunur).
+- **Kullanıcı verisine (Firestore) veya `firestore.rules` dosyasına izinsiz dokunma.**
+- **Yeni modül/import eklerken `importmap`'i güncellemeyi unutma.**

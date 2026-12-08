@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="MIZIRAP: Kişisel antrenman, kalori, su ve yaşam takip asistanı.">
     <title>My Life Dashboard</title>
-    <link href="tailwind-build.css?v=20260920" rel="stylesheet" />
+    <link href="tailwind-build.css?v=20261208-1" rel="stylesheet" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -17,27 +17,33 @@
         <script type="importmap">
     {
       "imports": {
-        "./app.js": "./app.js?v=1790841342",
-        "./dashboard.js": "./dashboard.js?v=1790841342",
-        "./calories.js": "./calories.js?v=1790841342",
-        "./water.js": "./water.js?v=1790841342",
-        "./workout.js": "./workout.js?v=1790841342",
-        "./sharedState.js": "./sharedState.js?v=1790841342",
-        "./listenerManager.js": "./listenerManager.js?v=1790841342",
-        "./firebase-config.js": "./firebase-config.js?v=1790841342",
-        "./auth.js": "./auth.js?v=1790841342",
-        "./profile.js": "./profile.js?v=1790841342",
-        "./finance.js": "./finance.js?v=1790841342",
-        "./tools.js": "./tools.js?v=1790841342",
-        "./ai-chat.js": "./ai-chat.js?v=1790841342",
-        "./activeSession.js": "./activeSession.js?v=1790841342"
+        "./app.js": "./app.js?v=20261208-1",
+        "./dashboard.js": "./dashboard.js?v=20261208-1",
+        "./calories.js": "./calories.js?v=20261208-1",
+        "./water.js": "./water.js?v=20261208-1",
+        "./workout.js": "./workout.js?v=20261208-1",
+        "./sharedState.js": "./sharedState.js?v=20261208-1",
+        "./listenerManager.js": "./listenerManager.js?v=20261208-1",
+        "./firebase-config.js": "./firebase-config.js?v=20261208-1",
+        "./auth.js": "./auth.js?v=20261208-1",
+        "./profile.js": "./profile.js?v=20261208-1",
+        "./finance.js": "./finance.js?v=20261208-1",
+        "./tools.js": "./tools.js?v=20261208-1",
+        "./ai-chat.js": "./ai-chat.js?v=20261208-1",
+        "./activeSession.js": "./activeSession.js?v=20261208-1",
+        "./books.js": "./books.js?v=20261208-1",
+        "./movies.js": "./movies.js?v=20261208-1",
+        "./shopping.js": "./shopping.js?v=20261208-1",
+        "./history.js": "./history.js?v=20261208-1",
+        "./exerciseDetail.js": "./exerciseDetail.js?v=20261208-1",
+        "./utils.js": "./utils.js?v=20261208-1"
       }
     }
     </script>
-    <link rel="modulepreload" href="app.js?v=20260930-3">
-    <link rel="modulepreload" href="dashboard.js?v=1790841342">
-    <link rel="modulepreload" href="firebase-config.js?v=1790841342">
-    <link rel="modulepreload" href="auth.js?v=1790841342">
+    <link rel="modulepreload" href="app.js?v=20261208-1">
+    <link rel="modulepreload" href="dashboard.js?v=20261208-1">
+    <link rel="modulepreload" href="firebase-config.js?v=20261208-1">
+    <link rel="modulepreload" href="auth.js?v=20261208-1">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=add,calendar_today,chevron_right,delete,fitness_center,remove,restart_alt,search,star&display=block" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -217,7 +223,6 @@
         .neo-surface { background: #F0F2F8; box-shadow: 6px 6px 12px rgba(0,0,0,0.08), -6px -6px 12px rgba(255,255,255,0.6); border-radius: 16px; }
         .neo-surface-small { background: #F0F2F8; box-shadow: 4px 4px 8px rgba(0,0,0,0.08), -4px -4px 8px rgba(255,255,255,0.6); border-radius: 12px; }
         .neo-inset { background: #F0F2F8; box-shadow: inset 4px 4px 8px rgba(0,0,0,0.08), inset -4px -4px 8px rgba(255,255,255,0.6); border-radius: 16px; }
-        .neo-inset-small { background: #F0F2F8; box-shadow: inset 2px 2px 4px rgba(0,0,0,0.08), inset -2px -2px 4px rgba(255,255,255,0.6); border-radius: 8px; }
         .neo-button:active { box-shadow: inset 2px 2px 4px rgba(0,0,0,0.1), inset -2px -2px 4px rgba(255,255,255,0.7) !important; }
         .accordion-content { max-height: 0; overflow: hidden; transition: max-height 0.4s ease-out, opacity 0.3s ease-out, margin 0.3s ease-out; opacity: 0; }
         .accordion-content.expanded { opacity: 1; }
@@ -227,7 +232,7 @@
     <!-- Sortable, Muscle Map, Panzoom & Chart.js are lazy-loaded on demand via window.__loadScript -->
 
 
-    <script type="module" src="app.js?v=20260930-3"></script>
+    <script type="module" src="app.js?v=20261208-1"></script>
 
     <style>
         .material-symbols-rounded {
@@ -333,16 +338,6 @@
             width: 100%;
             height: 100%;
         }
-
-        .neon-text-glow {
-            text-shadow: 0 0 10px rgba(138, 76, 252, 0.4);
-        }
-        .neon-icon-glow {
-            filter: drop-shadow(0 0 6px rgba(138, 76, 252, 0.5));
-        }
-        .neon-icon-glow-blue {
-            filter: drop-shadow(0 0 6px rgba(59, 130, 246, 0.5));
-        }
     </style>
 
     <style>
@@ -374,14 +369,6 @@
         .neo-button:active {
             box-shadow: inset 4px 4px 8px rgba(0,0,0,0.06), inset -4px -4px 8px rgba(255,255,255,0.7) !important;
             transform: scale(0.98);
-        }
-    </style>
-
-    <style>
-        .gradient-bg {
-            background: linear-gradient(135deg, rgba(113,42,226,0.15) 0%, rgba(59,130,246,0.15) 50%, rgba(34,197,94,0.15) 100%);
-            background-size: 200% 200%;
-            animation: gradientShift 10s ease infinite;
         }
     </style>
 </head>

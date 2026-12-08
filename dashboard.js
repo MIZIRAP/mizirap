@@ -1,17 +1,13 @@
-import { auth, db } from "./firebase-config.js";
-import { collection, doc, updateDoc, setDoc, getDoc, getDocs, onSnapshot, query, orderBy, where, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml, formatDate, formatCurrency } from "./utils.js";
+import { db } from "./firebase-config.js";
+import { collection, doc, updateDoc, setDoc, getDoc, getDocs, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { formatCurrency, formatLocalDateYMD } from "./utils.js";
 import { calcBalance } from "./finance.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { registerFirestoreListener } from "./listenerManager.js";
 
 // Helper for other modules to get the current daily summary doc reference
 export function getDailySummaryRef(uid) {
-    const d = new Date();
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    const todayStr = `${yyyy}-${mm}-${dd}`;
+    const todayStr = formatLocalDateYMD();
     return doc(db, 'users', uid, 'summary', `daily-${todayStr}`);
 }
 
@@ -32,6 +28,7 @@ let currentDashboardData = {
 
 let currentUid = null;
 let currentListenerDateStr = null;
+let widgetSortingListenersBound = false;
 
 export async function initDashboard(uid) {
     currentUid = uid;
@@ -56,12 +53,6 @@ export async function initDashboard(uid) {
             // Auto-heal calories if they fell out of sync due to previous bugs
             setTimeout(async () => {
                 try {
-                    const d = new Date();
-                    const yyyy = d.getFullYear();
-                    const mm = String(d.getMonth() + 1).padStart(2, '0');
-                    const dd = String(d.getDate()).padStart(2, '0');
-                    const todayStr = `${yyyy}-${mm}-${dd}`;
-                    
                     const todayStart = new Date();
                     todayStart.setHours(0, 0, 0, 0);
                     const calQ = query(
@@ -107,8 +98,7 @@ export async function initDashboard(uid) {
 
 function startDashboardListener(uid) {
     if (!uid) return;
-    const d = new Date();
-    currentListenerDateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    currentListenerDateStr = formatLocalDateYMD();
     const dailyRef = getDailySummaryRef(uid);
     registerFirestoreListener('dashboard', onSnapshot(dailyRef, (docSnap) => {
         try {
@@ -142,8 +132,7 @@ document.addEventListener('visibilitychange', () => {
 
 function checkAndRefreshDashboardListener() {
     if (!currentUid) return;
-    const d = new Date();
-    const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const todayStr = formatLocalDateYMD();
     if (currentListenerDateStr && currentListenerDateStr !== todayStr) {
         currentDashboardData = {
             waterAmount: 0,
@@ -315,7 +304,7 @@ async function initWidgetSorting(uid) {
     }
 
     if (typeof Sortable === 'undefined' && window.__loadScript) {
-        try { await window.__loadScript(window.__SORTABLE_URL || 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js'); } catch(e) {}
+        try { await window.__loadScript(window.__SORTABLE_URL || 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js'); } catch(e) { console.warn("SortableJS yüklenemedi:", e); }
     }
 
     if (typeof Sortable !== 'undefined') {
@@ -341,39 +330,44 @@ async function initWidgetSorting(uid) {
         if (grid) dashboardSortable = new Sortable(grid, sortableOptions);
         if (bottomGrid) bottomWidgetsSortable = new Sortable(bottomGrid, sortableOptions);
 
-        // Click outside to exit edit mode
-        document.addEventListener('click', async (e) => {
-            if (window.isEditMode) {
-                const isWidget = e.target.closest('[data-widget-id]');
-                if (!isWidget) {
-                    window.isEditMode = false;
-                    if (grid) grid.classList.remove('widget-edit-mode');
-                    if (bottomGrid) bottomGrid.classList.remove('widget-edit-mode');
-                    if (dashboardSortable) dashboardSortable.option("delay", 500);
-                    if (bottomWidgetsSortable) bottomWidgetsSortable.option("delay", 500);
-                    
-                    // Save new order
-                    const updates = {};
-                    if (grid) updates.widgetOrder = Array.from(grid.children).map(child => child.dataset.widgetId).filter(Boolean);
-                    if (bottomGrid) updates.bottomWidgetOrder = Array.from(bottomGrid.children).map(child => child.dataset.widgetId).filter(Boolean);
-                    
-                    try {
-                        const docRef = doc(db, "users", uid, "profile", "data");
-                        await updateDoc(docRef, updates);
-                        updateSharedProfile(updates);
-                    } catch(err) {
-                        console.error("Sıralama kaydedilemedi", err);
+        if (!widgetSortingListenersBound) {
+            widgetSortingListenersBound = true;
+            // Click outside to exit edit mode
+            document.addEventListener('click', async (e) => {
+                if (window.isEditMode) {
+                    const isWidget = e.target.closest('[data-widget-id]');
+                    if (!isWidget) {
+                        window.isEditMode = false;
+                        if (grid) grid.classList.remove('widget-edit-mode');
+                        if (bottomGrid) bottomGrid.classList.remove('widget-edit-mode');
+                        if (dashboardSortable) dashboardSortable.option("delay", 500);
+                        if (bottomWidgetsSortable) bottomWidgetsSortable.option("delay", 500);
+                        
+                        // Save new order
+                        const updates = {};
+                        if (grid) updates.widgetOrder = Array.from(grid.children).map(child => child.dataset.widgetId).filter(Boolean);
+                        if (bottomGrid) updates.bottomWidgetOrder = Array.from(bottomGrid.children).map(child => child.dataset.widgetId).filter(Boolean);
+                        
+                        if (currentUid) {
+                            try {
+                                const docRef = doc(db, "users", currentUid, "profile", "data");
+                                await updateDoc(docRef, updates);
+                                updateSharedProfile(updates);
+                            } catch(err) {
+                                console.error("Sıralama kaydedilemedi", err);
+                            }
+                        }
                     }
                 }
-            }
-        });
+            });
 
-        // Prevent native context menu on widgets (e.g. mobile long press text selection/image drag popup)
-        document.addEventListener('contextmenu', (e) => {
-            if (e.target.closest('[data-widget-id]')) {
-                e.preventDefault();
-            }
-        });
+            // Prevent native context menu on widgets (e.g. mobile long press text selection/image drag popup)
+            document.addEventListener('contextmenu', (e) => {
+                if (e.target.closest('[data-widget-id]')) {
+                    e.preventDefault();
+                }
+            });
+        }
 
     }
 }

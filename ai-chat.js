@@ -1,6 +1,7 @@
-import { db, auth } from "./firebase-config.js";
+import { db } from "./firebase-config.js";
 import { doc, getDoc, setDoc, collection, addDoc, serverTimestamp, getDocs, writeBatch, increment, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getDailySummaryRef } from "./dashboard.js";
+import { formatLocalDateYMD } from "./utils.js";
 import { aiCreateNewProgram, aiAddDayToProgram, aiAddExerciseToDay, aiDeleteDay, aiGetSplits, aiGetUserWorkoutContext, aiRemoveExerciseFromDay, aiUpdateExerciseSets } from "./workout.js";
 
 // State
@@ -856,8 +857,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 }
 
                 // Yerel tarih kullan (UTC ile gün kayması olmasın)
-                const now = new Date();
-                const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                const dateStr = formatLocalDateYMD();
 
                 const txType = funcCall.args.type === 'expense' ? 'expense' : 'income';
                 const txData = {
@@ -917,8 +917,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 
                 const batch = writeBatch(db);
                 const logRef = doc(collection(db, "users", currentUid, "calorieLogs"));
-                const d = new Date();
-                const todayStr = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                const todayStr = formatLocalDateYMD();
 
                 batch.set(logRef, {
                     name: name,
