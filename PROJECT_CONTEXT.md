@@ -22,7 +22,7 @@ Antrenman, kalori, su, finans, kitap/film ve alışveriş takibini tek çatı al
 *   `workout.js`: Antrenman programı (split) yönetimi.
 *   `activeSession.js`: Aktif antrenman oturumlarının sayacı ve set kayıtları.
 *   `exerciseDetail.js`: Egzersiz görselleri (kas haritası) ve panzoom modülü.
-*   `finance.js`: Gelir/gider işlemleri ve kural bazlı kategorizasyon.
+*   `finance.js`: Gelir/gider işlemleri, kural bazlı kategorizasyon ve aylık abonelik giderleri (`finance_subscriptions` + deterministik `sub_{subId}_{YYYY-MM}` üretimi).
 *   `shopping.js`: Market/alışveriş listesi yönetimi.
 *   `books.js` & `movies.js`: Okuma ve izleme listesi (durum bazlı).
 *   `water.js`: Basit su takibi ve animasyonları.

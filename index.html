@@ -3702,6 +3702,20 @@
     </button>
 </section>
 
+<!-- Subscriptions Section -->
+<section id="finance-subscriptions-section" class="flex flex-col gap-3">
+    <div class="flex items-center justify-between px-1">
+        <div class="flex items-center gap-2">
+            <h3 class="text-h2 font-bold text-[#1E293B]">Abonelikler</h3>
+            <span id="finance-subs-count" class="px-2 py-0.5 rounded-full text-[11px] font-bold text-[#3B82F6]" style="background-color:#3B82F61A;">0</span>
+        </div>
+    </div>
+    <p class="text-[11px] text-[#64748B] px-1">Aboneliği silmek geçmişte üretilmiş işlemleri silmez.</p>
+    <div class="flex flex-col gap-3" id="finance-subscriptions-list">
+        <div class="text-xs text-[#64748B] italic px-1">Henüz aylık abonelik yok.</div>
+    </div>
+</section>
+
 <!-- History Log -->
 <section class="flex flex-col gap-4"><h3 class="text-h2 font-bold text-[#1E293B]">Son İşlemler</h3><div class="flex flex-col gap-4" id="finance-recent-transactions">
     <div class="flex justify-center items-center py-8"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div>
@@ -4650,6 +4664,18 @@
                     <!-- Dynamic Payment Methods will be injected here -->
                     <div class="text-sm text-[#64748B] italic w-full text-center py-2">Ödeme yöntemleri yükleniyor...</div>
                 </div>
+            </div>
+
+            <!-- Monthly Subscription Toggle (Expense only) -->
+            <div id="tx-subscription-row" class="flex items-center justify-between rounded-2xl p-3.5 bg-[#F0F2F8]" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
+                <div class="flex flex-col gap-0.5 pr-2">
+                    <span class="text-xs font-bold text-[#1E293B]">Aylık abonelik</span>
+                    <span id="tx-subscription-hint" class="text-[11px] font-medium text-[#64748B]">Seçilen tarih her ay otomatik gider işlenir</span>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input id="tx-is-subscription" type="checkbox" class="sr-only peer">
+                    <div class="w-11 h-6 bg-[#CBD5E1] rounded-full peer peer-checked:bg-[#3B82F6] transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+                </label>
             </div>
         </div>
 

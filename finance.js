@@ -1,5 +1,5 @@
 import { auth, db } from "./firebase-config.js";
-import { formatDate, formatCurrency, escapeHtml, validatePositiveNumber } from "./utils.js";
+import { formatDate, formatCurrency, escapeHtml, validatePositiveNumber, formatLocalDateYMD, getPendingSubscriptionOccurrences, getNextSubscriptionDateStr } from "./utils.js";
 import { collection, doc, addDoc, setDoc, updateDoc, deleteDoc, getDocs, getDoc, query, orderBy, limit, serverTimestamp, onSnapshot, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { setSharedState } from "./sharedState.js";
@@ -11,6 +11,8 @@ let currentUid = null;
 let financeCategories = [];
 let financePaymentMethods = [];
 let financeTransactions = [];
+let financeSubscriptions = [];
+let isGeneratingSubscriptions = false;
 let expenseChartInstance = null;
 
 let currentEditFinanceTxId = null;
@@ -35,6 +37,10 @@ document.addEventListener('click', (e) => {
             if(r.value === 'expense') r.checked = true;
         });
 
+        const subCheck = document.getElementById('tx-is-subscription');
+        if (subCheck) subCheck.checked = false;
+        updateSubscriptionToggleVisibility();
+
         openModal('finance-add-tx-modal');
     }
     else if (action === 'closeAddTransactionModal') closeModal('finance-add-tx-modal');
@@ -57,6 +63,7 @@ export function initFinance(uid) {
     currentUid = uid;
 
     startFinanceListeners(uid);
+    processActiveSubscriptions(uid);
 
     setupFinanceModals();
     fetchMetalPrices();
@@ -97,13 +104,27 @@ function startFinanceListeners(uid) {
         if (typeof renderFinanceSettings !== "undefined") renderFinanceSettings();
         if (typeof renderFinanceDetail !== "undefined") renderFinanceDetail();
     }));
+
+    // 4. Load Monthly Subscriptions
+    const subsRef = collection(db, "users", uid, "finance_subscriptions");
+    registerFirestoreListener('fin_subs', onSnapshot(subsRef, (snap) => {
+        financeSubscriptions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderSubscriptions();
+    }));
 }
 
 function stopFinanceListeners() {
     unregisterFirestoreListener('fin_cat');
     unregisterFirestoreListener('fin_pm');
     unregisterFirestoreListener('fin_tx');
+    unregisterFirestoreListener('fin_subs');
 }
+
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && currentUid) {
+        processActiveSubscriptions(currentUid);
+    }
+});
 
 document.addEventListener('viewChanged', (e) => {
     if (e.detail.viewId === 'view-finance') {
@@ -119,6 +140,10 @@ export function clearFinance() {
     financeCategories = [];
     financePaymentMethods = [];
     financeTransactions = [];
+    financeSubscriptions = [];
+
+    const subsList = document.getElementById("finance-subscriptions-list");
+    if (subsList) subsList.innerHTML = "";
 
     const list = document.getElementById("finance-recent-transactions");
     if(list) list.innerHTML = "";
@@ -225,6 +250,40 @@ function setupFinanceModals() {
     const saveTxBtn = document.getElementById('finance-save-tx-btn');
     if(saveTxBtn) {
         saveTxBtn.addEventListener('click', saveTransaction);
+    }
+
+    // Subscription Toggle visibility on tx-type & tx-date change
+    document.querySelectorAll('input[name="tx-type"]').forEach(r => {
+        r.addEventListener('change', updateSubscriptionToggleVisibility);
+    });
+    const txDateInput = document.getElementById('tx-date');
+    if (txDateInput) {
+        txDateInput.addEventListener('change', updateSubscriptionToggleVisibility);
+    }
+}
+
+function updateSubscriptionToggleVisibility() {
+    const row = document.getElementById('tx-subscription-row');
+    const check = document.getElementById('tx-is-subscription');
+    const hint = document.getElementById('tx-subscription-hint');
+    const typeEl = document.querySelector('input[name="tx-type"]:checked');
+    const dateEl = document.getElementById('tx-date');
+    if (!row) return;
+
+    const isExpense = !typeEl || typeEl.value === 'expense';
+    if (isNewFinanceTx && isExpense) {
+        row.classList.remove('hidden');
+        row.classList.add('flex');
+        if (hint && dateEl && dateEl.value) {
+            const day = parseInt(dateEl.value.split('-')[2], 10);
+            if (!isNaN(day)) {
+                hint.textContent = `Her ayın ${day}. günü otomatik gider işlenir`;
+            }
+        }
+    } else {
+        row.classList.add('hidden');
+        row.classList.remove('flex');
+        if (check) check.checked = false;
     }
 }
 
@@ -684,6 +743,7 @@ function renderTransactions(isFromScroll = false) {
                 e.stopPropagation();
                 currentEditFinanceTxId = tx.id;
                 isNewFinanceTx = false;
+                updateSubscriptionToggleVisibility();
                 openModal('finance-add-tx-modal');
                 const titleEl = document.getElementById('tx-title');
                 const amtEl = document.getElementById('tx-amount');
@@ -955,39 +1015,104 @@ async function saveTransaction() {
     saveBtn.disabled = true;
 
     try {
-        const txData = {
-            title,
-            amount,
-            type,
-            categoryId,
-            paymentMethodId,
-            dateStr,
-            updatedAt: serverTimestamp()
-        };
-
-        if (isNewFinanceTx) {
-            txData.createdAt = serverTimestamp();
-        }
-        
-        const batch = writeBatch(db);
-        batch.set(doc(db, "users", currentUid, "finance_transactions", currentEditFinanceTxId), txData, { merge: true });
-
+        const subCheckEl = document.getElementById('tx-is-subscription');
+        const createAsSubscription = Boolean(isNewFinanceTx && type === 'expense' && subCheckEl && subCheckEl.checked);
         const now = new Date();
         const targetMonth = now.getMonth();
         const targetYear = now.getFullYear();
-        const currentMonthTxs = financeTransactions.filter(tx => {
-            if (tx.id === currentEditFinanceTxId) return false;
-            if (!tx.dateStr) return false;
-            const d = new Date(tx.dateStr);
-            if (isNaN(d.getTime())) return false;
-            return d.getMonth() === targetMonth && d.getFullYear() === targetYear;
-        });
 
-        const txDate = new Date(txData.dateStr);
-        if (!isNaN(txDate.getTime()) && txDate.getMonth() === targetMonth && txDate.getFullYear() === targetYear) {
-            currentMonthTxs.push({ id: currentEditFinanceTxId, ...txData });
+        const batch = writeBatch(db);
+
+        if (createAsSubscription) {
+            const subId = "sub_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+            const dateParts = (dateStr || '').split('-').map(Number);
+            const dayOfMonth = (dateParts.length === 3 && !isNaN(dateParts[2])) ? dateParts[2] : now.getDate();
+            const occurrences = getPendingSubscriptionOccurrences({
+                startDateStr: dateStr,
+                dayOfMonth,
+                lastGeneratedMonth: null,
+                todayDate: now,
+                maxMonths: 24
+            });
+
+            const lastGeneratedMonth = occurrences.length > 0 ? occurrences[occurrences.length - 1].monthKey : null;
+            batch.set(doc(db, "users", currentUid, "finance_subscriptions", subId), {
+                title,
+                amount,
+                categoryId,
+                paymentMethodId,
+                dayOfMonth,
+                startDateStr: dateStr,
+                active: true,
+                lastGeneratedMonth,
+                createdAt: serverTimestamp()
+            });
+
+            const currentMonthGenerated = [];
+            occurrences.forEach(({ monthKey, dateStr: occDateStr }) => {
+                const txDocId = `sub_${subId}_${monthKey}`;
+                const genTxData = {
+                    title,
+                    amount,
+                    type: 'expense',
+                    categoryId,
+                    paymentMethodId,
+                    dateStr: occDateStr,
+                    subscriptionId: subId,
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp()
+                };
+                batch.set(doc(db, "users", currentUid, "finance_transactions", txDocId), genTxData, { merge: true });
+
+                const occParts = occDateStr.split('-').map(Number);
+                if (occParts[0] === targetYear && (occParts[1] - 1) === targetMonth) {
+                    currentMonthGenerated.push({ id: txDocId, ...genTxData });
+                }
+            });
+
+            if (currentMonthGenerated.length > 0) {
+                const currentMonthTxs = financeTransactions.filter(tx => {
+                    if (!tx.dateStr) return false;
+                    const d = new Date(tx.dateStr);
+                    if (isNaN(d.getTime())) return false;
+                    return d.getMonth() === targetMonth && d.getFullYear() === targetYear;
+                });
+                currentMonthGenerated.forEach(g => {
+                    if (!currentMonthTxs.some(t => t.id === g.id)) currentMonthTxs.push(g);
+                });
+                batch.set(getDailySummaryRef(currentUid), { monthlyBalance: calcBalance(currentMonthTxs) }, { merge: true });
+            }
+        } else {
+            const txData = {
+                title,
+                amount,
+                type,
+                categoryId,
+                paymentMethodId,
+                dateStr,
+                updatedAt: serverTimestamp()
+            };
+
+            if (isNewFinanceTx) {
+                txData.createdAt = serverTimestamp();
+            }
+
+            batch.set(doc(db, "users", currentUid, "finance_transactions", currentEditFinanceTxId), txData, { merge: true });
+
+            const currentMonthTxs = financeTransactions.filter(tx => {
+                if (tx.id === currentEditFinanceTxId) return false;
+                if (!tx.dateStr) return false;
+                const d = new Date(tx.dateStr);
+                if (isNaN(d.getTime())) return false;
+                return d.getMonth() === targetMonth && d.getFullYear() === targetYear;
+            });
+
+            const txDate = new Date(txData.dateStr);
+            if (!isNaN(txDate.getTime()) && txDate.getMonth() === targetMonth && txDate.getFullYear() === targetYear) {
+                currentMonthTxs.push({ id: currentEditFinanceTxId, ...txData });
+            }
+            batch.set(getDailySummaryRef(currentUid), { monthlyBalance: calcBalance(currentMonthTxs) }, { merge: true });
         }
-        batch.set(getDailySummaryRef(currentUid), { monthlyBalance: calcBalance(currentMonthTxs) }, { merge: true });
         
         let dbPromise = batch.commit();
         
@@ -1018,6 +1143,8 @@ async function saveTransaction() {
             // Clear inputs
             amountEl.value = '';
             titleEl.value = '';
+            const subCheckReset = document.getElementById('tx-is-subscription');
+            if (subCheckReset) subCheckReset.checked = false;
 
             closeModal('finance-add-tx-modal');
         }, 1000);
@@ -1626,4 +1753,171 @@ export function renderFinanceSettings() {
             });
         }
     }
+}
+
+// ==========================================
+// AYLIK ABONELİK GİDERLERİ (ÜRETİM VE YÖNETİM)
+// ==========================================
+async function processActiveSubscriptions(uid) {
+    if (!uid || isGeneratingSubscriptions) return;
+    isGeneratingSubscriptions = true;
+    try {
+        const subsQ = query(
+            collection(db, "users", uid, "finance_subscriptions"),
+            where("active", "==", true)
+        );
+        const subsSnap = await getDocs(subsQ);
+        if (subsSnap.empty) return;
+
+        const now = new Date();
+        const curYear = now.getFullYear();
+        const curMonth0 = now.getMonth();
+        let generatedInCurrentMonth = false;
+
+        for (const subDoc of subsSnap.docs) {
+            const sub = { id: subDoc.id, ...subDoc.data() };
+            const occurrences = getPendingSubscriptionOccurrences({
+                startDateStr: sub.startDateStr,
+                dayOfMonth: sub.dayOfMonth,
+                lastGeneratedMonth: sub.lastGeneratedMonth || null,
+                todayDate: now,
+                maxMonths: 24
+            });
+
+            if (occurrences.length === 0) continue;
+
+            const batch = writeBatch(db);
+            for (const { monthKey, dateStr } of occurrences) {
+                const txDocId = `sub_${sub.id}_${monthKey}`;
+                batch.set(doc(db, "users", uid, "finance_transactions", txDocId), {
+                    title: sub.title,
+                    amount: Number(sub.amount) || 0,
+                    type: 'expense',
+                    categoryId: sub.categoryId,
+                    paymentMethodId: sub.paymentMethodId,
+                    dateStr,
+                    subscriptionId: sub.id,
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+
+                const parts = dateStr.split('-').map(Number);
+                if (parts[0] === curYear && (parts[1] - 1) === curMonth0) {
+                    generatedInCurrentMonth = true;
+                }
+            }
+
+            batch.update(doc(db, "users", uid, "finance_subscriptions", sub.id), {
+                lastGeneratedMonth: occurrences[occurrences.length - 1].monthKey
+            });
+
+            await batch.commit();
+        }
+
+        // Yalnızca mevcut aya ait yeni abonelik gideri üretildiyse Dashboard özetini güncelle
+        // (geçmiş ay üretimleri bugünün özetini bozmaz)
+        if (generatedInCurrentMonth) {
+            const monthStartStr = formatLocalDateYMD(new Date(curYear, curMonth0, 1));
+            const monthEndStr = formatLocalDateYMD(new Date(curYear, curMonth0 + 1, 0));
+            const monthSnap = await getDocs(query(
+                collection(db, "users", uid, "finance_transactions"),
+                where("dateStr", ">=", monthStartStr),
+                where("dateStr", "<=", monthEndStr)
+            ));
+            const monthTxs = monthSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            await setDoc(getDailySummaryRef(uid), { monthlyBalance: calcBalance(monthTxs) }, { merge: true });
+        }
+    } catch (err) {
+        console.error("Abonelik üretim hatası:", err);
+    } finally {
+        isGeneratingSubscriptions = false;
+    }
+}
+
+function renderSubscriptions() {
+    const listEl = document.getElementById('finance-subscriptions-list');
+    const countEl = document.getElementById('finance-subs-count');
+    if (!listEl) return;
+
+    if (countEl) {
+        const activeCount = financeSubscriptions.filter(s => s.active !== false).length;
+        countEl.textContent = String(activeCount);
+    }
+
+    if (financeSubscriptions.length === 0) {
+        listEl.innerHTML = '<div class="text-xs text-[#64748B] italic px-1">Henüz aylık abonelik yok.</div>';
+        return;
+    }
+
+    const now = new Date();
+    const sorted = [...financeSubscriptions].sort((a, b) => Number(b.active !== false) - Number(a.active !== false) || (a.dayOfMonth || 1) - (b.dayOfMonth || 1));
+
+    listEl.innerHTML = '';
+    sorted.forEach(sub => {
+        const isActive = sub.active !== false;
+        const cat = financeCategories.find(c => c.id === sub.categoryId) || { icon: 'receipt_long' };
+        const nextDateStr = isActive ? getNextSubscriptionDateStr({
+            startDateStr: sub.startDateStr,
+            dayOfMonth: sub.dayOfMonth,
+            lastGeneratedMonth: sub.lastGeneratedMonth || null,
+            todayDate: now
+        }) : '';
+        const nextLabel = isActive
+            ? (nextDateStr ? `Sonraki: ${formatDate(nextDateStr, { day: 'numeric', month: 'short' })}` : '')
+            : 'Duraklatıldı';
+
+        const card = document.createElement('div');
+        card.className = `flex items-center justify-between gap-3 p-4 rounded-2xl bg-[#F0F2F8] ${isActive ? '' : 'opacity-60'}`;
+        card.style.boxShadow = '4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF';
+
+        card.innerHTML = `
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-full bg-[#F0F2F8] flex items-center justify-center shrink-0" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                    <span class="material-symbols-rounded text-[18px] ${isActive ? 'text-[#3B82F6]' : 'text-[#64748B]'}">${escapeHtml(cat.icon || 'receipt_long')}</span>
+                </div>
+                <div class="flex flex-col min-w-0">
+                    <span class="text-sm font-bold text-[#1E293B] truncate">${escapeHtml(sub.title || 'Abonelik')}</span>
+                    <span class="text-[11px] font-medium text-[#64748B] truncate">Her ayın ${Number(sub.dayOfMonth || 1)}. günü${nextLabel ? ' • ' + escapeHtml(nextLabel) : ''}</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="text-sm font-bold text-red-500">${formatCurrency(Number(sub.amount) || 0)}</span>
+                <button type="button" class="sub-toggle-btn w-8 h-8 rounded-full flex items-center justify-center text-[#3B82F6] active:scale-95 transition-transform" style="background-color:#F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;" title="${isActive ? 'Durdur' : 'Devam ettir'}">
+                    <span class="material-symbols-rounded text-[18px]">${isActive ? 'pause' : 'play_arrow'}</span>
+                </button>
+                <button type="button" class="sub-delete-btn w-8 h-8 rounded-full flex items-center justify-center text-red-500 active:scale-95 transition-transform" style="background-color:#F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;" title="Sil">
+                    <span class="material-symbols-rounded text-[18px]">delete</span>
+                </button>
+            </div>
+        `;
+
+        const toggleBtn = card.querySelector('.sub-toggle-btn');
+        if (toggleBtn) {
+            toggleBtn.onclick = async () => {
+                if (!currentUid) return;
+                try {
+                    const nextActive = !isActive;
+                    await updateDoc(doc(db, "users", currentUid, "finance_subscriptions", sub.id), { active: nextActive });
+                    if (nextActive) processActiveSubscriptions(currentUid);
+                } catch (err) {
+                    console.error("Abonelik güncelleme hatası:", err);
+                }
+            };
+        }
+
+        const delBtn = card.querySelector('.sub-delete-btn');
+        if (delBtn) {
+            delBtn.onclick = async () => {
+                if (!currentUid) return;
+                if (!confirm("Bu aboneliği silmek istiyor musunuz? Geçmişte üretilmiş işlemler silinmez.")) return;
+                try {
+                    await deleteDoc(doc(db, "users", currentUid, "finance_subscriptions", sub.id));
+                } catch (err) {
+                    console.error("Abonelik silme hatası:", err);
+                }
+            };
+        }
+
+        listEl.appendChild(card);
+    });
 }
