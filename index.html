@@ -482,9 +482,14 @@
                     <img class="user-profile-img w-full h-full rounded-full object-cover" width="40" height="40" alt="User" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
                 </div>
                 <h1 class="text-h1 font-bold text-[#1E293B]">My Life</h1>
-                <button class="nav-tab w-10 h-10 rounded-full neo-surface flex items-center justify-center text-on-surface-variant hover:bg-surface-variant/50 transition-colors active:scale-95 duration-200" data-target="view-history">
-                    <span class="material-symbols-rounded">history</span>
-                </button>
+                <div class="flex items-center gap-2">
+                    <button class="nav-tab w-10 h-10 rounded-full neo-surface flex items-center justify-center text-on-surface-variant hover:bg-surface-variant/50 transition-colors active:scale-95 duration-200" data-target="view-tools" aria-label="Araçlar" title="Araçlar">
+                        <span class="material-symbols-rounded">build</span>
+                    </button>
+                    <button class="nav-tab w-10 h-10 rounded-full neo-surface flex items-center justify-center text-on-surface-variant hover:bg-surface-variant/50 transition-colors active:scale-95 duration-200" data-target="view-history" aria-label="Geçmiş" title="Geçmiş">
+                        <span class="material-symbols-rounded">history</span>
+                    </button>
+                </div>
             </div>
         </header>
 
@@ -5974,9 +5979,9 @@
                 <span class="material-symbols-rounded" style="font-variation-settings: 'FILL' 1; font-size: 26px;">grid_view</span>
             </div>
             
-            <!-- Item (Tools) -->
-            <div class="w-12 h-12 rounded-full flex items-center justify-center cursor-pointer nav-tab relative text-[#64748B] hover:text-[#3B82F6] transition-colors" data-target="view-tools">
-                <span class="material-symbols-rounded" style="font-variation-settings: 'FILL' 1; font-size: 26px;">build</span>
+            <!-- Item (Finance) -->
+            <div class="w-12 h-12 rounded-full flex items-center justify-center cursor-pointer nav-tab relative text-[#64748B] hover:text-[#3B82F6] transition-colors" data-target="view-finance" aria-label="Finans" title="Finans">
+                <span class="material-symbols-rounded" style="font-variation-settings: 'FILL' 1; font-size: 26px;">account_balance_wallet</span>
             </div>
             
             <!-- Item (Shopping) -->
