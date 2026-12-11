@@ -189,14 +189,14 @@ function renderHistory() {
                 </div>
                 <!-- Water -->
                 <div class="flex flex-col items-center gap-1 min-w-[60px]">
-                    <div class="w-8 h-8 rounded-full bg-[var(--green)]/10 flex items-center justify-center text-primary">
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-primary" style="background-color: rgba(68, 101, 84, 0.1);">
                         <span class="material-symbols-rounded text-lg">water_drop</span>
                     </div>
                     <span class="text-label-sm text-on-surface font-semibold">${Math.round(data.water)}ml</span>
                 </div>
                 <!-- Reading -->
                 <div class="flex flex-col items-center gap-1 min-w-[60px]">
-                    <div class="w-8 h-8 rounded-full bg-[var(--tan)]/20 flex items-center justify-center text-[var(--tan)]">
+                    <div class="w-8 h-8 rounded-full flex items-center justify-center" style="background-color: rgba(210, 180, 140, 0.2); color: #d2b48c;">
                         <span class="material-symbols-rounded text-lg">menu_book</span>
                     </div>
                     <span class="text-label-sm text-on-surface font-semibold">${data.books}s</span>

@@ -558,7 +558,7 @@ function updateWaterUI() {
             if(percent < 5 && day.amount > 0) percent = 5;
 
             const div = document.createElement("div");
-            div.className = "flex flex-col items-center gap-2 w-1/7";
+            div.className = "flex flex-col items-center gap-2 w-[14.28%]";
 
             let color = "#3B82F6"; // default blue
             let textClass = "text-[#64748B]";

@@ -1339,7 +1339,7 @@ function renderWeeklyChart() {
         let textColor = isToday ? "font-bold text-[#1E293B]" : "text-[#64748B]";
 
         const col = document.createElement('div');
-        col.className = "flex flex-col items-center gap-2 w-1/7";
+        col.className = "flex flex-col items-center gap-2 w-[14.28%]";
         col.innerHTML = `
             <div class="w-4 h-32 bg-[#E0E5EC] rounded-full relative overflow-hidden">
                 <div class="absolute bottom-0 w-full ${barColor} rounded-full transition-all duration-500 ease-out" style="height: ${percent}%;"></div>

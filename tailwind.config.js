@@ -79,7 +79,13 @@ module.exports = {
               "container-padding": "1.5rem",
               "grid-gutter": "1.5rem",
               "stack-gap": "1.5rem",
-              "section-margin": "2rem"
+              "section-margin": "2rem",
+              "card-gap": "16px",
+              "xs": "4px",
+              "sm": "8px",
+              "md": "16px",
+              "lg": "24px",
+              "margin-mobile": "16px"
       },
       "fontFamily": {
               "title-sm": ["Plus Jakarta Sans"],
@@ -87,6 +93,7 @@ module.exports = {
               "display-lg": ["Plus Jakarta Sans"],
               "label-sm": ["Plus Jakarta Sans"],
               "body-md": ["Plus Jakarta Sans"],
+              "body-lg": ["'Plus Jakarta Sans'", "sans-serif"],
               "sans": ["'Plus Jakarta Sans'", "sans-serif"],
               "headline-sm": ["'Plus Jakarta Sans'", "sans-serif"],
               "label-md": ["'Plus Jakarta Sans'", "sans-serif"]
@@ -97,6 +104,7 @@ module.exports = {
               "display-lg": ["24px", {"lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700"}],
               "label-sm": ["12px", {"lineHeight": "1.4", "fontWeight": "400"}],
               "body-md": ["16px", {"lineHeight": "1.5", "fontWeight": "500"}],
+              "body-lg": ["16px", {"lineHeight": "24px", "letterSpacing": "0.5px", "fontWeight": "400"}],
               "headline-sm": ["20px", { "lineHeight": "28px", "fontWeight": "600" }],
               "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600" }]
       },
