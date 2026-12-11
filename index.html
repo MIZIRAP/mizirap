@@ -27,7 +27,7 @@
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
         "./auth.js": "./auth.js?v=20261208-1",
         "./profile.js": "./profile.js?v=20261208-1",
-        "./finance.js": "./finance.js?v=20261211-1",
+        "./finance.js": "./finance.js?v=20261211-2",
         "./tools.js": "./tools.js?v=20261208-1",
         "./ai-chat.js": "./ai-chat.js?v=20261208-1",
         "./activeSession.js": "./activeSession.js?v=20261208-1",
@@ -88,7 +88,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css" rel="stylesheet" />
+    <link href="style.css?v=20261211-2" rel="stylesheet" />
     <style>
         html:not(.icons-ready) .material-symbols-rounded,
         html:not(.icons-ready) .material-symbols-outlined {
@@ -4701,11 +4701,11 @@
             </button>
         </div>
 
-        <div class="w-full flex-1 overflow-y-auto hide-scrollbar flex flex-col gap-8 pb-4">
+        <div class="w-full flex-1 overflow-y-auto hide-scrollbar flex flex-col gap-5 pb-4">
 
             <!-- Payment Methods Section -->
-            <div class="flex flex-col gap-4">
-                <div class="flex items-center justify-between px-2">
+            <div class="flex flex-col gap-2.5">
+                <div class="flex items-center justify-between px-1">
                     <h3 class="text-xs font-bold text-[#3B82F6] uppercase">Ödeme Yöntemleri</h3>
                     <button class="flex items-center gap-1 text-[#3B82F6] active:scale-95 transition-transform" data-action="openAddPaymentMethodModal">
                         <span class="material-symbols-rounded text-lg">add_circle</span>
@@ -4713,14 +4713,14 @@
                     </button>
                 </div>
                 <!-- Payment Methods List -->
-                <div class="flex flex-col gap-3" id="settings-payment-list">
+                <div class="flex flex-col gap-2" id="settings-payment-list">
                     <!-- Dynamic List with swipe-to-delete -->
                 </div>
             </div>
 
             <!-- Categories Section -->
-            <div class="flex flex-col gap-4">
-                <div class="flex items-center justify-between px-2">
+            <div class="flex flex-col gap-2.5">
+                <div class="flex items-center justify-between px-1">
                     <h3 class="text-xs font-bold text-[#3B82F6] uppercase">Harcama Türleri</h3>
                     <button class="flex items-center gap-1 text-[#22C55E] active:scale-95 transition-transform" data-action="openAddCategoryModal">
                         <span class="material-symbols-rounded text-lg">add_circle</span>
@@ -4728,7 +4728,7 @@
                     </button>
                 </div>
                 <!-- Categories List -->
-                <div class="flex flex-col gap-3" id="settings-category-list">
+                <div class="flex flex-col gap-2" id="settings-category-list">
                     <!-- Dynamic List with swipe-to-delete -->
                 </div>
             </div>

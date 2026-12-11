@@ -1711,84 +1711,95 @@ export function renderFinanceSettings() {
     const catContainer = document.getElementById('settings-category-list');
     const pmContainer = document.getElementById('settings-payment-list');
 
+    const buildMinimalSettingsRow = ({ name, icon, confirmMsg, errorMsg, onDelete }) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = "relative w-full shrink-0";
+
+        // Delete button underneath (compact, matches minimalist row height)
+        const delBtn = document.createElement('button');
+        delBtn.className = "absolute right-0 top-1/2 -translate-y-1/2 w-9 h-9 bg-red-500 rounded-xl text-white flex items-center justify-center z-0 active:bg-red-600 transition-colors";
+        delBtn.style.boxShadow = "3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255, 255, 255, 0.8)";
+        delBtn.innerHTML = `<span class="material-symbols-rounded text-[18px]">delete</span>`;
+        delBtn.onclick = async () => {
+            if (!confirm(confirmMsg)) return;
+            try {
+                await onDelete();
+            } catch (e) {
+                console.error("Silme Hatası", e);
+                alert(errorMsg);
+            }
+        };
+
+        const item = document.createElement('div');
+        item.className = "relative flex items-center justify-between py-2.5 px-3 rounded-xl bg-[#F0F2F8] z-10 transition-transform cursor-grab active:cursor-grabbing";
+        item.style.boxShadow = "3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255, 255, 255, 0.8)";
+        item.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0 pointer-events-none">
+                <div class="rounded-lg flex items-center justify-center shrink-0" style="width: 30px; height: 30px; background-color: #3B82F61A;">
+                    <span class="material-symbols-rounded text-[18px] text-[#3B82F6]">${escapeHtml(icon)}</span>
+                </div>
+                <span class="text-xs font-semibold text-[#1E293B] truncate">${escapeHtml(name)}</span>
+            </div>
+        `;
+
+        // Swipe-to-delete logic
+        let startX = 0;
+        let currentX = 0;
+        let isDragging = false;
+
+        item.addEventListener('touchstart', (e) => {
+            startX = e.touches[0].clientX;
+            currentX = startX;
+            isDragging = true;
+            item.style.transition = 'none';
+        }, { passive: true });
+
+        item.addEventListener('touchmove', (e) => {
+            if (!isDragging) return;
+            currentX = e.touches[0].clientX;
+            let diff = currentX - startX;
+            if (diff > 0) diff = 0;
+            if (diff < -52) diff = -52;
+            item.style.transform = `translateX(${diff}px)`;
+        }, { passive: true });
+
+        item.addEventListener('touchend', () => {
+            isDragging = false;
+            item.style.transition = 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
+            const diff = currentX - startX;
+            if (diff < -28) {
+                item.style.transform = `translateX(-48px)`;
+                setTimeout(() => {
+                    document.addEventListener('touchstart', function closeSwipe(evt) {
+                        if (!wrapper.contains(evt.target)) {
+                            item.style.transform = `translateX(0px)`;
+                            document.removeEventListener('touchstart', closeSwipe);
+                        }
+                    }, { passive: true });
+                }, 100);
+            } else {
+                item.style.transform = `translateX(0px)`;
+            }
+        });
+
+        wrapper.appendChild(delBtn);
+        wrapper.appendChild(item);
+        return wrapper;
+    };
+
     if (catContainer) {
         catContainer.innerHTML = '';
         if (financeCategories.length === 0) {
-            catContainer.innerHTML = '<div class="text-xs text-[#64748B] italic py-2 px-4">Henüz harcama türü eklenmedi.</div>';
+            catContainer.innerHTML = '<div class="text-xs text-[#64748B] italic py-2 px-2">Henüz harcama türü eklenmedi.</div>';
         } else {
             financeCategories.forEach(cat => {
-                const wrapper = document.createElement('div');
-                wrapper.className = "relative w-full shrink-0";
-
-                // Delete button underneath
-                const delBtn = document.createElement('button');
-                delBtn.className = "absolute right-0 top-1/2 -translate-y-1/2 w-12 h-12 bg-red-500 rounded-2xl text-white flex items-center justify-center z-0 active:bg-red-600 transition-colors shadow-[4px_4px_8px_#D1D9E6,-4px_-4px_8px_#FFFFFF]";
-                delBtn.innerHTML = `<span class="material-symbols-rounded text-xl">delete</span>`;
-                delBtn.onclick = async () => {
-                    if (!confirm(`'${cat.name}' harcama türünü silmek istediğinize emin misiniz?`)) return;
-                    try {
-                        await deleteDoc(doc(db, "users", currentUid, "finance_categories", cat.id));
-                    } catch(e) {
-                        console.error("Silme Hatası", e);
-                        alert("Harcama türü silinirken bir hata oluştu.");
-                    }
-                };
-
-                const item = document.createElement('div');
-                item.className = "relative flex items-center justify-between p-4 rounded-2xl bg-[#F7F9FF] z-10 transition-transform cursor-grab active:cursor-grabbing";
-                item.style.boxShadow = "6px 6px 12px #e3e6ee, -6px -6px 12px #ffffff";
-                item.innerHTML = `
-                    <div class="flex items-center gap-3 pointer-events-none">
-                        <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                            <span class="material-symbols-rounded text-[#3B82F6]">${cat.icon || 'category'}</span>
-                        </div>
-                        <span class="text-sm font-bold text-[#1E293B]">${cat.name}</span>
-                    </div>
-                `;
-
-                // Swipe logic
-                let startX = 0;
-                let currentX = 0;
-                let isDragging = false;
-
-                item.addEventListener('touchstart', (e) => {
-                    startX = e.touches[0].clientX;
-            currentX = startX;
-                    isDragging = true;
-                    item.style.transition = 'none';
-                }, {passive: true});
-
-                item.addEventListener('touchmove', (e) => {
-                    if (!isDragging) return;
-                    currentX = e.touches[0].clientX;
-                    let diff = currentX - startX;
-                    if (diff > 0) diff = 0; // only swipe left
-                    if (diff < -80) diff = -80;
-                    item.style.transform = `translateX(${diff}px)`;
-                }, {passive: true});
-
-                item.addEventListener('touchend', (e) => {
-                    isDragging = false;
-                    item.style.transition = 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
-                    let diff = currentX - startX;
-                    if (diff < -40) {
-                        item.style.transform = `translateX(-80px)`; // stay open to show delete btn
-                        setTimeout(() => {
-                            document.addEventListener('touchstart', function closeSwipe(evt) {
-                                if (!wrapper.contains(evt.target)) {
-                                    item.style.transform = `translateX(0px)`;
-                                    document.removeEventListener('touchstart', closeSwipe);
-                                }
-                            }, {passive: true});
-                        }, 100);
-                    } else {
-                        item.style.transform = `translateX(0px)`;
-                    }
-                });
-
-                wrapper.appendChild(delBtn);
-                wrapper.appendChild(item);
-                catContainer.appendChild(wrapper);
+                catContainer.appendChild(buildMinimalSettingsRow({
+                    name: cat.name || '',
+                    icon: cat.icon || 'category',
+                    confirmMsg: `'${cat.name}' harcama türünü silmek istediğinize emin misiniz?`,
+                    errorMsg: "Harcama türü silinirken bir hata oluştu.",
+                    onDelete: () => deleteDoc(doc(db, "users", currentUid, "finance_categories", cat.id))
+                }));
             });
         }
     }
@@ -1796,81 +1807,16 @@ export function renderFinanceSettings() {
     if (pmContainer) {
         pmContainer.innerHTML = '';
         if (financePaymentMethods.length === 0) {
-            pmContainer.innerHTML = '<div class="text-xs text-[#64748B] italic py-2 px-4">Henüz ödeme yöntemi eklenmedi.</div>';
+            pmContainer.innerHTML = '<div class="text-xs text-[#64748B] italic py-2 px-2">Henüz ödeme yöntemi eklenmedi.</div>';
         } else {
             financePaymentMethods.forEach(pm => {
-                const wrapper = document.createElement('div');
-                wrapper.className = "relative w-full shrink-0";
-
-                // Delete button underneath
-                const delBtn = document.createElement('button');
-                delBtn.className = "absolute right-0 top-1/2 -translate-y-1/2 w-12 h-12 bg-red-500 rounded-2xl text-white flex items-center justify-center z-0 active:bg-red-600 transition-colors shadow-[4px_4px_8px_#D1D9E6,-4px_-4px_8px_#FFFFFF]";
-                delBtn.innerHTML = `<span class="material-symbols-rounded text-xl">delete</span>`;
-                delBtn.onclick = async () => {
-                    if (!confirm(`'${pm.name}' ödeme yöntemini silmek istediğinize emin misiniz?`)) return;
-                    try {
-                        await deleteDoc(doc(db, "users", currentUid, "finance_payment_methods", pm.id));
-                    } catch(e) {
-                        console.error("Silme Hatası", e);
-                        alert("Ödeme yöntemi silinirken bir hata oluştu.");
-                    }
-                };
-
-                const item = document.createElement('div');
-                item.className = "relative flex items-center justify-between p-4 rounded-2xl bg-[#F7F9FF] z-10 transition-transform cursor-grab active:cursor-grabbing";
-                item.style.boxShadow = "6px 6px 12px #e3e6ee, -6px -6px 12px #ffffff";
-                item.innerHTML = `
-                    <div class="flex items-center gap-3 pointer-events-none">
-                        <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                            <span class="material-symbols-rounded text-[#3B82F6]">${pm.icon || 'credit_card'}</span>
-                        </div>
-                        <span class="text-sm font-bold text-[#1E293B]">${pm.name}</span>
-                    </div>
-                `;
-
-                // Swipe logic
-                let startX = 0;
-                let currentX = 0;
-                let isDragging = false;
-
-                item.addEventListener('touchstart', (e) => {
-                    startX = e.touches[0].clientX;
-            currentX = startX;
-                    isDragging = true;
-                    item.style.transition = 'none';
-                }, {passive: true});
-
-                item.addEventListener('touchmove', (e) => {
-                    if (!isDragging) return;
-                    currentX = e.touches[0].clientX;
-                    let diff = currentX - startX;
-                    if (diff > 0) diff = 0; // only swipe left
-                    if (diff < -80) diff = -80;
-                    item.style.transform = `translateX(${diff}px)`;
-                }, {passive: true});
-
-                item.addEventListener('touchend', (e) => {
-                    isDragging = false;
-                    item.style.transition = 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
-                    let diff = currentX - startX;
-                    if (diff < -40) {
-                        item.style.transform = `translateX(-80px)`; // stay open to show delete btn
-                        setTimeout(() => {
-                            document.addEventListener('touchstart', function closeSwipe(evt) {
-                                if (!wrapper.contains(evt.target)) {
-                                    item.style.transform = `translateX(0px)`;
-                                    document.removeEventListener('touchstart', closeSwipe);
-                                }
-                            }, {passive: true});
-                        }, 100);
-                    } else {
-                        item.style.transform = `translateX(0px)`;
-                    }
-                });
-
-                wrapper.appendChild(delBtn);
-                wrapper.appendChild(item);
-                pmContainer.appendChild(wrapper);
+                pmContainer.appendChild(buildMinimalSettingsRow({
+                    name: pm.name || '',
+                    icon: pm.icon || 'credit_card',
+                    confirmMsg: `'${pm.name}' ödeme yöntemini silmek istediğinize emin misiniz?`,
+                    errorMsg: "Ödeme yöntemi silinirken bir hata oluştu.",
+                    onDelete: () => deleteDoc(doc(db, "users", currentUid, "finance_payment_methods", pm.id))
+                }));
             });
         }
     }
