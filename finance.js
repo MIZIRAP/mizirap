@@ -132,6 +132,10 @@ document.addEventListener('visibilitychange', () => {
 document.addEventListener('viewChanged', (e) => {
     if (e.detail.viewId === 'view-finance' || e.detail.viewId === 'view-finance-detail') {
         startFinanceListeners(currentUid);
+        if (e.detail.viewId === 'view-finance') {
+            renderMonthCarousel();
+            requestAnimationFrame(() => scrollToSelectedFinanceMonth(false));
+        }
         if (e.detail.viewId === 'view-finance-detail') {
             renderSubscriptions();
         }
@@ -475,6 +479,37 @@ let currentMainFinanceMonth = new Date();
 
 let financeMonthScrollTimeout = null;
 let financeCarouselObserver = null;
+let isProgrammaticMonthScroll = false;
+let programmaticScrollResetTimeout = null;
+
+function scrollToSelectedFinanceMonth(smooth = false) {
+    const carousel = document.getElementById("finance-month-carousel");
+    if (!carousel || carousel.clientWidth === 0) return;
+
+    const target = carousel.querySelector(
+        `.month-snap-item[data-year="${currentMainFinanceMonth.getFullYear()}"][data-month="${currentMainFinanceMonth.getMonth()}"]`
+    );
+    if (!target) return;
+
+    const targetLeft = Math.max(0, target.offsetLeft - (carousel.clientWidth - target.offsetWidth) / 2);
+
+    isProgrammaticMonthScroll = true;
+    clearTimeout(financeMonthScrollTimeout);
+    clearTimeout(programmaticScrollResetTimeout);
+
+    if (smooth) {
+        carousel.scrollTo({ left: targetLeft, behavior: 'smooth' });
+        programmaticScrollResetTimeout = setTimeout(() => { isProgrammaticMonthScroll = false; }, 450);
+    } else {
+        const prevBehavior = carousel.style.scrollBehavior;
+        carousel.style.scrollBehavior = 'auto';
+        carousel.scrollLeft = targetLeft;
+        requestAnimationFrame(() => {
+            carousel.style.scrollBehavior = prevBehavior || 'smooth';
+        });
+        programmaticScrollResetTimeout = setTimeout(() => { isProgrammaticMonthScroll = false; }, 150);
+    }
+}
 
 function renderMonthCarousel() {
     const carousel = document.getElementById("finance-month-carousel");
@@ -485,10 +520,11 @@ function renderMonthCarousel() {
         carousel.setAttribute("data-initialized", "true");
 
         const today = new Date();
-        const startYear = today.getFullYear() - 1;
-        const endYear = today.getFullYear() + 1;
+        const currentYear = today.getFullYear();
+        const startYear = currentYear;
+        const endYear = currentYear + 1;
 
-        let html = '';
+        let html = '<div class="shrink-0" style="width: calc(50% - 60px);"></div>';
         const monthNames = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 
         for (let y = startYear; y <= endYear; y++) {
@@ -496,28 +532,38 @@ function renderMonthCarousel() {
                 // Change min-w-full to min-w-[120px] to allow swiping to see parts of adjacent months
                 html += `
                 <div class="min-w-[120px] shrink-0 flex justify-center items-center py-3 snap-center month-snap-item cursor-pointer" data-year="${y}" data-month="${m}">
-                    <button class="month-btn px-6 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold text-[#64748B] transition-all" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">
-                        ${monthNames[m]} ${y !== today.getFullYear() ? y : ''}
+                    <button class="month-btn whitespace-nowrap px-6 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold text-[#64748B] transition-all" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">
+                        ${monthNames[m]}${y !== currentYear ? ' ' + y : ''}
                     </button>
                 </div>
                 `;
             }
         }
+        html += '<div class="shrink-0" style="width: calc(50% - 60px);"></div>';
 
         carousel.innerHTML = html;
 
-        // Click to scroll
+        // Click to select and scroll
         const items = carousel.querySelectorAll('.month-snap-item');
         items.forEach(item => {
             item.addEventListener('click', () => {
-                item.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                const year = parseInt(item.getAttribute("data-year"));
+                const month = parseInt(item.getAttribute("data-month"));
+                if (currentMainFinanceMonth.getFullYear() !== year || currentMainFinanceMonth.getMonth() !== month) {
+                    currentMainFinanceMonth.setFullYear(year, month, 1);
+                    updateMonthStyles();
+                    renderTransactions(true);
+                }
+                scrollToSelectedFinanceMonth(true);
             });
         });
 
         // Scroll listener to detect active center item
         carousel.addEventListener('scroll', () => {
+            if (isProgrammaticMonthScroll) return;
             clearTimeout(financeMonthScrollTimeout);
             financeMonthScrollTimeout = setTimeout(() => {
+                if (isProgrammaticMonthScroll) return;
                 const carouselCenter = carousel.getBoundingClientRect().left + carousel.clientWidth / 2;
                 let closestItem = null;
                 let minDistance = Infinity;
@@ -551,15 +597,14 @@ function renderMonthCarousel() {
             financeCarouselObserver = new IntersectionObserver((entries) => {
                 entries.forEach(entry => {
                     if (entry.isIntersecting) {
-                        const target = carousel.querySelector(`.month-snap-item[data-year="${currentMainFinanceMonth.getFullYear()}"][data-month="${currentMainFinanceMonth.getMonth()}"]`);
-                        if (target) {
-                            target.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'center' });
-                        }
+                        scrollToSelectedFinanceMonth(false);
                     }
                 });
             }, { threshold: 0.1 });
             financeCarouselObserver.observe(carousel);
         }
+
+        requestAnimationFrame(() => scrollToSelectedFinanceMonth(false));
     }
 
     updateMonthStyles();
@@ -1252,19 +1297,20 @@ export function renderFinanceDetail() {
     const monthNames = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 
     // We will render Previous Month, Current Month, Next Month
+    const nowYear = new Date().getFullYear();
     let selectorHtml = '';
     for(let i = -1; i <= 1; i++) {
         const d = new Date(currentDetailDate.getFullYear(), currentDetailDate.getMonth() + i, 1);
-        const mName = monthNames[d.getMonth()];
+        const mLabel = `${monthNames[d.getMonth()]}${d.getFullYear() !== nowYear ? ' ' + d.getFullYear() : ''}`;
         const dir = i;
 
         if(i === 0) {
             selectorHtml += `<div class="px-2 flex justify-center items-center py-3 snap-center">
-                <button class="px-6 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold text-[#3B82F6]" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">${mName}</button>
+                <button class="whitespace-nowrap px-6 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold text-[#3B82F6]" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">${mLabel}</button>
             </div>`;
         } else {
             selectorHtml += `<div class="px-2 flex justify-center items-center py-3 snap-center cursor-pointer" onclick="window.changeDetailMonth(${dir})">
-                <button class="px-6 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold text-[#64748B]" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">${mName}</button>
+                <button class="whitespace-nowrap px-6 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold text-[#64748B]" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">${mLabel}</button>
             </div>`;
         }
     }
