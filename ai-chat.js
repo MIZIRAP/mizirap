@@ -1,7 +1,8 @@
 import { db } from "./firebase-config.js";
 import { doc, getDoc, setDoc, collection, addDoc, serverTimestamp, getDocs, writeBatch, increment, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getDailySummaryRef } from "./dashboard.js";
-import { formatLocalDateYMD } from "./utils.js";
+import { formatLocalDateYMD, getPendingSubscriptionOccurrences } from "./utils.js";
+import { updateSharedProfile } from "./sharedState.js";
 import { aiCreateNewProgram, aiAddDayToProgram, aiAddExerciseToDay, aiDeleteDay, aiGetSplits, aiGetUserWorkoutContext, aiRemoveExerciseFromDay, aiUpdateExerciseSets } from "./workout.js";
 
 // State
@@ -15,6 +16,7 @@ Kullanıcı senden değerlendirme veya öneri istediğinde:
 2. Eksik kalan makrolara (örn: protein veya sağlıklı yağ yetersizliğine) veya yetersiz su tüketimine dikkat çek.
 3. Pratik ve uygulanabilir besin önerilerinde bulun (Örn: 'Protein hedefin için akşam yemeğine süzme yoğurt veya ızgara somon ekleyebilirsin', 'Su hedeflenenin gerisinde, yatmadan önce 2 bardak daha içmeyi hedefleyelim').
 ARAÇ SEÇİM KURALI: Kullanıcı 'kalori hedefi', 'su hedefi', 'protein hedefi' gibi HEDEF ifadeleri kullanırsa update_calorie_goal veya update_water_goal kullan. Kullanıcı 'kilom', 'boyum', 'yaşım', 'cinsiyetim' gibi FİZİKSEL BİLGİ verirse update_profile_data kullan. İkisini ASLA karıştırma.
+FİNANS KURALI: Kullanıcı aylık harcama, gelir, bakiye veya kategori dağılımı sorduğunda get_finance_summary aracını çağır. Aylık sabit gider / abonelik (kira, Netflix, Spotify vb.) ekleme için add_subscription, listeleme için list_subscriptions kullan.
 PROGRAM OLUŞTURMA KURALI: Kullanıcı program veya hareket oluşturmanı istediğinde (örn. 'PPL oluştur'), önce get_user_workout_context aracını çağırarak kullanıcının geçmiş antrenman verilerini ve mevcut programlarını incele. Kullanıcının daha önce yaptığı hareketleri dikkate alarak makul, kişiselleştirilmiş bir program/hareket seti oluştur. Eğer 'PPL oluştur' gibi kısa bir istekte bulunursa detay sormadan sırasıyla: 1) create_new_program ile programı oluştur, 2) add_day_to_program ile günleri ekle, 3) add_exercise_to_day ile her güne makul hareketleri geçmiş verilerine dayanarak peş peşe ekle. İşlem bitince ne oluşturduğunu özetle. Eğer kullanıcının özel bir isteği varsa (örn. 'sadece dambıl') bu kısıtlamaya uy.`;
 
 // DOM Elements
@@ -258,7 +260,7 @@ const aiTools = [{
         },
         {
             name: "addFinanceTransaction",
-            description: "Kullanıcının finans/gelir-gider tablosuna işlem ekler. (örn. 50 TL market harcadım)",
+            description: "Kullanıcının finans/gelir-gider tablosuna tek seferlik işlem ekler. (örn. 50 TL market harcadım)",
             parameters: {
                 type: "OBJECT",
                 properties: {
@@ -269,6 +271,57 @@ const aiTools = [{
                     description: { type: "STRING", description: "İşlemin açıklaması" }
                 },
                 required: ["amount", "type", "description"]
+            }
+        },
+        {
+            name: "get_finance_summary",
+            description: "Belirtilen ay (veya mevcut ay) için kullanıcının toplam gelir, toplam gider, net bakiye, kategori bazlı harcama dökümü ve son işlemlerini okur.",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    month: { type: "STRING", description: "İsteğe bağlı ay (YYYY-MM formatında, örn. '2026-12'). Boş bırakılırsa içinde bulunulan ay kullanılır." }
+                },
+                required: []
+            }
+        },
+        {
+            name: "list_subscriptions",
+            description: "Kullanıcının tüm aylık sabit giderlerini (aboneliklerini) ve toplam aylık sabit gider tutarını listeler.",
+            parameters: { type: "OBJECT", properties: {}, required: [] }
+        },
+        {
+            name: "add_subscription",
+            description: "Yeni bir aylık sabit gider (abonelik) oluşturur (örn. 'Her ayın 15'inde 250 TL Netflix ekle').",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    title: { type: "STRING", description: "Sabit gider adı (örn. Netflix, Kira, Spotify)" },
+                    amount: { type: "NUMBER", description: "Aylık tutar (pozitif sayı, TL)" },
+                    dayOfMonth: { type: "NUMBER", description: "Ödemenin yapıldığı ayın günü (1-31 arası). Belirtilmezse bugünün günü kullanılır." },
+                    categoryId: { type: "STRING", description: "Mevcut Finans Kategorileri listesindeki uygun kategori ID'si (opsiyonel)" },
+                    paymentMethodId: { type: "STRING", description: "Mevcut Ödeme Yöntemleri listesindeki uygun ID (opsiyonel)" }
+                },
+                required: ["title", "amount"]
+            }
+        },
+        {
+            name: "update_profile_data",
+            description: "Kullanıcının fiziksel profil bilgilerini (kilo, boy, yaş, cinsiyet, hedef, aktivite düzeyi, vücut ölçüleri) günceller. Yalnızca kullanıcının belirttiği alanları gönder.",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    weight: { type: "NUMBER", description: "Kilo (kg)" },
+                    height: { type: "NUMBER", description: "Boy (cm)" },
+                    age: { type: "NUMBER", description: "Yaş" },
+                    gender: { type: "STRING", description: "Cinsiyet: 'm' (erkek) veya 'f' (kadın)" },
+                    goal: { type: "STRING", description: "Hedef: 'kilo_verme', 'koruma' veya 'kilo_alma'" },
+                    activity: { type: "STRING", description: "Aktivite katsayısı: '1.2', '1.375', '1.55', '1.725' veya '1.9'" },
+                    waist: { type: "NUMBER", description: "Bel çevresi (cm)" },
+                    neck: { type: "NUMBER", description: "Boyun çevresi (cm)" },
+                    hip: { type: "NUMBER", description: "Kalça çevresi (cm)" },
+                    wrist: { type: "NUMBER", description: "Bilek çevresi (cm)" }
+                },
+                required: []
             }
         },
         {
@@ -705,7 +758,7 @@ window.sendAiMessage = async function(isSystemResponse = false) {
             
             const isReadOnly = pendingFunctionCalls.every(fc => 
                 fc.name.startsWith("get_") || 
-                ["list_programs", "create_new_program", "add_day_to_program", "add_exercise_to_day", "delete_day", "remove_exercise_from_day", "update_exercise_sets"].includes(fc.name)
+                ["list_programs", "list_subscriptions", "create_new_program", "add_day_to_program", "add_exercise_to_day", "delete_day", "remove_exercise_from_day", "update_exercise_sets"].includes(fc.name)
             );
             
             if (isReadOnly) {
@@ -780,6 +833,15 @@ window.showFunctionConfirmation = function(funcCalls) {
             desc = `🎬 Medya Ekle: ${args.title}`;
         } else if (funcCall.name === "update_media_status") {
             desc = `📺 Medya Durumu: ${args.title} (${args.status})`;
+        } else if (funcCall.name === "add_subscription") {
+            const dayText = args.dayOfMonth ? `her ayın ${args.dayOfMonth}. günü` : 'bugünden itibaren';
+            desc = `🔁 Sabit Gider: ${args.title} (${args.amount} TL, ${dayText})`;
+        } else if (funcCall.name === "update_profile_data") {
+            const labels = { weight: 'Kilo', height: 'Boy', age: 'Yaş', gender: 'Cinsiyet', goal: 'Hedef', activity: 'Aktivite', waist: 'Bel', neck: 'Boyun', hip: 'Kalça', wrist: 'Bilek' };
+            const parts = Object.entries(args || {})
+                .filter(([k, v]) => labels[k] && v !== undefined && v !== null && v !== '')
+                .map(([k, v]) => `${labels[k]}: ${v}`);
+            desc = `👤 Profil Güncelle: ${parts.join(', ') || 'Bilgiler'}`;
         }
         descriptions.push(`${index + 1}) ${desc}`);
     });
@@ -884,6 +946,166 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     monthlyBalance: currentBalance + delta
                 }, { merge: true });
                 await batch.commit();
+
+            } else if (funcCall.name === "get_finance_summary") {
+                const now = new Date();
+                const reqMonth = (funcCall.args?.month && /^\d{4}-\d{2}$/.test(funcCall.args.month))
+                    ? funcCall.args.month
+                    : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+                const [txSnap, catSnap] = await Promise.all([
+                    getDocs(query(
+                        collection(db, "users", currentUid, "finance_transactions"),
+                        where("dateStr", ">=", `${reqMonth}-01`),
+                        where("dateStr", "<=", `${reqMonth}-31`)
+                    )),
+                    getDocs(collection(db, "users", currentUid, "finance_categories"))
+                ]);
+
+                const catMap = {};
+                catSnap.forEach(d => { catMap[d.id] = d.data().name || 'Diğer'; });
+
+                let totalIncome = 0;
+                let totalExpense = 0;
+                const byCategory = {};
+                const recent = [];
+
+                txSnap.forEach(d => {
+                    const tx = d.data();
+                    const amt = parseFloat(tx.amount) || 0;
+                    if (tx.type === 'income') {
+                        totalIncome += amt;
+                    } else if (tx.type === 'expense') {
+                        totalExpense += amt;
+                        const cName = (tx.categoryId && catMap[tx.categoryId]) ? catMap[tx.categoryId] : 'Diğer';
+                        byCategory[cName] = (byCategory[cName] || 0) + amt;
+                    }
+                    recent.push({ dateStr: tx.dateStr || '', title: tx.title || '', type: tx.type, amount: amt });
+                });
+
+                recent.sort((a, b) => (b.dateStr || '').localeCompare(a.dateStr || ''));
+                const catBreakdown = Object.entries(byCategory)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([k, v]) => `${k}: ${Math.round(v)} TL`)
+                    .join(', ');
+                const recentStr = recent.slice(0, 5)
+                    .map(r => `${r.dateStr} ${r.title} (${r.type === 'income' ? '+' : '-'}${Math.round(r.amount)} TL)`)
+                    .join(' | ');
+
+                message = `${reqMonth} Özeti -> Toplam Gelir: ${Math.round(totalIncome)} TL, Toplam Gider: ${Math.round(totalExpense)} TL, Net: ${Math.round(totalIncome - totalExpense)} TL (${txSnap.size} işlem).` +
+                    (catBreakdown ? ` Kategori giderleri: ${catBreakdown}.` : '') +
+                    (recentStr ? ` Son işlemler: ${recentStr}.` : '');
+
+            } else if (funcCall.name === "list_subscriptions") {
+                const subsSnap = await getDocs(collection(db, "users", currentUid, "finance_subscriptions"));
+                if (subsSnap.empty) {
+                    message = "Kayıtlı aylık sabit gider bulunmuyor.";
+                } else {
+                    let activeTotal = 0;
+                    const lines = [];
+                    subsSnap.forEach(d => {
+                        const s = d.data();
+                        const amt = parseFloat(s.amount) || 0;
+                        const isActive = s.active !== false;
+                        if (isActive) activeTotal += amt;
+                        lines.push(`${s.title || 'Sabit Gider'}: ${Math.round(amt)} TL (Her ayın ${s.dayOfMonth || 1}. günü, ${isActive ? 'Aktif' : 'Pasif'})`);
+                    });
+                    message = `Aylık Sabit Giderler (${lines.length} adet, aktif toplam ${Math.round(activeTotal)} TL/ay): ${lines.join(' | ')}`;
+                }
+
+            } else if (funcCall.name === "add_subscription") {
+                const title = (funcCall.args?.title || '').trim();
+                const amount = parseFloat(funcCall.args?.amount);
+                if (!title) throw new Error("Sabit gider adı eksik.");
+                if (isNaN(amount) || amount <= 0) throw new Error("Geçersiz tutar.");
+
+                const now = new Date();
+                const todayStr = formatLocalDateYMD(now);
+                const parsedDay = parseInt(funcCall.args?.dayOfMonth, 10);
+                const dayOfMonth = (!isNaN(parsedDay) && parsedDay >= 1 && parsedDay <= 31) ? parsedDay : now.getDate();
+
+                let pmId = funcCall.args?.paymentMethodId || null;
+                if (!pmId) {
+                    const pmSnap = await getDocs(collection(db, "users", currentUid, "finance_payment_methods"));
+                    if (!pmSnap.empty) pmId = pmSnap.docs[0].id;
+                }
+                const categoryId = funcCall.args?.categoryId || null;
+
+                const subId = "sub_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+                const occurrences = getPendingSubscriptionOccurrences({
+                    startDateStr: todayStr,
+                    dayOfMonth,
+                    lastGeneratedMonth: null,
+                    todayDate: now
+                });
+                const lastGeneratedMonth = occurrences.length > 0 ? occurrences[occurrences.length - 1].monthKey : null;
+
+                const batch = writeBatch(db);
+                batch.set(doc(db, "users", currentUid, "finance_subscriptions", subId), {
+                    title,
+                    amount,
+                    categoryId,
+                    paymentMethodId: pmId,
+                    dayOfMonth,
+                    startDateStr: todayStr,
+                    active: true,
+                    lastGeneratedMonth,
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp()
+                });
+
+                let currentMonthAddedExpense = 0;
+                const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                occurrences.forEach(occ => {
+                    const txId = `sub_${subId}_${occ.monthKey}`;
+                    batch.set(doc(db, "users", currentUid, "finance_transactions", txId), {
+                        title,
+                        amount,
+                        type: 'expense',
+                        categoryId,
+                        paymentMethodId: pmId,
+                        dateStr: occ.dateStr,
+                        subscriptionId: subId,
+                        subscriptionMonth: occ.monthKey,
+                        createdAt: serverTimestamp(),
+                        updatedAt: serverTimestamp()
+                    });
+                    if (occ.monthKey === curYm) currentMonthAddedExpense += amount;
+                });
+
+                if (currentMonthAddedExpense > 0) {
+                    const sumSnap = await getDoc(getDailySummaryRef(currentUid));
+                    const currentBalance = sumSnap.exists() ? (sumSnap.data().monthlyBalance || 0) : 0;
+                    batch.set(getDailySummaryRef(currentUid), {
+                        monthlyBalance: currentBalance - currentMonthAddedExpense
+                    }, { merge: true });
+                }
+
+                await batch.commit();
+                message = `'${title}' (${amount} TL, her ayın ${dayOfMonth}. günü) aylık sabit gider olarak eklendi.`;
+
+            } else if (funcCall.name === "update_profile_data") {
+                const args = funcCall.args || {};
+                const updates = {};
+                const numFields = ['weight', 'height', 'age', 'waist', 'neck', 'hip', 'wrist'];
+                numFields.forEach(f => {
+                    if (args[f] !== undefined && args[f] !== null && args[f] !== '') {
+                        const v = parseFloat(args[f]);
+                        if (!isNaN(v) && v > 0) updates[f] = v;
+                    }
+                });
+                if (args.gender === 'm' || args.gender === 'f') updates.gender = args.gender;
+                if (['kilo_verme', 'koruma', 'kilo_alma'].includes(args.goal)) updates.goal = args.goal;
+                if (['1.2', '1.375', '1.55', '1.725', '1.9'].includes(String(args.activity))) updates.activity = String(args.activity);
+
+                if (Object.keys(updates).length === 0) throw new Error("Güncellenecek geçerli profil alanı bulunamadı.");
+
+                await setDoc(doc(db, "users", currentUid, "profile", "data"), {
+                    ...updates,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+                updateSharedProfile(updates);
+                message = `Profil bilgileri güncellendi: ${Object.entries(updates).map(([k, v]) => `${k}=${v}`).join(', ')}.`;
 
             } else if (funcCall.name === "addWaterLog") {
                 const amount = parseFloat(funcCall.args.amount);
@@ -1151,6 +1373,11 @@ window.confirmFunctionCall = async function(isSilent = false) {
             message = err.message || "Bilinmeyen bir hata oluştu.";
         }
         
+        if (status === "success" && !funcCall.name.startsWith("get_") && !funcCall.name.startsWith("list_")) {
+            _cachedContext = null;
+            _cachedContextAt = 0;
+        }
+
         const responsePart = {
             functionResponse: {
                 name: funcCall.name,
@@ -1221,7 +1448,7 @@ async function sendFunctionResponses(responsesPartArray) {
             
             const isReadOnly = pendingFunctionCalls.every(fc => 
                 fc.name.startsWith("get_") || 
-                ["list_programs", "create_new_program", "add_day_to_program", "add_exercise_to_day", "delete_day", "remove_exercise_from_day", "update_exercise_sets"].includes(fc.name)
+                ["list_programs", "list_subscriptions", "create_new_program", "add_day_to_program", "add_exercise_to_day", "delete_day", "remove_exercise_from_day", "update_exercise_sets"].includes(fc.name)
             );
             
             if (isReadOnly) {
