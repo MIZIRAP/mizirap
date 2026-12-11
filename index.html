@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="MIZIRAP: Kişisel antrenman, kalori, su ve yaşam takip asistanı.">
     <title>My Life Dashboard</title>
-    <link href="tailwind-build.css?v=20261208-1" rel="stylesheet" />
+    <link href="tailwind-build.css?v=20261211-6" rel="stylesheet" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -17,7 +17,7 @@
         <script type="importmap">
     {
       "imports": {
-        "./app.js": "./app.js?v=20261208-1",
+        "./app.js": "./app.js?v=20261211-6",
         "./dashboard.js": "./dashboard.js?v=20261208-1",
         "./calories.js": "./calories.js?v=20261208-1",
         "./water.js": "./water.js?v=20261208-1",
@@ -36,11 +36,12 @@
         "./shopping.js": "./shopping.js?v=20261208-1",
         "./history.js": "./history.js?v=20261208-1",
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261208-1",
-        "./utils.js": "./utils.js?v=20261208-1"
+        "./utils.js": "./utils.js?v=20261208-1",
+        "./challenges.js": "./challenges.js?v=20261211-6"
       }
     }
     </script>
-    <link rel="modulepreload" href="app.js?v=20261208-1">
+    <link rel="modulepreload" href="app.js?v=20261211-6">
     <link rel="modulepreload" href="dashboard.js?v=20261208-1">
     <link rel="modulepreload" href="firebase-config.js?v=20261208-1">
     <link rel="modulepreload" href="auth.js?v=20261208-1">
@@ -232,7 +233,7 @@
     <!-- Sortable, Muscle Map, Panzoom & Chart.js are lazy-loaded on demand via window.__loadScript -->
 
 
-    <script type="module" src="app.js?v=20261208-1"></script>
+    <script type="module" src="app.js?v=20261211-6"></script>
 
     <style>
         .material-symbols-rounded {
@@ -1005,8 +1006,74 @@
             </a>
         </div>
     </section>
+
+    <!-- Hedef Programlar (100 Şınav / 100 Mekik / 50 Barfiks) -->
+    <section class="flex flex-col gap-3 mt-2">
+        <div class="flex items-center justify-between px-1">
+            <h3 class="text-xs font-bold text-[#64748B] uppercase tracking-wider">Hedef Programlar</h3>
+            <span class="text-[11px] font-semibold text-[#64748B]">5 Setlik Plan</span>
+        </div>
+        <div class="flex flex-col gap-3">
+            <a href="#" class="bg-[#F0F2F8] p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);" onclick="window.openChallenge('pushup'); return false;">
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 rounded-full bg-[#F0F2F8] flex items-center justify-center" style="background-color: #F0F2F8; box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255, 255, 255, 0.7);">
+                        <span class="material-symbols-rounded text-[#3B82F6]">fitness_center</span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm text-[#1E293B]">100 Şınav</h4>
+                        <p class="text-xs font-medium text-[#64748B] mt-0.5">5 setlik kişisel şınav programı</p>
+                    </div>
+                </div>
+                <span class="material-symbols-rounded text-[#1E293B]">chevron_right</span>
+            </a>
+
+            <a href="#" class="bg-[#F0F2F8] p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);" onclick="window.openChallenge('situp'); return false;">
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 rounded-full bg-[#F0F2F8] flex items-center justify-center" style="background-color: #F0F2F8; box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255, 255, 255, 0.7);">
+                        <span class="material-symbols-rounded text-[#22C55E]">self_improvement</span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm text-[#1E293B]">100 Mekik</h4>
+                        <p class="text-xs font-medium text-[#64748B] mt-0.5">5 setlik kişisel mekik programı</p>
+                    </div>
+                </div>
+                <span class="material-symbols-rounded text-[#1E293B]">chevron_right</span>
+            </a>
+
+            <a href="#" class="bg-[#F0F2F8] p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);" onclick="window.openChallenge('pullup'); return false;">
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 rounded-full bg-[#F0F2F8] flex items-center justify-center" style="background-color: #F0F2F8; box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255, 255, 255, 0.7);">
+                        <span class="material-symbols-rounded text-[#A855F7]">bolt</span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm text-[#1E293B]">50 Barfiks</h4>
+                        <p class="text-xs font-medium text-[#64748B] mt-0.5">5 setlik kişisel barfiks programı</p>
+                    </div>
+                </div>
+                <span class="material-symbols-rounded text-[#1E293B]">chevron_right</span>
+            </a>
+        </div>
+    </section>
 </main>
 </section>
+
+    <!-- ================= HEDEF PROGRAMLAR (100 Şınav / 100 Mekik / 50 Barfiks) ================= -->
+    <section id="view-challenge" class="view hidden bg-[#F0F2F8] min-h-[100dvh] text-on-surface antialiased pb-[120px]">
+        <div class="max-w-md mx-auto relative h-full flex flex-col">
+            <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-[#F0F2F8]">
+                <div class="flex items-center justify-between w-full">
+                    <div class="w-10 h-10 shrink-0"></div>
+                    <h1 id="challenge-view-title" class="text-h1 font-bold text-[#1E293B]">100 Şınav</h1>
+                    <button type="button" id="challenge-reset-btn" onclick="if(window.resetChallengeHistory) window.resetChallengeHistory()" class="hidden w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8] text-red-500 active:scale-95 transition-transform" aria-label="Geçmişi sıfırla" title="Modül geçmişini sıfırla" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
+                        <span class="material-symbols-rounded">restart_alt</span>
+                    </button>
+                </div>
+            </header>
+            <main id="challenge-view-body" class="flex-1 px-6 flex flex-col pt-4 gap-5 pb-12">
+                <!-- Dynamic challenge content -->
+            </main>
+        </div>
+    </section>
 
     <!-- ================= SPLIT PROGRAMLARIM ================= -->
     <section id="view-my-splits" class="view hidden bg-surface-light min-h-[100dvh] text-on-surface antialiased font-body-lg pb-[100px]">

@@ -121,6 +121,9 @@ onAuthStateChanged(auth, async (user) => {
         if (loadedModules['view-history']) {
             import('./history.js').then(m => m.clearHistory && m.clearHistory());
         }
+        if (loadedModules['view-challenge']) {
+            import('./challenges.js').then(m => m.clearChallenges && m.clearChallenges());
+        }
     }
 });
 
@@ -135,6 +138,20 @@ window.openProgressDetail = async function(exerciseId, exerciseName, category) {
         openProgressDetail(exerciseId, exerciseName, category);
     } catch(err) {
         console.error("exerciseDetail modülü yüklenemedi:", err);
+    }
+};
+
+window.openChallenge = async function(type) {
+    const uid = localStorage.getItem('uid');
+    if (!uid) return;
+    history.pushState({ view: 'view-challenge', challengeType: type }, "", "?view=view-challenge&c=" + encodeURIComponent(type));
+    await window.showView('view-challenge');
+    try {
+        const mod = await import('./challenges.js');
+        loadedModules['view-challenge'] = true;
+        await mod.initChallengeView(uid, type);
+    } catch (err) {
+        console.error("challenges modülü yüklenemedi:", err);
     }
 };
 
@@ -263,7 +280,12 @@ window.showView = async function(viewId) {
 };
 
 window.addEventListener("popstate", (e) => {
-    if (e.state && e.state.view) {
+    if (e.state && e.state.view === 'view-challenge' && e.state.challengeType) {
+        const uid = localStorage.getItem('uid');
+        window.showView('view-challenge').then(() => {
+            if (uid) import('./challenges.js').then(m => m.initChallengeView(uid, e.state.challengeType));
+        });
+    } else if (e.state && e.state.view) {
         window.showView(e.state.view);
     } else {
         window.showView("view-dashboard");
@@ -287,7 +309,7 @@ document.addEventListener("click", (e) => {
     // Check if we are currently on a sub-page of the Workout tab, and the user clicked the Workout tab.
     // If so, act as a "Back" button instead of pushing a duplicate state.
     const currentView = document.querySelector('.view:not(.hidden)');
-    const isWorkoutSubPage = currentView && (currentView.id === 'view-exercise-library' || currentView.id === 'view-split-edit');
+    const isWorkoutSubPage = currentView && (currentView.id === 'view-exercise-library' || currentView.id === 'view-split-edit' || currentView.id === 'view-challenge');
     if (targetId === 'view-workout' && isWorkoutSubPage) {
         history.back();
         return;
