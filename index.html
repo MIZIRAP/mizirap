@@ -29,7 +29,7 @@
         "./profile.js": "./profile.js?v=20261208-1",
         "./finance.js": "./finance.js?v=20261211-2",
         "./tools.js": "./tools.js?v=20261208-1",
-        "./ai-chat.js": "./ai-chat.js?v=20261211-3",
+        "./ai-chat.js": "./ai-chat.js?v=20261211-4",
         "./activeSession.js": "./activeSession.js?v=20261208-1",
         "./books.js": "./books.js?v=20261208-1",
         "./movies.js": "./movies.js?v=20261208-1",
@@ -6006,9 +6006,14 @@
                         <p class="text-[10px] font-semibold text-on-surface-variant">Gemini 3.5 Flash-Lite</p>
                     </div>
                 </div>
-                <button class="w-8 h-8 rounded-full flex items-center justify-center neo-surface-small text-on-surface-variant hover:text-on-surface transition-colors" onclick="window.toggleAiChatPanel()" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255,255,255,0.7);">
-                    <span class="material-symbols-rounded" style="font-size: 20px;">close</span>
-                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="ai-chat-clear-btn" class="w-8 h-8 rounded-full flex items-center justify-center neo-surface-small text-on-surface-variant hover:text-on-surface transition-colors" onclick="window.clearAiChat()" aria-label="Sohbeti temizle" title="Sohbeti temizle" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255,255,255,0.7);">
+                        <span class="material-symbols-rounded" style="font-size: 18px;">delete_sweep</span>
+                    </button>
+                    <button type="button" class="w-8 h-8 rounded-full flex items-center justify-center neo-surface-small text-on-surface-variant hover:text-on-surface transition-colors" onclick="window.toggleAiChatPanel()" aria-label="Kapat" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255,255,255,0.7);">
+                        <span class="material-symbols-rounded" style="font-size: 20px;">close</span>
+                    </button>
+                </div>
             </div>
 
             <!-- Messages Area -->
@@ -6016,12 +6021,37 @@
                 <!-- Messages will be injected here -->
             </div>
 
+            <!-- Quick Prompt Chips -->
+            <div id="ai-quick-chips" class="px-4 py-2 flex items-center gap-2 overflow-x-auto hide-scrollbar">
+                <button type="button" onclick="window.sendAiQuickPrompt('Bugünkü kalori, su ve makro durumumu kısaca özetle, neye dikkat edeyim?')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">Bugün özetim</button>
+                <button type="button" onclick="window.sendAiQuickPrompt('Bu ayki gelir, gider ve kategori harcama dağılımımı özetle')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">Bu ay harcamam</button>
+                <button type="button" onclick="window.sendAiQuickPrompt('500ml su içtim')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">+500ml su</button>
+                <button type="button" onclick="window.sendAiQuickPrompt('Aylık sabit giderlerimi listele')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">Sabit giderlerim</button>
+                <button type="button" onclick="window.sendAiQuickPrompt('Bugünkü kalan makrolarıma göre pratik bir akşam yemeği öner')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">Akşam önerisi</button>
+            </div>
+
             <!-- Input Area -->
-            <div class="p-4 bg-[#F0F2F8] border-t border-outline-variant/30 rounded-t-[24px]">
-                <form id="ai-chat-form" class="flex items-center gap-3 relative" onsubmit="event.preventDefault(); window.sendAiMessage();">
-                    <input type="text" id="ai-chat-input" class="flex-1 h-12 bg-surface-variant/30 text-on-surface font-body-md rounded-full px-4 border-0 focus:ring-2 focus:ring-neon-purple transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Bir şey sor..." autocomplete="off">
-                    <button type="submit" id="ai-chat-send" class="w-12 h-12 shrink-0 rounded-full flex items-center justify-center text-neon-purple transition-transform active:scale-95 disabled:opacity-50 disabled:active:scale-100" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255,255,255,0.7);">
-                        <span class="material-symbols-rounded">send</span>
+            <div class="p-3 bg-[#F0F2F8] border-t border-outline-variant/30 rounded-t-[24px]">
+                <div id="ai-image-preview" class="hidden mb-2 px-2 flex items-center justify-between bg-[#F0F2F8] rounded-xl py-1.5" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255,255,255,0.8);">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <img id="ai-image-preview-thumb" src="" alt="Önizleme" class="w-10 h-10 rounded-lg object-cover shrink-0">
+                        <span class="text-xs font-semibold text-[#1E293B] truncate">Yemek fotoğrafı eklendi</span>
+                    </div>
+                    <button type="button" onclick="window.clearAiPendingImage()" class="w-8 h-8 rounded-full flex items-center justify-center text-[#64748B]" aria-label="Fotoğrafı kaldır">
+                        <span class="material-symbols-rounded text-[18px]">close</span>
+                    </button>
+                </div>
+                <form id="ai-chat-form" class="flex items-center gap-2 relative" onsubmit="event.preventDefault(); window.sendAiMessage();">
+                    <input type="file" id="ai-chat-image-input" accept="image/*" class="hidden">
+                    <button type="button" id="ai-chat-camera-btn" class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-[#64748B] active:scale-95 transition-transform" aria-label="Fotoğraf ekle" title="Fotoğraf ile kalori tahmini" style="background-color: #F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">
+                        <span class="material-symbols-rounded text-[20px]">photo_camera</span>
+                    </button>
+                    <input type="text" id="ai-chat-input" class="flex-1 min-w-0 h-11 bg-surface-variant/30 text-on-surface text-sm rounded-full px-4 border-0 focus:ring-2 focus:ring-neon-purple transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Bir şey sor..." autocomplete="off">
+                    <button type="button" id="ai-chat-mic-btn" class="hidden w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-[#64748B] active:scale-95 transition-transform" aria-label="Sesle yaz" title="Sesle yaz" style="background-color: #F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">
+                        <span class="material-symbols-rounded text-[20px]">mic</span>
+                    </button>
+                    <button type="submit" id="ai-chat-send" class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-neon-purple transition-transform active:scale-95 disabled:opacity-50 disabled:active:scale-100" style="background-color: #F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">
+                        <span class="material-symbols-rounded text-[20px]">send</span>
                     </button>
                 </form>
             </div>

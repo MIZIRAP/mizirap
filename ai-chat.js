@@ -1,7 +1,7 @@
 import { db } from "./firebase-config.js";
 import { doc, getDoc, setDoc, collection, addDoc, serverTimestamp, getDocs, writeBatch, increment, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getDailySummaryRef } from "./dashboard.js";
-import { formatLocalDateYMD, getPendingSubscriptionOccurrences } from "./utils.js";
+import { escapeHtml, formatLocalDateYMD, getPendingSubscriptionOccurrences } from "./utils.js";
 import { updateSharedProfile } from "./sharedState.js";
 import { aiCreateNewProgram, aiAddDayToProgram, aiAddExerciseToDay, aiDeleteDay, aiGetSplits, aiGetUserWorkoutContext, aiRemoveExerciseFromDay, aiUpdateExerciseSets } from "./workout.js";
 
@@ -9,6 +9,12 @@ import { aiCreateNewProgram, aiAddDayToProgram, aiAddExerciseToDay, aiDeleteDay,
 let geminiApiKey = null;
 let chatHistory = [];
 let currentUid = null;
+let pendingImageBase64 = null;
+let pendingImagePreviewUrl = null;
+let speechRecognition = null;
+let isListeningVoice = false;
+let _uiListenersBound = false;
+const WELCOME_MSG = 'Merhaba! Sana beslenme, antrenman ve harcamaların konusunda nasıl yardımcı olabilirim?';
 const systemInstruction = `Sen uzman, yapıcı ve empati kuran profesyonel bir 'Beslenme Koçusun' ve MIZIRAP uygulamasının asistanısın.
 Türkçe, kısa ve öz yanıt ver. İşlem başarılıysa SADECE tek cümleyle onayla, uzun açıklama yapma. Yiyecek sorulursa makrolarını tahmin et.
 Kullanıcı senden değerlendirme veya öneri istediğinde:
@@ -26,10 +32,202 @@ const chatContent = document.getElementById('ai-chat-content');
 const chatMessages = document.getElementById('ai-chat-messages');
 const chatInput = document.getElementById('ai-chat-input');
 const chatSendBtn = document.getElementById('ai-chat-send');
+const chatCameraBtn = document.getElementById('ai-chat-camera-btn');
+const chatImageInput = document.getElementById('ai-chat-image-input');
+const chatImagePreview = document.getElementById('ai-image-preview');
+const chatImagePreviewThumb = document.getElementById('ai-image-preview-thumb');
+const chatMicBtn = document.getElementById('ai-chat-mic-btn');
 
 const profileAiMsg = document.getElementById('profile-ai-msg');
 const profileApiKeyInput = document.getElementById('profile-gemini-apikey');
 const profileSaveAiBtn = document.getElementById('profile-save-ai-btn');
+
+// Safe lightweight Markdown formatter (XSS-safe)
+function formatAiMarkdown(rawText) {
+    let safe = escapeHtml(String(rawText || ''));
+    safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    safe = safe.replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>');
+    safe = safe.replace(/`([^`\n]+?)`/g, '<code class="px-1 py-0.5 rounded bg-[#E0E5EC] text-xs">$1</code>');
+    safe = safe.replace(/^(?:[-*])\s+/gm, '• ');
+    return safe.replace(/\n/g, '<br>');
+}
+
+function getChatStorageKey() {
+    return currentUid ? `miz_ai_chat_${currentUid}` : null;
+}
+
+function saveChatHistory() {
+    const key = getChatStorageKey();
+    if (!key) return;
+    try {
+        const compact = chatHistory
+            .filter(m => (m.role === 'user' || m.role === 'model') && Array.isArray(m.parts))
+            .map(m => {
+                const textPart = m.parts.find(p => typeof p.text === 'string' && p.text.trim());
+                return textPart ? { role: m.role, text: textPart.text } : null;
+            })
+            .filter(Boolean)
+            .slice(-20);
+        localStorage.setItem(key, JSON.stringify(compact));
+    } catch (e) {
+        console.warn("AI chat history save skipped:", e);
+    }
+}
+
+function loadChatHistory() {
+    const key = getChatStorageKey();
+    if (!key) return false;
+    try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return false;
+        const saved = JSON.parse(raw);
+        if (!Array.isArray(saved) || saved.length === 0) return false;
+        chatHistory = [];
+        saved.slice(-20).forEach(m => {
+            if ((m.role === 'user' || m.role === 'model') && typeof m.text === 'string') {
+                chatHistory.push({ role: m.role, parts: [{ text: m.text }] });
+                appendMessage(m.role, m.text);
+            }
+        });
+        return chatHistory.length > 0;
+    } catch (e) {
+        return false;
+    }
+}
+
+function compressImageToJpegBase64(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Fotoğraf okunamadı."));
+        reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error("Geçersiz görsel."));
+            img.onload = () => {
+                const MAX_DIM = 1024;
+                let { width, height } = img;
+                if (width > MAX_DIM || height > MAX_DIM) {
+                    if (width >= height) {
+                        height = Math.round((height * MAX_DIM) / width);
+                        width = MAX_DIM;
+                    } else {
+                        width = Math.round((width * MAX_DIM) / height);
+                        height = MAX_DIM;
+                    }
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, width, height);
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+                const base64 = dataUrl.split(',')[1];
+                resolve({ base64, dataUrl });
+            };
+            img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+window.clearAiPendingImage = function() {
+    pendingImageBase64 = null;
+    pendingImagePreviewUrl = null;
+    if (chatImageInput) chatImageInput.value = '';
+    if (chatImagePreviewThumb) chatImagePreviewThumb.src = '';
+    if (chatImagePreview) chatImagePreview.classList.add('hidden');
+};
+
+window.clearAiChat = function() {
+    chatHistory = [];
+    pendingFunctionCalls = [];
+    window.clearAiPendingImage();
+    const key = getChatStorageKey();
+    if (key) {
+        try { localStorage.removeItem(key); } catch (e) { console.warn(e); }
+    }
+    if (chatMessages) chatMessages.innerHTML = '';
+    appendMessage('model', WELCOME_MSG);
+};
+
+window.sendAiQuickPrompt = function(text) {
+    if (!text || _isRequestInFlight) return;
+    if (chatInput) chatInput.value = text;
+    window.sendAiMessage();
+};
+
+function setupChatInputEnhancements() {
+    if (_uiListenersBound) return;
+    _uiListenersBound = true;
+
+    // Camera / Photo Upload (Gemini Vision)
+    if (chatCameraBtn && chatImageInput) {
+        chatCameraBtn.addEventListener('click', () => {
+            if (_isRequestInFlight) return;
+            chatImageInput.click();
+        });
+        chatImageInput.addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            try {
+                const { base64, dataUrl } = await compressImageToJpegBase64(file);
+                pendingImageBase64 = base64;
+                pendingImagePreviewUrl = dataUrl;
+                if (chatImagePreviewThumb) chatImagePreviewThumb.src = dataUrl;
+                if (chatImagePreview) chatImagePreview.classList.remove('hidden');
+                if (chatInput) chatInput.focus();
+            } catch (err) {
+                console.error("Image compress error:", err);
+                alert("Fotoğraf işlenemedi, lütfen başka bir görsel deneyin.");
+                window.clearAiPendingImage();
+            }
+        });
+    }
+
+    // Voice Input (Web Speech API - tr-TR)
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRec && chatMicBtn) {
+        chatMicBtn.classList.remove('hidden');
+        speechRecognition = new SpeechRec();
+        speechRecognition.lang = 'tr-TR';
+        speechRecognition.interimResults = true;
+        speechRecognition.continuous = false;
+
+        const setMicVisual = (active) => {
+            isListeningVoice = active;
+            chatMicBtn.style.color = active ? '#EF4444' : '';
+            chatMicBtn.style.boxShadow = active
+                ? 'inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px rgba(255,255,255,0.8)'
+                : '3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8)';
+        };
+
+        speechRecognition.onresult = (event) => {
+            let transcript = '';
+            for (let i = 0; i < event.results.length; i++) {
+                transcript += event.results[i][0].transcript;
+            }
+            if (chatInput) chatInput.value = transcript.trim();
+        };
+        speechRecognition.onerror = () => setMicVisual(false);
+        speechRecognition.onend = () => {
+            setMicVisual(false);
+            if (chatInput) chatInput.focus();
+        };
+
+        chatMicBtn.addEventListener('click', () => {
+            if (_isRequestInFlight) return;
+            if (isListeningVoice) {
+                try { speechRecognition.stop(); } catch (e) { setMicVisual(false); }
+            } else {
+                try {
+                    setMicVisual(true);
+                    speechRecognition.start();
+                } catch (e) {
+                    setMicVisual(false);
+                }
+            }
+        });
+    }
+}
 
 // Initialize AI Chat
 export async function initAiChat(uid) {
@@ -39,10 +237,15 @@ export async function initAiChat(uid) {
     currentUid = uid;
     chatHistory = [];
     geminiApiKey = null;
+    window.clearAiPendingImage();
+    setupChatInputEnhancements();
     chatMessages.innerHTML = ''; // clear old messages
     
-    // Add welcome message
-    appendMessage('model', 'Merhaba! Sana beslenme, antrenman ve harcamaların konusunda nasıl yardımcı olabilirim?');
+    // Restore saved chat or show welcome message
+    const restored = loadChatHistory();
+    if (!restored) {
+        appendMessage('model', WELCOME_MSG);
+    }
 
     try {
         const docRef = doc(db, "users", uid, "settings", "aiAssistant");
@@ -88,7 +291,7 @@ window.toggleAiChatPanel = function() {
 };
 
 // Add message to UI
-function appendMessage(role, text, isWarning = false) {
+function appendMessage(role, text, isWarning = false, imageUrl = null) {
     const msgDiv = document.createElement('div');
     msgDiv.className = `flex items-start gap-2 max-w-[85%] ${role === 'user' ? 'ml-auto flex-row-reverse' : ''}`;
     
@@ -108,15 +311,18 @@ function appendMessage(role, text, isWarning = false) {
         msgDiv.innerHTML = `
             ${avatar}
             <div class="${bubbleClasses}" style="${bubbleStyle}">
-                <p class="mb-2">${text}</p>
+                <p class="mb-2">${escapeHtml(text)}</p>
                 <button onclick="window.showView('view-profile'); setTimeout(() => { document.getElementById('profile-ai-content').classList.remove('hidden'); document.getElementById('profile-gemini-apikey').focus(); window.toggleAiChatPanel(); }, 300);" class="px-3 py-1 bg-background text-neon-blue rounded-full text-xs font-bold neo-surface-small">Ayarlar'a Git</button>
             </div>
         `;
     } else {
+        const imgHtml = imageUrl
+            ? `<img src="${imageUrl}" alt="Yüklenen fotoğraf" class="rounded-xl mb-2 max-h-40 w-full object-cover">`
+            : '';
         msgDiv.innerHTML = `
             ${avatar}
             <div class="${bubbleClasses}" style="${bubbleStyle}">
-                ${text.replace(/\n/g, '<br>')}
+                ${imgHtml}${formatAiMarkdown(text)}
             </div>
         `;
     }
@@ -701,24 +907,43 @@ window.sendAiMessage = async function(isSystemResponse = false) {
     if (_isRequestInFlight) return;
 
     if (!isSystemResponse) {
-        const text = chatInput.value.trim();
-        if (!text) return;
+        const rawText = chatInput.value.trim();
+        const hasImage = Boolean(pendingImageBase64);
+        if (!rawText && !hasImage) return;
         
         if (!geminiApiKey) {
             appendMessage('model', 'Sohbeti kullanmak için önce Ayarlar\'dan bir Gemini API anahtarı ekleyin.', true);
             return;
         }
 
+        const displayText = rawText || 'Bu fotoğraftaki yemeğin kalori ve makrolarını tahmin et.';
+        const promptText = hasImage && !rawText
+            ? 'Bu fotoğraftaki yemeği tanı; yaklaşık gramaj, kalori, protein, karbonhidrat ve yağ değerlerini tahmin et ve kullanıcı onaylarsa kaydetmek için addCalorieLog aracını çağır.'
+            : displayText;
+
+        const imgBase64 = pendingImageBase64;
+        const imgUrl = pendingImagePreviewUrl;
+
         // Add user message to UI
-        appendMessage('user', text);
+        appendMessage('user', displayText, false, imgUrl);
         chatInput.value = '';
+        window.clearAiPendingImage();
         
         // Add to history
-        if (chatHistory.length > 0 && chatHistory[chatHistory.length - 1].role === "user" && !chatHistory[chatHistory.length - 1].parts[0].functionResponse) {
-            chatHistory[chatHistory.length - 1].parts[0].text += "\n" + text;
+        if (hasImage) {
+            chatHistory.push({
+                role: "user",
+                parts: [
+                    { text: promptText },
+                    { inline_data: { mime_type: "image/jpeg", data: imgBase64 } }
+                ]
+            });
+        } else if (chatHistory.length > 0 && chatHistory[chatHistory.length - 1].role === "user" && !chatHistory[chatHistory.length - 1].parts[0].functionResponse && !chatHistory[chatHistory.length - 1].parts.some(p => p.inline_data)) {
+            chatHistory[chatHistory.length - 1].parts[0].text += "\n" + promptText;
         } else {
-            chatHistory.push({ role: "user", parts: [{ text }] });
+            chatHistory.push({ role: "user", parts: [{ text: promptText }] });
         }
+        saveChatHistory();
     }
 
     // Show loading
@@ -769,6 +994,7 @@ window.sendAiMessage = async function(isSystemResponse = false) {
         } else if (modelText) {
             appendMessage('model', modelText);
             chatHistory.push({ role: "model", parts: [{ text: modelText }] });
+            saveChatHistory();
         } else {
             appendMessage('model', 'Üzgünüm, cevap oluşturulamadı.');
         }
@@ -1459,6 +1685,7 @@ async function sendFunctionResponses(responsesPartArray) {
         } else if (modelText) {
             appendMessage('model', modelText);
             chatHistory.push({ role: "model", parts: [{ text: modelText }] });
+            saveChatHistory();
         } else {
             appendMessage('model', 'İşlem tamamlandı.');
         }
