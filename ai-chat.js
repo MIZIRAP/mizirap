@@ -7,6 +7,8 @@ import { aiCreateNewProgram, aiAddDayToProgram, aiAddExerciseToDay, aiDeleteDay,
 
 // State
 let geminiApiKey = null;
+let apiKeyLoaded = false;
+let apiKeyLoadPromise = null;
 let chatHistory = [];
 let currentUid = null;
 let pendingImageBase64 = null;
@@ -237,6 +239,7 @@ export async function initAiChat(uid) {
     currentUid = uid;
     chatHistory = [];
     geminiApiKey = null;
+    apiKeyLoaded = false;
     window.clearAiPendingImage();
     setupChatInputEnhancements();
     chatMessages.innerHTML = ''; // clear old messages
@@ -247,19 +250,27 @@ export async function initAiChat(uid) {
         appendMessage('model', WELCOME_MSG);
     }
 
-    try {
-        const docRef = doc(db, "users", uid, "settings", "aiAssistant");
-        const docSnap = await getDoc(docRef);
-        
-        if (docSnap.exists() && docSnap.data().geminiApiKey) {
-            geminiApiKey = docSnap.data().geminiApiKey;
-            if (profileApiKeyInput) profileApiKeyInput.value = geminiApiKey;
-        } else {
-            if (profileApiKeyInput) profileApiKeyInput.value = '';
+    apiKeyLoadPromise = (async () => {
+        try {
+            const docRef = doc(db, "users", uid, "settings", "aiAssistant");
+            const docSnap = await getDoc(docRef);
+            
+            if (docSnap.exists() && docSnap.data().geminiApiKey) {
+                geminiApiKey = docSnap.data().geminiApiKey;
+                if (profileApiKeyInput) profileApiKeyInput.value = geminiApiKey;
+                const oldWarn = chatMessages.querySelector('[data-apikey-warning]');
+                if (oldWarn) oldWarn.remove();
+            } else {
+                if (profileApiKeyInput) profileApiKeyInput.value = '';
+            }
+        } catch (err) {
+            console.error("AI Settings fetch error:", err);
+        } finally {
+            apiKeyLoaded = true;
         }
-    } catch (err) {
-        console.error("AI Settings fetch error:", err);
-    }
+    })();
+
+    return apiKeyLoadPromise;
 }
 
 // Global UI toggle
@@ -275,10 +286,15 @@ window.toggleAiChatPanel = function() {
         // Auto-focus input
         setTimeout(() => chatInput.focus(), 300);
         
-        // Check API Key
-        if (!geminiApiKey) {
-            appendMessage('model', 'Sohbeti kullanmak için önce Ayarlar\'dan bir Gemini API anahtarı ekleyin.', true);
-        }
+        // Check API Key only after Firestore settings load finishes
+        (async () => {
+            if (!apiKeyLoaded && apiKeyLoadPromise) {
+                await apiKeyLoadPromise;
+            }
+            if (!geminiApiKey && !chatPanel.classList.contains('hidden') && !chatMessages.querySelector('[data-apikey-warning]')) {
+                appendMessage('model', 'Sohbeti kullanmak için önce Ayarlar\'dan bir Gemini API anahtarı ekleyin.', true);
+            }
+        })();
     } else {
         chatBackdrop.classList.remove('opacity-100');
         chatBackdrop.classList.add('opacity-0');
@@ -308,6 +324,7 @@ function appendMessage(role, text, isWarning = false, imageUrl = null) {
     let bubbleStyle = role === 'model' ? `box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255,255,255,0.7);` : '';
 
     if (isWarning) {
+        msgDiv.setAttribute('data-apikey-warning', 'true');
         msgDiv.innerHTML = `
             ${avatar}
             <div class="${bubbleClasses}" style="${bubbleStyle}">
@@ -911,8 +928,13 @@ window.sendAiMessage = async function(isSystemResponse = false) {
         const hasImage = Boolean(pendingImageBase64);
         if (!rawText && !hasImage) return;
         
+        if (!apiKeyLoaded && apiKeyLoadPromise) {
+            await apiKeyLoadPromise;
+        }
         if (!geminiApiKey) {
-            appendMessage('model', 'Sohbeti kullanmak için önce Ayarlar\'dan bir Gemini API anahtarı ekleyin.', true);
+            if (!chatMessages.querySelector('[data-apikey-warning]')) {
+                appendMessage('model', 'Sohbeti kullanmak için önce Ayarlar\'dan bir Gemini API anahtarı ekleyin.', true);
+            }
             return;
         }
 
