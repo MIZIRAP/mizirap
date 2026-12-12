@@ -262,8 +262,13 @@ window.showView = async function(viewId) {
 
         window.scrollTo(0,0);
         
-        if (viewId === 'view-workout' && _renderSplitView) {
-            _renderSplitView();
+        if (viewId === 'view-workout') {
+            if (_renderSplitView) _renderSplitView();
+            if (uid) {
+                import('./challenges.js')
+                    .then(m => m.refreshChallengeCardSubtitles && m.refreshChallengeCardSubtitles(uid))
+                    .catch(() => {});
+            }
         }
 
 

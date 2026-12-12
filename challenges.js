@@ -1,5 +1,5 @@
 import { db } from "./firebase-config.js";
-import { doc, getDoc, setDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { doc, getDoc, setDoc, deleteDoc, serverTimestamp, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, formatLocalDateYMD } from "./utils.js";
 
 // ==========================================
@@ -716,3 +716,28 @@ window.resetChallengeHistory = async function() {
         alert("Geçmiş sıfırlanırken hata oluştu.");
     }
 };
+
+export async function refreshChallengeCardSubtitles(uid) {
+    const targetUid = uid || currentUid;
+    if (!targetUid) return;
+    try {
+        const snap = await getDocs(collection(db, "users", targetUid, "challenges"));
+        const docsMap = {};
+        snap.forEach(d => { docsMap[d.id] = d.data(); });
+        Object.values(CHALLENGE_CONFIGS).forEach(cfg => {
+            const el = document.getElementById(`challenge-sub-${cfg.id}`);
+            if (!el) return;
+            const d = docsMap[cfg.id];
+            if (d) {
+                challengeDataMap[cfg.id] = d;
+                const day = Math.min(cfg.totalDays, Math.max(1, Number(d.currentDay) || 1));
+                const reps = Number(d.totalReps) || 0;
+                el.textContent = `Gün ${day}/${cfg.totalDays} • ${reps} ${cfg.unit}`;
+            } else {
+                el.textContent = `5 setlik kişisel ${cfg.unit} programı`;
+            }
+        });
+    } catch (err) {
+        console.warn("Challenge subtitles refresh skipped:", err);
+    }
+}
