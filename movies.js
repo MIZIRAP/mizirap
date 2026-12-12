@@ -87,6 +87,11 @@ export function initMovies(uid) {
     }
 
     if(addType) addType.onchange = updateAddSeriesFieldsVisibility;
+    const addTypeRadios = document.querySelectorAll('input[name="movie-add-type-radio"]');
+    addTypeRadios.forEach(radio => radio.addEventListener('change', () => {
+        if (addType && radio.checked) addType.value = radio.value;
+        updateAddSeriesFieldsVisibility();
+    }));
     const addStatusRadios = document.querySelectorAll('input[name="movie-add-status"]');
     addStatusRadios.forEach(radio => radio.addEventListener('change', updateAddSeriesFieldsVisibility));
 
@@ -331,7 +336,11 @@ function openAddModal() {
     if(!addModal) return;
     const appContainer = document.getElementById('app-container');
     if(appContainer) appContainer.style.overflow = 'hidden';
-    addType.value = '';
+    addType.value = 'movie';
+    document.querySelectorAll('input[name="movie-add-type-radio"]').forEach(rb => {
+        rb.checked = (rb.value === 'movie');
+    });
+    if (addSeriesFields) addSeriesFields.style.display = 'none';
     addTitle.value = '';
     addTotalSeason.value = 1;
     addTotalEpisode.value = 10;

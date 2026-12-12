@@ -3261,7 +3261,7 @@
                 </div>
                 
                 <!-- CTA Button -->
-                <button id="book-add-save" class="w-full py-3.5 px-6 rounded-full font-bold text-sm text-[#1E293B] gradient-border shadow-md focus:outline-none active:scale-[0.98] transition-transform flex items-center justify-center gap-2">Kaydet <span class="material-symbols-rounded text-silk-blue text-[18px]" style="font-variation-settings: 'FILL' 1;">check_circle</span></button>
+                <button id="book-add-save" class="w-full py-3.5 px-6 rounded-full font-bold text-sm text-[#1E293B] gradient-border shadow-md focus:outline-none active:scale-[0.98] transition-transform flex items-center justify-center gap-2" style="margin-top: 12px;">Kaydet <span class="material-symbols-rounded text-silk-blue text-[18px]" style="font-variation-settings: 'FILL' 1;">check_circle</span></button>
             </div>
         </div>
 
@@ -3548,27 +3548,35 @@
             
             <!-- Input Area -->
             <div class="w-full flex flex-col gap-3 mb-5">
-                <div class="grid grid-cols-3 gap-2.5">
-                    <div class="col-span-2 flex flex-col gap-1">
-                        <label for="movie-add-title" class="text-[10px] font-bold text-[#64748B] uppercase tracking-wider px-1">İçerik Adı</label>
-                        <div class="rounded-2xl bg-[#F0F2F8]" style="padding: 10px 14px; box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
-                            <input id="movie-add-title" aria-label="İçerik Adı" class="w-full bg-transparent border-none outline-none focus:ring-0 text-sm font-semibold text-[#1E293B] placeholder:text-gray-400 p-0" placeholder="Örn: Inception" type="text"/>
-                        </div>
+                <div class="flex flex-col gap-1">
+                    <label for="movie-add-title" class="text-[10px] font-bold text-[#64748B] uppercase tracking-wider px-1">İçerik Adı</label>
+                    <div class="rounded-2xl bg-[#F0F2F8]" style="padding: 10px 14px; box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
+                        <input id="movie-add-title" aria-label="İçerik Adı" class="w-full bg-transparent border-none outline-none focus:ring-0 text-sm font-semibold text-[#1E293B] placeholder:text-gray-400 p-0" placeholder="Örn: Inception" type="text"/>
                     </div>
-                    <div class="flex flex-col gap-1">
-                        <label for="movie-add-type" class="text-[10px] font-bold text-[#64748B] uppercase tracking-wider px-1">Tür</label>
-                        <div class="relative flex items-center rounded-2xl bg-[#F0F2F8]" style="padding: 10px 10px; box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
-                            <select id="movie-add-type" aria-label="Tür" class="w-full bg-transparent border-none focus:ring-0 text-sm font-semibold text-[#1E293B] outline-none p-0 appearance-none pr-4">
-                                <option value="" disabled selected>Seç</option>
-                                <option value="series">Dizi</option>
-                                <option value="movie">Film</option>
-                            </select>
-                            <span class="material-symbols-rounded text-[#64748B] text-[16px] pointer-events-none" style="position: absolute; right: 8px;">expand_more</span>
-                        </div>
+                </div>
+
+                <div class="flex flex-col w-full gap-1.5">
+                    <span class="text-[10px] font-bold text-[#64748B] uppercase tracking-wider px-1">Tür</span>
+                    <input id="movie-add-type" type="hidden" value="movie"/>
+                    <div class="flex gap-2">
+                        <label class="relative flex-1 cursor-pointer">
+                            <input class="peer sr-only movie-add-type-radio" name="movie-add-type-radio" value="movie" type="radio" checked/>
+                            <div class="flex items-center justify-center gap-1.5 py-2 rounded-full transition-all shadow-neumorphic bg-[#F0F2F8] peer-checked:shadow-neumorphic-inset peer-checked:text-silk-blue text-gray-500 font-bold text-xs active:scale-[0.98]">
+                                <span class="material-symbols-rounded text-[15px]">movie</span>
+                                Film
+                            </div>
+                        </label>
+                        <label class="relative flex-1 cursor-pointer">
+                            <input class="peer sr-only movie-add-type-radio" name="movie-add-type-radio" value="series" type="radio"/>
+                            <div class="flex items-center justify-center gap-1.5 py-2 rounded-full transition-all shadow-neumorphic bg-[#F0F2F8] peer-checked:shadow-neumorphic-inset peer-checked:text-silk-blue text-gray-500 font-bold text-xs active:scale-[0.98]">
+                                <span class="material-symbols-rounded text-[15px]">live_tv</span>
+                                Dizi
+                            </div>
+                        </label>
                     </div>
                 </div>
                 
-                <div id="movie-add-series-fields" class="flex flex-col gap-2">
+                <div id="movie-add-series-fields" class="flex flex-col gap-2" style="display: none;">
                     <div class="grid grid-cols-2 gap-2.5">
                         <div class="flex items-center justify-between rounded-2xl bg-[#F0F2F8]" style="padding: 8px 12px; box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
                             <span class="text-[10px] font-bold text-[#64748B] uppercase">Top. Sz.</span>
@@ -3617,7 +3625,7 @@
             </div>
             
             <!-- CTA Button -->
-            <button id="movie-add-save" class="w-full py-3.5 px-6 rounded-full font-bold text-sm text-[#1E293B] gradient-border shadow-md focus:outline-none active:scale-[0.98] transition-transform flex items-center justify-center gap-2">Kaydet <span class="material-symbols-rounded text-silk-blue text-[18px]" style="font-variation-settings: 'FILL' 1;">check_circle</span></button>
+            <button id="movie-add-save" class="w-full py-3.5 px-6 rounded-full font-bold text-sm text-[#1E293B] gradient-border shadow-md focus:outline-none active:scale-[0.98] transition-transform flex items-center justify-center gap-2" style="margin-top: 12px;">Kaydet <span class="material-symbols-rounded text-silk-blue text-[18px]" style="font-variation-settings: 'FILL' 1;">check_circle</span></button>
         </div>
     </div>
 
