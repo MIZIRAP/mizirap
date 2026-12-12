@@ -56,6 +56,11 @@ function formatAiMarkdown(rawText) {
     return safe.replace(/\n/g, '<br>');
 }
 
+export function isReadOnlyAiToolCall(fc) {
+    const name = fc && typeof fc.name === 'string' ? fc.name : '';
+    return name.startsWith("get_") || name.startsWith("list_");
+}
+
 function getChatStorageKey() {
     return currentUid ? `miz_ai_chat_${currentUid}` : null;
 }
@@ -1069,10 +1074,7 @@ window.sendAiMessage = async function(isSystemResponse = false) {
             // Modele ait çağrıyı history'ye olduğu gibi ekle (Gemini şartı)
             chatHistory.push({ role: "model", parts: candidate.content.parts });
             
-            const isReadOnly = pendingFunctionCalls.every(fc => 
-                fc.name.startsWith("get_") || 
-                ["list_programs", "list_subscriptions", "create_new_program", "add_day_to_program", "add_exercise_to_day", "delete_day", "remove_exercise_from_day", "update_exercise_sets"].includes(fc.name)
-            );
+            const isReadOnly = pendingFunctionCalls.every(isReadOnlyAiToolCall);
             
             if (isReadOnly) {
                 window.confirmFunctionCall(true);
@@ -1163,6 +1165,20 @@ window.showFunctionConfirmation = function(funcCalls) {
             const cNames = { pushup: '100 Şınav', situp: '100 Mekik', pullup: '50 Barfiks' };
             const setsInfo = Array.isArray(args.sets) && args.sets.length ? ` (${args.sets.join('-')})` : ' (hedef setler)';
             desc = `✅ Hedef Gün Kaydet: ${cNames[args.type] || args.type}${setsInfo}`;
+        } else if (funcCall.name === "create_new_program") {
+            desc = `🏋️ Yeni Program: ${args.name || 'Program'}`;
+        } else if (funcCall.name === "add_day_to_program") {
+            desc = `📅 Gün Ekle: ${args.program_name || ''} → ${args.day_name || ''}`;
+        } else if (funcCall.name === "add_exercise_to_day") {
+            desc = `➕ Hareket Ekle: ${args.exercise_name || ''} (${args.program_name || ''} / ${args.day_name || ''})`;
+        } else if (funcCall.name === "delete_day") {
+            desc = `🗑️ Gün Sil: ${args.program_name || ''} → ${args.day_name || ''}`;
+        } else if (funcCall.name === "remove_exercise_from_day") {
+            desc = `🗑️ Hareket Sil: ${args.exercise_name || ''} (${args.program_name || ''} / ${args.day_name || ''})`;
+        } else if (funcCall.name === "update_exercise_sets") {
+            desc = `✏️ Set Güncelle: ${args.exercise_name || ''} → ${args.new_sets ?? args.sets ?? ''} set`;
+        } else {
+            desc = `⚙️ İşlem: ${funcCall.name}`;
         }
         descriptions.push(`${index + 1}) ${desc}`);
     });
@@ -1950,10 +1966,7 @@ async function sendFunctionResponses(responsesPartArray) {
             pendingFunctionCalls = functionCallParts.map(p => p.functionCall);
             chatHistory.push({ role: "model", parts: candidate.content.parts });
             
-            const isReadOnly = pendingFunctionCalls.every(fc => 
-                fc.name.startsWith("get_") || 
-                ["list_programs", "list_subscriptions", "create_new_program", "add_day_to_program", "add_exercise_to_day", "delete_day", "remove_exercise_from_day", "update_exercise_sets"].includes(fc.name)
-            );
+            const isReadOnly = pendingFunctionCalls.every(isReadOnlyAiToolCall);
             
             if (isReadOnly) {
                 window.confirmFunctionCall(true);
