@@ -33,7 +33,7 @@ window.showUndoToast = function(message, onUndo, onCommit, durationMs = 5000) {
     toast.id = 'undo-toast';
     toast.className = 'fixed bottom-24 left-1/2 transform -translate-x-1/2 z-[1000] bg-surface-container-high text-on-surface neo-surface px-5 py-3 rounded-xl flex items-center gap-4 transition-all duration-300 translate-y-10 opacity-0 shadow-lg';
     toast.innerHTML = `
-        <span class="font-bold text-[13px] whitespace-nowrap">${message}</span>
+        <span class="font-bold text-[13px] whitespace-nowrap">${escapeHtml(message)}</span>
         <button class="font-bold text-[13px] text-primary active:scale-95 transition-transform tracking-wide uppercase">Geri Al</button>
     `;
     document.body.appendChild(toast);
@@ -295,7 +295,7 @@ export function renderSplitView() {
                 
                 if (isActive) {
                     btn.className = "px-5 py-2.5 rounded-full bg-gradient-to-r from-neon-purple to-neon-blue text-white font-bold text-[13px] shadow-md whitespace-nowrap active:scale-95 transition-transform flex items-center gap-1.5";
-                    btn.innerHTML = `<span class="material-symbols-rounded text-[16px]">local_fire_department</span> ${day.name}`;
+                    btn.innerHTML = `<span class="material-symbols-rounded text-[16px]">local_fire_department</span> ${escapeHtml(day.name)}`;
                 } else {
                     btn.className = "px-5 py-2.5 rounded-full bg-[#F0F2F8] text-[#64748B] font-bold text-[13px] whitespace-nowrap active:scale-95 transition-transform";
                     btn.style.boxShadow = "4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255,255,255,0.7)";
@@ -521,7 +521,7 @@ export function renderSplitView() {
                                 <span class="material-symbols-rounded text-neon-blue text-[20px]">fitness_center</span>
                             </div>
                             <div class="flex-1 min-w-0 flex flex-col justify-center">
-                                <h4 class="text-[15px] font-bold text-[#1E293B] truncate">${ex.name}</h4>
+                                <h4 class="text-[15px] font-bold text-[#1E293B] truncate">${escapeHtml(ex.name)}</h4>
                             </div>
                             <div class="shrink-0 bg-[#F0F2F8] rounded-full px-3 py-1.5 flex items-center justify-center" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255,255,255,0.7);">
                                 <span class="text-[11px] font-bold text-[#64748B]">${targetBadge}</span>
@@ -623,13 +623,13 @@ export function renderSplitView() {
                                 </div>
                                 <!-- Actions -->
                                 <div class="flex items-center gap-2">
-                                    <button onclick="if(window.makeSplitActive) window.makeSplitActive('${split.id}')" class="w-8 h-8 flex items-center justify-center rounded-xl bg-[#F0F2F8] active:scale-95 transition-transform text-[#712AE2] hover:text-[#5B21B6]" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255, 255, 255, 0.7);" title="Aktif Yap">
+                                    <button onclick="if(window.makeSplitActive) window.makeSplitActive('${escapeHtml(split.id)}')" class="w-8 h-8 flex items-center justify-center rounded-xl bg-[#F0F2F8] active:scale-95 transition-transform text-[#712AE2] hover:text-[#5B21B6]" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255, 255, 255, 0.7);" title="Aktif Yap">
                                         <span class="material-symbols-rounded text-[15px]">check_circle</span>
                                     </button>
-                                    <button onclick="if(window.openEditSplitView) window.openEditSplitView('${split.id}')" class="w-8 h-8 flex items-center justify-center rounded-xl bg-[#F0F2F8] active:scale-95 transition-transform text-[#64748B] hover:text-[#1E293B]" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255, 255, 255, 0.7);" title="Düzenle">
+                                    <button onclick="if(window.openEditSplitView) window.openEditSplitView('${escapeHtml(split.id)}')" class="w-8 h-8 flex items-center justify-center rounded-xl bg-[#F0F2F8] active:scale-95 transition-transform text-[#64748B] hover:text-[#1E293B]" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255, 255, 255, 0.7);" title="Düzenle">
                                         <span class="material-symbols-rounded text-[15px]">edit</span>
                                     </button>
-                                    <button onclick="if(window.deleteSplit) window.deleteSplit('${split.id}')" class="w-8 h-8 flex items-center justify-center rounded-xl bg-[#F0F2F8] active:scale-95 transition-transform text-red-500 hover:text-red-600" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255, 255, 255, 0.7);" title="Sil">
+                                    <button onclick="if(window.deleteSplit) window.deleteSplit('${escapeHtml(split.id)}')" class="w-8 h-8 flex items-center justify-center rounded-xl bg-[#F0F2F8] active:scale-95 transition-transform text-red-500 hover:text-red-600" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255, 255, 255, 0.7);" title="Sil">
                                         <span class="material-symbols-rounded text-[15px]">delete</span>
                                     </button>
                                 </div>
@@ -637,8 +637,8 @@ export function renderSplitView() {
 
                             <!-- Title & Subtitle -->
                             <div>
-                                <h3 class="text-lg font-bold text-[#1E293B] mb-0.5 leading-tight">${split.name}</h3>
-                                <p class="text-[11px] font-medium text-[#64748B]">${split.note || "Özel Antrenman Şablonu"}</p>
+                                <h3 class="text-lg font-bold text-[#1E293B] mb-0.5 leading-tight">${escapeHtml(split.name)}</h3>
+                                <p class="text-[11px] font-medium text-[#64748B]">${escapeHtml(split.note || "Özel Antrenman Şablonu")}</p>
                             </div>
 
                             <!-- Stats (Days & Exercises) -->
@@ -655,18 +655,18 @@ export function renderSplitView() {
                             
                             <!-- Days Tabs -->
                             <div class="flex items-center gap-3 overflow-x-auto hide-scrollbar pt-3 pb-1">
-                                <div class="flex items-center gap-3 shrink-0 sortable-other-days-container" data-split-id="${split.id}">
+                                <div class="flex items-center gap-3 shrink-0 sortable-other-days-container" data-split-id="${escapeHtml(split.id)}">
                                     ${
                                         (split.days && split.days.length > 0)
                                             ? split.days.map(day => `
-                                                <button data-day-id="${day.id}" class="px-5 py-2.5 rounded-full bg-[#F0F2F8] text-[#64748B] font-bold text-[13px] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255,255,255,0.7)">
-                                                    ${day.name}
+                                                <button data-day-id="${escapeHtml(day.id)}" class="px-5 py-2.5 rounded-full bg-[#F0F2F8] text-[#64748B] font-bold text-[13px] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255,255,255,0.7)">
+                                                    ${escapeHtml(day.name)}
                                                 </button>
                                             `).join('')
                                             : ''
                                     }
                                 </div>
-                                <button onclick="if(window.openNewDayModal) window.openNewDayModal('${split.id}')" class="w-10 h-10 rounded-full bg-[#F0F2F8] text-[#64748B] flex items-center justify-center shrink-0 active:scale-95 transition-transform ml-1" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255,255,255,0.7)">
+                                <button onclick="if(window.openNewDayModal) window.openNewDayModal('${escapeHtml(split.id)}')" class="w-10 h-10 rounded-full bg-[#F0F2F8] text-[#64748B] flex items-center justify-center shrink-0 active:scale-95 transition-transform ml-1" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255,255,255,0.7)">
                                     <span class="material-symbols-rounded text-[18px]">add</span>
                                 </button>
                             </div>
@@ -1598,8 +1598,8 @@ function renderSplitEditView() {
                                         <span class="material-symbols-rounded text-silk-blue text-lg">fitness_center</span>
                                     </div>
                                     <div class="flex flex-col max-w-[170px]">
-                                        <h4 class="font-semibold text-gray-800 text-[13px] leading-tight truncate select-none">${ex.name}</h4>
-                                        <p class="font-bold text-silk-blue text-[11px] mt-0.5" id="sets-lbl-${split.id}-${dayIdx}-${exIdx}">${sets} set</p>
+                                        <h4 class="font-semibold text-gray-800 text-[13px] leading-tight truncate select-none">${escapeHtml(ex.name)}</h4>
+                                        <p class="font-bold text-silk-blue text-[11px] mt-0.5" id="sets-lbl-${escapeHtml(split.id)}-${dayIdx}-${exIdx}">${sets} set</p>
                                     </div>
                                 </div>
                             </div>
@@ -1618,11 +1618,11 @@ function renderSplitEditView() {
                             <div class="bg-[#F0F2F8] px-2 py-1 rounded-[4px] flex items-center justify-center shrink-0" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255, 255, 255, 0.7);">
                                 <span class="text-[#712AE2] font-normal text-[10px] leading-[15px]">Gün ${dayIdx + 1}</span>
                             </div>
-                            <input type="text" value="${day.name}" class="font-medium text-[#181C20] text-[16px] leading-[24px] bg-transparent outline-none border-none focus:ring-0 shadow-none p-0 w-[110px] truncate" onclick="event.stopPropagation()" onchange="updateSplitDayName('${split.id}', ${dayIdx}, this.value)" />
+                            <input type="text" value="${escapeHtml(day.name)}" class="font-medium text-[#181C20] text-[16px] leading-[24px] bg-transparent outline-none border-none focus:ring-0 shadow-none p-0 w-[110px] truncate" onclick="event.stopPropagation()" onchange="updateSplitDayName('${escapeHtml(split.id)}', ${dayIdx}, this.value)" />
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
-                            <span class="material-symbols-rounded text-[#1E293B] text-[16px] transition-transform chevron cursor-pointer p-1" onclick="toggleMizAccordion(this.closest('.accordion-header'), '${dayAccordionKey}', 'day', event)">expand_more</span>
-                            <button class="p-1 transition-colors" data-action="removeDayFromSplit" data-split-id="${split.id}" data-day-idx="${dayIdx}">
+                            <span class="material-symbols-rounded text-[#1E293B] text-[16px] transition-transform chevron cursor-pointer p-1" onclick="toggleMizAccordion(this.closest('.accordion-header'), '${escapeHtml(dayAccordionKey)}', 'day', event)">expand_more</span>
+                            <button class="p-1 transition-colors" data-action="removeDayFromSplit" data-split-id="${escapeHtml(split.id)}" data-day-idx="${dayIdx}">
                                 <span class="material-symbols-rounded text-[#BA1A1A] text-[16px] pointer-events-none">delete</span>
                             </button>
                         </div>
@@ -1647,13 +1647,13 @@ function renderSplitEditView() {
 
         splitCard.innerHTML = `
             <!-- Split Header Wrapper -->
-            <div class="${splitHeaderWrapperClass}" style="${isSplitOpen ? 'box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);' : splitHeaderStyles}" onclick="toggleMizAccordion(this, '${split.id}', 'split', event)">
+            <div class="${splitHeaderWrapperClass}" style="${isSplitOpen ? 'box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);' : splitHeaderStyles}" onclick="toggleMizAccordion(this, '${escapeHtml(split.id)}', 'split', event)">
                 <div class="w-full h-full bg-[#F0F2F8] rounded-[22px] px-5 flex items-center justify-between">
                     <div class="flex items-center gap-4">
                         <div class="w-12 h-12 rounded-full bg-[#F0F2F8] flex items-center justify-center shrink-0" style="box-shadow: inset 4px 4px 8px #D1D9E6, inset -4px -4px 8px rgba(255, 255, 255, 0.7);">
                             <span class="material-symbols-rounded text-[#1E293B] text-xl">fitness_center</span>
                         </div>
-                        <h2 class="font-bold text-[#181C20] text-[20px] leading-[26px] select-none" style="font-family: 'Plus Jakarta Sans', sans-serif;">${split.name}</h2>
+                        <h2 class="font-bold text-[#181C20] text-[20px] leading-[26px] select-none" style="font-family: 'Plus Jakarta Sans', sans-serif;">${escapeHtml(split.name)}</h2>
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
                         <span class="material-symbols-rounded text-[#1E293B] text-[16px] transition-transform chevron">expand_more</span>
@@ -2240,8 +2240,8 @@ function renderExercisePickerList(category, searchTerm = '') {
                 <div class="flex items-center gap-3 min-w-0 flex-1 pr-4">
                     <span class="material-symbols-rounded text-silk-blue text-[20px] shrink-0" style="font-variation-settings: 'FILL' 1;">check_circle</span>
                     <div class="flex flex-col truncate min-w-0">
-                        <span class="font-bold text-[15px] text-gray-800 truncate">${exName}</span>
-                        <span class="text-[12px] font-bold text-silk-blue truncate">${region}</span>
+                        <span class="font-bold text-[15px] text-gray-800 truncate">${escapeHtml(exName)}</span>
+                        <span class="text-[12px] font-bold text-silk-blue truncate">${escapeHtml(region)}</span>
                     </div>
                 </div>
                 <div class="shrink-0 bg-[#F0F2F8] shadow-neumorphic rounded-full px-3 py-1">
@@ -2252,8 +2252,8 @@ function renderExercisePickerList(category, searchTerm = '') {
             btn.className = "w-full p-4 rounded-2xl bg-[#F0F2F8] shadow-neumorphic flex items-center justify-between active:scale-[0.99] transition-transform cursor-pointer";
             btn.innerHTML = `
                 <div class="flex flex-col truncate min-w-0 flex-1 pr-4">
-                    <span class="font-bold text-gray-800 text-[15px] truncate">${exName}</span>
-                    <span class="text-[12px] font-semibold text-gray-500 truncate">${region}</span>
+                    <span class="font-bold text-gray-800 text-[15px] truncate">${escapeHtml(exName)}</span>
+                    <span class="text-[12px] font-semibold text-gray-500 truncate">${escapeHtml(region)}</span>
                 </div>
                 <div class="w-8 h-8 rounded-full bg-[#F0F2F8] shadow-neumorphic flex items-center justify-center shrink-0 text-silk-blue">
                     <span class="material-symbols-rounded text-[18px]">add</span>
@@ -2339,18 +2339,18 @@ function openSplitModal() {
         div.style.cssText = `background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7)`;
 
         div.innerHTML = `
-            <div class="flex items-center justify-between mb-2" data-action="selectSplit" data-split-id="${split.id}">
+            <div class="flex items-center justify-between mb-2" data-action="selectSplit" data-split-id="${escapeHtml(split.id)}">
                 <div>
-                    <div class="font-title-md text-on-surface font-bold">${split.name}</div>
+                    <div class="font-title-md text-on-surface font-bold">${escapeHtml(split.name)}</div>
                     <div class="font-label-sm text-on-surface-variant">${split.days ? split.days.length : 0} Gün</div>
                 </div>
                 ${isAct ? '<span class="material-symbols-rounded text-neon-blue">check_circle</span>' : '<span class="material-symbols-rounded text-outline">radio_button_unchecked</span>'}
             </div>
             <div class="flex justify-end gap-2 mt-2 pt-2 border-t border-none shadow-neo-inset p-2 rounded">
-                <button data-action="openEditSplitView" data-split-id="${split.id}" class="p-2 rounded-full text-neon-blue hover:bg-gradient-to-r from-neon-purple to-neon-blue-container/20 transition-colors flex items-center justify-center">
+                <button data-action="openEditSplitView" data-split-id="${escapeHtml(split.id)}" class="p-2 rounded-full text-neon-blue hover:bg-gradient-to-r from-neon-purple to-neon-blue-container/20 transition-colors flex items-center justify-center">
                     <span class="material-symbols-rounded text-sm">edit</span>
                 </button>
-                <button data-action="deleteSplit" data-split-id="${split.id}" class="p-2 rounded-full text-error hover:bg-error-container/20 transition-colors flex items-center justify-center">
+                <button data-action="deleteSplit" data-split-id="${escapeHtml(split.id)}" class="p-2 rounded-full text-error hover:bg-error-container/20 transition-colors flex items-center justify-center">
                     <span class="material-symbols-rounded text-sm">delete</span>
                 </button>
             </div>
@@ -2948,9 +2948,9 @@ function renderSessionAvailableExercises() {
             // Determine image
             let imgHtml = '';
             if (ex.imageBase64) {
-                imgHtml = `<img src="${ex.imageBase64}" class="w-10 h-10 rounded-xl object-cover">`;
+                imgHtml = `<img src="${escapeHtml(ex.imageBase64)}" class="w-10 h-10 rounded-xl object-cover">`;
             } else {
-                imgHtml = `<div class="w-10 h-10 rounded-xl bg-surface-container-highest flex items-center justify-center text-primary font-bold text-xs">${ex.name.substring(0,2).toUpperCase()}</div>`;
+                imgHtml = `<div class="w-10 h-10 rounded-xl bg-surface-container-highest flex items-center justify-center text-primary font-bold text-xs">${escapeHtml(ex.name.substring(0,2).toUpperCase())}</div>`;
             }
 
             // Pass entire exercise as JSON to avoid complex string parsing
@@ -2961,8 +2961,8 @@ function renderSessionAvailableExercises() {
                 <div class="flex items-center gap-3">
                     ${imgHtml}
                     <div>
-                        <div class="font-bold text-sm text-on-surface">${ex.name}</div>
-                        <div class="text-xs text-on-surface-variant">${ex.duration}s • ${ex.category}</div>
+                        <div class="font-bold text-sm text-on-surface">${escapeHtml(ex.name)}</div>
+                        <div class="text-xs text-on-surface-variant">${escapeHtml(ex.duration)}s • ${escapeHtml(ex.category)}</div>
                     </div>
                 </div>
                 <button onclick="addExerciseToSession('${exJson}')" class="w-8 h-8 flex items-center justify-center rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors">
@@ -3021,24 +3021,24 @@ function renderSessionSelectedExercises() {
     currentSessionExercises.forEach(ex => {
         let imgHtml = '';
         if (ex.imageBase64) {
-            imgHtml = `<img src="${ex.imageBase64}" class="w-8 h-8 rounded-lg object-cover">`;
+            imgHtml = `<img src="${escapeHtml(ex.imageBase64)}" class="w-8 h-8 rounded-lg object-cover">`;
         } else {
-            imgHtml = `<div class="w-8 h-8 rounded-lg bg-surface-container-highest flex items-center justify-center text-primary font-bold text-[10px]">${ex.name.substring(0,2).toUpperCase()}</div>`;
+            imgHtml = `<div class="w-8 h-8 rounded-lg bg-surface-container-highest flex items-center justify-center text-primary font-bold text-[10px]">${escapeHtml(ex.name.substring(0,2).toUpperCase())}</div>`;
         }
 
         html += `
-        <div class="flex items-center justify-between p-2 bg-surface rounded-xl border border-outline-variant/30" data-id="${ex.instanceId}">
+        <div class="flex items-center justify-between p-2 bg-surface rounded-xl border border-outline-variant/30" data-id="${escapeHtml(ex.instanceId)}">
             <div class="flex items-center gap-3">
                 <div class="drag-handle cursor-grab active:cursor-grabbing text-on-surface-variant/50 hover:text-on-surface-variant p-1">
                     <span class="material-symbols-rounded text-lg select-none touch-none">drag_indicator</span>
                 </div>
                 ${imgHtml}
                 <div>
-                    <div class="font-bold text-sm text-on-surface leading-tight">${ex.name}</div>
-                    <div class="text-[10px] text-on-surface-variant">${ex.duration}s</div>
+                    <div class="font-bold text-sm text-on-surface leading-tight">${escapeHtml(ex.name)}</div>
+                    <div class="text-[10px] text-on-surface-variant">${escapeHtml(ex.duration)}s</div>
                 </div>
             </div>
-            <button onclick="removeExerciseFromSession('${ex.instanceId}')" class="p-2 text-error/70 hover:text-error transition-colors rounded-full hover:bg-error-container/50">
+            <button onclick="removeExerciseFromSession('${escapeHtml(ex.instanceId)}')" class="p-2 text-error/70 hover:text-error transition-colors rounded-full hover:bg-error-container/50">
                 <span class="material-symbols-rounded text-sm">remove</span>
             </button>
         </div>`;
@@ -3494,8 +3494,8 @@ function openDeleteProgressModal() {
             html += `
             <label class="flex items-center justify-between w-full neo-surface-inset rounded-2xl p-4 cursor-pointer" style="background-color: #F0F2F8; box-shadow: inset 4px 4px 8px #D1D9E6, inset -4px -4px 8px rgba(255, 255, 255, 0.7);">
                 <div class="flex items-center gap-3">
-                    <input type="checkbox" class="w-5 h-5 rounded border-gray-300 text-[#3B82F6] focus:ring-[#3B82F6] delete-progress-checkbox" value="${ex.exerciseId}">
-                    <span class="font-bold text-[#1E293B]">${ex.exerciseName || ex.name || 'Bilinmeyen Egzersiz'}</span>
+                    <input type="checkbox" class="w-5 h-5 rounded border-gray-300 text-[#3B82F6] focus:ring-[#3B82F6] delete-progress-checkbox" value="${escapeHtml(ex.exerciseId)}">
+                    <span class="font-bold text-[#1E293B]">${escapeHtml(ex.exerciseName || ex.name || 'Bilinmeyen Egzersiz')}</span>
                 </div>
             </label>
             `;

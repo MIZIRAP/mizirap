@@ -3,6 +3,7 @@ import { collection, doc, onSnapshot, query, orderBy, limit, serverTimestamp, wr
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { setSharedState } from "./sharedState.js";
 import { getDailySummaryRef } from "./dashboard.js";
+import { escapeHtml } from "./utils.js";
 
 let dailyGoal = 2000;
 let waterLogs = [];
@@ -451,10 +452,10 @@ function updateWaterUI() {
                 card.innerHTML = `
                     <div class="flex items-center gap-4 pointer-events-none">
                         <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                            <span class="material-symbols-rounded ${iconClass}">${log.icon || 'local_drink'}</span>
+                            <span class="material-symbols-rounded ${iconClass}">${escapeHtml(log.icon || 'local_drink')}</span>
                         </div>
                         <div>
-                            <p class="text-sm font-bold text-[#1E293B]">${log.type}</p>
+                            <p class="text-sm font-bold text-[#1E293B]">${escapeHtml(log.type)}</p>
                             <p class="text-xs text-[#64748B]">${timeStr}</p>
                         </div>
                     </div>
