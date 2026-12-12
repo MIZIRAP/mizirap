@@ -26,7 +26,7 @@
         "./listenerManager.js": "./listenerManager.js?v=20261208-1",
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
         "./auth.js": "./auth.js?v=20261208-1",
-        "./profile.js": "./profile.js?v=20261208-1",
+        "./profile.js": "./profile.js?v=20261212-3",
         "./finance.js": "./finance.js?v=20261212-3",
         "./tools.js": "./tools.js?v=20261208-1",
         "./ai-chat.js": "./ai-chat.js?v=20261212-2",
@@ -3994,6 +3994,28 @@
                 <input type="file" id="profile-photo-input" accept="image/*" class="hidden shadow-neo-inset border-none rounded-xl bg-background ">
             </div>
 
+            <!-- Seri (Streak) Rozetleri Card -->
+            <div id="profile-streaks-card" class="w-full bg-background shadow-neo rounded-[32px] p-container-padding shadow-sm mb-6 flex flex-col gap-3">
+                <h3 class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider block ml-1">Günlük Seriler</h3>
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="flex flex-col items-center justify-center gap-1 p-3 rounded-2xl bg-[#F0F2F8]" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
+                        <span class="material-symbols-rounded text-[20px]" style="color: #F59E0B; font-variation-settings: 'FILL' 1;">local_fire_department</span>
+                        <span id="streak-calories-val" class="text-sm font-extrabold text-[#1E293B]">...</span>
+                        <span class="text-[10px] font-semibold text-[#64748B]">Kalori</span>
+                    </div>
+                    <div class="flex flex-col items-center justify-center gap-1 p-3 rounded-2xl bg-[#F0F2F8]" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
+                        <span class="material-symbols-rounded text-[20px]" style="color: #3B82F6; font-variation-settings: 'FILL' 1;">water_drop</span>
+                        <span id="streak-water-val" class="text-sm font-extrabold text-[#1E293B]">...</span>
+                        <span class="text-[10px] font-semibold text-[#64748B]">Su</span>
+                    </div>
+                    <div class="flex flex-col items-center justify-center gap-1 p-3 rounded-2xl bg-[#F0F2F8]" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
+                        <span class="material-symbols-rounded text-[20px]" style="color: #22C55E; font-variation-settings: 'FILL' 1;">fitness_center</span>
+                        <span id="streak-workout-val" class="text-sm font-extrabold text-[#1E293B]">...</span>
+                        <span class="text-[10px] font-semibold text-[#64748B]">Spor</span>
+                    </div>
+                </div>
+            </div>
+
             <!-- Sağlık Özeti Card -->
             <div id="profile-health-summary" class="w-full bg-background shadow-neo rounded-[32px] p-container-padding shadow-sm mb-6 flex flex-col gap-4">
                 <h3 class="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider block ml-1 mb-2">Sağlık Özeti</h3>
@@ -4223,6 +4245,29 @@
                         </button>
                         <p id="profile-ai-msg" class="text-sm text-center mt-2"></p>
                     </div>
+                </div>
+
+                <!-- Data Backup & Restore (JSON) -->
+                <div class="w-full bg-background shadow-neo rounded-[32px] p-container-padding shadow-sm mb-6 flex flex-col gap-3">
+                    <div class="flex items-center gap-3">
+                        <span class="material-symbols-rounded text-[#3B82F6] text-[24px]">save</span>
+                        <div class="flex flex-col">
+                            <span class="text-on-surface font-title-md text-title-md font-bold">Veri Yedekleme (JSON)</span>
+                            <span class="text-xs text-on-surface-variant">Profil, finans, kitap, film ve antrenman verileri</span>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 pt-1">
+                        <button type="button" id="profile-export-json-btn" class="py-3 px-3 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">
+                            <span class="material-symbols-rounded text-[18px] text-[#3B82F6]">download</span>
+                            Yedek İndir
+                        </button>
+                        <button type="button" id="profile-import-json-btn" class="py-3 px-3 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">
+                            <span class="material-symbols-rounded text-[18px] text-[#22C55E]">upload</span>
+                            Geri Yükle
+                        </button>
+                        <input type="file" id="profile-import-json-input" accept="application/json,.json" class="hidden">
+                    </div>
+                    <p id="profile-backup-msg" class="text-xs text-center text-on-surface-variant min-h-[14px]"></p>
                 </div>
 
                 <!-- Appearance / Dark Mode Toggle -->

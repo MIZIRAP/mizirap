@@ -1,8 +1,9 @@
 import { db, auth } from "./firebase-config.js";
-import { doc, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { doc, setDoc, getDoc, getDocs, collection, query, orderBy, limit, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { updatePassword, EmailAuthProvider, reauthenticateWithCredential, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { CalculatorEngine } from './tools.js';
 import { fetchSharedProfile, updateSharedProfile } from './sharedState.js';
+import { formatLocalDateYMD } from './utils.js';
 
 let currentUid = null;
 let currentPhotoUrl = null;
@@ -10,6 +11,8 @@ let currentPhotoUrl = null;
 export function initProfile(uid) {
     currentUid = uid;
     loadProfile();
+    setupBackupEvents();
+    loadProfileStreaks(uid);
 }
 
 async function loadProfile() {
@@ -569,5 +572,281 @@ export function generateHealthSummary(data) {
         if (document.getElementById('summary-carb')) document.getElementById('summary-carb').textContent = `${macroResult.raw.c}g`;
         if (document.getElementById('summary-protein')) document.getElementById('summary-protein').textContent = `${macroResult.raw.p}g`;
         if (document.getElementById('summary-fat')) document.getElementById('summary-fat').textContent = `${macroResult.raw.f}g`;
+    }
+}
+
+// ==========================================
+// GÜNLÜK SERİ (STREAK) ROZETLERİ
+// ==========================================
+let _lastStreakLoadAt = 0;
+
+function countConsecutiveDays(dayFlags) {
+    // dayFlags: [bugün, dün, 2 gün önce, ...] (boolean dizisi)
+    if (!dayFlags || dayFlags.length === 0) return 0;
+    let idx = dayFlags[0] ? 0 : 1; // Bugün henüz bitmediyse dünden geriye say
+    let streak = 0;
+    while (idx < dayFlags.length && dayFlags[idx]) {
+        streak++;
+        idx++;
+    }
+    return streak;
+}
+
+async function loadProfileStreaks(uid, force = false) {
+    if (!uid) return;
+    const nowMs = Date.now();
+    if (!force && (nowMs - _lastStreakLoadAt) < 60_000) return;
+    _lastStreakLoadAt = nowMs;
+
+    const calEl = document.getElementById('streak-calories-val');
+    const waterEl = document.getElementById('streak-water-val');
+    const workoutEl = document.getElementById('streak-workout-val');
+    if (!calEl && !waterEl && !workoutEl) return;
+
+    try {
+        const now = new Date();
+        const dayStrs = [];
+        for (let i = 0; i < 14; i++) {
+            const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+            dayStrs.push(formatLocalDateYMD(d));
+        }
+
+        const [summarySnaps, workoutSnap, challengeSnap] = await Promise.all([
+            Promise.all(dayStrs.map(ds => getDoc(doc(db, "users", uid, "summary", `daily-${ds}`)).catch(() => null))),
+            getDocs(query(collection(db, "users", uid, "workout_logs"), orderBy("dateStr", "desc"), limit(20))).catch(() => null),
+            getDocs(collection(db, "users", uid, "challenges")).catch(() => null)
+        ]);
+
+        const calFlags = [];
+        const waterFlags = [];
+        summarySnaps.forEach(snap => {
+            if (!snap || !snap.exists()) {
+                calFlags.push(false);
+                waterFlags.push(false);
+                return;
+            }
+            const d = snap.data();
+            const cal = Number(d.caloriesConsumed || d.consumedCalories || 0);
+            const calGoal = Number(d.caloriesGoal || 2000);
+            const w = Number(d.waterAmount || 0);
+            const wGoal = Number(d.waterGoal || 2000);
+
+            calFlags.push(cal > 0 && calGoal > 0 && cal >= calGoal * 0.70 && cal <= calGoal * 1.15);
+            waterFlags.push(w > 0 && wGoal > 0 && w >= wGoal * 0.90);
+        });
+
+        const workoutDates = new Set();
+        if (workoutSnap) {
+            workoutSnap.forEach(d => {
+                const ds = d.data().dateStr;
+                if (ds) workoutDates.add(ds);
+            });
+        }
+        if (challengeSnap) {
+            challengeSnap.forEach(d => {
+                const hist = d.data().history;
+                if (Array.isArray(hist)) {
+                    hist.forEach(h => { if (h && h.dateStr) workoutDates.add(h.dateStr); });
+                }
+            });
+        }
+        const workoutFlags = dayStrs.map(ds => workoutDates.has(ds));
+
+        const calStreak = countConsecutiveDays(calFlags);
+        const waterStreak = countConsecutiveDays(waterFlags);
+        const workoutStreak = countConsecutiveDays(workoutFlags);
+
+        if (calEl) calEl.textContent = `${calStreak} gün`;
+        if (waterEl) waterEl.textContent = `${waterStreak} gün`;
+        if (workoutEl) workoutEl.textContent = `${workoutStreak} gün`;
+    } catch (err) {
+        console.warn("Streaks load error:", err);
+        if (calEl && calEl.textContent === '...') calEl.textContent = '—';
+        if (waterEl && waterEl.textContent === '...') waterEl.textContent = '—';
+        if (workoutEl && workoutEl.textContent === '...') workoutEl.textContent = '—';
+    }
+}
+
+document.addEventListener('viewChanged', (e) => {
+    if (e.detail && e.detail.viewId === 'view-profile' && currentUid) {
+        loadProfileStreaks(currentUid, true);
+    }
+});
+
+// ==========================================
+// VERİ YEDEKLEME & GERİ YÜKLEME (JSON)
+// ==========================================
+let _backupEventsBound = false;
+
+function serializeDocData(obj) {
+    if (obj === null || obj === undefined) return obj;
+    if (typeof obj.toDate === 'function') return obj.toDate().toISOString();
+    if (Array.isArray(obj)) return obj.map(serializeDocData);
+    if (typeof obj === 'object') {
+        const out = {};
+        for (const [k, v] of Object.entries(obj)) {
+            if (k === 'geminiApiKey' || k === 'collectApiKey') continue; // API anahtarlarını dışa aktarma
+            out[k] = serializeDocData(v);
+        }
+        return out;
+    }
+    return obj;
+}
+
+function setupBackupEvents() {
+    if (_backupEventsBound) return;
+    _backupEventsBound = true;
+
+    const exportBtn = document.getElementById('profile-export-json-btn');
+    const importBtn = document.getElementById('profile-import-json-btn');
+    const importInput = document.getElementById('profile-import-json-input');
+
+    if (exportBtn) exportBtn.addEventListener('click', exportUserDataJson);
+    if (importBtn && importInput) {
+        importBtn.addEventListener('click', () => importInput.click());
+        importInput.addEventListener('change', async (e) => {
+            const file = e.target.files && e.target.files[0];
+            e.target.value = '';
+            if (file) await importUserDataJson(file);
+        });
+    }
+}
+
+async function exportUserDataJson() {
+    if (!currentUid) return;
+    const msgEl = document.getElementById('profile-backup-msg');
+    const exportBtn = document.getElementById('profile-export-json-btn');
+    if (msgEl) msgEl.textContent = 'Yedek hazırlanıyor...';
+    if (exportBtn) exportBtn.disabled = true;
+
+    try {
+        const collectionNames = [
+            'splits', 'challenges', 'books', 'movies', 'shoppingList',
+            'finance_categories', 'finance_payment_methods', 'finance_subscriptions'
+        ];
+        const [profileSnap, waterSetSnap, calSetSnap, txSnap, ...colSnaps] = await Promise.all([
+            getDoc(doc(db, 'users', currentUid, 'profile', 'data')).catch(() => null),
+            getDoc(doc(db, 'users', currentUid, 'settings', 'water')).catch(() => null),
+            getDoc(doc(db, 'users', currentUid, 'settings', 'calories')).catch(() => null),
+            getDocs(query(collection(db, 'users', currentUid, 'finance_transactions'), orderBy('dateStr', 'desc'), limit(500))).catch(() => null),
+            ...collectionNames.map(c => getDocs(collection(db, 'users', currentUid, c)).catch(() => null))
+        ]);
+
+        const payload = {
+            app: 'MIZIRAP',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            docs: {
+                'profile/data': profileSnap && profileSnap.exists() ? serializeDocData(profileSnap.data()) : null,
+                'settings/water': waterSetSnap && waterSetSnap.exists() ? serializeDocData(waterSetSnap.data()) : null,
+                'settings/calories': calSetSnap && calSetSnap.exists() ? serializeDocData(calSetSnap.data()) : null
+            },
+            collections: {}
+        };
+
+        collectionNames.forEach((name, idx) => {
+            const snap = colSnaps[idx];
+            payload.collections[name] = {};
+            if (snap) {
+                snap.forEach(d => { payload.collections[name][d.id] = serializeDocData(d.data()); });
+            }
+        });
+
+        payload.collections.finance_transactions = {};
+        if (txSnap) {
+            txSnap.forEach(d => { payload.collections.finance_transactions[d.id] = serializeDocData(d.data()); });
+        }
+
+        const jsonStr = JSON.stringify(payload, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `mizirap-yedek-${formatLocalDateYMD()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+        if (msgEl) msgEl.textContent = 'Yedek dosyası indirildi (API anahtarları güvenlik için hariç tutuldu).';
+    } catch (err) {
+        console.error('JSON export error:', err);
+        if (msgEl) msgEl.textContent = 'Yedek oluşturulurken hata oluştu.';
+    } finally {
+        if (exportBtn) exportBtn.disabled = false;
+    }
+}
+
+async function importUserDataJson(file) {
+    if (!currentUid || !file) return;
+    const msgEl = document.getElementById('profile-backup-msg');
+    if (file.size > 10 * 1024 * 1024) {
+        alert('Dosya boyutu 10MB sınırını aşıyor.');
+        return;
+    }
+
+    let parsed = null;
+    try {
+        const text = await file.text();
+        parsed = JSON.parse(text);
+    } catch {
+        alert('Geçersiz JSON dosyası.');
+        return;
+    }
+
+    if (!parsed || parsed.app !== 'MIZIRAP' || !parsed.collections || typeof parsed.collections !== 'object') {
+        alert('Bu dosya geçerli bir MIZIRAP yedeği değil.');
+        return;
+    }
+
+    if (!confirm('Yedekteki veriler hesabınıza birleştirilerek (merge) geri yüklenecek. Devam edilsin mi?')) {
+        return;
+    }
+
+    const allowedCols = new Set([
+        'splits', 'challenges', 'books', 'movies', 'shoppingList',
+        'finance_categories', 'finance_payment_methods', 'finance_subscriptions', 'finance_transactions'
+    ]);
+
+    const ops = [];
+    if (parsed.docs && typeof parsed.docs === 'object') {
+        ['profile/data', 'settings/water', 'settings/calories'].forEach(pathKey => {
+            const val = parsed.docs[pathKey];
+            if (val && typeof val === 'object') {
+                const [colName, docId] = pathKey.split('/');
+                const clean = { ...val };
+                delete clean.geminiApiKey;
+                delete clean.collectApiKey;
+                ops.push({ ref: doc(db, 'users', currentUid, colName, docId), data: clean });
+            }
+        });
+    }
+
+    for (const [colName, docsObj] of Object.entries(parsed.collections)) {
+        if (!allowedCols.has(colName) || !docsObj || typeof docsObj !== 'object') continue;
+        for (const [docId, docData] of Object.entries(docsObj)) {
+            if (!docId || !docData || typeof docData !== 'object') continue;
+            ops.push({ ref: doc(db, 'users', currentUid, colName, docId), data: docData });
+        }
+    }
+
+    if (ops.length === 0) {
+        if (msgEl) msgEl.textContent = 'Yedekte geri yüklenecek kayıt bulunamadı.';
+        return;
+    }
+
+    if (msgEl) msgEl.textContent = `Geri yükleniyor (${ops.length} kayıt)...`;
+    try {
+        const CHUNK = 400;
+        for (let i = 0; i < ops.length; i += CHUNK) {
+            const batch = writeBatch(db);
+            ops.slice(i, i + CHUNK).forEach(op => batch.set(op.ref, op.data, { merge: true }));
+            await batch.commit();
+        }
+        if (msgEl) msgEl.textContent = `${ops.length} kayıt başarıyla geri yüklendi. Sayfayı yenileyebilirsiniz.`;
+        loadProfile();
+    } catch (err) {
+        console.error('JSON import error:', err);
+        if (msgEl) msgEl.textContent = 'Geri yükleme sırasında bir hata oluştu.';
     }
 }
