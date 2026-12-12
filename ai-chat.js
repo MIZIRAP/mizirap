@@ -25,7 +25,8 @@ Kullanıcı senden değerlendirme veya öneri istediğinde:
 3. Pratik ve uygulanabilir besin önerilerinde bulun (Örn: 'Protein hedefin için akşam yemeğine süzme yoğurt veya ızgara somon ekleyebilirsin', 'Su hedeflenenin gerisinde, yatmadan önce 2 bardak daha içmeyi hedefleyelim').
 ARAÇ SEÇİM KURALI: Kullanıcı 'kalori hedefi', 'su hedefi', 'protein hedefi' gibi HEDEF ifadeleri kullanırsa update_calorie_goal veya update_water_goal kullan. Kullanıcı 'kilom', 'boyum', 'yaşım', 'cinsiyetim' gibi FİZİKSEL BİLGİ verirse update_profile_data kullan. İkisini ASLA karıştırma.
 FİNANS KURALI: Kullanıcı aylık harcama, gelir, bakiye veya kategori dağılımı sorduğunda get_finance_summary aracını çağır. Aylık sabit gider / abonelik (kira, Netflix, Spotify vb.) ekleme için add_subscription, listeleme için list_subscriptions kullan.
-PROGRAM OLUŞTURMA KURALI: Kullanıcı program veya hareket oluşturmanı istediğinde (örn. 'PPL oluştur'), önce get_user_workout_context aracını çağırarak kullanıcının geçmiş antrenman verilerini ve mevcut programlarını incele. Kullanıcının daha önce yaptığı hareketleri dikkate alarak makul, kişiselleştirilmiş bir program/hareket seti oluştur. Eğer 'PPL oluştur' gibi kısa bir istekte bulunursa detay sormadan sırasıyla: 1) create_new_program ile programı oluştur, 2) add_day_to_program ile günleri ekle, 3) add_exercise_to_day ile her güne makul hareketleri geçmiş verilerine dayanarak peş peşe ekle. İşlem bitince ne oluşturduğunu özetle. Eğer kullanıcının özel bir isteği varsa (örn. 'sadece dambıl') bu kısıtlamaya uy.`;
+PROGRAM OLUŞTURMA KURALI: Kullanıcı program veya hareket oluşturmanı istediğinde (örn. 'PPL oluştur'), önce get_user_workout_context aracını çağırarak kullanıcının geçmiş antrenman verilerini ve mevcut programlarını incele. Kullanıcının daha önce yaptığı hareketleri dikkate alarak makul, kişiselleştirilmiş bir program/hareket seti oluştur. Eğer 'PPL oluştur' gibi kısa bir istekte bulunursa detay sormadan sırasıyla: 1) create_new_program ile programı oluştur, 2) add_day_to_program ile günleri ekle, 3) add_exercise_to_day ile her güne makul hareketleri geçmiş verilerine dayanarak peş peşe ekle. İşlem bitince ne oluşturduğunu özetle. Eğer kullanıcının özel bir isteği varsa (örn. 'sadece dambıl') bu kısıtlamaya uy.
+HEDEF PROGRAMLAR (100 ŞINAV / 100 MEKİK / 50 BARFİKS) KURALI: Uygulamada pushup (100 Şınav), situp (100 Mekik) ve pullup (50 Barfiks) olmak üzere 3 adet 18 günlük 5 setlik hedef modülü vardır. Kullanıcı bunların durumunu/gününü/setlerini sorduğunda get_challenge_status, başlatmak/seviye belirlemek istediğinde start_challenge, bugünkü günü tamamladığını söylediğinde log_challenge_day aracını kullan.`;
 
 // DOM Elements
 const chatPanel = document.getElementById('ai-chat-panel');
@@ -402,13 +403,15 @@ async function buildAiContext() {
             summarySnap,
             catSnap,
             pmSnap,
-            booksSnap
+            booksSnap,
+            challengesSnap
         ] = await Promise.all([
             getDocs(logsQ).catch(e => { console.warn("logsQ error", e); return null; }),
             getDoc(getDailySummaryRef(currentUid)).catch(e => { console.warn("summary error", e); return null; }),
             getDocs(collection(db, "users", currentUid, "finance_categories")).catch(e => { console.warn("cat error", e); return null; }),
             getDocs(collection(db, "users", currentUid, "finance_payment_methods")).catch(e => { console.warn("pm error", e); return null; }),
-            getDocs(booksQ).catch(e => { console.warn("books error", e); return null; })
+            getDocs(booksQ).catch(e => { console.warn("books error", e); return null; }),
+            getDocs(collection(db, "users", currentUid, "challenges")).catch(e => { console.warn("challenges error", e); return null; })
         ]);
         
         let p = 0, c = 0, f = 0;
@@ -454,6 +457,19 @@ async function buildAiContext() {
                 ctx += `Books: ${activeBooks.join(',')}\n`;
             }
         }
+
+        // Hedef Programlar (100 Şınav / 100 Mekik / 50 Barfiks)
+        const challengeMeta = { pushup: '100 Şınav', situp: '100 Mekik', pullup: '50 Barfiks' };
+        const challengeDocs = {};
+        if (challengesSnap && !challengesSnap.empty) {
+            challengesSnap.forEach(d => { challengeDocs[d.id] = d.data(); });
+        }
+        const challengeSummary = Object.entries(challengeMeta).map(([id, label]) => {
+            const c = challengeDocs[id];
+            if (!c) return `${label}[${id}](başlanmadı)`;
+            return `${label}[${id}](Gün ${c.currentDay || 1}/18, max:${c.initialMax || '?'}, toplam:${c.totalReps || 0})`;
+        });
+        ctx += `Challenges: ${challengeSummary.join(', ')}\n`;
     } catch(err) {
         console.error("Context build error:", err);
     }
@@ -748,6 +764,44 @@ const aiTools = [{
                     new_sets: { type: "NUMBER", description: "Yeni set sayısı" }
                 },
                 required: ["program_name", "day_name", "exercise_name", "new_sets"]
+            }
+        },
+        {
+            name: "get_challenge_status",
+            description: "100 Şınav (pushup), 100 Mekik (situp) ve 50 Barfiks (pullup) hedef modüllerinin güncel durumunu, gününü, toplam tekrarını ve sıradaki 5 set hedefini getirir.",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    type: { type: "STRING", enum: ["pushup", "situp", "pullup", "all"], description: "Modül tipi (varsayılan: all)" }
+                }
+            }
+        },
+        {
+            name: "start_challenge",
+            description: "100 Şınav (pushup), 100 Mekik (situp) veya 50 Barfiks (pullup) hedef programını kullanıcının tek sette yapabildiği maksimum tekrar sayısıyla başlatır.",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    type: { type: "STRING", enum: ["pushup", "situp", "pullup"], description: "Modül tipi: pushup (şınav), situp (mekik), pullup (barfiks)" },
+                    initialMax: { type: "NUMBER", description: "Kullanıcının tek sette yapabildiği başlangıç maksimum tekrar sayısı (1-200)" }
+                },
+                required: ["type", "initialMax"]
+            }
+        },
+        {
+            name: "log_challenge_day",
+            description: "100 Şınav (pushup), 100 Mekik (situp) veya 50 Barfiks (pullup) programında aktif günü tamamlandı olarak kaydeder.",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    type: { type: "STRING", enum: ["pushup", "situp", "pullup"], description: "Modül tipi" },
+                    sets: {
+                        type: "ARRAY",
+                        items: { type: "NUMBER" },
+                        description: "Opsiyonel: yapılan 5 setin tekrar sayıları. Verilmezse o günün hedef 5 seti kullanılır."
+                    }
+                },
+                required: ["type"]
             }
         }
     ]
@@ -1090,6 +1144,13 @@ window.showFunctionConfirmation = function(funcCalls) {
                 .filter(([k, v]) => labels[k] && v !== undefined && v !== null && v !== '')
                 .map(([k, v]) => `${labels[k]}: ${v}`);
             desc = `👤 Profil Güncelle: ${parts.join(', ') || 'Bilgiler'}`;
+        } else if (funcCall.name === "start_challenge") {
+            const cNames = { pushup: '100 Şınav', situp: '100 Mekik', pullup: '50 Barfiks' };
+            desc = `💪 Hedef Program Başlat: ${cNames[args.type] || args.type} (Başlangıç max: ${args.initialMax})`;
+        } else if (funcCall.name === "log_challenge_day") {
+            const cNames = { pushup: '100 Şınav', situp: '100 Mekik', pullup: '50 Barfiks' };
+            const setsInfo = Array.isArray(args.sets) && args.sets.length ? ` (${args.sets.join('-')})` : ' (hedef setler)';
+            desc = `✅ Hedef Gün Kaydet: ${cNames[args.type] || args.type}${setsInfo}`;
         }
         descriptions.push(`${index + 1}) ${desc}`);
     });
@@ -1614,6 +1675,109 @@ window.confirmFunctionCall = async function(isSilent = false) {
                         }
                     }
                 }
+            } else if (funcCall.name === "get_challenge_status") {
+                const cCfg = {
+                    pushup: { title: '100 Şınav', target: 100, totalDays: 18 },
+                    situp: { title: '100 Mekik', target: 100, totalDays: 18 },
+                    pullup: { title: '50 Barfiks', target: 50, totalDays: 18 }
+                };
+                const calcSets = (type, initialMax, dayNum) => {
+                    const cfg = cCfg[type] || cCfg.pushup;
+                    const safeMax = Math.max(1, Math.min(cfg.target * 2, Number(initialMax) || 1));
+                    const safeDay = Math.max(1, Math.min(cfg.totalDays, Number(dayNum) || 1));
+                    const progress = (safeDay - 1) / Math.max(1, cfg.totalDays - 1);
+                    const effectiveBase = safeMax + (Math.max(safeMax, cfg.target * 0.72) - safeMax) * progress;
+                    return [0.62, 0.78, 0.58, 0.58, 0.85].map((m, idx) => {
+                        const minFloor = idx === 4 ? Math.max(2, Math.round(safeMax * 0.5)) : 1;
+                        return Math.max(minFloor, Math.round(effectiveBase * m));
+                    });
+                };
+                const reqType = funcCall.args?.type;
+                const types = (reqType && cCfg[reqType]) ? [reqType] : ['pushup', 'situp', 'pullup'];
+                const snaps = await Promise.all(types.map(t => getDoc(doc(db, "users", currentUid, "challenges", t))));
+                const result = types.map((t, i) => {
+                    const snap = snaps[i];
+                    if (!snap.exists()) return { type: t, title: cCfg[t].title, started: false };
+                    const d = snap.data();
+                    const curDay = d.currentDay || 1;
+                    const hist = Array.isArray(d.history) ? d.history : [];
+                    return {
+                        type: t,
+                        title: cCfg[t].title,
+                        started: true,
+                        initialMax: d.initialMax,
+                        currentDay: curDay,
+                        totalDays: cCfg[t].totalDays,
+                        totalReps: d.totalReps || 0,
+                        completedDays: hist.length,
+                        nextSets: calcSets(t, d.initialMax, curDay),
+                        lastEntry: hist.length > 0 ? hist[hist.length - 1] : null
+                    };
+                });
+                message = JSON.stringify(result);
+            } else if (funcCall.name === "start_challenge") {
+                const validTypes = { pushup: '100 Şınav', situp: '100 Mekik', pullup: '50 Barfiks' };
+                const cType = funcCall.args?.type;
+                if (!validTypes[cType]) throw new Error("Geçersiz hedef program tipi (pushup, situp veya pullup olmalı).");
+                const initMax = Math.max(1, Math.min(200, Math.round(Number(funcCall.args?.initialMax) || 0)));
+                if (!initMax) throw new Error("Geçerli bir başlangıç maksimum tekrar sayısı gerekli.");
+                const newData = {
+                    type: cType,
+                    initialMax: initMax,
+                    currentDay: 1,
+                    totalReps: 0,
+                    history: [],
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp()
+                };
+                await setDoc(doc(db, "users", currentUid, "challenges", cType), newData);
+                _cachedContext = null;
+                message = `${validTypes[cType]} programı başlangıç max ${initMax} ile 1. günden başlatıldı.`;
+            } else if (funcCall.name === "log_challenge_day") {
+                const cCfg = {
+                    pushup: { title: '100 Şınav', target: 100, totalDays: 18 },
+                    situp: { title: '100 Mekik', target: 100, totalDays: 18 },
+                    pullup: { title: '50 Barfiks', target: 50, totalDays: 18 }
+                };
+                const cType = funcCall.args?.type;
+                if (!cCfg[cType]) throw new Error("Geçersiz hedef program tipi.");
+                const ref = doc(db, "users", currentUid, "challenges", cType);
+                const snap = await getDoc(ref);
+                if (!snap.exists()) throw new Error(`${cCfg[cType].title} programı henüz başlatılmamış. Önce start_challenge ile başlatın.`);
+                const prev = snap.data();
+                const cfg = cCfg[cType];
+                const dayCompleted = Math.min(cfg.totalDays, Math.max(1, Number(prev.currentDay) || 1));
+
+                let doneSets = Array.isArray(funcCall.args?.sets) && funcCall.args.sets.length > 0
+                    ? funcCall.args.sets.map(n => Math.max(0, Math.round(Number(n) || 0)))
+                    : (() => {
+                        const safeMax = Math.max(1, Math.min(cfg.target * 2, Number(prev.initialMax) || 1));
+                        const progress = (dayCompleted - 1) / Math.max(1, cfg.totalDays - 1);
+                        const effectiveBase = safeMax + (Math.max(safeMax, cfg.target * 0.72) - safeMax) * progress;
+                        return [0.62, 0.78, 0.58, 0.58, 0.85].map((m, idx) => {
+                            const minFloor = idx === 4 ? Math.max(2, Math.round(safeMax * 0.5)) : 1;
+                            return Math.max(minFloor, Math.round(effectiveBase * m));
+                        });
+                    })();
+                const totalDone = doneSets.reduce((a, b) => a + b, 0);
+                const entry = {
+                    day: dayCompleted,
+                    dateStr: formatLocalDateYMD(),
+                    sets: doneSets,
+                    totalReps: totalDone,
+                    skippedSets: 0
+                };
+                const nextHistory = [...(Array.isArray(prev.history) ? prev.history : []), entry];
+                await setDoc(ref, {
+                    type: cType,
+                    initialMax: prev.initialMax,
+                    currentDay: Math.min(cfg.totalDays, dayCompleted + 1),
+                    totalReps: (Number(prev.totalReps) || 0) + totalDone,
+                    history: nextHistory,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+                _cachedContext = null;
+                message = `${cfg.title} ${dayCompleted}. gün (${totalDone} tekrar) kaydedildi.`;
             }
         } catch(err) {
             console.error("Function exec error:", err);
