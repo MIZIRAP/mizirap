@@ -58,13 +58,23 @@
             ]).then(done, done);
         } else { done(); }
         var loadedScripts = {};
+        var SRI_MAP = {
+            'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js': 'sha384-HZZ/fukV+9G8gwTNjN7zQDG0Sp7MsZy5DDN6VfY3Be7V9dvQpEpR2jF2HlyFUUjU',
+            'https://cdn.jsdelivr.net/npm/@panzoom/panzoom@4.6.2/dist/panzoom.min.js': 'sha384-irdz3GZoyr9anVd5nSLy63Z39tLtMTNQFFKxhx/KM08C8NkKpZre6M/m4QCUeeB3',
+            'https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js': 'sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE'
+        };
         window.__SORTABLE_URL = 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js';
-        window.__loadScript = function(src) {
+        window.__loadScript = function(src, integrity) {
             if (loadedScripts[src]) return loadedScripts[src];
             loadedScripts[src] = new Promise(function(resolve, reject) {
                 var s = document.createElement('script');
                 s.src = src;
                 s.async = true;
+                var hash = integrity || SRI_MAP[src];
+                if (hash) {
+                    s.integrity = hash;
+                    s.crossOrigin = 'anonymous';
+                }
                 s.onload = resolve;
                 s.onerror = reject;
                 document.head.appendChild(s);
@@ -5191,7 +5201,7 @@
             // Render the interactive SVG instead of static image (lazy-load scripts on first open)
             Promise.all([
                 window.__loadScript('assets/exercises/muscle-map.js'),
-                window.__loadScript('https://cdn.jsdelivr.net/npm/@panzoom/panzoom/dist/panzoom.min.js')
+                window.__loadScript('https://cdn.jsdelivr.net/npm/@panzoom/panzoom@4.6.2/dist/panzoom.min.js')
             ]).then(() => {
                 if (typeof renderMuscleMap === 'function') {
                     renderMuscleMap(name);

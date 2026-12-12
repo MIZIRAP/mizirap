@@ -122,7 +122,7 @@ async function renderChart() {
     if (!currentExerciseDetail || !currentExerciseDetail.entries || currentExerciseDetail.entries.length === 0) return;
     if (!window.Chart && window.__loadScript) {
         try {
-            await window.__loadScript('https://cdn.jsdelivr.net/npm/chart.js');
+            await window.__loadScript('https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js');
         } catch (err) {
             console.warn("Chart.js could not be loaded:", err);
             return;
