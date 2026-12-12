@@ -4297,6 +4297,22 @@
                     </label>
                 </div>
 
+                <!-- Account & Data Deletion -->
+                <div class="w-full bg-background shadow-neo rounded-[32px] p-container-padding shadow-sm mb-6 flex flex-col gap-3">
+                    <div class="flex items-center gap-3">
+                        <span class="material-symbols-rounded text-red-500 text-[24px]">delete_forever</span>
+                        <div class="flex flex-col">
+                            <span class="text-on-surface font-title-md text-title-md font-bold">Hesap ve Gizlilik</span>
+                            <span class="text-xs text-on-surface-variant">Tüm verilerini ve hesabını kalıcı olarak sil</span>
+                        </div>
+                    </div>
+                    <button type="button" id="profile-delete-account-btn" class="w-full py-3 px-4 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-red-600 flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">
+                        <span class="material-symbols-rounded text-[18px]">person_remove</span>
+                        Hesabımı ve Tüm Verilerimi Sil
+                    </button>
+                    <p id="profile-delete-msg" class="text-xs text-center text-on-surface-variant min-h-[14px]"></p>
+                </div>
+
                 <div class="pb-2">
                     <button class="logout-trigger w-full bg-error-container text-on-error-container font-headline-sm text-body-lg py-4 rounded-[32px] transition active:scale-[0.98] hover:bg-error hover:text-on-error flex items-center justify-center gap-2">
                         <span class="material-symbols-rounded" style="font-variation-settings: 'FILL' 0;">logout</span>

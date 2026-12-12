@@ -1,6 +1,6 @@
 import { db, auth } from "./firebase-config.js";
 import { doc, setDoc, getDoc, getDocs, collection, query, orderBy, limit, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { updatePassword, EmailAuthProvider, reauthenticateWithCredential, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { updatePassword, EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, updateProfile, deleteUser } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { CalculatorEngine } from './tools.js';
 import { fetchSharedProfile, updateSharedProfile } from './sharedState.js';
 import { formatLocalDateYMD } from './utils.js';
@@ -700,6 +700,7 @@ function setupBackupEvents() {
     const exportBtn = document.getElementById('profile-export-json-btn');
     const importBtn = document.getElementById('profile-import-json-btn');
     const importInput = document.getElementById('profile-import-json-input');
+    const deleteAccBtn = document.getElementById('profile-delete-account-btn');
 
     if (exportBtn) exportBtn.addEventListener('click', exportUserDataJson);
     if (importBtn && importInput) {
@@ -710,6 +711,7 @@ function setupBackupEvents() {
             if (file) await importUserDataJson(file);
         });
     }
+    if (deleteAccBtn) deleteAccBtn.addEventListener('click', deleteAccountAndAllData);
 }
 
 async function exportUserDataJson() {
@@ -848,5 +850,92 @@ async function importUserDataJson(file) {
     } catch (err) {
         console.error('JSON import error:', err);
         if (msgEl) msgEl.textContent = 'Geri yükleme sırasında bir hata oluştu.';
+    }
+}
+
+// ==========================================
+// HESAP VE TÜM VERİLERİ KALICI SİLME
+// ==========================================
+async function deleteAccountAndAllData() {
+    const user = auth.currentUser;
+    if (!user || !currentUid) return;
+
+    const msgEl = document.getElementById('profile-delete-msg');
+    const btn = document.getElementById('profile-delete-account-btn');
+
+    if (!confirm('Hesabınız ve tüm kişisel verileriniz (profil, finans, kalori, su, antrenman, kitap, film) KALICI olarak silinecek. Bu işlem geri alınamaz. Devam etmek istiyor musunuz?')) {
+        return;
+    }
+
+    const confirmText = prompt('Onaylamak için büyük harfle SİL yazın:');
+    if (!confirmText || confirmText.trim().toUpperCase() !== 'SİL') {
+        if (msgEl) msgEl.textContent = 'Hesap silme işlemi iptal edildi.';
+        return;
+    }
+
+    if (btn) btn.disabled = true;
+    if (msgEl) msgEl.textContent = 'Kimlik doğrulanıyor...';
+
+    try {
+        // 1. Re-authenticate first so deleteUser won't fail after data wipe
+        const providers = (user.providerData || []).map(p => p.providerId);
+        if (providers.includes('password') && user.email) {
+            const pwd = prompt('Güvenlik doğrulaması için mevcut şifrenizi girin:');
+            if (!pwd) {
+                if (msgEl) msgEl.textContent = 'Doğrulama iptal edildi.';
+                return;
+            }
+            const cred = EmailAuthProvider.credential(user.email, pwd);
+            await reauthenticateWithCredential(user, cred);
+        } else if (providers.includes('google.com')) {
+            await reauthenticateWithPopup(user, new GoogleAuthProvider());
+        }
+
+        // 2. Delete all user Firestore subcollections + root doc in 400-op batches
+        if (msgEl) msgEl.textContent = 'Verileriniz siliniyor...';
+        const subcollections = [
+            'profile', 'settings', 'summary', 'calorieLogs', 'foodLibrary', 'waterLogs',
+            'finance_categories', 'finance_payment_methods', 'finance_transactions', 'finance_subscriptions',
+            'books', 'movies', 'shoppingList', 'splits', 'workout_logs',
+            'stretch_sessions', 'exercise_progress', 'challenges'
+        ];
+
+        const refsToDelete = [];
+        for (const colName of subcollections) {
+            const snap = await getDocs(collection(db, 'users', currentUid, colName)).catch(() => null);
+            if (snap) {
+                snap.forEach(d => refsToDelete.push(d.ref));
+            }
+        }
+        refsToDelete.push(doc(db, 'users', currentUid));
+
+        const CHUNK = 400;
+        for (let i = 0; i < refsToDelete.length; i += CHUNK) {
+            const batch = writeBatch(db);
+            refsToDelete.slice(i, i + CHUNK).forEach(r => batch.delete(r));
+            await batch.commit();
+        }
+
+        // 3. Clear user-scoped localStorage entries
+        const uid = currentUid;
+        ['uid', `miz_ai_chat_${uid}`, `miz_activeSplit_${uid}`, `miz_activeDay_${uid}`, `miz_fav_exercises_${uid}`, `lastActiveBookId_${uid}`]
+            .forEach(k => { try { localStorage.removeItem(k); } catch {} });
+
+        // 4. Delete Firebase Auth account
+        if (msgEl) msgEl.textContent = 'Hesap kapatılıyor...';
+        await deleteUser(user);
+    } catch (err) {
+        console.error('Account deletion error:', err);
+        if (err && (err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential')) {
+            if (msgEl) msgEl.textContent = 'Şifre hatalı. Hesap silinmedi.';
+        } else if (err && err.code === 'auth/requires-recent-login') {
+            if (msgEl) msgEl.textContent = 'Lütfen çıkış yapıp tekrar giriş yaptıktan sonra deneyin.';
+        } else if (err && err.code === 'auth/popup-closed-by-user') {
+            if (msgEl) msgEl.textContent = 'Google doğrulaması iptal edildi.';
+        } else {
+            if (msgEl) msgEl.textContent = 'Hesap silinirken bir hata oluştu.';
+        }
+    } finally {
+        if (btn) btn.disabled = false;
     }
 }
