@@ -149,18 +149,18 @@
 
         /* Bottom-sheet modal: sabit çerçeve + iç scroll, navbar arkasına gömülmez */
         .mzr-sheet-content {
-            max-height: calc(90dvh - 104px - env(safe-area-inset-bottom, 0px));
+            max-height: calc(90dvh - 88px);
             overflow-y: auto;
             border-radius: 36px !important;
             width: 90% !important;
             max-width: 380px !important;
-            margin-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+            margin-bottom: 84px;
             padding-bottom: 24px !important;
             box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px #FFFFFF !important;
         }
 
         .mzr-sheet-content.translate-y-full {
-            transform: translateY(calc(100% + 104px + env(safe-area-inset-bottom, 0px))) !important;
+            transform: translateY(calc(100% + 96px)) !important;
         }
 
         /* Mobil uygulama davranışı: çift tık zoom, metin boyutu değişimi engel */
@@ -229,11 +229,7 @@
             }
         }
 
-        /* Sticky headers: promote to GPU layer for smooth compositing */
-        header, .glass-nav {
-            -webkit-transform: translate3d(0,0,0);
-            transform: translate3d(0,0,0);
-        }
+        /* Sticky headers: no forced translate3d (prevents iOS WebKit blurry layer on initial reveal) */
 
         .view.hidden { display: none !important; }
 
@@ -6167,7 +6163,7 @@
 
     <!-- AI Chat Button -->
     <!-- Main Floating Bottom Navbar -->
-    <div id="main-bottom-navbar" class="hidden fixed flex items-center bg-[#F0F2F8] px-2" style="bottom: env(safe-area-inset-bottom, 0px); left: 50%; transform: translateX(-50%); width: 90%; max-width: 380px; height: 72px; border-radius: 36px; z-index: 70; box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px #FFFFFF;">
+    <div id="main-bottom-navbar" class="hidden fixed flex items-center bg-[#F0F2F8] px-2" style="bottom: 0px; left: 0; right: 0; margin: 0 auto; width: 90%; max-width: 380px; height: 72px; border-radius: 36px; z-index: 70; box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px #FFFFFF;">
         
         <!-- Left Side: 4 Nav Items -->
         <div class="flex-1 flex justify-between items-center px-3 h-full">
