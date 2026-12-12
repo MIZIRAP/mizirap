@@ -149,3 +149,100 @@ input[type="number"] {
     padding: 4px !important;
 }
 
+
+/* ==========================================
+   NEUMORPHIC DARK MODE (html.dark-theme)
+   ========================================== */
+html.dark-theme,
+html.dark-theme body,
+html.dark-theme #app-container,
+html.dark-theme #app-screen,
+html.dark-theme .view,
+html.dark-theme .bg-background {
+    background-color: #121826 !important;
+    color: #94A3B8 !important;
+}
+
+html.dark-theme header,
+html.dark-theme .glass-nav,
+html.dark-theme .bg-\[\#F0F2F8\],
+html.dark-theme .bg-\[\#F7F9FF\],
+html.dark-theme [style*="background-color: #F0F2F8"],
+html.dark-theme [style*="background-color:#F0F2F8"],
+html.dark-theme [style*="background-color: #f0f2f8"],
+html.dark-theme [style*="background-color: #F7F9FF"],
+html.dark-theme [style*="background-color:#F7F9FF"],
+html.dark-theme .neo-surface,
+html.dark-theme .neo-surface-small,
+html.dark-theme .neon-card-inner,
+html.dark-theme .mzr-sheet-content {
+    background-color: #182032 !important;
+}
+
+html.dark-theme [style*="box-shadow: 6px 6px"],
+html.dark-theme [style*="box-shadow: 4px 4px"],
+html.dark-theme [style*="box-shadow: 8px 8px"],
+html.dark-theme [style*="box-shadow: 10px 10px"],
+html.dark-theme [style*="box-shadow: 3px 3px"],
+html.dark-theme [style*="box-shadow: 2px 2px"],
+html.dark-theme [style*="box-shadow: rgb(209, 217, 230)"],
+html.dark-theme .shadow-neo,
+html.dark-theme .shadow-neumorphic,
+html.dark-theme .neo-surface,
+html.dark-theme .neo-surface-small,
+html.dark-theme .mzr-sheet-content {
+    box-shadow: 6px 6px 14px rgba(0, 0, 0, 0.48), -4px -4px 10px rgba(255, 255, 255, 0.04) !important;
+}
+
+html.dark-theme [style*="box-shadow: inset"],
+html.dark-theme .shadow-neo-inset,
+html.dark-theme .shadow-neumorphic-inset,
+html.dark-theme .neo-inset,
+html.dark-theme .neo-inset-small {
+    background-color: #0F1523 !important;
+    box-shadow: inset 3px 3px 7px rgba(0, 0, 0, 0.55), inset -3px -3px 6px rgba(255, 255, 255, 0.04) !important;
+}
+
+html.dark-theme .gradient-border {
+    background: #182032 !important;
+}
+
+html.dark-theme .text-\[\#1E293B\],
+html.dark-theme .text-\[\#181C20\],
+html.dark-theme .text-\[\#1F2937\],
+html.dark-theme .text-gray-800,
+html.dark-theme .text-on-surface,
+html.dark-theme h1,
+html.dark-theme h2,
+html.dark-theme h3,
+html.dark-theme h4,
+html.dark-theme input,
+html.dark-theme select,
+html.dark-theme textarea {
+    color: #F1F5F9 !important;
+}
+
+html.dark-theme .text-\[\#64748B\],
+html.dark-theme .text-gray-600,
+html.dark-theme .text-gray-500,
+html.dark-theme .text-on-surface-variant {
+    color: #94A3B8 !important;
+}
+
+html.dark-theme .bg-\[\#E0E5EC\] {
+    background-color: #253047 !important;
+}
+
+html.dark-theme #main-bottom-navbar {
+    background-color: #182032 !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+html.dark-theme .bg-white {
+    background-color: #1E293B !important;
+}
+
+html.dark-theme input::placeholder,
+html.dark-theme textarea::placeholder {
+    color: #64748B !important;
+}

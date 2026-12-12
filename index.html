@@ -17,7 +17,7 @@
         <script type="importmap">
     {
       "imports": {
-        "./app.js": "./app.js?v=20261211-6",
+        "./app.js": "./app.js?v=20261212-2",
         "./dashboard.js": "./dashboard.js?v=20261208-1",
         "./calories.js": "./calories.js?v=20261208-1",
         "./water.js": "./water.js?v=20261208-1",
@@ -27,17 +27,17 @@
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
         "./auth.js": "./auth.js?v=20261208-1",
         "./profile.js": "./profile.js?v=20261208-1",
-        "./finance.js": "./finance.js?v=20261211-2",
+        "./finance.js": "./finance.js?v=20261212-2",
         "./tools.js": "./tools.js?v=20261208-1",
-        "./ai-chat.js": "./ai-chat.js?v=20261212-1",
+        "./ai-chat.js": "./ai-chat.js?v=20261212-2",
         "./activeSession.js": "./activeSession.js?v=20261208-1",
         "./books.js": "./books.js?v=20261208-1",
-        "./movies.js": "./movies.js?v=20261212-1",
+        "./movies.js": "./movies.js?v=20261212-2",
         "./shopping.js": "./shopping.js?v=20261208-1",
         "./history.js": "./history.js?v=20261208-1",
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261208-1",
         "./utils.js": "./utils.js?v=20261208-1",
-        "./challenges.js": "./challenges.js?v=20261211-6"
+        "./challenges.js": "./challenges.js?v=20261212-2"
       }
     }
     </script>
@@ -89,7 +89,35 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261211-2" rel="stylesheet" />
+    <link href="style.css?v=20261212-2" rel="stylesheet" />
+    <script>
+    (function(){
+        function syncThemeUI(isDark) {
+            var cb = document.getElementById('theme-toggle-checkbox');
+            var tr = document.getElementById('theme-toggle-track');
+            var kn = document.getElementById('theme-toggle-knob');
+            if (cb) cb.checked = isDark;
+            if (tr) tr.style.backgroundColor = isDark ? '#3B82F6' : '#CBD5E1';
+            if (kn) kn.style.transform = isDark ? 'translateX(18px)' : 'translateX(0px)';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', isDark ? '#121826' : '#F0F2F8');
+        }
+        window.toggleDarkTheme = function(forceDark) {
+            var isDark = typeof forceDark === 'boolean' ? forceDark : !document.documentElement.classList.contains('dark-theme');
+            document.documentElement.classList.toggle('dark-theme', isDark);
+            try { localStorage.setItem('mizirap-theme', isDark ? 'dark' : 'light'); } catch(e) {}
+            syncThemeUI(isDark);
+        };
+        try {
+            if (localStorage.getItem('mizirap-theme') === 'dark') {
+                document.documentElement.classList.add('dark-theme');
+            }
+        } catch(e) {}
+        document.addEventListener('DOMContentLoaded', function() {
+            syncThemeUI(document.documentElement.classList.contains('dark-theme'));
+        });
+    })();
+    </script>
     <style>
         html:not(.icons-ready) .material-symbols-rounded,
         html:not(.icons-ready) .material-symbols-outlined {
@@ -4195,6 +4223,23 @@
                         </button>
                         <p id="profile-ai-msg" class="text-sm text-center mt-2"></p>
                     </div>
+                </div>
+
+                <!-- Appearance / Dark Mode Toggle -->
+                <div class="w-full bg-background shadow-neo rounded-[32px] p-container-padding shadow-sm mb-6 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <span class="material-symbols-rounded text-[#3B82F6] text-[24px]">dark_mode</span>
+                        <div class="flex flex-col">
+                            <span class="text-on-surface font-title-md text-title-md font-bold">Koyu Tema</span>
+                            <span class="text-xs text-on-surface-variant">Göz yormayan gece görünümü</span>
+                        </div>
+                    </div>
+                    <label for="theme-toggle-checkbox" class="relative inline-flex items-center cursor-pointer shrink-0" style="width: 42px; height: 24px;">
+                        <input id="theme-toggle-checkbox" type="checkbox" class="sr-only" onchange="window.toggleDarkTheme(this.checked)">
+                        <span id="theme-toggle-track" style="display: block; width: 42px; height: 24px; border-radius: 9999px; background-color: #CBD5E1; transition: background-color 0.2s ease; position: relative;">
+                            <span id="theme-toggle-knob" style="display: block; width: 18px; height: 18px; border-radius: 9999px; background-color: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.25); position: absolute; top: 3px; left: 3px; transition: transform 0.2s ease;"></span>
+                        </span>
+                    </label>
                 </div>
 
                 <div class="pb-2">
