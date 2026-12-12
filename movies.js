@@ -74,10 +74,8 @@ export function initMovies(uid) {
     }
 
     function updateEditSeriesFieldsVisibility() {
-        const type = editType ? editType.value : 'series';
-        const statusEl = document.querySelector('input[name="movie-edit-status"]:checked');
-        const status = statusEl ? statusEl.value : 'watching';
-        if (type === 'series' && status === 'watching') {
+        const type = editType ? editType.value : 'movie';
+        if (type === 'series') {
             if(editSeriesFields) editSeriesFields.style.display = 'flex';
         } else {
             if(editSeriesFields) editSeriesFields.style.display = 'none';
@@ -94,6 +92,11 @@ export function initMovies(uid) {
     addStatusRadios.forEach(radio => radio.addEventListener('change', updateAddSeriesFieldsVisibility));
 
     if(editType) editType.onchange = updateEditSeriesFieldsVisibility;
+    const editTypeRadios = document.querySelectorAll('input[name="movie-edit-type-radio"]');
+    editTypeRadios.forEach(radio => radio.addEventListener('change', () => {
+        if (editType && radio.checked) editType.value = radio.value;
+        updateEditSeriesFieldsVisibility();
+    }));
     const editStatusRadios = document.querySelectorAll('input[name="movie-edit-status"]');
     editStatusRadios.forEach(radio => radio.addEventListener('change', updateEditSeriesFieldsVisibility));
 
@@ -425,7 +428,10 @@ function openEditModal(movie) {
     if(appContainer) appContainer.style.overflow = 'hidden';
     activeMovie = movie;
 
-    editType.value = movie.type || '';
+    editType.value = movie.type || 'movie';
+    document.querySelectorAll('input[name="movie-edit-type-radio"]').forEach(rb => {
+        rb.checked = (rb.value === editType.value);
+    });
     editTitle.value = movie.title || '';
     if (editType.value === 'series') {
         editSeriesFields.style.display = 'flex';
