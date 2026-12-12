@@ -805,13 +805,13 @@ function renderTransactions(isFromScroll = false) {
         item.innerHTML = `
             <div class="flex items-center gap-4 min-w-0 pointer-events-none">
                 <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center shrink-0" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                    <span class="material-symbols-rounded ${iconColor}">${cat.icon}</span>
+                    <span class="material-symbols-rounded ${iconColor}">${escapeHtml(cat.icon || 'category')}</span>
                 </div>
                 <div class="flex flex-col min-w-0">
                     <p class="text-sm font-bold text-[#1E293B] truncate">${escapeHtml(tx.title)}</p>
                     <div class="flex items-center gap-2">
                         <p class="text-xs text-[#64748B] whitespace-nowrap">${dateFormatted}</p>
-                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#E0E5EC] text-[#64748B] font-medium truncate max-w-[80px]">${pm.name}</span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#E0E5EC] text-[#64748B] font-medium truncate max-w-[80px]">${escapeHtml(pm.name)}</span>
                         ${tx.subscriptionId ? '<span class="text-[10px] font-semibold rounded" style="padding: 1px 6px; background-color: #3B82F61A; color: #3B82F6;">Sabit Gider</span>' : ''}
                     </div>
                 </div>
@@ -1005,9 +1005,9 @@ export function renderTxModalOptions() {
             catContainer.innerHTML = financeCategories.map((c, idx) => `
                 <button class="tx-cat-btn flex flex-col items-center gap-1 p-2 px-3 rounded-2xl transition-all min-w-[64px] snap-center bg-[#F7F9FF] ${idx === 0 ? 'selected' : ''}"
                         style="box-shadow: ${idx === 0 ? selectedShadow : unselectedShadow};"
-                        data-id="${c.id}">
-                    <span class="material-symbols-rounded text-[20px] ${idx === 0 ? 'text-[#22c55e]' : 'text-[#3B82F6]'}">${c.icon || 'category'}</span>
-                    <span class="text-[10px] font-bold ${idx === 0 ? 'text-[#1E293B]' : 'text-[#64748B]'} whitespace-nowrap">${c.name}</span>
+                        data-id="${escapeHtml(c.id)}">
+                    <span class="material-symbols-rounded text-[20px] ${idx === 0 ? 'text-[#22c55e]' : 'text-[#3B82F6]'}">${escapeHtml(c.icon || 'category')}</span>
+                    <span class="text-[10px] font-bold ${idx === 0 ? 'text-[#1E293B]' : 'text-[#64748B]'} whitespace-nowrap">${escapeHtml(c.name)}</span>
                 </button>
             `).join('');
 
@@ -1040,9 +1040,9 @@ export function renderTxModalOptions() {
             pmContainer.innerHTML = financePaymentMethods.map((p, idx) => `
                 <button class="tx-pm-btn flex flex-row items-center gap-2 px-4 py-2 rounded-2xl transition-all min-w-max snap-center bg-[#F7F9FF] ${idx === 0 ? 'selected' : ''}"
                         style="box-shadow: ${idx === 0 ? selectedShadow : unselectedShadow};"
-                        data-id="${p.id}">
-                    <span class="material-symbols-rounded text-[20px] ${idx === 0 ? 'text-[#22c55e]' : 'text-[#3B82F6]'}">${p.icon || 'credit_card'}</span>
-                    <span class="text-[10px] font-bold ${idx === 0 ? 'text-[#1E293B]' : 'text-[#64748B]'} whitespace-nowrap">${p.name}</span>
+                        data-id="${escapeHtml(p.id)}">
+                    <span class="material-symbols-rounded text-[20px] ${idx === 0 ? 'text-[#22c55e]' : 'text-[#3B82F6]'}">${escapeHtml(p.icon || 'credit_card')}</span>
+                    <span class="text-[10px] font-bold ${idx === 0 ? 'text-[#1E293B]' : 'text-[#64748B]'} whitespace-nowrap">${escapeHtml(p.name)}</span>
                 </button>
             `).join('');
 

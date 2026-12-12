@@ -1,5 +1,6 @@
 import { db } from "./firebase-config.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { escapeHtml } from "./utils.js";
 
 let currentExerciseDetail = null;
 let currentChart = null;
@@ -219,7 +220,7 @@ function renderHistoryList() {
         const dateObj = new Date(entry.date);
         const dateStr = !isNaN(dateObj) ? dateObj.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : entry.date;
         
-        const splitText = entry.splitName ? `<span class="bg-[#E2E8F0] text-[#475569] text-[10px] font-bold px-2 py-0.5 rounded-md">${entry.splitName}</span>` : '';
+        const splitText = entry.splitName ? `<span class="bg-[#E2E8F0] text-[#475569] text-[10px] font-bold px-2 py-0.5 rounded-md">${escapeHtml(entry.splitName)}</span>` : '';
         const prBadge = entry.isPR ? `<span class="text-amber-500 material-symbols-rounded text-lg drop-shadow-md" title="Yeni PR!">workspace_premium</span>` : '';
         
         let setsHtml = '';
@@ -238,7 +239,7 @@ function renderHistoryList() {
         <div class="bg-[#F0F2F8] p-4 rounded-2xl flex flex-col gap-2" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
             <div class="flex justify-between items-start">
                 <div class="flex flex-col gap-1">
-                    <span class="text-sm font-bold text-slate-800">${dateStr}</span>
+                    <span class="text-sm font-bold text-slate-800">${escapeHtml(dateStr)}</span>
                     <div class="flex gap-2">${splitText}</div>
                 </div>
                 <div class="flex items-center gap-2">

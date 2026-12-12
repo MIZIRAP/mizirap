@@ -335,8 +335,11 @@ function appendMessage(role, text, isWarning = false, imageUrl = null) {
             </div>
         `;
     } else {
-        const imgHtml = imageUrl
-            ? `<img src="${imageUrl}" alt="Yüklenen fotoğraf" class="rounded-xl mb-2 max-h-40 w-full object-cover">`
+        const safeImageUrl = (typeof imageUrl === 'string' && /^(data:image\/|blob:|https?:\/\/)/i.test(imageUrl))
+            ? escapeHtml(imageUrl)
+            : '';
+        const imgHtml = safeImageUrl
+            ? `<img src="${safeImageUrl}" alt="Yüklenen fotoğraf" class="rounded-xl mb-2 max-h-40 w-full object-cover">`
             : '';
         msgDiv.innerHTML = `
             ${avatar}
@@ -1174,7 +1177,7 @@ window.showFunctionConfirmation = function(funcCalls) {
             <span class="material-symbols-rounded text-neon-purple text-lg">psychology</span>
             <span class="font-bold text-sm text-[#1E293B]">${combinedTitle}</span>
         </div>
-        <p class="text-sm text-[#64748B] mb-2 whitespace-pre-wrap">Şunlar eklensin mi?\n${descriptions.join('\n')}</p>
+        <p class="text-sm text-[#64748B] mb-2 whitespace-pre-wrap">Şunlar eklensin mi?\n${escapeHtml(descriptions.join('\n'))}</p>
         <div class="flex gap-3">
             <button onclick="window.confirmFunctionCall()" class="flex-1 py-2 rounded-xl bg-neon-purple text-white text-xs font-bold transition-transform active:scale-95" style="box-shadow: 2px 2px 5px #D1D9E6, -2px -2px 5px #FFFFFF;">Evet</button>
             <button onclick="window.rejectFunctionCall()" class="flex-1 py-2 rounded-xl bg-background text-[#64748B] text-xs font-bold transition-transform active:scale-95" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">Hayır</button>
