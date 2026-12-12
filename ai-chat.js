@@ -26,7 +26,8 @@ Kullanıcı senden değerlendirme veya öneri istediğinde:
 ARAÇ SEÇİM KURALI: Kullanıcı 'kalori hedefi', 'su hedefi', 'protein hedefi' gibi HEDEF ifadeleri kullanırsa update_calorie_goal veya update_water_goal kullan. Kullanıcı 'kilom', 'boyum', 'yaşım', 'cinsiyetim' gibi FİZİKSEL BİLGİ verirse update_profile_data kullan. İkisini ASLA karıştırma.
 FİNANS KURALI: Kullanıcı aylık harcama, gelir, bakiye veya kategori dağılımı sorduğunda get_finance_summary aracını çağır. Aylık sabit gider / abonelik (kira, Netflix, Spotify vb.) ekleme için add_subscription, listeleme için list_subscriptions kullan.
 PROGRAM OLUŞTURMA KURALI: Kullanıcı program veya hareket oluşturmanı istediğinde (örn. 'PPL oluştur'), önce get_user_workout_context aracını çağırarak kullanıcının geçmiş antrenman verilerini ve mevcut programlarını incele. Kullanıcının daha önce yaptığı hareketleri dikkate alarak makul, kişiselleştirilmiş bir program/hareket seti oluştur. Eğer 'PPL oluştur' gibi kısa bir istekte bulunursa detay sormadan sırasıyla: 1) create_new_program ile programı oluştur, 2) add_day_to_program ile günleri ekle, 3) add_exercise_to_day ile her güne makul hareketleri geçmiş verilerine dayanarak peş peşe ekle. İşlem bitince ne oluşturduğunu özetle. Eğer kullanıcının özel bir isteği varsa (örn. 'sadece dambıl') bu kısıtlamaya uy.
-HEDEF PROGRAMLAR (100 ŞINAV / 100 MEKİK / 50 BARFİKS) KURALI: Uygulamada pushup (100 Şınav), situp (100 Mekik) ve pullup (50 Barfiks) olmak üzere 3 adet 18 günlük 5 setlik hedef modülü vardır. Kullanıcı bunların durumunu/gününü/setlerini sorduğunda get_challenge_status, başlatmak/seviye belirlemek istediğinde start_challenge, bugünkü günü tamamladığını söylediğinde log_challenge_day aracını kullan.`;
+HEDEF PROGRAMLAR (100 ŞINAV / 100 MEKİK / 50 BARFİKS) KURALI: Uygulamada pushup (100 Şınav), situp (100 Mekik) ve pullup (50 Barfiks) olmak üzere 3 adet 18 günlük 5 setlik hedef modülü vardır. Kullanıcı bunların durumunu/gününü/setlerini sorduğunda get_challenge_status, başlatmak/seviye belirlemek istediğinde start_challenge, bugünkü günü tamamladığını söylediğinde log_challenge_day aracını kullan.
+HAFTALIK ÖZET KURALI: Kullanıcı 'bu haftam nasıl geçti', 'son 7 gün özetim' veya 'haftalık değerlendirme' gibi genel haftalık özet istediğinde get_weekly_overview aracını çağır ve gerçek verilere göre kısa, motive edici bir değerlendirme sun.`;
 
 // DOM Elements
 const chatPanel = document.getElementById('ai-chat-panel');
@@ -802,6 +803,14 @@ const aiTools = [{
                     }
                 },
                 required: ["type"]
+            }
+        },
+        {
+            name: "get_weekly_overview",
+            description: "Son 7 günün özet verilerini (ortalama kalori/su, tamamlanan antrenmanlar, 100 Şınav/100 Mekik/50 Barfiks ilerlemesi ve haftalık finans gelir/gider toplamı) tek seferde getirir.",
+            parameters: {
+                type: "OBJECT",
+                properties: {}
             }
         }
     ]
@@ -1778,6 +1787,86 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 }, { merge: true });
                 _cachedContext = null;
                 message = `${cfg.title} ${dayCompleted}. gün (${totalDone} tekrar) kaydedildi.`;
+            } else if (funcCall.name === "get_weekly_overview") {
+                const now = new Date();
+                const dayStrs = [];
+                for (let i = 6; i >= 0; i--) {
+                    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+                    dayStrs.push(formatLocalDateYMD(d));
+                }
+                const startDateStr = dayStrs[0];
+                const [summarySnaps, workoutSnap, challengeSnap, financeSnap] = await Promise.all([
+                    Promise.all(dayStrs.map(ds => getDoc(doc(db, "users", currentUid, "summary", `daily-${ds}`)).catch(() => null))),
+                    getDocs(query(collection(db, "users", currentUid, "workout_logs"), where("dateStr", ">=", startDateStr))).catch(() => null),
+                    getDocs(collection(db, "users", currentUid, "challenges")).catch(() => null),
+                    getDocs(query(collection(db, "users", currentUid, "finance_transactions"), where("dateStr", ">=", startDateStr))).catch(() => null)
+                ]);
+
+                let calDays = 0, calSum = 0, waterDays = 0, waterSum = 0;
+                let latestCalGoal = null, latestWaterGoal = null;
+                summarySnaps.forEach(s => {
+                    if (!s || !s.exists()) return;
+                    const d = s.data();
+                    const c = Number(d.caloriesConsumed || d.consumedCalories || 0);
+                    const w = Number(d.waterAmount || 0);
+                    if (c > 0) { calDays++; calSum += c; }
+                    if (w > 0) { waterDays++; waterSum += w; }
+                    if (Number(d.caloriesGoal) > 0) latestCalGoal = Number(d.caloriesGoal);
+                    if (Number(d.waterGoal) > 0) latestWaterGoal = Number(d.waterGoal);
+                });
+
+                const workouts = [];
+                if (workoutSnap) {
+                    workoutSnap.forEach(d => {
+                        const w = d.data();
+                        workouts.push({ date: w.dateStr, name: w.dayName || w.splitName || 'Antrenman' });
+                    });
+                }
+
+                const challenges = {};
+                if (challengeSnap) {
+                    challengeSnap.forEach(d => {
+                        const c = d.data();
+                        const weekEntries = (Array.isArray(c.history) ? c.history : []).filter(h => h.dateStr >= startDateStr);
+                        challenges[d.id] = {
+                            currentDay: c.currentDay || 1,
+                            totalReps: c.totalReps || 0,
+                            weekDaysDone: weekEntries.length,
+                            weekReps: weekEntries.reduce((s, h) => s + Number(h.totalReps || 0), 0)
+                        };
+                    });
+                }
+
+                let weekIncome = 0, weekExpense = 0;
+                if (financeSnap) {
+                    financeSnap.forEach(d => {
+                        const t = d.data();
+                        const amt = Number(t.amount || 0);
+                        if (t.type === 'income') weekIncome += amt;
+                        else weekExpense += amt;
+                    });
+                }
+
+                message = JSON.stringify({
+                    period: `${startDateStr} .. ${dayStrs[dayStrs.length - 1]}`,
+                    nutrition: {
+                        loggedDays: calDays,
+                        avgCalories: calDays ? Math.round(calSum / calDays) : 0,
+                        calorieGoal: latestCalGoal
+                    },
+                    hydration: {
+                        loggedDays: waterDays,
+                        avgWaterMl: waterDays ? Math.round(waterSum / waterDays) : 0,
+                        waterGoalMl: latestWaterGoal
+                    },
+                    workouts: { count: workouts.length, list: workouts.slice(0, 10) },
+                    challenges,
+                    finance: {
+                        income: Math.round(weekIncome),
+                        expense: Math.round(weekExpense),
+                        net: Math.round(weekIncome - weekExpense)
+                    }
+                });
             }
         } catch(err) {
             console.error("Function exec error:", err);
