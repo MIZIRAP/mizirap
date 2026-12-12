@@ -4,7 +4,7 @@
 // - Network-first (with cache fallback) for same-origin HTML & JS so updates appear immediately
 // - Never intercept Firestore / Auth / Gemini API calls
 
-const CACHE_NAME = 'mizirap-static-v1';
+const CACHE_NAME = 'mizirap-static-v2';
 
 self.addEventListener('install', (event) => {
     self.skipWaiting();
@@ -48,9 +48,10 @@ self.addEventListener('fetch', (event) => {
     if (isCacheFirstRequest(url)) {
         event.respondWith(
             caches.match(req).then((cached) => {
-                if (cached) return cached;
+                if (cached && !(req.mode === 'cors' && cached.type === 'opaque')) return cached;
                 return fetch(req).then((res) => {
-                    if (res && (res.status === 200 || res.type === 'opaque')) {
+                    const allowOpaque = url.hostname !== 'cdn.jsdelivr.net' && req.mode !== 'cors';
+                    if (res && (res.status === 200 || (allowOpaque && res.type === 'opaque'))) {
                         const copy = res.clone();
                         caches.open(CACHE_NAME).then((c) => c.put(req, copy));
                     }

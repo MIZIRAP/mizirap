@@ -323,6 +323,7 @@ export function renderSplitView() {
             
             let activeDragMoveHandler = null;
             
+            if (typeof Sortable !== 'undefined') {
             window.activeSplitSortable = Sortable.create(sortableDiv, {
                 animation: 150,
                 delay: 200,
@@ -444,6 +445,7 @@ export function renderSplitView() {
                     }
                 }
             });
+            }
         }
 
         // Render Exercises List for Active Day
@@ -677,6 +679,7 @@ export function renderSplitView() {
                 });
                 
                 document.querySelectorAll('.sortable-other-days-container').forEach(container => {
+                    if (typeof Sortable === 'undefined') return;
                     let otherDragMoveHandler = null;
                     
                     Sortable.create(container, {
@@ -1027,7 +1030,7 @@ function renderEditTemplateList() {
                 editingExercises.splice(evt.newIndex, 0, itemEl);
             },
         });
-    } else if (listEl.sortableInstance) {
+    } else if (window.Sortable && listEl.sortableInstance) {
         // Just keep the existing instance, it automatically works with DOM updates as long as we re-render or sync.
         // Wait, if we completely re-render, we might need to destroy and re-create.
         listEl.sortableInstance.destroy();
