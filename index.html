@@ -991,7 +991,7 @@
             </button>
 
             <div class="text-center mt-2">
-                <button type="button" data-action="openSplitModal" class="text-xs font-medium text-[#64748B] hover:text-[#1E293B] transition-colors">Farklı bir program seç</button>
+                <button type="button" onclick="history.pushState({view: 'view-my-splits'}, '', '?view=view-my-splits'); window.showView('view-my-splits');" class="text-xs font-medium text-[#64748B] hover:text-[#1E293B] transition-colors">Farklı bir program seç</button>
             </div>
             </div>
         </div>
@@ -6005,6 +6005,12 @@
                             <button class="w-10 h-10 rounded-full flex items-center justify-center active:scale-95 transition-transform bg-[#F7F9FF]" style="background-color: #F0F2F8; box-shadow: 6px 6px 12px #E3E6EE, -6px -6px 12px #FFFFFF;" onclick="window.adjustToolInput('reps', -1)">
                                 <span class="material-symbols-rounded text-[#4A90E2] text-[20px]">remove</span>
                             </button>
+                            <button class="w-10 h-10 rounded-full flex items-center justify-center active:scale-95 transition-transform bg-[#F7F9FF]" style="background-color: #F0F2F8; box-shadow: 6px 6px 12px #E3E6EE, -6px -6px 12px #FFFFFF;" onclick="window.adjustToolInput('reps', 1)">
+                                <span class="material-symbols-rounded text-[#50E3C2] text-[20px]">add</span>
+                            </button>
+                        </div>
+                    </div>
+
                             <button class="w-10 h-10 rounded-full flex items-center justify-center active:scale-95 transition-transform bg-[#F7F9FF]" style="background-color: #F0F2F8; box-shadow: 6px 6px 12px #E3E6EE, -6px -6px 12px #FFFFFF;" onclick="window.adjustToolInput('reps', 1)">
                                 <span class="material-symbols-rounded text-[#50E3C2] text-[20px]">add</span>
                             </button>
