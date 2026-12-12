@@ -942,7 +942,6 @@ async function saveCategory() {
     if(!currentUid) return;
 
     const nameEl = document.getElementById('category-name');
-    const budgetEl = document.getElementById('category-budget-limit');
     const iconEl = document.querySelector('.category-icon-option.selected');
     const colorEl = document.querySelector('.category-color-option.selected');
 
@@ -953,9 +952,6 @@ async function saveCategory() {
         alert('Lütfen bir tür adı girin.');
         return;
     }
-
-    const parsedLimit = budgetEl && budgetEl.value ? parseFloat(budgetEl.value) : NaN;
-    const monthlyLimit = (!isNaN(parsedLimit) && parsedLimit > 0) ? parsedLimit : null;
 
     const icon = iconEl.dataset.icon || 'receipt_long';
     const color = colorEl?.dataset?.color || "primary";
@@ -970,7 +966,6 @@ async function saveCategory() {
             name,
             icon,
             color,
-            monthlyLimit,
             createdAt: serverTimestamp()
         }, { merge: true });
 
@@ -984,7 +979,6 @@ async function saveCategory() {
 
             // Clear inputs
             nameEl.value = '';
-            if (budgetEl) budgetEl.value = '';
 
             closeModal('finance-add-category-modal');
         }, 1000);
@@ -1364,38 +1358,17 @@ export function renderFinanceDetail() {
         catDistributionEl.innerHTML = sortedCatIds.slice(0,5).map((catId, index) => {
             const amount = categorySums[catId];
             const cat = financeCategories.find(c => c.id === catId) || { name: 'Genel' };
-            const limitVal = Number(cat.monthlyLimit) > 0 ? Number(cat.monthlyLimit) : null;
-            let barPct = totalExpense > 0 ? Math.round((amount / totalExpense) * 100) : 0;
-            let barBg = gradientColors[index % gradientColors.length];
-            let tc = textColors[index % textColors.length];
-            let badgeHtml = '';
-            let rightLabel = formatTL(amount);
-
-            if (limitVal) {
-                const budgetPct = Math.round((amount / limitVal) * 100);
-                barPct = Math.min(100, budgetPct);
-                rightLabel = `${formatTL(amount)} / ${formatTL(limitVal)}`;
-                if (budgetPct >= 100) {
-                    barBg = '#EF4444';
-                    tc = 'text-red-500';
-                    badgeHtml = `<span class="text-[10px] font-bold rounded-full" style="padding: 1px 6px; background-color: #EF44441A; color: #EF4444;">Aşıldı (%${budgetPct})</span>`;
-                } else if (budgetPct >= 80) {
-                    barBg = '#F59E0B';
-                    tc = 'text-[#F59E0B]';
-                    badgeHtml = `<span class="text-[10px] font-bold rounded-full" style="padding: 1px 6px; background-color: #F59E0B1A; color: #D97706;">Limit yakın (%${budgetPct})</span>`;
-                }
-            }
+            const percentage = totalExpense > 0 ? Math.round((amount / totalExpense) * 100) : 0;
+            const bg = gradientColors[index % gradientColors.length];
+            const tc = textColors[index % textColors.length];
             return `
             <div class="flex flex-col gap-2">
-                <div class="flex justify-between items-center gap-2">
-                    <div class="flex items-center gap-2 min-w-0">
-                        <span class="text-sm font-bold text-[#1E293B] truncate">${escapeHtml(cat.name)}</span>
-                        ${badgeHtml}
-                    </div>
-                    <span class="text-xs font-bold ${tc} whitespace-nowrap">${rightLabel}</span>
+                <div class="flex justify-between items-center">
+                    <span class="text-sm font-bold text-[#1E293B]">${escapeHtml(cat.name)}</span>
+                    <span class="text-sm font-bold ${tc}">${formatTL(amount)}</span>
                 </div>
                 <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
-                    <div class="absolute inset-y-0 left-0 rounded-full" style="width: ${barPct}%; background: ${barBg};"></div>
+                    <div class="absolute inset-y-0 left-0 rounded-full" style="width: ${percentage}%; background: ${bg};"></div>
                 </div>
             </div>`;
         }).join('');
