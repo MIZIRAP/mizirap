@@ -65,10 +65,8 @@ export function initMovies(uid) {
     if(editCloseHandle) editCloseHandle.onclick = closeEditModal;
 
     function updateAddSeriesFieldsVisibility() {
-        const type = addType ? addType.value : 'series';
-        const statusEl = document.querySelector('input[name="movie-add-status"]:checked');
-        const status = statusEl ? statusEl.value : 'watching';
-        if (type === 'series' && status === 'watching') {
+        const type = addType ? addType.value : 'movie';
+        if (type === 'series') {
             if(addSeriesFields) addSeriesFields.style.display = 'flex';
         } else {
             if(addSeriesFields) addSeriesFields.style.display = 'none';
@@ -347,7 +345,9 @@ function openAddModal() {
     addSeason.value = 1;
     addEpisode.value = 1;
     if(typeof updateAddSeriesFieldsVisibility === 'function') updateAddSeriesFieldsVisibility();
-    document.querySelectorAll('input[name="movie-add-status"]').forEach(rb => rb.checked = false);
+    document.querySelectorAll('input[name="movie-add-status"]').forEach(rb => {
+        rb.checked = (rb.value === 'watching');
+    });
 
     addModal.classList.remove('hidden');
     // We add flex to show the modal container
