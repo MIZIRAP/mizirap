@@ -29,10 +29,10 @@
         "./profile.js": "./profile.js?v=20261208-1",
         "./finance.js": "./finance.js?v=20261211-2",
         "./tools.js": "./tools.js?v=20261208-1",
-        "./ai-chat.js": "./ai-chat.js?v=20261211-5",
+        "./ai-chat.js": "./ai-chat.js?v=20261212-1",
         "./activeSession.js": "./activeSession.js?v=20261208-1",
         "./books.js": "./books.js?v=20261208-1",
-        "./movies.js": "./movies.js?v=20261208-1",
+        "./movies.js": "./movies.js?v=20261212-1",
         "./shopping.js": "./shopping.js?v=20261208-1",
         "./history.js": "./history.js?v=20261208-1",
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261208-1",
@@ -3560,14 +3560,14 @@
                     <input id="movie-add-type" type="hidden" value="movie"/>
                     <div class="flex gap-2">
                         <label class="relative flex-1 cursor-pointer">
-                            <input class="peer sr-only movie-add-type-radio" name="movie-add-type-radio" value="movie" type="radio" checked/>
+                            <input class="peer sr-only movie-add-type-radio" name="movie-add-type-radio" value="movie" type="radio" checked onchange="document.getElementById('movie-add-type').value='movie'; document.getElementById('movie-add-series-fields').style.display='none';"/>
                             <div class="flex items-center justify-center gap-1.5 py-2 rounded-full transition-all shadow-neumorphic bg-[#F0F2F8] peer-checked:shadow-neumorphic-inset peer-checked:text-silk-blue text-gray-500 font-bold text-xs active:scale-[0.98]">
                                 <span class="material-symbols-rounded text-[15px]">movie</span>
                                 Film
                             </div>
                         </label>
                         <label class="relative flex-1 cursor-pointer">
-                            <input class="peer sr-only movie-add-type-radio" name="movie-add-type-radio" value="series" type="radio"/>
+                            <input class="peer sr-only movie-add-type-radio" name="movie-add-type-radio" value="series" type="radio" onchange="document.getElementById('movie-add-type').value='series'; document.getElementById('movie-add-series-fields').style.display='flex';"/>
                             <div class="flex items-center justify-center gap-1.5 py-2 rounded-full transition-all shadow-neumorphic bg-[#F0F2F8] peer-checked:shadow-neumorphic-inset peer-checked:text-silk-blue text-gray-500 font-bold text-xs active:scale-[0.98]">
                                 <span class="material-symbols-rounded text-[15px]">live_tv</span>
                                 Dizi
