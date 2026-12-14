@@ -901,12 +901,12 @@ async function deleteAccountAndAllData() {
         ];
 
         const refsToDelete = [];
-        for (const colName of subcollections) {
-            const snap = await getDocs(collection(db, 'users', currentUid, colName)).catch(() => null);
-            if (snap) {
-                snap.forEach(d => refsToDelete.push(d.ref));
-            }
-        }
+        const colSnaps = await Promise.all(
+            subcollections.map(colName => getDocs(collection(db, 'users', currentUid, colName)).catch(() => null))
+        );
+        colSnaps.forEach(snap => {
+            if (snap) snap.forEach(d => refsToDelete.push(d.ref));
+        });
         refsToDelete.push(doc(db, 'users', currentUid));
 
         const CHUNK = 400;
