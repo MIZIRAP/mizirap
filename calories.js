@@ -1304,12 +1304,12 @@ function renderWeeklyChart() {
     for(let i=0; i<7; i++) {
         let d = new Date(monday);
         d.setDate(monday.getDate() + i);
-        let dayStr = d.toISOString().split('T')[0];
+        let dayStr = formatLocalDateYMD(d);
 
         let sum = 0;
         weeklyLogs.forEach(l => {
             let logDate = l.createdAt ? (l.createdAt.toDate ? l.createdAt.toDate() : new Date(l.createdAt)) : new Date();
-            let logDayStr = logDate.toISOString().split('T')[0];
+            let logDayStr = formatLocalDateYMD(logDate);
             if(logDayStr === dayStr) {
                 sum += l.kcal || 0;
             }

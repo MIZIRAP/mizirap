@@ -1,5 +1,5 @@
 import { db } from "./firebase-config.js";
-import { doc, getDoc, setDoc, collection, addDoc, serverTimestamp, getDocs, writeBatch, increment, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { doc, getDoc, setDoc, collection, addDoc, serverTimestamp, getDocs, writeBatch, increment, query, where, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getDailySummaryRef } from "./dashboard.js";
 import { escapeHtml, formatLocalDateYMD, getPendingSubscriptionOccurrences } from "./utils.js";
 import { updateSharedProfile } from "./sharedState.js";
@@ -417,8 +417,8 @@ async function buildAiContext() {
         ] = await Promise.all([
             getDocs(logsQ).catch(e => { console.warn("logsQ error", e); return null; }),
             getDoc(getDailySummaryRef(currentUid)).catch(e => { console.warn("summary error", e); return null; }),
-            getDocs(collection(db, "users", currentUid, "finance_categories")).catch(e => { console.warn("cat error", e); return null; }),
-            getDocs(collection(db, "users", currentUid, "finance_payment_methods")).catch(e => { console.warn("pm error", e); return null; }),
+            getDocs(query(collection(db, "users", currentUid, "finance_categories"), limit(50))).catch(e => { console.warn("cat error", e); return null; }),
+            getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(50))).catch(e => { console.warn("pm error", e); return null; }),
             getDocs(booksQ).catch(e => { console.warn("books error", e); return null; }),
             getDocs(collection(db, "users", currentUid, "challenges")).catch(e => { console.warn("challenges error", e); return null; })
         ]);
@@ -1252,7 +1252,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
 
                 let pmId = funcCall.args.paymentMethodId;
                 if (!pmId) {
-                    const pmSnap = await getDocs(collection(db, "users", currentUid, "finance_payment_methods"));
+                    const pmSnap = await getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(1)));
                     if (!pmSnap.empty) {
                         pmId = pmSnap.docs[0].id;
                     }
@@ -1299,7 +1299,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
                         where("dateStr", ">=", `${reqMonth}-01`),
                         where("dateStr", "<=", `${reqMonth}-31`)
                     )),
-                    getDocs(collection(db, "users", currentUid, "finance_categories"))
+                    getDocs(query(collection(db, "users", currentUid, "finance_categories"), limit(50)))
                 ]);
 
                 const catMap = {};
@@ -1337,7 +1337,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     (recentStr ? ` Son işlemler: ${recentStr}.` : '');
 
             } else if (funcCall.name === "list_subscriptions") {
-                const subsSnap = await getDocs(collection(db, "users", currentUid, "finance_subscriptions"));
+                const subsSnap = await getDocs(query(collection(db, "users", currentUid, "finance_subscriptions"), limit(50)));
                 if (subsSnap.empty) {
                     message = "Kayıtlı aylık sabit gider bulunmuyor.";
                 } else {
@@ -1366,7 +1366,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
 
                 let pmId = funcCall.args?.paymentMethodId || null;
                 if (!pmId) {
-                    const pmSnap = await getDocs(collection(db, "users", currentUid, "finance_payment_methods"));
+                    const pmSnap = await getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(1)));
                     if (!pmSnap.empty) pmId = pmSnap.docs[0].id;
                 }
                 const categoryId = funcCall.args?.categoryId || null;
@@ -1557,7 +1557,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 const newPage = Number(args.page) || 0;
                 if (newPage <= 0) throw new Error("Lütfen geçerli bir sayfa numarası girin.");
                 
-                const snap = await getDocs(collection(db, "users", currentUid, "books"));
+                const snap = await getDocs(query(collection(db, "users", currentUid, "books"), limit(100)));
                 let matches = [];
                 
                 if (!targetTitle) {
@@ -1627,7 +1627,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 if (!targetTitle) throw new Error("Medya adı gerekli.");
                 const newStatus = ["watchlist", "watching", "completed"].includes(args.status) ? args.status : null;
                 
-                const snap = await getDocs(collection(db, "users", currentUid, "movies"));
+                const snap = await getDocs(query(collection(db, "users", currentUid, "movies"), limit(100)));
                 let matches = [];
                 snap.forEach(d => {
                     const m = d.data();
