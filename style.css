@@ -242,6 +242,37 @@ html.dark-theme .bg-white {
     background-color: #1E293B !important;
 }
 
+html.dark-theme .bg-surface-light,
+html.dark-theme .bg-surface-container-low,
+html.dark-theme .bg-\[\#F8FAFC\] {
+    background-color: #121826 !important;
+}
+
+html.dark-theme .bg-\[\#E2E8F0\] {
+    background-color: #253047 !important;
+}
+
+html.dark-theme .text-slate-800,
+html.dark-theme .text-slate-700 {
+    color: #F1F5F9 !important;
+}
+
+html.dark-theme .text-slate-600,
+html.dark-theme .text-slate-500 {
+    color: #94A3B8 !important;
+}
+
+html.dark-theme #view-exercise-library .exercise-item {
+    background-color: #182032 !important;
+    box-shadow: 4px 4px 10px rgba(0, 0, 0, 0.45), -3px -3px 8px rgba(255, 255, 255, 0.04) !important;
+}
+html.dark-theme #view-exercise-library .exercise-item h4 {
+    color: #F1F5F9 !important;
+}
+html.dark-theme #view-exercise-library .exercise-item p {
+    color: #94A3B8 !important;
+}
+
 html.dark-theme input::placeholder,
 html.dark-theme textarea::placeholder {
     color: #64748B !important;
