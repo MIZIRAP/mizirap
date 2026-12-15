@@ -148,6 +148,7 @@ document.addEventListener('click', (e) => {
     if (!actionBtn) return;
     const action = actionBtn.getAttribute('data-action');
     if (action === 'openAddTransactionModal') {
+        editingSubId = null;
         currentEditFinanceTxId = "tx_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
         isNewFinanceTx = true;
         currentTxType = 'expense';
@@ -157,6 +158,15 @@ document.addEventListener('click', (e) => {
             if(r.value === 'expense') r.checked = true;
         });
 
+        const amountReset = document.getElementById('tx-amount');
+        if (amountReset) amountReset.value = '';
+        const titleReset = document.getElementById('tx-title');
+        if (titleReset) titleReset.value = '';
+        const dateReset = document.getElementById('tx-date');
+        if (dateReset) {
+            dateReset.value = formatLocalDateYMD();
+            if (typeof window.updateFinanceDateDisplay === 'function') window.updateFinanceDateDisplay();
+        }
         const subCheck = document.getElementById('tx-is-subscription');
         if (subCheck) subCheck.checked = false;
         const noteEl = document.getElementById('tx-note');
@@ -170,7 +180,7 @@ document.addEventListener('click', (e) => {
         openModal('finance-add-tx-modal');
         setTimeout(() => applyRememberedTxSelections('expense'), 40);
     }
-    else if (action === 'closeAddTransactionModal') closeModal('finance-add-tx-modal');
+    else if (action === 'closeAddTransactionModal') { editingSubId = null; closeModal('finance-add-tx-modal'); }
     else if (action === 'openAddCategoryModal') {
         currentEditCategoryId = "cat_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
         openModal('finance-add-category-modal');
@@ -430,17 +440,6 @@ function setupFinanceModals() {
     if (delSubCancel) delSubCancel.addEventListener('click', () => closeModal('finance-sub-delete-modal'));
     if (delSubOnly) delSubOnly.addEventListener('click', () => executeDeleteSubscription(false));
     if (delSubAll) delSubAll.addEventListener('click', () => executeDeleteSubscription(true));
-
-    // Subscription Edit Modal buttons
-    const editSubBackdrop = document.getElementById('finance-sub-edit-backdrop');
-    const editSubClose = document.getElementById('finance-sub-edit-close-btn');
-    const editSubCancel = document.getElementById('finance-sub-edit-cancel-btn');
-    const editSubSave = document.getElementById('finance-sub-edit-save-btn');
-    const closeEditSub = () => { editingSubId = null; closeModal('finance-sub-edit-modal'); };
-    if (editSubBackdrop) editSubBackdrop.addEventListener('click', closeEditSub);
-    if (editSubClose) editSubClose.addEventListener('click', closeEditSub);
-    if (editSubCancel) editSubCancel.addEventListener('click', closeEditSub);
-    if (editSubSave) editSubSave.addEventListener('click', saveEditedSubscription);
 }
 
 function syncSubscriptionDayFromDate(force = false) {
@@ -492,7 +491,7 @@ function updateSubscriptionToggleVisibility() {
         titleInput.placeholder = isExpense ? 'Örn: Market, Kahve' : 'Örn: Maaş, Ek Gelir, Freelance';
     }
 
-    if (isNewFinanceTx && isExpense) {
+    if ((isNewFinanceTx || editingSubId) && isExpense) {
         row.classList.remove('hidden');
         row.classList.add('flex');
     } else {
@@ -557,8 +556,13 @@ async function savePaymentMethod() {
             createdAt: serverTimestamp()
         }, { merge: true });
 
-        saveBtn.innerHTML = `<span class="material-symbols-rounded">check_circle</span> Eklendi!`;
+        const wasEditingSub = Boolean(editingSubId);
+        const wasSubActive = Boolean(subCheckEl && subCheckEl.checked);
+        editingSubId = null;
+
+        saveBtn.innerHTML = `<span class="material-symbols-rounded">check_circle</span> ${wasEditingSub ? 'Güncellendi!' : 'Eklendi!'}`;
         saveBtn.classList.add("bg-gradient-to-r", "from-neon-purple", "to-neon-blue-container", "text-white-container");
+        if (wasEditingSub && wasSubActive) processActiveSubscriptions(currentUid);
 
         setTimeout(() => {
             saveBtn.innerHTML = originalText;
@@ -1099,8 +1103,13 @@ async function saveCategory() {
             createdAt: serverTimestamp()
         }, { merge: true });
 
-        saveBtn.innerHTML = `<span class="material-symbols-rounded">check_circle</span> Eklendi!`;
+        const wasEditingSub = Boolean(editingSubId);
+        const wasSubActive = Boolean(subCheckEl && subCheckEl.checked);
+        editingSubId = null;
+
+        saveBtn.innerHTML = `<span class="material-symbols-rounded">check_circle</span> ${wasEditingSub ? 'Güncellendi!' : 'Eklendi!'}`;
         saveBtn.classList.add("bg-gradient-to-r", "from-neon-purple", "to-neon-blue-container", "text-white-container");
+        if (wasEditingSub && wasSubActive) processActiveSubscriptions(currentUid);
 
         setTimeout(() => {
             saveBtn.innerHTML = originalText;
@@ -1258,14 +1267,33 @@ async function saveTransaction() {
 
     try {
         const subCheckEl = document.getElementById('tx-is-subscription');
-        const createAsSubscription = Boolean(isNewFinanceTx && type === 'expense' && subCheckEl && subCheckEl.checked === true);
+        const isEditingSub = Boolean(editingSubId);
+        const createAsSubscription = Boolean(!isEditingSub && isNewFinanceTx && type === 'expense' && subCheckEl && subCheckEl.checked === true);
         const now = new Date();
         const targetMonth = now.getMonth();
         const targetYear = now.getFullYear();
 
         const batch = writeBatch(db);
 
-        if (createAsSubscription) {
+        if (isEditingSub) {
+            const subDayEl = document.getElementById('tx-subscription-day');
+            const parsedSelectDay = subDayEl ? parseInt(subDayEl.value, 10) : NaN;
+            const dateParts = (dateStr || '').split('-').map(Number);
+            const fallbackDay = (dateParts.length === 3 && !isNaN(dateParts[2])) ? dateParts[2] : now.getDate();
+            const dayOfMonth = (!isNaN(parsedSelectDay) && parsedSelectDay >= 1 && parsedSelectDay <= 31) ? parsedSelectDay : fallbackDay;
+            const nextActive = Boolean(subCheckEl && subCheckEl.checked);
+            batch.update(doc(db, "users", currentUid, "finance_subscriptions", editingSubId), {
+                title,
+                amount,
+                categoryId,
+                paymentMethodId,
+                dayOfMonth,
+                startDateStr: dateStr,
+                note,
+                active: nextActive,
+                updatedAt: serverTimestamp()
+            });
+        } else if (createAsSubscription) {
             const subId = "sub_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
             const subDayEl = document.getElementById('tx-subscription-day');
             const parsedSelectDay = subDayEl ? parseInt(subDayEl.value, 10) : NaN;
@@ -1378,8 +1406,13 @@ async function saveTransaction() {
             }
         }
 
-        saveBtn.innerHTML = `<span class="material-symbols-rounded">check_circle</span> Eklendi!`;
+        const wasEditingSub = Boolean(editingSubId);
+        const wasSubActive = Boolean(subCheckEl && subCheckEl.checked);
+        editingSubId = null;
+
+        saveBtn.innerHTML = `<span class="material-symbols-rounded">check_circle</span> ${wasEditingSub ? 'Güncellendi!' : 'Eklendi!'}`;
         saveBtn.classList.add("bg-gradient-to-r", "from-neon-purple", "to-neon-blue-container", "text-white-container");
+        if (wasEditingSub && wasSubActive) processActiveSubscriptions(currentUid);
 
         setTimeout(() => {
             saveBtn.innerHTML = originalText;
@@ -2220,79 +2253,43 @@ function renderSubscriptions() {
 function openEditSubscriptionModal(sub) {
     if (!sub || !currentUid) return;
     editingSubId = sub.id;
+    isNewFinanceTx = false;
+    currentTxType = 'expense';
 
-    const titleEl = document.getElementById('sub-edit-title');
-    const amountEl = document.getElementById('sub-edit-amount');
-    const dayEl = document.getElementById('sub-edit-day');
-    const catEl = document.getElementById('sub-edit-category');
-    const pmEl = document.getElementById('sub-edit-pm');
-    const activeEl = document.getElementById('sub-edit-active');
+    const typeRadios = document.querySelectorAll('input[name="tx-type"]');
+    typeRadios.forEach(r => {
+        r.checked = (r.value === 'expense');
+    });
 
-    if (titleEl) titleEl.value = sub.title || '';
+    const amountEl = document.getElementById('tx-amount');
+    const titleEl = document.getElementById('tx-title');
+    const dateEl = document.getElementById('tx-date');
+    const noteEl = document.getElementById('tx-note');
+    const hintEl = document.getElementById('tx-cat-suggest-hint');
+    const subCheck = document.getElementById('tx-is-subscription');
+    const subDayEl = document.getElementById('tx-subscription-day');
+
     if (amountEl) amountEl.value = Number(sub.amount) || '';
+    if (titleEl) titleEl.value = sub.title || '';
+    if (dateEl) {
+        dateEl.value = sub.startDateStr || formatLocalDateYMD();
+        if (typeof window.updateFinanceDateDisplay === 'function') window.updateFinanceDateDisplay();
+    }
+    if (noteEl) noteEl.value = sub.note || '';
+    if (hintEl) hintEl.textContent = '';
 
-    if (dayEl) {
-        if (dayEl.options.length === 0) {
-            for (let d = 1; d <= 31; d++) {
-                const opt = document.createElement('option');
-                opt.value = String(d);
-                opt.textContent = `Her ayın ${d}. günü`;
-                dayEl.appendChild(opt);
-            }
-        }
-        dayEl.value = String(Math.min(31, Math.max(1, parseInt(sub.dayOfMonth, 10) || 1)));
+    renderTxModalOptions();
+    if (sub.categoryId) selectCategoryBtnById(sub.categoryId);
+    if (sub.paymentMethodId) selectPaymentBtnById(sub.paymentMethodId);
+
+    if (subCheck) subCheck.checked = sub.active !== false;
+    subDayManuallyChanged = true;
+    updateSubscriptionToggleVisibility();
+    if (subDayEl) {
+        subDayEl.value = String(Math.min(31, Math.max(1, parseInt(sub.dayOfMonth, 10) || 1)));
     }
 
-    if (catEl) {
-        catEl.innerHTML = '<option value="">Seçilmedi</option>' + financeCategories.map(c =>
-            `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name || 'Kategori')}</option>`
-        ).join('');
-        catEl.value = sub.categoryId || '';
-    }
-
-    if (pmEl) {
-        pmEl.innerHTML = '<option value="">Seçilmedi</option>' + financePaymentMethods.map(p =>
-            `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name || 'Ödeme Yöntemi')}</option>`
-        ).join('');
-        pmEl.value = sub.paymentMethodId || '';
-    }
-
-    if (activeEl) activeEl.checked = sub.active !== false;
-
-    openModal('finance-sub-edit-modal');
-}
-
-async function saveEditedSubscription() {
-    if (!currentUid || !editingSubId) return;
-    const title = (document.getElementById('sub-edit-title')?.value || '').trim();
-    const amount = parseFloat(document.getElementById('sub-edit-amount')?.value);
-    const dayOfMonth = parseInt(document.getElementById('sub-edit-day')?.value, 10);
-    const categoryId = document.getElementById('sub-edit-category')?.value || null;
-    const paymentMethodId = document.getElementById('sub-edit-pm')?.value || null;
-    const active = document.getElementById('sub-edit-active')?.checked !== false;
-
-    if (!title) { alert("Lütfen sabit gider adını girin."); return; }
-    if (isNaN(amount) || amount <= 0) { alert("Lütfen geçerli bir tutar girin."); return; }
-    const safeDay = (!isNaN(dayOfMonth) && dayOfMonth >= 1 && dayOfMonth <= 31) ? dayOfMonth : 1;
-
-    const subId = editingSubId;
-    try {
-        await updateDoc(doc(db, "users", currentUid, "finance_subscriptions", subId), {
-            title,
-            amount,
-            dayOfMonth: safeDay,
-            categoryId,
-            paymentMethodId,
-            active,
-            updatedAt: serverTimestamp()
-        });
-        editingSubId = null;
-        closeModal('finance-sub-edit-modal');
-        if (active) processActiveSubscriptions(currentUid);
-    } catch (err) {
-        console.error("Sabit gider güncelleme hatası:", err);
-        alert("Sabit gider güncellenirken bir hata oluştu.");
-    }
+    openModal('finance-add-tx-modal');
 }
 
 async function executeDeleteSubscription(deleteGeneratedTxs) {
