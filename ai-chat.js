@@ -34,7 +34,20 @@ FİNANS KURALI:
 - Para birimi değişikliği için (TRY/USD/EUR/GBP) set_finance_currency kullan. Finans yanıtlarında kullanıcının aktif para birimini kullan.
 PROGRAM OLUŞTURMA KURALI: Kullanıcı program veya hareket oluşturmanı istediğinde (örn. 'PPL oluştur'), önce get_user_workout_context aracını çağırarak kullanıcının geçmiş antrenman verilerini ve mevcut programlarını incele. Kullanıcının daha önce yaptığı hareketleri dikkate alarak makul, kişiselleştirilmiş bir program/hareket seti oluştur. Eğer 'PPL oluştur' gibi kısa bir istekte bulunursa detay sormadan sırasıyla: 1) create_new_program ile programı oluştur, 2) add_day_to_program ile günleri ekle, 3) add_exercise_to_day ile her güne makul hareketleri geçmiş verilerine dayanarak peş peşe ekle. İşlem bitince ne oluşturduğunu özetle. Eğer kullanıcının özel bir isteği varsa (örn. 'sadece dambıl') bu kısıtlamaya uy.
 HEDEF PROGRAMLAR (100 ŞINAV / 100 MEKİK / 50 BARFİKS) KURALI: Uygulamada pushup (100 Şınav), situp (100 Mekik) ve pullup (50 Barfiks) olmak üzere 3 adet 18 günlük 5 setlik hedef modülü vardır. Kullanıcı bunların durumunu/gününü/setlerini sorduğunda get_challenge_status, başlatmak/seviye belirlemek istediğinde start_challenge, bugünkü günü tamamladığını söylediğinde log_challenge_day aracını kullan.
-HAFTALIK ÖZET KURALI: Kullanıcı 'bu haftam nasıl geçti', 'son 7 gün özetim' veya 'haftalık değerlendirme' gibi genel haftalık özet istediğinde get_weekly_overview aracını çağır ve gerçek verilere göre kısa, motive edici bir değerlendirme sun.`;
+HAFTALIK ÖZET KURALI: Kullanıcı 'bu haftam nasıl geçti', 'son 7 gün özetim' veya 'haftalık değerlendirme' gibi genel haftalık özet istediğinde get_weekly_overview aracını çağır ve gerçek verilere göre kısa, motive edici bir değerlendirme sun.
+İLAÇ & TAKVİYE KURALI:
+- Bugünkü/belirli gündeki ilaç-takviye planı, alınan/kalan dozlar veya stok durumu sorulduğunda get_meds_plan, tüm kayıtlı ürünleri listelemek için list_meds_items aracını çağır.
+- Yeni ilaç, takviye veya vitamin eklemek için add_med_item; silmek için delete_med_item; doz alındı/ertelendi/atlandı işaretlemek için log_med_dose; stok eklemek için restock_med_item; belirti kaydetmek için add_med_symptom; besin veya takviye kaynaklı vitamin/mineral kaydı için add_med_nutrient kullan.
+- AKILLI ALIM ZAMANI KURALI: Kullanıcı ürün eklerken zamanlama (timing) veya saat (times) belirtmezse, o ürünün emilimi ve genel sağlık ilkelerine göre EN SAĞLIKLI zamanlamayı ve saati kendin belirle:
+  • D Vitamini, Omega-3, E/A/K vitaminleri, Koenzim Q10: yağda çözündüğü için 'Tok karnına' ve ['09:00'] veya ['13:00'].
+  • Magnezyum (glisinat/sitrat vb.): uyku kalitesi ve gevşeme için 'Yatmadan önce' ve ['22:00'].
+  • B12, B Kompleks, C Vitamini: enerji desteği için 'Sabah' ve ['09:00'].
+  • Demir: emilim için 'Aç karnına' ve ['08:30'] (mide hassasiyeti varsa 'Tok karnına').
+  • Çinko: mide hassasiyetini azaltmak için 'Tok karnına' ve ['13:00'] veya ['20:00'].
+  • Probiyotik: 'Aç karnına' ve ['08:00'].
+  • Kreatin, Kolajen: 'Fark etmez' ve ['18:00'] veya ['09:00'].
+  • Bilinmeyen veya reçeteli ilaçlarda güvenli varsayılan ('Tok karnına', ['09:00']) seç ve doktor/eczacı talimatının esas olduğunu kısaca hatırlat.
+  • İşlem sonrası neden o zamanı seçtiğini 1 kısa cümleyle açıkla.`;
 
 // DOM Elements
 const chatPanel = document.getElementById('ai-chat-panel');
@@ -1009,6 +1022,105 @@ const aiTools = [{
                 type: "OBJECT",
                 properties: {}
             }
+        },
+        {
+            name: "get_meds_plan",
+            description: "Belirtilen gün (varsayılan bugün) için kullanıcının planlı ilaç, takviye ve vitamin dozlarını, durumlarını (alındı/ertelendi/atlandı/bekliyor), kalan stoklarını ve az stok uyarılarını okur.",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    dateStr: { type: "STRING", description: "Opsiyonel tarih (YYYY-MM-DD yerel format). Boşsa bugün kullanılır." }
+                },
+                required: []
+            }
+        },
+        {
+            name: "list_meds_items",
+            description: "Kullanıcının takip ettiği tüm ilaç, takviye ve vitamin ürünlerini (tür, zamanlama, sıklık, saatler, stok) listeler.",
+            parameters: { type: "OBJECT", properties: {}, required: [] }
+        },
+        {
+            name: "add_med_item",
+            description: "Yeni bir ilaç, takviye veya vitamin ekler. Kullanıcı zamanlama veya saat belirtmediyse ürünün emilimine ve genel sağlık kurallarına göre EN SAĞLIKLI timing ve times değerlerini kendin doldur.",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    name: { type: "STRING", description: "Ürün adı (örn. 'D3 Vitamini', 'Magnezyum Glisinat', 'Omega-3')" },
+                    category: { type: "STRING", enum: ["ilac", "takviye", "vitamin"], description: "Tür: 'ilac', 'takviye' veya 'vitamin'" },
+                    timing: { type: "STRING", enum: ["Tok karnına", "Aç karnına", "Sabah", "Akşam", "Yatmadan önce", "Fark etmez"], description: "Alım zamanlaması (belirtilmediyse ürün için en sağlıklı olanı seç)" },
+                    frequency: { type: "STRING", enum: ["daily", "weekly", "as_needed"], description: "Sıklık: 'daily' (her gün), 'weekly' (haftalık), 'as_needed' (ihtiyaç halinde). Varsayılan 'daily'." },
+                    times: { type: "ARRAY", items: { type: "STRING" }, description: "HH:MM formatında saatler (örn. ['09:00'] veya ['09:00', '21:00']). Belirtilmediyse timing'e en uygun sağlıklı saati seç." },
+                    weekDays: { type: "ARRAY", items: { type: "NUMBER" }, description: "Yalnızca frequency='weekly' ise gün indeksleri (0=Pazar..6=Cumartesi)" },
+                    stockCount: { type: "NUMBER", description: "Opsiyonel kalan stok adedi" },
+                    note: { type: "STRING", description: "Opsiyonel kısa not (örn. 'Yağlı öğünle alınması emilimi artırır')" }
+                },
+                required: ["name", "category", "timing", "times"]
+            }
+        },
+        {
+            name: "delete_med_item",
+            description: "Kayıtlı bir ilaç, takviye veya vitamin ürününü adına göre siler.",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    name: { type: "STRING", description: "Silinecek ürünün adı" }
+                },
+                required: ["name"]
+            }
+        },
+        {
+            name: "log_med_dose",
+            description: "Bir ilaç, takviye veya vitamin dozunu 'taken' (alındı), 'snoozed' (15 dk ertelendi) veya 'skipped' (atlandı) olarak işaretler. Alındı işaretlenince varsa stok otomatik 1 azalır.",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    name: { type: "STRING", description: "Ürün adı (örn. 'D3 Vitamini', 'Magnezyum')" },
+                    status: { type: "STRING", enum: ["taken", "snoozed", "skipped"], description: "Doz durumu: 'taken' (alındı), 'snoozed' (ertele), 'skipped' (atla)" },
+                    time: { type: "STRING", description: "Opsiyonel planlı saat (HH:MM). Birden fazla saati varsa ayırt etmek için." },
+                    dateStr: { type: "STRING", description: "Opsiyonel tarih (YYYY-MM-DD). Varsayılan bugün." }
+                },
+                required: ["name", "status"]
+            }
+        },
+        {
+            name: "restock_med_item",
+            description: "Kayıtlı bir ilaç/takviye ürününün stoğuna adet ekler (örn. 'Magnezyuma 30 kutu/adet stok ekle').",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    name: { type: "STRING", description: "Ürün adı" },
+                    amount: { type: "NUMBER", description: "Eklenecek stok miktarı (pozitif tam sayı)" }
+                },
+                required: ["name", "amount"]
+            }
+        },
+        {
+            name: "add_med_symptom",
+            description: "Belirti günlüğüne yeni bir belirti (baş ağrısı, yorgunluk, mide bulantısı vb.), şiddet (1-5) ve not kaydeder.",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    name: { type: "STRING", description: "Belirti adı (örn. 'Baş ağrısı', 'Yorgunluk')" },
+                    severity: { type: "NUMBER", description: "Şiddet düzeyi 1 (çok hafif) ile 5 (şiddetli) arası" },
+                    note: { type: "STRING", description: "Opsiyonel kısa not" }
+                },
+                required: ["name", "severity"]
+            }
+        },
+        {
+            name: "add_med_nutrient",
+            description: "Günlük vitamin veya mineral kaydı ekler (besin veya takviye kaynağı ayrı belirtilir).",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    name: { type: "STRING", description: "Vitamin veya mineral adı (örn. 'D Vitamini', 'Magnezyum', 'B12')" },
+                    amount: { type: "STRING", description: "Opsiyonel miktar (örn. '1000', '200')" },
+                    unit: { type: "STRING", description: "Opsiyonel birim ('mg', 'mcg', 'IU', 'g', 'ml')" },
+                    source: { type: "STRING", enum: ["food", "supplement"], description: "Kaynak: 'food' (besin) veya 'supplement' (takviye)" },
+                    note: { type: "STRING", description: "Opsiyonel kısa not" }
+                },
+                required: ["name", "source"]
+            }
         }
     ]
 }];
@@ -1410,6 +1522,24 @@ window.showFunctionConfirmation = function(funcCalls) {
             desc = `🗑️ Hareket Sil: ${args.exercise_name || ''} (${args.program_name || ''} / ${args.day_name || ''})`;
         } else if (funcCall.name === "update_exercise_sets") {
             desc = `✏️ Set Güncelle: ${args.exercise_name || ''} → ${args.new_sets ?? args.sets ?? ''} set`;
+        } else if (funcCall.name === "add_med_item") {
+            const cLabels = { ilac: 'İlaç', takviye: 'Takviye', vitamin: 'Vitamin' };
+            const tStr = Array.isArray(args.times) && args.times.length ? args.times.join(', ') : '';
+            const stStr = args.stockCount !== undefined && args.stockCount !== null && args.stockCount !== '' ? `, Stok: ${args.stockCount}` : '';
+            desc = `💊 ${cLabels[args.category] || 'Ürün'} Ekle: ${args.name || ''} (${args.timing || 'Fark etmez'}${tStr ? ', ' + tStr : ''}${stStr})`;
+        } else if (funcCall.name === "delete_med_item") {
+            desc = `🗑️ İlaç/Takviye Sil: ${args.name || ''}`;
+        } else if (funcCall.name === "log_med_dose") {
+            const sLabels = { taken: 'Alındı', snoozed: '15 dk Ertelendi', skipped: 'Atlandı' };
+            desc = `✅ Doz İşaretle: ${args.name || ''} → ${sLabels[args.status] || args.status}${args.time ? ` (${args.time})` : ''}`;
+        } else if (funcCall.name === "restock_med_item") {
+            desc = `📦 Stok Ekle: ${args.name || ''} (+${args.amount || 0})`;
+        } else if (funcCall.name === "add_med_symptom") {
+            desc = `🩺 Belirti Kaydet: ${args.name || ''} (Şiddet ${args.severity || 3}/5)`;
+        } else if (funcCall.name === "add_med_nutrient") {
+            const srcTxt = args.source === 'food' ? 'Besin' : 'Takviye';
+            const amtTxt = args.amount ? ` ${args.amount} ${args.unit || ''}`.trim() : '';
+            desc = `🌿 Vitamin/Mineral: ${args.name || ''}${amtTxt ? ' (' + amtTxt + ')' : ''} [${srcTxt}]`;
         } else {
             desc = `⚙️ İşlem: ${funcCall.name}`;
         }
@@ -2501,6 +2631,254 @@ window.confirmFunctionCall = async function(isSilent = false) {
                         net: Math.round(weekIncome - weekExpense)
                     }
                 });
+            } else if (funcCall.name === "get_meds_plan") {
+                const reqDate = (typeof funcCall.args?.dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(funcCall.args.dateStr.trim()))
+                    ? funcCall.args.dateStr.trim()
+                    : formatLocalDateYMD();
+                const [y, m, d] = reqDate.split('-').map(Number);
+                const dayIdx = new Date(y, m - 1, d).getDay();
+
+                const [itemsSnap, logsSnap] = await Promise.all([
+                    getDocs(query(collection(db, "users", currentUid, "meds_items"), limit(150))),
+                    getDocs(query(collection(db, "users", currentUid, "meds_logs"), where("dateStr", "==", reqDate), limit(200)))
+                ]);
+                const logMap = {};
+                logsSnap.forEach(docSnap => { logMap[docSnap.id] = docSnap.data(); });
+
+                const lines = [];
+                const lowStocks = [];
+                let totalPlanned = 0, takenCount = 0;
+
+                itemsSnap.forEach(docSnap => {
+                    const med = { id: docSnap.id, ...docSnap.data() };
+                    if (med.active === false) return;
+                    if (med.stockCount !== null && med.stockCount !== undefined && med.stockCount !== '' && Number(med.stockCount) <= Number(med.lowStockThreshold || 5)) {
+                        lowStocks.push(`${med.name} (${med.stockCount} kaldı)`);
+                    }
+                    if (med.frequency === 'weekly' && !(Array.isArray(med.weekDays) && med.weekDays.includes(dayIdx))) return;
+                    const times = med.frequency === 'as_needed' ? ['İhtiyaç'] : (Array.isArray(med.times) && med.times.length ? med.times : ['09:00']);
+                    times.forEach(t => {
+                        const cleanT = t === 'İhtiyaç' ? 'prn' : String(t).replace(/[^0-9a-zA-Z]/g, '');
+                        const logId = `${reqDate}_${med.id}_${cleanT}`;
+                        const log = logMap[logId];
+                        const st = log?.status || 'pending';
+                        if (med.frequency !== 'as_needed') {
+                            totalPlanned++;
+                            if (st === 'taken') takenCount++;
+                        }
+                        const stTr = st === 'taken' ? 'Alındı' : st === 'snoozed' ? `Ertelendi(${log?.snoozedUntil || ''})` : st === 'skipped' ? 'Atlandı' : 'Bekliyor';
+                        const stockTxt = (med.stockCount !== null && med.stockCount !== undefined && med.stockCount !== '') ? `, stok:${med.stockCount}` : '';
+                        lines.push(`${t} ${med.name} [${med.timing || 'Fark etmez'}${stockTxt}] -> ${stTr}`);
+                    });
+                });
+
+                if (lines.length === 0) {
+                    message = `${reqDate} için planlı ilaç/takviye bulunmuyor.`;
+                } else {
+                    message = `${reqDate} Planı (${takenCount}/${totalPlanned} alındı): ${lines.join(' | ')}` +
+                        (lowStocks.length ? `. Az stok uyarıları: ${lowStocks.join(', ')}.` : '');
+                }
+
+            } else if (funcCall.name === "list_meds_items") {
+                const itemsSnap = await getDocs(query(collection(db, "users", currentUid, "meds_items"), limit(150)));
+                if (itemsSnap.empty) {
+                    message = "Kayıtlı ilaç, takviye veya vitamin bulunmuyor.";
+                } else {
+                    const list = itemsSnap.docs.map(d => {
+                        const m = d.data();
+                        const times = Array.isArray(m.times) && m.times.length ? m.times.join(',') : (m.frequency === 'as_needed' ? 'İhtiyaç halinde' : '09:00');
+                        const stock = (m.stockCount !== null && m.stockCount !== undefined && m.stockCount !== '') ? `, stok:${m.stockCount}` : '';
+                        return `${m.name} (${m.category || 'ilac'}, ${m.timing || 'Fark etmez'}, ${times}${stock})`;
+                    });
+                    message = `Kayıtlı İlaç & Takviyeler (${list.length} adet): ${list.join(' | ')}`;
+                }
+
+            } else if (funcCall.name === "add_med_item") {
+                const name = (funcCall.args?.name || '').trim().slice(0, 60);
+                if (!name) throw new Error("Ürün adı boş olamaz.");
+                const validCats = ['ilac', 'takviye', 'vitamin'];
+                const category = validCats.includes(funcCall.args?.category) ? funcCall.args.category : 'takviye';
+                const timing = (funcCall.args?.timing || 'Tok karnına').trim();
+                const validFreqs = ['daily', 'weekly', 'as_needed'];
+                const frequency = validFreqs.includes(funcCall.args?.frequency) ? funcCall.args.frequency : 'daily';
+                const rawTimes = Array.isArray(funcCall.args?.times) ? funcCall.args.times : [];
+                const times = frequency === 'as_needed'
+                    ? []
+                    : rawTimes.map(s => String(s || '').trim()).filter(s => /^\d{1,2}:\d{2}$/.test(s)).map(s => {
+                        const [h, m] = s.split(':').map(Number);
+                        return `${String(Math.min(23, Math.max(0, h))).padStart(2, '0')}:${String(Math.min(59, Math.max(0, m))).padStart(2, '0')}`;
+                    });
+                if (frequency !== 'as_needed' && times.length === 0) times.push('09:00');
+                const weekDays = Array.isArray(funcCall.args?.weekDays)
+                    ? funcCall.args.weekDays.map(Number).filter(n => n >= 0 && n <= 6)
+                    : [];
+                const stockVal = funcCall.args?.stockCount;
+                const stockCount = (stockVal !== undefined && stockVal !== null && stockVal !== '' && !isNaN(Number(stockVal)))
+                    ? Math.max(0, Math.round(Number(stockVal)))
+                    : null;
+                const note = typeof funcCall.args?.note === 'string' ? funcCall.args.note.trim().slice(0, 200) : '';
+
+                const existingSnap = await getDocs(query(collection(db, "users", currentUid, "meds_items"), limit(150)));
+                const dup = existingSnap.docs.find(d => (d.data().name || '').trim().toLowerCase() === name.toLowerCase());
+                if (dup) {
+                    message = `'${name}' zaten ilaç/takviye listenizde kayıtlı.`;
+                } else {
+                    await addDoc(collection(db, "users", currentUid, "meds_items"), {
+                        name,
+                        category,
+                        timing,
+                        frequency,
+                        weekDays,
+                        times,
+                        stockCount,
+                        lowStockThreshold: 5,
+                        note,
+                        active: true,
+                        createdAt: serverTimestamp(),
+                        updatedAt: serverTimestamp()
+                    });
+                    message = `'${name}' (${timing}${times.length ? ', ' + times.join(', ') : ''}${stockCount !== null ? ', stok: ' + stockCount : ''}) eklendi.`;
+                }
+
+            } else if (funcCall.name === "delete_med_item") {
+                const qName = (funcCall.args?.name || '').trim().toLowerCase();
+                if (!qName) throw new Error("Silinecek ürün adı belirtilmedi.");
+                const itemsSnap = await getDocs(query(collection(db, "users", currentUid, "meds_items"), limit(150)));
+                const target = itemsSnap.docs.find(d => (d.data().name || '').trim().toLowerCase() === qName)
+                    || itemsSnap.docs.find(d => (d.data().name || '').trim().toLowerCase().includes(qName));
+                if (!target) throw new Error(`'${funcCall.args.name}' adlı ilaç/takviye bulunamadı.`);
+                const delName = target.data().name || funcCall.args.name;
+                await deleteDoc(doc(db, "users", currentUid, "meds_items", target.id));
+                message = `'${delName}' ilaç/takviye listesinden silindi.`;
+
+            } else if (funcCall.name === "log_med_dose") {
+                const qName = (funcCall.args?.name || '').trim().toLowerCase();
+                const targetStatus = funcCall.args?.status;
+                if (!qName) throw new Error("Ürün adı belirtilmedi.");
+                if (!['taken', 'snoozed', 'skipped'].includes(targetStatus)) throw new Error("Geçersiz doz durumu.");
+
+                const reqDate = (typeof funcCall.args?.dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(funcCall.args.dateStr.trim()))
+                    ? funcCall.args.dateStr.trim()
+                    : formatLocalDateYMD();
+
+                const itemsSnap = await getDocs(query(collection(db, "users", currentUid, "meds_items"), limit(150)));
+                const targetDoc = itemsSnap.docs.find(d => (d.data().name || '').trim().toLowerCase() === qName)
+                    || itemsSnap.docs.find(d => (d.data().name || '').trim().toLowerCase().includes(qName));
+                if (!targetDoc) throw new Error(`'${funcCall.args.name}' adlı ilaç/takviye bulunamadı.`);
+                const med = { id: targetDoc.id, ...targetDoc.data() };
+
+                const medTimes = med.frequency === 'as_needed' ? ['İhtiyaç'] : (Array.isArray(med.times) && med.times.length ? med.times : ['09:00']);
+                const reqTime = typeof funcCall.args?.time === 'string' && funcCall.args.time.trim() ? funcCall.args.time.trim() : '';
+                let chosenTime = medTimes[0];
+                if (reqTime && medTimes.includes(reqTime)) {
+                    chosenTime = reqTime;
+                } else if (medTimes.length > 1) {
+                    // Henüz alınmamış ilk saati seç
+                    const logsSnap = await getDocs(query(collection(db, "users", currentUid, "meds_logs"), where("dateStr", "==", reqDate), limit(100)));
+                    const takenSet = new Set();
+                    logsSnap.forEach(d => { if (d.data().status === 'taken') takenSet.add(d.id); });
+                    const firstPending = medTimes.find(t => !takenSet.has(`${reqDate}_${med.id}_${String(t).replace(/[^0-9a-zA-Z]/g, '')}`));
+                    if (firstPending) chosenTime = firstPending;
+                }
+
+                const cleanT = chosenTime === 'İhtiyaç' ? 'prn' : String(chosenTime).replace(/[^0-9a-zA-Z]/g, '');
+                const logId = `${reqDate}_${med.id}_${cleanT}`;
+                const logRef = doc(db, "users", currentUid, "meds_logs", logId);
+                const prevSnap = await getDoc(logRef);
+                const prevStatus = prevSnap.exists() ? prevSnap.data().status : 'pending';
+
+                let snoozedUntil = '';
+                if (targetStatus === 'snoozed') {
+                    const sn = new Date();
+                    sn.setMinutes(sn.getMinutes() + 15);
+                    snoozedUntil = `${String(sn.getHours()).padStart(2, '0')}:${String(sn.getMinutes()).padStart(2, '0')}`;
+                }
+
+                const batch = writeBatch(db);
+                batch.set(logRef, {
+                    medId: med.id,
+                    medName: med.name || '',
+                    category: med.category || 'ilac',
+                    doseLabel: `${med.doseAmount || ''} ${med.doseUnit || ''}`.trim(),
+                    dateStr: reqDate,
+                    scheduledTime: chosenTime,
+                    status: targetStatus,
+                    snoozedUntil,
+                    updatedAt: serverTimestamp()
+                }, { merge: true });
+
+                let stockNote = '';
+                const hasStock = med.stockCount !== null && med.stockCount !== undefined && med.stockCount !== '';
+                if (hasStock) {
+                    const curStock = Number(med.stockCount) || 0;
+                    let nextStock = curStock;
+                    if (prevStatus !== 'taken' && targetStatus === 'taken') nextStock = Math.max(0, curStock - 1);
+                    else if (prevStatus === 'taken' && targetStatus !== 'taken') nextStock = curStock + 1;
+                    if (nextStock !== curStock) {
+                        batch.update(doc(db, "users", currentUid, "meds_items", med.id), {
+                            stockCount: nextStock,
+                            updatedAt: serverTimestamp()
+                        });
+                        stockNote = ` (kalan stok: ${nextStock})`;
+                    }
+                }
+
+                await batch.commit();
+                const stLabel = targetStatus === 'taken' ? 'alındı' : targetStatus === 'snoozed' ? `15 dk ertelendi (${snoozedUntil})` : 'atlandı';
+                message = `'${med.name}' (${chosenTime}, ${reqDate}) ${stLabel} olarak işaretlendi${stockNote}.`;
+
+            } else if (funcCall.name === "restock_med_item") {
+                const qName = (funcCall.args?.name || '').trim().toLowerCase();
+                const addAmt = parseInt(funcCall.args?.amount, 10);
+                if (!qName) throw new Error("Ürün adı belirtilmedi.");
+                if (isNaN(addAmt) || addAmt <= 0) throw new Error("Eklenecek stok miktarı pozitif olmalıdır.");
+
+                const itemsSnap = await getDocs(query(collection(db, "users", currentUid, "meds_items"), limit(150)));
+                const targetDoc = itemsSnap.docs.find(d => (d.data().name || '').trim().toLowerCase() === qName)
+                    || itemsSnap.docs.find(d => (d.data().name || '').trim().toLowerCase().includes(qName));
+                if (!targetDoc) throw new Error(`'${funcCall.args.name}' adlı ürün bulunamadı.`);
+                const med = targetDoc.data();
+                const nextStock = (Number(med.stockCount) || 0) + addAmt;
+                await updateDoc(doc(db, "users", currentUid, "meds_items", targetDoc.id), {
+                    stockCount: nextStock,
+                    updatedAt: serverTimestamp()
+                });
+                message = `'${med.name}' stoğuna +${addAmt} eklendi (güncel stok: ${nextStock}).`;
+
+            } else if (funcCall.name === "add_med_symptom") {
+                const name = (funcCall.args?.name || '').trim().slice(0, 60);
+                if (!name) throw new Error("Belirti adı boş olamaz.");
+                const severity = Math.min(5, Math.max(1, parseInt(funcCall.args?.severity, 10) || 3));
+                const now = new Date();
+                const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                const note = typeof funcCall.args?.note === 'string' ? funcCall.args.note.trim().slice(0, 200) : '';
+                await addDoc(collection(db, "users", currentUid, "meds_symptoms"), {
+                    dateStr: formatLocalDateYMD(now),
+                    timeStr,
+                    name,
+                    severity,
+                    note,
+                    createdAt: serverTimestamp()
+                });
+                message = `Belirti kaydedildi: '${name}' (Şiddet ${severity}/5, ${timeStr}).`;
+
+            } else if (funcCall.name === "add_med_nutrient") {
+                const name = (funcCall.args?.name || '').trim().slice(0, 60);
+                if (!name) throw new Error("Vitamin/mineral adı boş olamaz.");
+                const source = funcCall.args?.source === 'food' ? 'food' : 'supplement';
+                const amount = funcCall.args?.amount !== undefined && funcCall.args?.amount !== null ? String(funcCall.args.amount).trim() : '';
+                const unit = typeof funcCall.args?.unit === 'string' ? funcCall.args.unit.trim() : 'mg';
+                const note = typeof funcCall.args?.note === 'string' ? funcCall.args.note.trim().slice(0, 120) : '';
+                await addDoc(collection(db, "users", currentUid, "meds_nutrients"), {
+                    dateStr: formatLocalDateYMD(),
+                    name,
+                    amount,
+                    unit,
+                    source,
+                    note,
+                    createdAt: serverTimestamp()
+                });
+                message = `'${name}' (${source === 'food' ? 'Besin kaynaklı' : 'Takviye kaynaklı'}) vitamin/mineral kaydı eklendi.`;
             }
         } catch(err) {
             console.error("Function exec error:", err);
