@@ -12,6 +12,60 @@ import { clearSharedState } from "./sharedState.js";
 const authScreen = document.getElementById("auth-screen");
 const appScreen = document.getElementById("app-screen");
 
+// ---------- iOS Safari / PWA Viewport & İlk Açılış Yerleşim Senkronizasyonu ----------
+function syncIosViewport() {
+    try {
+        const vv = window.visualViewport;
+        const innerH = window.innerHeight || document.documentElement.clientHeight || 0;
+        // Sanal klavye açıkken (yükseklik %75'in altına düştüyse) --app-vh'yi daraltma
+        const vh = (vv && vv.height >= innerH * 0.75) ? Math.round(vv.height) : innerH;
+        if (vh > 0) {
+            document.documentElement.style.setProperty('--app-vh', `${vh}px`);
+        }
+        if (window.scrollY !== 0) {
+            window.scrollTo(0, 0);
+        }
+    } catch {}
+}
+
+function settleIosInitialPaint() {
+    syncIosViewport();
+    const appContainer = document.getElementById('app-container');
+    if (appContainer) appContainer.scrollTop = 0;
+
+    const repaintStickyAndNav = () => {
+        syncIosViewport();
+        const nav = document.getElementById('main-bottom-navbar');
+        if (nav && !nav.classList.contains('hidden')) {
+            nav.style.bottom = '1px';
+            void nav.offsetHeight;
+            nav.style.bottom = '0px';
+        }
+        const activeHeader = document.querySelector('#app-screen .view:not(.hidden) header');
+        if (activeHeader) {
+            activeHeader.style.position = 'relative';
+            void activeHeader.offsetHeight;
+            activeHeader.style.position = '';
+        }
+    };
+
+    requestAnimationFrame(() => {
+        repaintStickyAndNav();
+        setTimeout(repaintStickyAndNav, 150);
+    });
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => requestAnimationFrame(repaintStickyAndNav)).catch(() => {});
+    }
+}
+
+syncIosViewport();
+window.addEventListener('resize', syncIosViewport, { passive: true });
+window.addEventListener('orientationchange', () => setTimeout(syncIosViewport, 120), { passive: true });
+window.addEventListener('pageshow', settleIosInitialPaint, { passive: true });
+if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncIosViewport, { passive: true });
+}
+
 // ---------- Başlangıç ----------
 setupAuthUI();
 
@@ -39,6 +93,7 @@ onAuthStateChanged(auth, async (user) => {
             appScreen.classList.remove("hidden");
             const bottomNav = document.getElementById("main-bottom-navbar");
             if (bottomNav) bottomNav.classList.remove("hidden");
+            settleIosInitialPaint();
 
             
             if (user.uid !== localStorage.getItem('uid')) {

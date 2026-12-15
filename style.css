@@ -18,12 +18,31 @@
 
 /* Shopping list strike-through */
 /* Base body */
+html, body {
+    height: var(--app-vh, 100dvh);
+    min-height: -webkit-fill-available;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+}
 body {
     -webkit-tap-highlight-color: transparent;
     overflow-x: hidden;
     background-color: #F7F9FF;
     font-family: 'Plus Jakarta Sans', sans-serif;
     color: #64748B;
+}
+#app-container {
+    height: 100% !important;
+}
+#main-bottom-navbar {
+    position: fixed !important;
+    bottom: 0px !important;
+    left: 0 !important;
+    right: 0 !important;
+    margin: 0 auto !important;
+    transform: none !important;
+    -webkit-transform: none !important;
 }
 
 /* Water Progress Ring */
