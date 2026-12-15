@@ -407,7 +407,7 @@ function setSubTab(tab) {
             ? 'inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF'
             : '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF';
     });
-    ['plan', 'items', 'vitamins', 'reports'].forEach(t => {
+    ['plan', 'items', 'reports'].forEach(t => {
         const sec = document.getElementById(`meds-panel-${t}`);
         if (sec) sec.classList.toggle('hidden', t !== tab);
     });

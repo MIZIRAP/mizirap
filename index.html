@@ -38,7 +38,7 @@
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261214-1",
         "./utils.js": "./utils.js?v=20261214-1",
         "./challenges.js": "./challenges.js?v=20261215-4",
-        "./meds.js": "./meds.js?v=20261216-1"
+        "./meds.js": "./meds.js?v=20261216-2"
       }
     }
     </script>
@@ -669,7 +669,6 @@
             <div id="meds-subtabs" class="flex items-center gap-2 w-full" role="tablist" aria-label="İlaç takip bölümleri">
                 <button type="button" data-tab="plan" role="tab" class="meds-subtab-btn flex-1 py-2.5 rounded-2xl text-xs font-bold text-[#3B82F6] bg-[#F0F2F8] active:scale-95 transition-transform whitespace-nowrap" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">Plan</button>
                 <button type="button" data-tab="items" role="tab" class="meds-subtab-btn flex-1 py-2.5 rounded-2xl text-xs font-bold text-[#64748B] bg-[#F0F2F8] active:scale-95 transition-transform whitespace-nowrap" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">Ürünler</button>
-                <button type="button" data-tab="vitamins" role="tab" class="meds-subtab-btn flex-1 py-2.5 rounded-2xl text-xs font-bold text-[#64748B] bg-[#F0F2F8] active:scale-95 transition-transform whitespace-nowrap" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">Vitamin</button>
                 <button type="button" data-tab="reports" role="tab" class="meds-subtab-btn flex-1 py-2.5 rounded-2xl text-xs font-bold text-[#64748B] bg-[#F0F2F8] active:scale-95 transition-transform whitespace-nowrap" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">Rapor</button>
             </div>
 
@@ -726,54 +725,54 @@
                     </button>
                 </div>
                 <div id="meds-items-list" class="flex flex-col gap-3"></div>
-            </div>
 
-            <!-- 3. VİTAMİN & MİNERAL PANELİ -->
-            <div id="meds-panel-vitamins" class="hidden flex flex-col gap-4">
-                <div class="p-4 rounded-2xl bg-[#F0F2F8] flex flex-col gap-3" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">
-                    <h3 class="text-sm font-bold text-[#1E293B]">Günlük Vitamin / Mineral Ekle</h3>
-                    <div class="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-1">
-                        <button type="button" data-name="D Vitamini" data-unit="IU" class="med-nut-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">D Vitamini</button>
-                        <button type="button" data-name="B12" data-unit="mcg" class="med-nut-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">B12</button>
-                        <button type="button" data-name="Magnezyum" data-unit="mg" class="med-nut-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Magnezyum</button>
-                        <button type="button" data-name="Demir" data-unit="mg" class="med-nut-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Demir</button>
-                        <button type="button" data-name="Çinko" data-unit="mg" class="med-nut-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Çinko</button>
-                        <button type="button" data-name="C Vitamini" data-unit="mg" class="med-nut-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">C Vitamini</button>
-                        <button type="button" data-name="Omega-3" data-unit="mg" class="med-nut-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Omega-3</button>
+                <!-- Günlük Vitamin & Mineral Takibi (Besin / Takviye Kaynaklı) -->
+                <div class="pt-2 flex flex-col gap-4">
+                    <div class="p-4 rounded-2xl bg-[#F0F2F8] flex flex-col gap-3" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">
+                        <h3 class="text-sm font-bold text-[#1E293B]">Günlük Vitamin / Mineral Kaydı</h3>
+                        <div class="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-1">
+                            <button type="button" data-name="D Vitamini" data-unit="IU" class="med-nut-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">D Vitamini</button>
+                            <button type="button" data-name="B12" data-unit="mcg" class="med-nut-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">B12</button>
+                            <button type="button" data-name="Magnezyum" data-unit="mg" class="med-nut-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Magnezyum</button>
+                            <button type="button" data-name="Demir" data-unit="mg" class="med-nut-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Demir</button>
+                            <button type="button" data-name="Çinko" data-unit="mg" class="med-nut-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Çinko</button>
+                            <button type="button" data-name="C Vitamini" data-unit="mg" class="med-nut-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">C Vitamini</button>
+                            <button type="button" data-name="Omega-3" data-unit="mg" class="med-nut-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Omega-3</button>
+                        </div>
+                        <input type="text" id="med-nut-name" placeholder="Vitamin veya mineral adı" class="w-full px-3 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                        <div class="grid grid-cols-3 gap-2">
+                            <input type="number" id="med-nut-amount" step="any" placeholder="Miktar" class="px-3 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                            <select id="med-nut-unit" class="px-2 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                                <option value="mg">mg</option>
+                                <option value="mcg">mcg</option>
+                                <option value="IU">IU</option>
+                                <option value="g">g</option>
+                                <option value="ml">ml</option>
+                            </select>
+                            <select id="med-nut-source" class="px-2 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                                <option value="food">Besin</option>
+                                <option value="supplement">Takviye</option>
+                            </select>
+                        </div>
+                        <input type="text" id="med-nut-note" placeholder="Not (örn. 2 yumurta, somon...)" class="w-full px-3 py-2 rounded-xl bg-[#F0F2F8] text-xs font-medium text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                        <button type="button" id="med-nut-save-btn" class="w-full py-2.5 rounded-2xl text-xs font-bold text-[#3B82F6] bg-[#F0F2F8] active:scale-[0.98]" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">Kaydet</button>
                     </div>
-                    <input type="text" id="med-nut-name" placeholder="Vitamin veya mineral adı" class="w-full px-3 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                    <div class="grid grid-cols-3 gap-2">
-                        <input type="number" id="med-nut-amount" step="any" placeholder="Miktar" class="px-3 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                        <select id="med-nut-unit" class="px-2 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                            <option value="mg">mg</option>
-                            <option value="mcg">mcg</option>
-                            <option value="IU">IU</option>
-                            <option value="g">g</option>
-                            <option value="ml">ml</option>
-                        </select>
-                        <select id="med-nut-source" class="px-2 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                            <option value="food">Besin</option>
-                            <option value="supplement">Takviye</option>
-                        </select>
-                    </div>
-                    <input type="text" id="med-nut-note" placeholder="Not (örn. 2 yumurta, somon...)" class="w-full px-3 py-2 rounded-xl bg-[#F0F2F8] text-xs font-medium text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                    <button type="button" id="med-nut-save-btn" class="w-full py-2.5 rounded-2xl text-xs font-bold text-[#3B82F6] bg-[#F0F2F8] active:scale-[0.98]" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">Kaydet</button>
-                </div>
 
-                <div class="flex flex-col gap-2">
-                    <div class="flex items-center gap-2 px-1">
-                        <span class="w-2.5 h-2.5 rounded-full bg-[#22C55E]"></span>
-                        <h4 class="text-xs font-bold text-[#1E293B]">Besin Kaynaklı</h4>
+                    <div class="flex flex-col gap-2">
+                        <div class="flex items-center gap-2 px-1">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#22C55E]"></span>
+                            <h4 class="text-xs font-bold text-[#1E293B]">Besin Kaynaklı</h4>
+                        </div>
+                        <div id="meds-nutrients-food-list" class="flex flex-col gap-2"></div>
                     </div>
-                    <div id="meds-nutrients-food-list" class="flex flex-col gap-2"></div>
-                </div>
 
-                <div class="flex flex-col gap-2">
-                    <div class="flex items-center gap-2 px-1">
-                        <span class="w-2.5 h-2.5 rounded-full bg-[#3B82F6]"></span>
-                        <h4 class="text-xs font-bold text-[#1E293B]">Takviye Kaynaklı</h4>
+                    <div class="flex flex-col gap-2">
+                        <div class="flex items-center gap-2 px-1">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#3B82F6]"></span>
+                            <h4 class="text-xs font-bold text-[#1E293B]">Takviye Kaynaklı</h4>
+                        </div>
+                        <div id="meds-nutrients-supp-list" class="flex flex-col gap-2"></div>
                     </div>
-                    <div id="meds-nutrients-supp-list" class="flex flex-col gap-2"></div>
                 </div>
             </div>
 
