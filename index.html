@@ -3,7 +3,7 @@
 <html lang="tr">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="description" content="MIZIRAP: Kişisel antrenman, kalori, su ve yaşam takip asistanı.">
     <title>My Life Dashboard</title>
     <link href="tailwind-build.css?v=20261211-6" rel="stylesheet" />
@@ -37,7 +37,7 @@
         "./history.js": "./history.js?v=20261208-1",
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261214-1",
         "./utils.js": "./utils.js?v=20261214-1",
-        "./challenges.js": "./challenges.js?v=20261215-1"
+        "./challenges.js": "./challenges.js?v=20261215-2"
       }
     }
     </script>
@@ -126,6 +126,8 @@
         document.addEventListener('DOMContentLoaded', function() {
             syncThemeUI(document.documentElement.classList.contains('dark-theme'));
         });
+        document.addEventListener('dblclick', function(e) { e.preventDefault(); }, { passive: false });
+        document.addEventListener('gesturestart', function(e) { e.preventDefault(); }, { passive: false });
     })();
     </script>
     <style>
@@ -163,7 +165,10 @@
             transform: translateY(calc(100% + 96px)) !important;
         }
 
-        /* Mobil uygulama davranışı: çift tık zoom, metin boyutu değişimi engel */
+        /* Mobil uygulama davranışı: tüm elemanlarda çift tık yakınlaştırmayı engelle */
+        *, *::before, *::after {
+            touch-action: manipulation;
+        }
         html, body {
             touch-action: manipulation;
             -webkit-text-size-adjust: 100%;
@@ -1094,7 +1099,7 @@
                     </button>
                 </div>
             </header>
-            <main id="challenge-view-body" class="flex-1 px-5 flex flex-col pt-2 gap-4" style="padding-bottom: 92px;">
+            <main id="challenge-view-body" class="flex-1 px-4 flex flex-col pt-1 gap-4" style="padding-bottom: 16px;">
                 <!-- Dynamic challenge content -->
             </main>
         </div>
