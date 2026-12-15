@@ -1016,7 +1016,7 @@ function renderTransactions(isFromScroll = false) {
         item.className = "relative flex items-center justify-between p-4 rounded-2xl bg-[#F7F9FF] z-10 transition-transform cursor-grab active:cursor-grabbing";
         item.style.boxShadow = "4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF";
         item.innerHTML = `
-            <div class="flex items-center gap-3.5 min-w-0 pointer-events-none">
+            <div class="flex items-center gap-3 min-w-0 pointer-events-none">
                 <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center shrink-0" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
                     <span class="material-symbols-rounded ${iconColor}">${escapeHtml(cat.icon || 'category')}</span>
                 </div>
@@ -1174,8 +1174,8 @@ export function renderTxModalOptions() {
             catContainer.innerHTML = '<div class="text-xs text-[#64748B] py-2 italic w-full text-center">Ayarlardan harcama türü ekleyin.</div>';
         } else {
             catContainer.innerHTML = financeCategories.map((c, idx) => `
-                <button type="button" class="tx-cat-btn px-3.5 py-2 rounded-full transition-all min-w-max snap-center bg-[#F7F9FF] text-xs font-bold whitespace-nowrap ${idx === 0 ? 'selected text-[#22c55e]' : 'text-[#64748B]'}"
-                        style="box-shadow: ${idx === 0 ? 'inset 3px 3px 6px #e3e6ee, inset -3px -3px 6px #ffffff' : '4px 4px 8px #e3e6ee, -4px -4px 8px #ffffff'};"
+                <button type="button" class="tx-cat-btn px-4 py-2 rounded-full transition-all min-w-max snap-center bg-[#F7F9FF] text-xs font-bold whitespace-nowrap ${idx === 0 ? 'selected text-[#22c55e]' : 'text-[#64748B]'}"
+                        style="padding: 8px 14px; box-shadow: ${idx === 0 ? 'inset 3px 3px 6px #e3e6ee, inset -3px -3px 6px #ffffff' : '4px 4px 8px #e3e6ee, -4px -4px 8px #ffffff'};"
                         data-id="${escapeHtml(c.id)}">
                     ${escapeHtml(c.name)}
                 </button>
@@ -1192,8 +1192,8 @@ export function renderTxModalOptions() {
             pmContainer.innerHTML = '<div class="text-xs text-[#64748B] py-2 italic w-full text-center">Ayarlardan ödeme yöntemi ekleyin.</div>';
         } else {
             pmContainer.innerHTML = financePaymentMethods.map((p, idx) => `
-                <button type="button" class="tx-pm-btn px-3.5 py-2 rounded-full transition-all min-w-max snap-center bg-[#F7F9FF] text-xs font-bold whitespace-nowrap ${idx === 0 ? 'selected text-[#22c55e]' : 'text-[#64748B]'}"
-                        style="box-shadow: ${idx === 0 ? 'inset 3px 3px 6px #e3e6ee, inset -3px -3px 6px #ffffff' : '4px 4px 8px #e3e6ee, -4px -4px 8px #ffffff'};"
+                <button type="button" class="tx-pm-btn px-4 py-2 rounded-full transition-all min-w-max snap-center bg-[#F7F9FF] text-xs font-bold whitespace-nowrap ${idx === 0 ? 'selected text-[#22c55e]' : 'text-[#64748B]'}"
+                        style="padding: 8px 14px; box-shadow: ${idx === 0 ? 'inset 3px 3px 6px #e3e6ee, inset -3px -3px 6px #ffffff' : '4px 4px 8px #e3e6ee, -4px -4px 8px #ffffff'};"
                         data-id="${escapeHtml(p.id)}">
                     ${escapeHtml(p.name)}
                 </button>
@@ -1563,24 +1563,24 @@ export function renderFinanceDetail() {
 
         const kpiCardStyle = 'background-color: #F0F2F8; box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);';
         kpiGridEl.innerHTML = `
-            <div class="rounded-2xl p-4 flex flex-col gap-1 bg-[#F0F2F8]" style="${kpiCardStyle}">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Tasarruf Oranı</span>
-                <span class="text-xl font-extrabold ${savingsRate !== null && savingsRate >= 0 ? 'text-[#22C55E]' : 'text-red-500'}">${savingsRate !== null ? '%' + savingsRate : '—'}</span>
-                <span class="text-[10px] text-[#64748B]">${totalIncome > 0 ? 'Net: ' + formatTL(netTotal) : 'Gelir kaydı yok'}</span>
+            <div class="rounded-2xl p-4 flex flex-col gap-1 bg-[#F0F2F8] min-w-0" style="${kpiCardStyle}">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] truncate">Tasarruf Oranı</span>
+                <span class="text-lg font-extrabold truncate ${savingsRate !== null && savingsRate >= 0 ? 'text-[#22C55E]' : 'text-red-500'}">${savingsRate !== null ? '%' + savingsRate : '—'}</span>
+                <span class="text-[10px] text-[#64748B] truncate">${totalIncome > 0 ? 'Net: ' + formatTL(netTotal) : 'Gelir kaydı yok'}</span>
             </div>
-            <div class="rounded-2xl p-4 flex flex-col gap-1 bg-[#F0F2F8]" style="${kpiCardStyle}">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Günlük Ortalama</span>
-                <span class="text-xl font-extrabold text-[#3B82F6]">${formatTL(dailyAvg)}</span>
-                <span class="text-[10px] text-[#64748B]">${elapsedDays} günlük harcama</span>
+            <div class="rounded-2xl p-4 flex flex-col gap-1 bg-[#F0F2F8] min-w-0" style="${kpiCardStyle}">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] truncate">Günlük Ortalama</span>
+                <span class="text-lg font-extrabold text-[#3B82F6] truncate">${formatTL(dailyAvg)}</span>
+                <span class="text-[10px] text-[#64748B] truncate">${elapsedDays} günlük harcama</span>
             </div>
-            <div class="rounded-2xl p-4 flex flex-col gap-1 bg-[#F0F2F8]" style="${kpiCardStyle}">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Sabit / Değişken</span>
-                <span class="text-lg font-extrabold text-[#A855F7]">%${fixedPct} / %${variablePct}</span>
-                <span class="text-[10px] text-[#64748B]">Sabit: ${formatTL(fixedExpense)}</span>
+            <div class="rounded-2xl p-4 flex flex-col gap-1 bg-[#F0F2F8] min-w-0" style="${kpiCardStyle}">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] truncate">Sabit / Değişken</span>
+                <span class="text-base font-extrabold text-[#A855F7] truncate">%${fixedPct} / %${variablePct}</span>
+                <span class="text-[10px] text-[#64748B] truncate">Sabit: ${formatTL(fixedExpense)}</span>
             </div>
-            <div class="rounded-2xl p-4 flex flex-col gap-1 bg-[#F0F2F8]" style="${kpiCardStyle}">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">${escapeHtml(fourthTitle)}</span>
-                <span class="text-xl font-extrabold ${fourthColor}">${escapeHtml(fourthVal)}</span>
+            <div class="rounded-2xl p-4 flex flex-col gap-1 bg-[#F0F2F8] min-w-0" style="${kpiCardStyle}">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] truncate">${escapeHtml(fourthTitle)}</span>
+                <span class="text-lg font-extrabold truncate ${fourthColor}">${escapeHtml(fourthVal)}</span>
                 <span class="text-[10px] text-[#64748B] truncate">${escapeHtml(fourthSub)}</span>
             </div>
         `;
@@ -1991,11 +1991,11 @@ export function renderFinanceSettings() {
 
     const buildChip = ({ name, confirmMsg, errorMsg, onDelete }) => {
         const chip = document.createElement('div');
-        chip.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B]';
-        chip.style.boxShadow = '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF';
+        chip.className = 'inline-flex items-center gap-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B]';
+        chip.style.cssText = 'padding: 6px 12px; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;';
         chip.innerHTML = `
-            <span class="truncate max-w-[140px]">${escapeHtml(name)}</span>
-            <button type="button" class="chip-del-btn w-4 h-4 rounded-full flex items-center justify-center text-[#64748B] hover:text-red-500 active:scale-90 transition-transform" aria-label="Sil">
+            <span class="truncate" style="max-width: 140px;">${escapeHtml(name)}</span>
+            <button type="button" class="chip-del-btn w-4 h-4 rounded-full flex items-center justify-center text-[#64748B] active:scale-90 transition-transform" aria-label="Sil">
                 <span class="material-symbols-rounded text-[14px]">close</span>
             </button>
         `;

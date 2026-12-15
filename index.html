@@ -27,7 +27,7 @@
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
         "./auth.js": "./auth.js?v=20261208-1",
         "./profile.js": "./profile.js?v=20261214-1",
-        "./finance.js": "./finance.js?v=20261215-2",
+        "./finance.js": "./finance.js?v=20261215-3",
         "./tools.js": "./tools.js?v=20261208-1",
         "./ai-chat.js": "./ai-chat.js?v=20261214-1",
         "./activeSession.js": "./activeSession.js?v=20261208-1",
@@ -37,7 +37,7 @@
         "./history.js": "./history.js?v=20261208-1",
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261214-1",
         "./utils.js": "./utils.js?v=20261214-1",
-        "./challenges.js": "./challenges.js?v=20261215-3"
+        "./challenges.js": "./challenges.js?v=20261215-4"
       }
     }
     </script>
@@ -3252,7 +3252,7 @@
                 </div>
                 
                 <!-- Input Area -->
-                <div class="w-full flex flex-col gap-3 mb-5">
+                <div class="w-full flex flex-col gap-3 mb-6">
                     <div class="flex flex-col gap-1">
                         <label for="book-add-title" class="text-[10px] font-bold text-[#64748B] uppercase tracking-wider px-1">Kitap Adı</label>
                         <div class="rounded-2xl bg-[#F0F2F8]" style="padding: 10px 14px; box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
@@ -3316,7 +3316,7 @@
                     <span class="material-symbols-rounded text-[#64748B] text-[20px]">edit</span>
                 </div>
                 <!-- Input Area -->
-                <div class="w-full flex flex-col gap-3 mb-5">
+                <div class="w-full flex flex-col gap-3 mb-6">
                     <div class="flex flex-col gap-1">
                         <label for="book-edit-title" class="text-[10px] font-bold text-[#64748B] uppercase tracking-wider px-1">Kitap Adı</label>
                         <div class="rounded-2xl bg-[#F0F2F8]" style="padding: 10px 14px; box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
@@ -3604,7 +3604,7 @@
             </div>
             
             <!-- Input Area -->
-            <div class="w-full flex flex-col gap-3 mb-5">
+            <div class="w-full flex flex-col gap-3 mb-6">
                 <div class="flex flex-col gap-1">
                     <label for="movie-add-title" class="text-[10px] font-bold text-[#64748B] uppercase tracking-wider px-1">İçerik Adı</label>
                     <div class="rounded-2xl bg-[#F0F2F8]" style="padding: 10px 14px; box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
@@ -3695,7 +3695,7 @@
                 <span class="material-symbols-rounded text-[#64748B] text-[20px]">edit</span>
             </div>
             <!-- Input Area -->
-            <div class="w-full flex flex-col gap-3 mb-5">
+            <div class="w-full flex flex-col gap-3 mb-6">
                 <div class="flex flex-col gap-1">
                     <label for="movie-edit-title" class="text-[10px] font-bold text-[#64748B] uppercase tracking-wider px-1">İçerik Adı</label>
                     <div class="rounded-2xl bg-[#F0F2F8]" style="padding: 10px 14px; box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
@@ -3837,12 +3837,12 @@
             <input id="finance-tx-search" type="text" placeholder="İşlem veya not ara..." class="w-full bg-transparent border-none outline-none text-xs font-medium text-[#1E293B] p-0">
         </div>
         <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5" id="finance-tx-type-filters">
-                <button type="button" data-tx-filter="all" class="finance-filter-pill px-3 py-1 rounded-full text-[11px] font-bold text-[#3B82F6] bg-[#F0F2F8]" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">Tümü</button>
-                <button type="button" data-tx-filter="expense" class="finance-filter-pill px-3 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Gider</button>
-                <button type="button" data-tx-filter="income" class="finance-filter-pill px-3 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Gelir</button>
+            <div class="flex items-center gap-1.5 shrink-0" id="finance-tx-type-filters">
+                <button type="button" data-tx-filter="all" class="finance-filter-pill rounded-full text-[11px] font-bold text-[#3B82F6] bg-[#F0F2F8] whitespace-nowrap" style="padding: 6px 12px; box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">Tümü</button>
+                <button type="button" data-tx-filter="expense" class="finance-filter-pill rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8] whitespace-nowrap" style="padding: 6px 12px; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Gider</button>
+                <button type="button" data-tx-filter="income" class="finance-filter-pill rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8] whitespace-nowrap" style="padding: 6px 12px; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Gelir</button>
             </div>
-            <select id="finance-tx-cat-filter" class="rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8] border-none outline-none max-w-[130px] truncate" style="padding: 4px 10px; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">
+            <select id="finance-tx-cat-filter" class="rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8] border-none outline-none truncate min-w-0" style="max-width: 135px; padding: 6px 10px; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">
                 <option value="all">Tüm Kategoriler</option>
             </select>
         </div>
@@ -4981,11 +4981,11 @@
             <!-- 1. Para Birimi -->
             <div class="flex flex-col gap-2">
                 <span class="text-[11px] font-bold text-[#64748B] uppercase tracking-wider px-1">Para Birimi</span>
-                <div id="settings-currency-selector" class="grid grid-cols-4 gap-2">
-                    <button type="button" data-currency="TRY" class="fin-currency-btn py-2 rounded-xl text-xs font-bold bg-[#F0F2F8] text-[#3B82F6] transition-all" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">₺ TRY</button>
-                    <button type="button" data-currency="USD" class="fin-currency-btn py-2 rounded-xl text-xs font-bold bg-[#F0F2F8] text-[#64748B] transition-all" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">$ USD</button>
-                    <button type="button" data-currency="EUR" class="fin-currency-btn py-2 rounded-xl text-xs font-bold bg-[#F0F2F8] text-[#64748B] transition-all" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">€ EUR</button>
-                    <button type="button" data-currency="GBP" class="fin-currency-btn py-2 rounded-xl text-xs font-bold bg-[#F0F2F8] text-[#64748B] transition-all" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">£ GBP</button>
+                <div id="settings-currency-selector" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;">
+                    <button type="button" data-currency="TRY" class="fin-currency-btn rounded-xl text-[11px] font-bold bg-[#F0F2F8] text-[#3B82F6] transition-all whitespace-nowrap" style="padding: 8px 4px; box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">₺ TRY</button>
+                    <button type="button" data-currency="USD" class="fin-currency-btn rounded-xl text-[11px] font-bold bg-[#F0F2F8] text-[#64748B] transition-all whitespace-nowrap" style="padding: 8px 4px; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">$ USD</button>
+                    <button type="button" data-currency="EUR" class="fin-currency-btn rounded-xl text-[11px] font-bold bg-[#F0F2F8] text-[#64748B] transition-all whitespace-nowrap" style="padding: 8px 4px; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">€ EUR</button>
+                    <button type="button" data-currency="GBP" class="fin-currency-btn rounded-xl text-[11px] font-bold bg-[#F0F2F8] text-[#64748B] transition-all whitespace-nowrap" style="padding: 8px 4px; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">£ GBP</button>
                 </div>
             </div>
 
@@ -4993,8 +4993,8 @@
             <div class="flex flex-col gap-2.5">
                 <span class="text-[11px] font-bold text-[#64748B] uppercase tracking-wider px-1">Harcama Türleri</span>
                 <div class="flex items-center gap-2">
-                    <input id="settings-new-cat-input" type="text" placeholder="Yeni tür ekle (örn: Kahve)" class="flex-1 min-w-0 rounded-xl bg-[#F0F2F8] px-3 py-2.5 text-xs font-medium text-[#1E293B] outline-none border-none" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
-                    <button type="button" id="settings-add-cat-btn" class="px-3.5 py-2.5 rounded-xl bg-[#3B82F6] text-white text-xs font-bold active:scale-95 transition-transform shrink-0">Ekle</button>
+                    <input id="settings-new-cat-input" type="text" placeholder="Yeni tür ekle (örn: Kahve)" class="flex-1 min-w-0 rounded-xl bg-[#F0F2F8] text-xs font-medium text-[#1E293B] outline-none border-none" style="padding: 10px 12px; box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
+                    <button type="button" id="settings-add-cat-btn" class="rounded-xl bg-[#3B82F6] text-white text-xs font-bold active:scale-95 transition-transform shrink-0 whitespace-nowrap" style="padding: 10px 16px;">Ekle</button>
                 </div>
                 <div class="flex flex-wrap gap-2" id="settings-category-list"></div>
             </div>
@@ -5003,8 +5003,8 @@
             <div class="flex flex-col gap-2.5">
                 <span class="text-[11px] font-bold text-[#64748B] uppercase tracking-wider px-1">Ödeme Yöntemleri</span>
                 <div class="flex items-center gap-2">
-                    <input id="settings-new-pm-input" type="text" placeholder="Yeni yöntem ekle (örn: Kart)" class="flex-1 min-w-0 rounded-xl bg-[#F0F2F8] px-3 py-2.5 text-xs font-medium text-[#1E293B] outline-none border-none" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
-                    <button type="button" id="settings-add-pm-btn" class="px-3.5 py-2.5 rounded-xl bg-[#22C55E] text-white text-xs font-bold active:scale-95 transition-transform shrink-0">Ekle</button>
+                    <input id="settings-new-pm-input" type="text" placeholder="Yeni yöntem ekle (örn: Kart)" class="flex-1 min-w-0 rounded-xl bg-[#F0F2F8] text-xs font-medium text-[#1E293B] outline-none border-none" style="padding: 10px 12px; box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
+                    <button type="button" id="settings-add-pm-btn" class="rounded-xl bg-[#22C55E] text-white text-xs font-bold active:scale-95 transition-transform shrink-0 whitespace-nowrap" style="padding: 10px 16px;">Ekle</button>
                 </div>
                 <div class="flex flex-wrap gap-2" id="settings-payment-list"></div>
             </div>
@@ -5013,16 +5013,16 @@
             <div class="flex flex-col gap-2 pt-2 border-t border-outline-variant/30">
                 <span class="text-[11px] font-bold text-[#64748B] uppercase tracking-wider px-1">Veri ve Varsayılanlar</span>
                 <div class="grid grid-cols-2 gap-2">
-                    <button type="button" id="settings-restore-defaults-btn" class="py-2.5 px-3 rounded-xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] flex items-center justify-center gap-1.5 active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">
+                    <button type="button" id="settings-restore-defaults-btn" class="rounded-xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] flex items-center justify-center gap-1.5 active:scale-95 transition-transform whitespace-nowrap" style="padding: 10px 12px; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">
                         <span class="material-symbols-rounded text-[16px] text-[#3B82F6]">restart_alt</span>
                         Varsayılanlar
                     </button>
-                    <button type="button" onclick="window.exportFinanceCsv && window.exportFinanceCsv()" class="py-2.5 px-3 rounded-xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] flex items-center justify-center gap-1.5 active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">
+                    <button type="button" onclick="window.exportFinanceCsv && window.exportFinanceCsv()" class="rounded-xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] flex items-center justify-center gap-1.5 active:scale-95 transition-transform whitespace-nowrap" style="padding: 10px 12px; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">
                         <span class="material-symbols-rounded text-[16px] text-[#22C55E]">download</span>
                         CSV İndir
                     </button>
                 </div>
-                <button type="button" data-action="resetFinanceData" class="w-full py-2.5 px-3 rounded-xl bg-[#F0F2F8] text-xs font-bold text-red-500 flex items-center justify-center gap-1.5 active:scale-95 transition-transform mt-1" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">
+                <button type="button" data-action="resetFinanceData" class="w-full rounded-xl bg-[#F0F2F8] text-xs font-bold text-red-500 flex items-center justify-center gap-1.5 active:scale-95 transition-transform mt-1 whitespace-nowrap" style="padding: 10px 12px; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">
                     <span class="material-symbols-rounded text-[16px]">delete_forever</span>
                     Tüm Finans Verilerini Sıfırla
                 </button>
