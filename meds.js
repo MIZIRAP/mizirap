@@ -10,7 +10,6 @@ let currentUid = null;
 let medsItems = [];
 let medsLogs = [];
 let medsSymptoms = [];
-let medsNutrients = [];
 
 let activeSubTab = 'plan'; // 'plan' | 'items' | 'vitamins' | 'reports'
 let itemsFilter = 'all';   // 'all' | 'ilac' | 'takviye' | 'vitamin'
@@ -275,7 +274,6 @@ export function clearMeds() {
     unregisterFirestoreListener('meds_items');
     unregisterFirestoreListener('meds_logs');
     unregisterFirestoreListener('meds_symptoms');
-    unregisterFirestoreListener('meds_nutrients');
     if (_reminderTimer) {
         clearInterval(_reminderTimer);
         _reminderTimer = null;
@@ -285,7 +283,6 @@ export function clearMeds() {
     medsItems = [];
     medsLogs = [];
     medsSymptoms = [];
-    medsNutrients = [];
     editingMedId = null;
     editingSymptomId = null;
 }
@@ -319,16 +316,6 @@ function startMedsListeners(uid) {
         medsSymptoms = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         renderSymptomsAndReports();
     }, err => console.error('meds_symptoms listener error:', err)));
-
-    const nutQ = query(
-        collection(db, "users", uid, "meds_nutrients"),
-        where("dateStr", ">=", startWindow),
-        limit(250)
-    );
-    registerFirestoreListener('meds_nutrients', onSnapshot(nutQ, snap => {
-        medsNutrients = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderVitaminsTab();
-    }, err => console.error('meds_nutrients listener error:', err)));
 }
 
 function startReminderLoop() {
@@ -418,7 +405,6 @@ function renderAllMedsViews() {
     renderCalendarStrip();
     renderPlanTab();
     renderItemsTab();
-    renderVitaminsTab();
     renderSymptomsAndReports();
 }
 
@@ -730,76 +716,6 @@ async function deleteMedItem(med) {
     }
 }
 
-function renderVitaminsTab() {
-    const foodEl = document.getElementById('meds-nutrients-food-list');
-    const suppEl = document.getElementById('meds-nutrients-supp-list');
-    if (!foodEl || !suppEl) return;
-
-    const dayEntries = medsNutrients.filter(n => n.dateStr === selectedDateStr);
-    const foodItems = dayEntries.filter(n => n.source === 'food');
-    const suppManual = dayEntries.filter(n => n.source !== 'food');
-
-    // Bugün "Alındı" işaretlenen Vitamin & Mineral takviyelerini de takviye kaynağına ekle
-    const autoSuppLogs = medsLogs.filter(l => l.dateStr === selectedDateStr && l.status === 'taken' && l.category === 'vitamin');
-
-    if (foodItems.length === 0) {
-        foodEl.innerHTML = `<div class="text-xs text-[#64748B] italic px-1">Seçili gün için besin kaynaklı kayıt yok.</div>`;
-    } else {
-        foodEl.innerHTML = '';
-        foodItems.forEach(item => {
-            const row = document.createElement('div');
-            row.className = 'flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#F0F2F8]';
-            row.style.boxShadow = '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF';
-            row.innerHTML = `
-                <div class="min-w-0">
-                    <span class="text-xs font-bold text-[#1E293B] block truncate">${escapeHtml(item.name)}</span>
-                    <span class="text-[11px] text-[#64748B]">${escapeHtml(`${item.amount || ''} ${item.unit || ''}`.trim())}${item.note ? ' • ' + escapeHtml(item.note) : ''}</span>
-                </div>
-                <button type="button" class="w-7 h-7 rounded-full flex items-center justify-center text-red-500 shrink-0" style="background-color:#F0F2F8; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;" aria-label="Sil">
-                    <span class="material-symbols-rounded text-[16px]">delete</span>
-                </button>
-            `;
-            row.querySelector('button')?.addEventListener('click', () => deleteDoc(doc(db, "users", currentUid, "meds_nutrients", item.id)));
-            foodEl.appendChild(row);
-        });
-    }
-
-    if (suppManual.length === 0 && autoSuppLogs.length === 0) {
-        suppEl.innerHTML = `<div class="text-xs text-[#64748B] italic px-1">Seçili gün için takviye kaynaklı kayıt yok.</div>`;
-    } else {
-        suppEl.innerHTML = '';
-        autoSuppLogs.forEach(l => {
-            const row = document.createElement('div');
-            row.className = 'flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#F0F2F8]';
-            row.style.boxShadow = '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF';
-            row.innerHTML = `
-                <div class="min-w-0">
-                    <span class="text-xs font-bold text-[#1E293B] block truncate">${escapeHtml(maskName(l.medName))}</span>
-                    <span class="text-[11px] text-[#3B82F6] font-semibold">${escapeHtml(l.doseLabel || '')} • Planlı Takviye (${escapeHtml(l.scheduledTime || '')})</span>
-                </div>
-                <span class="material-symbols-rounded text-[18px] text-[#22C55E] shrink-0">verified</span>
-            `;
-            suppEl.appendChild(row);
-        });
-        suppManual.forEach(item => {
-            const row = document.createElement('div');
-            row.className = 'flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#F0F2F8]';
-            row.style.boxShadow = '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF';
-            row.innerHTML = `
-                <div class="min-w-0">
-                    <span class="text-xs font-bold text-[#1E293B] block truncate">${escapeHtml(item.name)}</span>
-                    <span class="text-[11px] text-[#64748B]">${escapeHtml(`${item.amount || ''} ${item.unit || ''}`.trim())}${item.note ? ' • ' + escapeHtml(item.note) : ''}</span>
-                </div>
-                <button type="button" class="w-7 h-7 rounded-full flex items-center justify-center text-red-500 shrink-0" style="background-color:#F0F2F8; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;" aria-label="Sil">
-                    <span class="material-symbols-rounded text-[16px]">delete</span>
-                </button>
-            `;
-            row.querySelector('button')?.addEventListener('click', () => deleteDoc(doc(db, "users", currentUid, "meds_nutrients", item.id)));
-            suppEl.appendChild(row);
-        });
-    }
-}
-
 function renderSymptomsAndReports() {
     // 1. Son 7 günlük rapor
     const todayStr = formatLocalDateYMD();
@@ -980,34 +896,6 @@ async function saveMedItem() {
     }
 }
 
-async function saveNutrientEntry() {
-    if (!currentUid) return;
-    const name = (document.getElementById('med-nut-name')?.value || '').trim();
-    const amount = (document.getElementById('med-nut-amount')?.value || '').trim();
-    const unit = document.getElementById('med-nut-unit')?.value || 'mg';
-    const source = document.getElementById('med-nut-source')?.value || 'food';
-    const note = (document.getElementById('med-nut-note')?.value || '').trim().slice(0, 120);
-
-    if (!name) { alert('Lütfen vitamin veya mineral adını girin.'); return; }
-    try {
-        await addDoc(collection(db, "users", currentUid, "meds_nutrients"), {
-            dateStr: selectedDateStr,
-            name,
-            amount,
-            unit,
-            source,
-            note,
-            createdAt: serverTimestamp()
-        });
-        document.getElementById('med-nut-name').value = '';
-        document.getElementById('med-nut-amount').value = '';
-        document.getElementById('med-nut-note').value = '';
-    } catch (err) {
-        console.error('Vitamin kaydı hatası:', err);
-        alert('Vitamin kaydı eklenemedi.');
-    }
-}
-
 async function saveSymptomEntry() {
     if (!currentUid) return;
     const name = (document.getElementById('med-symp-name')?.value || '').trim();
@@ -1038,11 +926,10 @@ async function saveSymptomEntry() {
 async function exportMedsBackupJson() {
     if (!currentUid) return;
     try {
-        const [itemsSnap, logsSnap, sympSnap, nutSnap] = await Promise.all([
+        const [itemsSnap, logsSnap, sympSnap] = await Promise.all([
             getDocs(query(collection(db, "users", currentUid, "meds_items"), limit(300))),
             getDocs(query(collection(db, "users", currentUid, "meds_logs"), limit(500))),
-            getDocs(query(collection(db, "users", currentUid, "meds_symptoms"), limit(300))),
-            getDocs(query(collection(db, "users", currentUid, "meds_nutrients"), limit(300)))
+            getDocs(query(collection(db, "users", currentUid, "meds_symptoms"), limit(300)))
         ]);
         const backup = {
             version: 1,
@@ -1050,8 +937,7 @@ async function exportMedsBackupJson() {
             prefs: medsPrefs,
             items: itemsSnap.docs.map(d => ({ id: d.id, ...d.data() })),
             logs: logsSnap.docs.map(d => ({ id: d.id, ...d.data() })),
-            symptoms: sympSnap.docs.map(d => ({ id: d.id, ...d.data() })),
-            nutrients: nutSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+            symptoms: sympSnap.docs.map(d => ({ id: d.id, ...d.data() }))
         };
         const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
@@ -1090,7 +976,6 @@ async function importMedsBackupJson(file) {
         addOps('meds_items', data.items);
         addOps('meds_logs', data.logs);
         addOps('meds_symptoms', data.symptoms);
-        addOps('meds_nutrients', data.nutrients);
 
         for (let i = 0; i < ops.length; i += 350) {
             const batch = writeBatch(db);
@@ -1202,17 +1087,6 @@ function setupMedsEvents() {
         if (file) importMedsBackupJson(file);
         e.target.value = '';
     });
-
-    // Vitamin & Mineral quick chips + save
-    document.querySelectorAll('.med-nut-chip').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const nameEl = document.getElementById('med-nut-name');
-            const unitEl = document.getElementById('med-nut-unit');
-            if (nameEl) nameEl.value = btn.dataset.name || '';
-            if (unitEl && btn.dataset.unit) unitEl.value = btn.dataset.unit;
-        });
-    });
-    document.getElementById('med-nut-save-btn')?.addEventListener('click', saveNutrientEntry);
 
     // Symptom quick chips + save
     document.querySelectorAll('.med-symp-chip').forEach(btn => {

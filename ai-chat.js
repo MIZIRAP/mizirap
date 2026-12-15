@@ -37,7 +37,7 @@ HEDEF PROGRAMLAR (100 ŞINAV / 100 MEKİK / 50 BARFİKS) KURALI: Uygulamada push
 HAFTALIK ÖZET KURALI: Kullanıcı 'bu haftam nasıl geçti', 'son 7 gün özetim' veya 'haftalık değerlendirme' gibi genel haftalık özet istediğinde get_weekly_overview aracını çağır ve gerçek verilere göre kısa, motive edici bir değerlendirme sun.
 İLAÇ & TAKVİYE KURALI:
 - Bugünkü/belirli gündeki ilaç-takviye planı, alınan/kalan dozlar veya stok durumu sorulduğunda get_meds_plan, tüm kayıtlı ürünleri listelemek için list_meds_items aracını çağır.
-- Yeni ilaç, takviye veya vitamin eklemek için add_med_item; silmek için delete_med_item; doz alındı/ertelendi/atlandı işaretlemek için log_med_dose; stok eklemek için restock_med_item; belirti kaydetmek için add_med_symptom; besin veya takviye kaynaklı vitamin/mineral kaydı için add_med_nutrient kullan.
+- Yeni ilaç, takviye veya vitamin eklemek için add_med_item; silmek için delete_med_item; doz alındı/ertelendi/atlandı işaretlemek için log_med_dose; stok eklemek için restock_med_item; belirti kaydetmek için add_med_symptom kullan.
 - AKILLI ALIM ZAMANI KURALI: Kullanıcı ürün eklerken zamanlama (timing) veya saat (times) belirtmezse, o ürünün emilimi ve genel sağlık ilkelerine göre EN SAĞLIKLI zamanlamayı ve saati kendin belirle:
   • D Vitamini, Omega-3, E/A/K vitaminleri, Koenzim Q10: yağda çözündüğü için 'Tok karnına' ve ['09:00'] veya ['13:00'].
   • Magnezyum (glisinat/sitrat vb.): uyku kalitesi ve gevşeme için 'Yatmadan önce' ve ['22:00'].
@@ -1106,21 +1106,6 @@ const aiTools = [{
                 },
                 required: ["name", "severity"]
             }
-        },
-        {
-            name: "add_med_nutrient",
-            description: "Günlük vitamin veya mineral kaydı ekler (besin veya takviye kaynağı ayrı belirtilir).",
-            parameters: {
-                type: "OBJECT",
-                properties: {
-                    name: { type: "STRING", description: "Vitamin veya mineral adı (örn. 'D Vitamini', 'Magnezyum', 'B12')" },
-                    amount: { type: "STRING", description: "Opsiyonel miktar (örn. '1000', '200')" },
-                    unit: { type: "STRING", description: "Opsiyonel birim ('mg', 'mcg', 'IU', 'g', 'ml')" },
-                    source: { type: "STRING", enum: ["food", "supplement"], description: "Kaynak: 'food' (besin) veya 'supplement' (takviye)" },
-                    note: { type: "STRING", description: "Opsiyonel kısa not" }
-                },
-                required: ["name", "source"]
-            }
         }
     ]
 }];
@@ -1536,10 +1521,6 @@ window.showFunctionConfirmation = function(funcCalls) {
             desc = `📦 Stok Ekle: ${args.name || ''} (+${args.amount || 0})`;
         } else if (funcCall.name === "add_med_symptom") {
             desc = `🩺 Belirti Kaydet: ${args.name || ''} (Şiddet ${args.severity || 3}/5)`;
-        } else if (funcCall.name === "add_med_nutrient") {
-            const srcTxt = args.source === 'food' ? 'Besin' : 'Takviye';
-            const amtTxt = args.amount ? ` ${args.amount} ${args.unit || ''}`.trim() : '';
-            desc = `🌿 Vitamin/Mineral: ${args.name || ''}${amtTxt ? ' (' + amtTxt + ')' : ''} [${srcTxt}]`;
         } else {
             desc = `⚙️ İşlem: ${funcCall.name}`;
         }
@@ -2861,24 +2842,6 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     createdAt: serverTimestamp()
                 });
                 message = `Belirti kaydedildi: '${name}' (Şiddet ${severity}/5, ${timeStr}).`;
-
-            } else if (funcCall.name === "add_med_nutrient") {
-                const name = (funcCall.args?.name || '').trim().slice(0, 60);
-                if (!name) throw new Error("Vitamin/mineral adı boş olamaz.");
-                const source = funcCall.args?.source === 'food' ? 'food' : 'supplement';
-                const amount = funcCall.args?.amount !== undefined && funcCall.args?.amount !== null ? String(funcCall.args.amount).trim() : '';
-                const unit = typeof funcCall.args?.unit === 'string' ? funcCall.args.unit.trim() : 'mg';
-                const note = typeof funcCall.args?.note === 'string' ? funcCall.args.note.trim().slice(0, 120) : '';
-                await addDoc(collection(db, "users", currentUid, "meds_nutrients"), {
-                    dateStr: formatLocalDateYMD(),
-                    name,
-                    amount,
-                    unit,
-                    source,
-                    note,
-                    createdAt: serverTimestamp()
-                });
-                message = `'${name}' (${source === 'food' ? 'Besin kaynaklı' : 'Takviye kaynaklı'}) vitamin/mineral kaydı eklendi.`;
             }
         } catch(err) {
             console.error("Function exec error:", err);
