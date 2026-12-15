@@ -12,10 +12,121 @@ let financeCategories = [];
 let financePaymentMethods = [];
 let financeTransactions = [];
 let financeSubscriptions = [];
-let financeGoals = [];
 let isGeneratingSubscriptions = false;
 let subDayManuallyChanged = false;
 let pendingDeleteSubId = null;
+
+const CURRENCY_SYMBOLS = { TRY: '₺', USD: '$', EUR: '€', GBP: '£' };
+const DEFAULT_CATEGORIES = ['Market', 'Yemek', 'Ulaşım', 'Faturalar', 'Eğlence', 'Sağlık', 'Maaş', 'Diğer'];
+const DEFAULT_PAYMENT_METHODS = ['Nakit', 'Banka Kartı', 'Kredi Kartı'];
+let activeCurrency = 'TRY';
+let _defaultsSeededCheckDone = false;
+
+function getActiveCurrency() {
+    return CURRENCY_SYMBOLS[activeCurrency] ? activeCurrency : 'TRY';
+}
+
+function formatFinMoney(val, showDecimals = true) {
+    const num = Number(val) || 0;
+    const cur = getActiveCurrency();
+    return new Intl.NumberFormat('tr-TR', {
+        style: 'currency',
+        currency: cur,
+        minimumFractionDigits: showDecimals ? 2 : 0,
+        maximumFractionDigits: showDecimals ? 2 : 0
+    }).format(num);
+}
+
+function loadSavedCurrency(uid) {
+    try {
+        const saved = localStorage.getItem(`miz_fin_currency_${uid}`) || localStorage.getItem('miz_fin_currency');
+        activeCurrency = CURRENCY_SYMBOLS[saved] ? saved : 'TRY';
+    } catch {
+        activeCurrency = 'TRY';
+    }
+    syncCurrencyUI();
+}
+
+function setActiveCurrency(code) {
+    if (!CURRENCY_SYMBOLS[code]) return;
+    activeCurrency = code;
+    try {
+        if (currentUid) localStorage.setItem(`miz_fin_currency_${currentUid}`, code);
+        localStorage.setItem('miz_fin_currency', code);
+    } catch {}
+    syncCurrencyUI();
+    renderTransactions();
+    renderUpcomingSubscriptions();
+    if (typeof renderFinanceDetail !== 'undefined') renderFinanceDetail();
+}
+
+function syncCurrencyUI() {
+    const sym = CURRENCY_SYMBOLS[getActiveCurrency()] || '₺';
+    const lbl = document.getElementById('tx-amount-currency-label');
+    if (lbl) lbl.textContent = `Tutar (${sym})`;
+    document.querySelectorAll('#settings-currency-selector .fin-currency-btn').forEach(btn => {
+        const isSel = btn.getAttribute('data-currency') === getActiveCurrency();
+        btn.classList.toggle('text-[#3B82F6]', isSel);
+        btn.classList.toggle('text-[#64748B]', !isSel);
+        btn.style.boxShadow = isSel
+            ? 'inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF'
+            : '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF';
+    });
+}
+
+async function ensureDefaultFinanceOptions(uid, force = false) {
+    if (!uid) return;
+    const seedKey = `miz_fin_defaults_seeded_${uid}`;
+    if (!force) {
+        if (_defaultsSeededCheckDone) return;
+        _defaultsSeededCheckDone = true;
+        try {
+            if (localStorage.getItem(seedKey) === '1') return;
+        } catch {}
+    }
+    try {
+        const [catSnap, pmSnap] = await Promise.all([
+            getDocs(collection(db, 'users', uid, 'finance_categories')),
+            getDocs(collection(db, 'users', uid, 'finance_payment_methods'))
+        ]);
+        const existingCats = new Set(catSnap.docs.map(d => (d.data().name || '').trim().toLowerCase()));
+        const existingPms = new Set(pmSnap.docs.map(d => (d.data().name || '').trim().toLowerCase()));
+        const batch = writeBatch(db);
+        let ops = 0;
+
+        if (force || catSnap.empty) {
+            DEFAULT_CATEGORIES.forEach((name, idx) => {
+                if (!existingCats.has(name.toLowerCase())) {
+                    const id = `cat_def_${idx + 1}_${Date.now()}`;
+                    batch.set(doc(db, 'users', uid, 'finance_categories', id), {
+                        name,
+                        icon: 'category',
+                        createdAt: serverTimestamp()
+                    });
+                    ops++;
+                }
+            });
+        }
+        if (force || pmSnap.empty) {
+            DEFAULT_PAYMENT_METHODS.forEach((name, idx) => {
+                if (!existingPms.has(name.toLowerCase())) {
+                    const id = `pm_def_${idx + 1}_${Date.now()}`;
+                    batch.set(doc(db, 'users', uid, 'finance_payment_methods', id), {
+                        name,
+                        type: name === 'Nakit' ? 'Nakit' : 'Kart',
+                        icon: 'credit_card',
+                        createdAt: serverTimestamp()
+                    });
+                    ops++;
+                }
+            });
+        }
+        if (ops > 0) await batch.commit();
+        try { localStorage.setItem(seedKey, '1'); } catch {}
+    } catch (err) {
+        console.warn('Default finance options seed skipped:', err);
+    }
+}
 
 let txFilterType = 'all';
 let txFilterCategory = 'all';
@@ -76,13 +187,14 @@ document.addEventListener('click', (e) => {
 
 export function initFinance(uid) {
     currentUid = uid;
+    loadSavedCurrency(uid);
 
     startFinanceListeners(uid);
+    ensureDefaultFinanceOptions(uid, false);
     processActiveSubscriptions(uid);
 
     setupFinanceModals();
     setupFinanceUpgradeEvents();
-    fetchMetalPrices();
 }
 
 function startFinanceListeners(uid) {
@@ -129,13 +241,6 @@ function startFinanceListeners(uid) {
         renderUpcomingSubscriptions();
         if (typeof renderFinanceDetail !== "undefined") renderFinanceDetail();
     }));
-
-    // 5. Load Savings Goals
-    const goalsRef = collection(db, "users", uid, "finance_goals");
-    registerFirestoreListener('fin_goals', onSnapshot(goalsRef, (snap) => {
-        financeGoals = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderFinanceGoals();
-    }));
 }
 
 function stopFinanceListeners() {
@@ -143,7 +248,6 @@ function stopFinanceListeners() {
     unregisterFirestoreListener('fin_pm');
     unregisterFirestoreListener('fin_tx');
     unregisterFirestoreListener('fin_subs');
-    unregisterFirestoreListener('fin_goals');
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -174,12 +278,10 @@ export function clearFinance() {
     financePaymentMethods = [];
     financeTransactions = [];
     financeSubscriptions = [];
-    financeGoals = [];
+    _defaultsSeededCheckDone = false;
 
     const subsList = document.getElementById("finance-subscriptions-list");
     if (subsList) subsList.innerHTML = "";
-    const goalsList = document.getElementById("finance-goals-list");
-    if (goalsList) goalsList.innerHTML = "";
 
     const list = document.getElementById("finance-recent-transactions");
     if(list) list.innerHTML = "";
@@ -737,16 +839,16 @@ function renderTransactions(isFromScroll = false) {
     }
 
     if(balanceEl) {
-        balanceEl.textContent = formatCurrency(totalBalance);
+        balanceEl.textContent = formatFinMoney(totalBalance);
     }
 
     if(trendEl) {
         if(currentMonthBalance > 0) {
-            trendEl.innerHTML = `▲ +${formatCurrency(currentMonthBalance)} Bu Ay`;
+            trendEl.innerHTML = `▲ +${formatFinMoney(currentMonthBalance)} Bu Ay`;
             trendEl.className = "text-[10px] font-bold text-[#22C55E]";
             trendEl.parentElement.className = "mt-2 flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#22C55E]/10";
         } else if (currentMonthBalance < 0) {
-            trendEl.innerHTML = `▼ ${formatCurrency(currentMonthBalance)} Bu Ay`;
+            trendEl.innerHTML = `▼ ${formatFinMoney(currentMonthBalance)} Bu Ay`;
             trendEl.className = "text-[10px] font-bold text-red-500";
             trendEl.parentElement.className = "mt-2 flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-500/10";
         } else {
@@ -809,7 +911,7 @@ function renderTransactions(isFromScroll = false) {
         } else {
             const fNet = calcBalance(filteredTxs);
             const fSign = fNet >= 0 ? '+' : '';
-            summaryEl.textContent = `${filteredTxs.length} işlem • ${fSign}${formatCurrency(fNet)}`;
+            summaryEl.textContent = `${filteredTxs.length} işlem • ${fSign}${formatFinMoney(fNet)}`;
         }
     }
 
@@ -854,7 +956,7 @@ function renderTransactions(isFromScroll = false) {
 
         const isIncome = tx.type === 'income';
         const sign = isIncome ? "+" : "-";
-        const valStr = formatCurrency(tx.amount);
+        const valStr = formatFinMoney(tx.amount);
 
         const dateObj = new Date(tx.dateStr);
         const dateFormatted = !isNaN(dateObj.getTime()) ? (dateObj.getDate() + ' ' + monthNamesTr[dateObj.getMonth()]) : (tx.dateStr || '');
@@ -1069,70 +1171,36 @@ export function renderTxModalOptions() {
 
     if (catContainer) {
         if (financeCategories.length === 0) {
-            catContainer.innerHTML = '<div class="text-sm text-[#64748B] py-2 italic w-full text-center">Önce harcama türü ekleyin.</div>';
+            catContainer.innerHTML = '<div class="text-xs text-[#64748B] py-2 italic w-full text-center">Ayarlardan harcama türü ekleyin.</div>';
         } else {
             catContainer.innerHTML = financeCategories.map((c, idx) => `
-                <button class="tx-cat-btn flex flex-col items-center gap-1 p-2 px-3 rounded-2xl transition-all min-w-[64px] snap-center bg-[#F7F9FF] ${idx === 0 ? 'selected' : ''}"
-                        style="box-shadow: ${idx === 0 ? selectedShadow : unselectedShadow};"
+                <button type="button" class="tx-cat-btn px-3.5 py-2 rounded-full transition-all min-w-max snap-center bg-[#F7F9FF] text-xs font-bold whitespace-nowrap ${idx === 0 ? 'selected text-[#22c55e]' : 'text-[#64748B]'}"
+                        style="box-shadow: ${idx === 0 ? 'inset 3px 3px 6px #e3e6ee, inset -3px -3px 6px #ffffff' : '4px 4px 8px #e3e6ee, -4px -4px 8px #ffffff'};"
                         data-id="${escapeHtml(c.id)}">
-                    <span class="material-symbols-rounded text-[20px] ${idx === 0 ? 'text-[#22c55e]' : 'text-[#3B82F6]'}">${escapeHtml(c.icon || 'category')}</span>
-                    <span class="text-[10px] font-bold ${idx === 0 ? 'text-[#1E293B]' : 'text-[#64748B]'} whitespace-nowrap">${escapeHtml(c.name)}</span>
+                    ${escapeHtml(c.name)}
                 </button>
             `).join('');
 
-            // Add Listeners
-            document.querySelectorAll('.tx-cat-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    document.querySelectorAll('.tx-cat-btn').forEach(b => {
-                        b.classList.remove('selected');
-                        b.style.boxShadow = unselectedShadow;
-                        b.querySelector('.material-symbols-rounded').classList.remove('text-[#22c55e]');
-                        b.querySelector('.material-symbols-rounded').classList.add('text-[#3B82F6]');
-                        b.querySelector('span:last-child').classList.remove('text-[#1E293B]');
-                        b.querySelector('span:last-child').classList.add('text-[#64748B]');
-                    });
-                    btn.classList.add('selected');
-                    btn.style.boxShadow = selectedShadow;
-                    btn.querySelector('.material-symbols-rounded').classList.remove('text-[#3B82F6]');
-                    btn.querySelector('.material-symbols-rounded').classList.add('text-[#22c55e]');
-                    btn.querySelector('span:last-child').classList.remove('text-[#64748B]');
-                    btn.querySelector('span:last-child').classList.add('text-[#1E293B]');
-                });
+            catContainer.querySelectorAll('.tx-cat-btn').forEach(btn => {
+                btn.addEventListener('click', () => selectCategoryBtnById(btn.dataset.id));
             });
         }
     }
 
     if (pmContainer) {
         if (financePaymentMethods.length === 0) {
-            pmContainer.innerHTML = '<div class="text-sm text-[#64748B] py-2 italic w-full text-center">Önce ödeme yöntemi ekleyin.</div>';
+            pmContainer.innerHTML = '<div class="text-xs text-[#64748B] py-2 italic w-full text-center">Ayarlardan ödeme yöntemi ekleyin.</div>';
         } else {
             pmContainer.innerHTML = financePaymentMethods.map((p, idx) => `
-                <button class="tx-pm-btn flex flex-row items-center gap-2 px-4 py-2 rounded-2xl transition-all min-w-max snap-center bg-[#F7F9FF] ${idx === 0 ? 'selected' : ''}"
-                        style="box-shadow: ${idx === 0 ? selectedShadow : unselectedShadow};"
+                <button type="button" class="tx-pm-btn px-3.5 py-2 rounded-full transition-all min-w-max snap-center bg-[#F7F9FF] text-xs font-bold whitespace-nowrap ${idx === 0 ? 'selected text-[#22c55e]' : 'text-[#64748B]'}"
+                        style="box-shadow: ${idx === 0 ? 'inset 3px 3px 6px #e3e6ee, inset -3px -3px 6px #ffffff' : '4px 4px 8px #e3e6ee, -4px -4px 8px #ffffff'};"
                         data-id="${escapeHtml(p.id)}">
-                    <span class="material-symbols-rounded text-[20px] ${idx === 0 ? 'text-[#22c55e]' : 'text-[#3B82F6]'}">${escapeHtml(p.icon || 'credit_card')}</span>
-                    <span class="text-[10px] font-bold ${idx === 0 ? 'text-[#1E293B]' : 'text-[#64748B]'} whitespace-nowrap">${escapeHtml(p.name)}</span>
+                    ${escapeHtml(p.name)}
                 </button>
             `).join('');
 
-            // Add Listeners
-            document.querySelectorAll('.tx-pm-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    document.querySelectorAll('.tx-pm-btn').forEach(b => {
-                        b.classList.remove('selected');
-                        b.style.boxShadow = unselectedShadow;
-                        b.querySelector('.material-symbols-rounded').classList.remove('text-[#22c55e]');
-                        b.querySelector('.material-symbols-rounded').classList.add('text-[#3B82F6]');
-                        b.querySelector('span:last-child').classList.remove('text-[#1E293B]');
-                        b.querySelector('span:last-child').classList.add('text-[#64748B]');
-                    });
-                    btn.classList.add('selected');
-                    btn.style.boxShadow = selectedShadow;
-                    btn.querySelector('.material-symbols-rounded').classList.remove('text-[#3B82F6]');
-                    btn.querySelector('.material-symbols-rounded').classList.add('text-[#22c55e]');
-                    btn.querySelector('span:last-child').classList.remove('text-[#64748B]');
-                    btn.querySelector('span:last-child').classList.add('text-[#1E293B]');
-                });
+            pmContainer.querySelectorAll('.tx-pm-btn').forEach(btn => {
+                btn.addEventListener('click', () => selectPaymentBtnById(btn.dataset.id));
             });
         }
     }
@@ -1209,7 +1277,7 @@ async function saveTransaction() {
             Math.abs(parseFloat(t.amount || 0) - amount) < 0.01 &&
             (t.title || '').trim().toLowerCase() === normTitle
         );
-        if (dup && !confirm(`"${title}" (${formatCurrency(amount)}) için bu tarihte benzer bir kayıt zaten var. Yine de eklensin mi?`)) {
+        if (dup && !confirm(`"${title}" (${formatFinMoney(amount)}) için bu tarihte benzer bir kayıt zaten var. Yine de eklensin mi?`)) {
             return;
         }
     }
@@ -1430,8 +1498,8 @@ export function renderFinanceDetail() {
     const totalExpense = expenses.reduce((sum, tx) => sum + parseFloat(tx.amount || 0), 0);
     const netTotal = totalIncome - totalExpense;
 
-    // Format helpers
-    const formatTL = (val) => '₺' + new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(val);
+    // Format helpers (seçili para birimine göre)
+    const formatTL = (val) => formatFinMoney(val, false);
 
     // 0. KPI Grid (Tasarruf Oranı, Günlük Ortalama, Sabit/Değişken, Ay Sonu Tahmini / Önceki Ay Farkı)
     const kpiGridEl = document.getElementById('fd-kpi-grid');
@@ -1673,7 +1741,7 @@ export function renderFinanceDetail() {
                         </div>
                     </div>
                 </div>
-                <span class="font-bold text-[#22C55E]">+${formatCurrency(tx.amount)}</span>
+                <span class="font-bold text-[#22C55E]">+${formatFinMoney(tx.amount)}</span>
             </div>`;
         }).join('');
     }
@@ -1704,7 +1772,7 @@ export function renderFinanceDetail() {
                         </div>
                     </div>
                 </div>
-                <span class="font-bold ${color}">-${formatCurrency(tx.amount)}</span>
+                <span class="font-bold ${color}">-${formatFinMoney(tx.amount)}</span>
             </div>`;
         }).join('');
     }
@@ -1917,95 +1985,44 @@ async function resetFinanceData() {
 }
 
 export function renderFinanceSettings() {
+    syncCurrencyUI();
     const catContainer = document.getElementById('settings-category-list');
     const pmContainer = document.getElementById('settings-payment-list');
 
-    const buildMinimalSettingsRow = ({ name, icon, confirmMsg, errorMsg, onDelete }) => {
-        const wrapper = document.createElement('div');
-        wrapper.className = "relative w-full shrink-0";
-
-        // Delete button underneath (compact, matches minimalist row height)
-        const delBtn = document.createElement('button');
-        delBtn.className = "absolute right-0 top-1/2 -translate-y-1/2 w-9 h-9 bg-red-500 rounded-xl text-white flex items-center justify-center z-0 active:bg-red-600 transition-colors";
-        delBtn.style.boxShadow = "3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255, 255, 255, 0.8)";
-        delBtn.innerHTML = `<span class="material-symbols-rounded text-[18px]">delete</span>`;
-        delBtn.onclick = async () => {
-            if (!confirm(confirmMsg)) return;
-            try {
-                await onDelete();
-            } catch (e) {
-                console.error("Silme Hatası", e);
-                alert(errorMsg);
-            }
-        };
-
-        const item = document.createElement('div');
-        item.className = "relative flex items-center justify-between py-2.5 px-3 rounded-xl bg-[#F0F2F8] z-10 transition-transform cursor-grab active:cursor-grabbing";
-        item.style.boxShadow = "3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255, 255, 255, 0.8)";
-        item.innerHTML = `
-            <div class="flex items-center gap-2.5 min-w-0 pointer-events-none">
-                <div class="rounded-lg flex items-center justify-center shrink-0" style="width: 30px; height: 30px; background-color: #3B82F61A;">
-                    <span class="material-symbols-rounded text-[18px] text-[#3B82F6]">${escapeHtml(icon)}</span>
-                </div>
-                <span class="text-xs font-semibold text-[#1E293B] truncate">${escapeHtml(name)}</span>
-            </div>
+    const buildChip = ({ name, confirmMsg, errorMsg, onDelete }) => {
+        const chip = document.createElement('div');
+        chip.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B]';
+        chip.style.boxShadow = '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF';
+        chip.innerHTML = `
+            <span class="truncate max-w-[140px]">${escapeHtml(name)}</span>
+            <button type="button" class="chip-del-btn w-4 h-4 rounded-full flex items-center justify-center text-[#64748B] hover:text-red-500 active:scale-90 transition-transform" aria-label="Sil">
+                <span class="material-symbols-rounded text-[14px]">close</span>
+            </button>
         `;
-
-        // Swipe-to-delete logic
-        let startX = 0;
-        let currentX = 0;
-        let isDragging = false;
-
-        item.addEventListener('touchstart', (e) => {
-            startX = e.touches[0].clientX;
-            currentX = startX;
-            isDragging = true;
-            item.style.transition = 'none';
-        }, { passive: true });
-
-        item.addEventListener('touchmove', (e) => {
-            if (!isDragging) return;
-            currentX = e.touches[0].clientX;
-            let diff = currentX - startX;
-            if (diff > 0) diff = 0;
-            if (diff < -52) diff = -52;
-            item.style.transform = `translateX(${diff}px)`;
-        }, { passive: true });
-
-        item.addEventListener('touchend', () => {
-            isDragging = false;
-            item.style.transition = 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
-            const diff = currentX - startX;
-            if (diff < -28) {
-                item.style.transform = `translateX(-48px)`;
-                setTimeout(() => {
-                    document.addEventListener('touchstart', function closeSwipe(evt) {
-                        if (!wrapper.contains(evt.target)) {
-                            item.style.transform = `translateX(0px)`;
-                            document.removeEventListener('touchstart', closeSwipe);
-                        }
-                    }, { passive: true });
-                }, 100);
-            } else {
-                item.style.transform = `translateX(0px)`;
-            }
-        });
-
-        wrapper.appendChild(delBtn);
-        wrapper.appendChild(item);
-        return wrapper;
+        const delBtn = chip.querySelector('.chip-del-btn');
+        if (delBtn) {
+            delBtn.onclick = async () => {
+                if (!confirm(confirmMsg)) return;
+                try {
+                    await onDelete();
+                } catch (e) {
+                    console.error("Silme Hatası", e);
+                    alert(errorMsg);
+                }
+            };
+        }
+        return chip;
     };
 
     if (catContainer) {
         catContainer.innerHTML = '';
         if (financeCategories.length === 0) {
-            catContainer.innerHTML = '<div class="text-xs text-[#64748B] italic py-2 px-2">Henüz harcama türü eklenmedi.</div>';
+            catContainer.innerHTML = '<div class="text-xs text-[#64748B] italic py-1 px-1">Henüz harcama türü yok.</div>';
         } else {
             financeCategories.forEach(cat => {
-                catContainer.appendChild(buildMinimalSettingsRow({
+                catContainer.appendChild(buildChip({
                     name: cat.name || '',
-                    icon: cat.icon || 'category',
-                    confirmMsg: `'${cat.name}' harcama türünü silmek istediğinize emin misiniz?`,
+                    confirmMsg: `'${cat.name}' harcama türü silinsin mi?`,
                     errorMsg: "Harcama türü silinirken bir hata oluştu.",
                     onDelete: () => deleteDoc(doc(db, "users", currentUid, "finance_categories", cat.id))
                 }));
@@ -2016,13 +2033,12 @@ export function renderFinanceSettings() {
     if (pmContainer) {
         pmContainer.innerHTML = '';
         if (financePaymentMethods.length === 0) {
-            pmContainer.innerHTML = '<div class="text-xs text-[#64748B] italic py-2 px-2">Henüz ödeme yöntemi eklenmedi.</div>';
+            pmContainer.innerHTML = '<div class="text-xs text-[#64748B] italic py-1 px-1">Henüz ödeme yöntemi yok.</div>';
         } else {
             financePaymentMethods.forEach(pm => {
-                pmContainer.appendChild(buildMinimalSettingsRow({
+                pmContainer.appendChild(buildChip({
                     name: pm.name || '',
-                    icon: pm.icon || 'credit_card',
-                    confirmMsg: `'${pm.name}' ödeme yöntemini silmek istediğinize emin misiniz?`,
+                    confirmMsg: `'${pm.name}' ödeme yöntemi silinsin mi?`,
                     errorMsg: "Ödeme yöntemi silinirken bir hata oluştu.",
                     onDelete: () => deleteDoc(doc(db, "users", currentUid, "finance_payment_methods", pm.id))
                 }));
@@ -2157,7 +2173,7 @@ function renderSubscriptions() {
                 </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-                <span class="text-sm font-bold text-red-500">${formatCurrency(Number(sub.amount) || 0)}</span>
+                <span class="text-sm font-bold text-red-500">${formatFinMoney(Number(sub.amount) || 0)}</span>
                 <button type="button" class="sub-toggle-btn w-8 h-8 rounded-full flex items-center justify-center text-[#3B82F6] active:scale-95 transition-transform" style="background-color:#F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;" title="${isActive ? 'Durdur' : 'Devam ettir'}">
                     <span class="material-symbols-rounded text-[18px]">${isActive ? 'pause' : 'play_arrow'}</span>
                 </button>
@@ -2289,26 +2305,20 @@ window.exportFinanceCsv = function() {
 };
 
 // ==========================================
-// FİNANS YÜKSELTME: ARAMA, FİLTRE, AKILLI KAYIT, YAKLAŞAN GİDERLER, TASARRUF HEDEFLERİ
+// FİNANS YÜKSELTME: ARAMA, FİLTRE, AKILLI KAYIT, YAKLAŞAN GİDERLER, HIZLI AYARLAR
 // ==========================================
 function selectCategoryBtnById(catId) {
     if (!catId) return false;
     let matched = false;
     document.querySelectorAll('.tx-cat-btn').forEach(o => {
-        const icon = o.querySelector('.material-symbols-rounded');
-        const lbl = o.querySelector('span:last-child');
-        if (o.dataset.id === catId) {
-            matched = true;
-            o.classList.add('selected');
-            o.style.boxShadow = 'inset 4px 4px 8px #e3e6ee, inset -4px -4px 8px #ffffff';
-            if (icon) { icon.classList.remove('text-[#3B82F6]'); icon.classList.add('text-[#22c55e]'); }
-            if (lbl) { lbl.classList.remove('text-[#64748B]'); lbl.classList.add('text-[#1E293B]'); }
-        } else {
-            o.classList.remove('selected');
-            o.style.boxShadow = '6px 6px 12px #e3e6ee, -6px -6px 12px #ffffff';
-            if (icon) { icon.classList.add('text-[#3B82F6]'); icon.classList.remove('text-[#22c55e]'); }
-            if (lbl) { lbl.classList.add('text-[#64748B]'); lbl.classList.remove('text-[#1E293B]'); }
-        }
+        const isSel = o.dataset.id === catId;
+        if (isSel) matched = true;
+        o.classList.toggle('selected', isSel);
+        o.classList.toggle('text-[#22c55e]', isSel);
+        o.classList.toggle('text-[#64748B]', !isSel);
+        o.style.boxShadow = isSel
+            ? 'inset 3px 3px 6px #e3e6ee, inset -3px -3px 6px #ffffff'
+            : '4px 4px 8px #e3e6ee, -4px -4px 8px #ffffff';
     });
     return matched;
 }
@@ -2317,20 +2327,14 @@ function selectPaymentBtnById(pmId) {
     if (!pmId) return false;
     let matched = false;
     document.querySelectorAll('.tx-pm-btn').forEach(o => {
-        const icon = o.querySelector('.material-symbols-rounded');
-        const lbl = o.querySelector('span:last-child');
-        if (o.dataset.id === pmId) {
-            matched = true;
-            o.classList.add('selected');
-            o.style.boxShadow = 'inset 4px 4px 8px #e3e6ee, inset -4px -4px 8px #ffffff';
-            if (icon) { icon.classList.remove('text-[#3B82F6]'); icon.classList.add('text-[#22c55e]'); }
-            if (lbl) { lbl.classList.remove('text-[#64748B]'); lbl.classList.add('text-[#1E293B]'); }
-        } else {
-            o.classList.remove('selected');
-            o.style.boxShadow = '6px 6px 12px #e3e6ee, -6px -6px 12px #ffffff';
-            if (icon) { icon.classList.add('text-[#3B82F6]'); icon.classList.remove('text-[#22c55e]'); }
-            if (lbl) { lbl.classList.add('text-[#64748B]'); lbl.classList.remove('text-[#1E293B]'); }
-        }
+        const isSel = o.dataset.id === pmId;
+        if (isSel) matched = true;
+        o.classList.toggle('selected', isSel);
+        o.classList.toggle('text-[#22c55e]', isSel);
+        o.classList.toggle('text-[#64748B]', !isSel);
+        o.style.boxShadow = isSel
+            ? 'inset 3px 3px 6px #e3e6ee, inset -3px -3px 6px #ffffff'
+            : '4px 4px 8px #e3e6ee, -4px -4px 8px #ffffff';
     });
     return matched;
 }
@@ -2451,26 +2455,89 @@ function setupFinanceUpgradeEvents() {
         });
     }
 
-    // 5. Tasarruf hedefi form olayları
-    const toggleGoalBtn = document.getElementById('finance-toggle-goal-form-btn');
-    const goalForm = document.getElementById('finance-goal-form');
-    const cancelGoalBtn = document.getElementById('finance-goal-cancel-btn');
-    const saveGoalBtn = document.getElementById('finance-goal-save-btn');
-
-    if (toggleGoalBtn && goalForm) {
-        toggleGoalBtn.addEventListener('click', () => {
-            goalForm.classList.toggle('hidden');
-            if (!goalForm.classList.contains('hidden')) {
-                const tEl = document.getElementById('finance-goal-title');
-                if (tEl) tEl.focus();
-            }
+    // 5. Finans Ayarları: Para Birimi, Tek Satır Hızlı Kategori/Ödeme Ekleme, Varsayılanlar
+    const curWrap = document.getElementById('settings-currency-selector');
+    if (curWrap) {
+        curWrap.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-currency]');
+            if (!btn) return;
+            setActiveCurrency(btn.getAttribute('data-currency'));
         });
     }
-    if (cancelGoalBtn && goalForm) {
-        cancelGoalBtn.addEventListener('click', () => goalForm.classList.add('hidden'));
+
+    const addCatInput = document.getElementById('settings-new-cat-input');
+    const addCatBtn = document.getElementById('settings-add-cat-btn');
+    const handleQuickAddCategory = async () => {
+        if (!currentUid || !addCatInput) return;
+        const name = addCatInput.value.trim();
+        if (!name) return;
+        if (financeCategories.some(c => (c.name || '').trim().toLowerCase() === name.toLowerCase())) {
+            addCatInput.value = '';
+            return;
+        }
+        try {
+            if (addCatBtn) addCatBtn.disabled = true;
+            const id = 'cat_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+            await setDoc(doc(db, 'users', currentUid, 'finance_categories', id), {
+                name,
+                icon: 'category',
+                createdAt: serverTimestamp()
+            });
+            addCatInput.value = '';
+        } catch (err) {
+            console.error('Quick add category error:', err);
+            alert('Harcama türü eklenemedi.');
+        } finally {
+            if (addCatBtn) addCatBtn.disabled = false;
+        }
+    };
+    if (addCatBtn) addCatBtn.addEventListener('click', handleQuickAddCategory);
+    if (addCatInput) {
+        addCatInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); handleQuickAddCategory(); }
+        });
     }
-    if (saveGoalBtn) {
-        saveGoalBtn.addEventListener('click', saveFinanceGoal);
+
+    const addPmInput = document.getElementById('settings-new-pm-input');
+    const addPmBtn = document.getElementById('settings-add-pm-btn');
+    const handleQuickAddPm = async () => {
+        if (!currentUid || !addPmInput) return;
+        const name = addPmInput.value.trim();
+        if (!name) return;
+        if (financePaymentMethods.some(p => (p.name || '').trim().toLowerCase() === name.toLowerCase())) {
+            addPmInput.value = '';
+            return;
+        }
+        try {
+            if (addPmBtn) addPmBtn.disabled = true;
+            const id = 'pm_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+            await setDoc(doc(db, 'users', currentUid, 'finance_payment_methods', id), {
+                name,
+                type: name.toLowerCase().includes('nakit') ? 'Nakit' : 'Kart',
+                icon: 'credit_card',
+                createdAt: serverTimestamp()
+            });
+            addPmInput.value = '';
+        } catch (err) {
+            console.error('Quick add pm error:', err);
+            alert('Ödeme yöntemi eklenemedi.');
+        } finally {
+            if (addPmBtn) addPmBtn.disabled = false;
+        }
+    };
+    if (addPmBtn) addPmBtn.addEventListener('click', handleQuickAddPm);
+    if (addPmInput) {
+        addPmInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); handleQuickAddPm(); }
+        });
+    }
+
+    const restoreDefBtn = document.getElementById('settings-restore-defaults-btn');
+    if (restoreDefBtn) {
+        restoreDefBtn.addEventListener('click', async () => {
+            if (!currentUid) return;
+            await ensureDefaultFinanceOptions(currentUid, true);
+        });
     }
 }
 
@@ -2503,7 +2570,7 @@ function renderUpcomingSubscriptions() {
     }
 
     const totalAmt = upcoming.reduce((sum, s) => sum + parseFloat(s.amount || 0), 0);
-    totalEl.textContent = formatCurrency(totalAmt);
+    totalEl.textContent = formatFinMoney(totalAmt);
     listEl.innerHTML = upcoming.slice(0, 3).map(s => {
         const diffDays = s.clampedDay - todayDay;
         const whenLabel = diffDays === 0 ? 'Bugün' : `${s.clampedDay} ${monthNamesShort[curMonth]} (${diffDays}g)`;
@@ -2512,137 +2579,10 @@ function renderUpcomingSubscriptions() {
             <span class="font-semibold text-[#1E293B] truncate pr-2">${escapeHtml(s.title || 'Sabit Gider')}</span>
             <div class="flex items-center gap-2 shrink-0">
                 <span class="text-[10px] font-medium text-[#64748B]">${escapeHtml(whenLabel)}</span>
-                <span class="font-bold text-[#3B82F6]">${formatCurrency(s.amount || 0)}</span>
+                <span class="font-bold text-[#3B82F6]">${formatFinMoney(s.amount || 0)}</span>
             </div>
         </div>`;
     }).join('');
 
     card.classList.remove('hidden');
-}
-
-function renderFinanceGoals() {
-    const container = document.getElementById('finance-goals-list');
-    if (!container) return;
-
-    if (!financeGoals || financeGoals.length === 0) {
-        container.innerHTML = '<div class="text-xs text-[#64748B] italic">Henüz tasarruf hedefi eklenmedi.</div>';
-        return;
-    }
-
-    const sorted = [...financeGoals].sort((a, b) => {
-        const pctA = (a.savedAmount || 0) / Math.max(1, a.targetAmount || 1);
-        const pctB = (b.savedAmount || 0) / Math.max(1, b.targetAmount || 1);
-        return pctB - pctA;
-    });
-
-    container.innerHTML = '';
-    sorted.forEach(goal => {
-        const target = Math.max(1, parseFloat(goal.targetAmount || 0));
-        const saved = Math.max(0, parseFloat(goal.savedAmount || 0));
-        const pct = Math.min(100, Math.round((saved / target) * 100));
-        const isDone = saved >= target;
-        const remaining = Math.max(0, target - saved);
-
-        const card = document.createElement('div');
-        card.className = 'rounded-2xl bg-[#F7F9FF] p-4 flex flex-col gap-2.5';
-        card.style.boxShadow = '4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF';
-        card.innerHTML = `
-            <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-2">
-                        <p class="text-sm font-bold text-[#1E293B] truncate">${escapeHtml(goal.title || 'Hedef')}</p>
-                        ${isDone ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full text-[#22C55E]" style="background-color:#22C55E1A;">Tamamlandı</span>' : ''}
-                    </div>
-                    <p class="text-[11px] text-[#64748B] mt-0.5">
-                        ${formatCurrency(saved)} / ${formatCurrency(target)}${goal.deadlineStr ? ' • ' + escapeHtml(goal.deadlineStr) : ''}
-                    </p>
-                </div>
-                <span class="text-xs font-extrabold ${isDone ? 'text-[#22C55E]' : 'text-[#3B82F6]'} shrink-0">%${pct}</span>
-            </div>
-            <div class="h-2 w-full bg-[#E0E5EC] rounded-full overflow-hidden" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
-                <div class="h-full rounded-full transition-all duration-300" style="width: ${pct}%; background: ${isDone ? '#22C55E' : 'linear-gradient(to right, #3B82F6, #22C55E)'};"></div>
-            </div>
-            <div class="flex items-center justify-between pt-0.5">
-                <span class="text-[10px] font-medium text-[#64748B]">${isDone ? 'Hedefe ulaşıldı!' : 'Kalan: ' + formatCurrency(remaining)}</span>
-                <div class="flex items-center gap-2">
-                    <button type="button" class="goal-add-btn px-2.5 py-1 rounded-full bg-[#F0F2F8] text-[11px] font-bold text-[#22C55E] active:scale-95 transition-transform" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">+ Katkı</button>
-                    <button type="button" class="goal-del-btn w-7 h-7 rounded-full bg-[#F0F2F8] text-red-500 flex items-center justify-center active:scale-95 transition-transform" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;" title="Hedefi Sil">
-                        <span class="material-symbols-rounded text-[15px]">delete</span>
-                    </button>
-                </div>
-            </div>
-        `;
-
-        const addBtn = card.querySelector('.goal-add-btn');
-        const delBtn = card.querySelector('.goal-del-btn');
-        if (addBtn) addBtn.onclick = () => addGoalContribution(goal);
-        if (delBtn) delBtn.onclick = () => deleteFinanceGoal(goal);
-        container.appendChild(card);
-    });
-}
-
-async function saveFinanceGoal() {
-    if (!currentUid) return;
-    const titleEl = document.getElementById('finance-goal-title');
-    const targetEl = document.getElementById('finance-goal-target');
-    const deadlineEl = document.getElementById('finance-goal-deadline');
-    const formEl = document.getElementById('finance-goal-form');
-
-    const title = titleEl ? titleEl.value.trim() : '';
-    const targetAmount = targetEl ? parseFloat(targetEl.value) : NaN;
-    const deadlineStr = deadlineEl ? (deadlineEl.value || '') : '';
-
-    if (!title) { alert('Lütfen hedef adı girin.'); return; }
-    if (!validatePositiveNumber(targetAmount)) { alert('Lütfen geçerli bir hedef tutarı girin.'); return; }
-
-    try {
-        const goalId = 'goal_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
-        await setDoc(doc(db, 'users', currentUid, 'finance_goals', goalId), {
-            title,
-            targetAmount,
-            savedAmount: 0,
-            deadlineStr: deadlineStr || null,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp()
-        });
-        if (titleEl) titleEl.value = '';
-        if (targetEl) targetEl.value = '';
-        if (deadlineEl) deadlineEl.value = '';
-        if (formEl) formEl.classList.add('hidden');
-    } catch (err) {
-        console.error('Goal save error:', err);
-        alert('Hedef kaydedilirken hata oluştu.');
-    }
-}
-
-async function addGoalContribution(goal) {
-    if (!currentUid || !goal || !goal.id) return;
-    const raw = prompt(`"${goal.title}" hedefine eklenecek katkı tutarı (₺):`);
-    if (raw === null) return;
-    const addVal = parseFloat(raw.replace(',', '.'));
-    if (!validatePositiveNumber(addVal)) {
-        alert('Lütfen sıfırdan büyük geçerli bir tutar girin.');
-        return;
-    }
-    try {
-        const nextSaved = Math.max(0, parseFloat(goal.savedAmount || 0) + addVal);
-        await updateDoc(doc(db, 'users', currentUid, 'finance_goals', goal.id), {
-            savedAmount: nextSaved,
-            updatedAt: serverTimestamp()
-        });
-    } catch (err) {
-        console.error('Goal contribution error:', err);
-        alert('Katkı eklenirken hata oluştu.');
-    }
-}
-
-async function deleteFinanceGoal(goal) {
-    if (!currentUid || !goal || !goal.id) return;
-    if (!confirm(`"${goal.title}" tasarruf hedefi silinsin mi?`)) return;
-    try {
-        await deleteDoc(doc(db, 'users', currentUid, 'finance_goals', goal.id));
-    } catch (err) {
-        console.error('Goal delete error:', err);
-        alert('Hedef silinirken hata oluştu.');
-    }
 }
