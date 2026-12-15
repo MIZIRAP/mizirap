@@ -94,12 +94,13 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#F0F2F8">
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F0F2F8">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121826">
     <link rel="apple-touch-icon" href="icon-192.png">
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261215-1" rel="stylesheet" />
+    <link href="style.css?v=20261215-2" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -109,8 +110,8 @@
             if (cb) cb.checked = isDark;
             if (tr) tr.style.backgroundColor = isDark ? '#3B82F6' : '#CBD5E1';
             if (kn) kn.style.transform = isDark ? 'translateX(18px)' : 'translateX(0px)';
-            var meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute('content', isDark ? '#121826' : '#F0F2F8');
+            var metas = document.querySelectorAll('meta[name="theme-color"]');
+            metas.forEach(function(m) { m.setAttribute('content', isDark ? '#121826' : '#F0F2F8'); });
         }
         window.toggleDarkTheme = function(forceDark) {
             var isDark = typeof forceDark === 'boolean' ? forceDark : !document.documentElement.classList.contains('dark-theme');
