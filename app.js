@@ -2,12 +2,8 @@ import { auth } from "./firebase-config.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { setupAuthUI } from "./auth.js";
 import { initDashboard, clearDashboard } from "./dashboard.js";
-import { initWater, clearWater } from "./water.js";
-import { initProfile, clearProfile } from "./profile.js";
-import { initCalories } from "./calories.js";
-import { initFinance } from "./finance.js";
 import { clearAllListeners, clearAllFirestoreListeners } from "./listenerManager.js";
-import { clearSharedState } from "./sharedState.js";
+import { clearSharedState, fetchSharedProfile } from "./sharedState.js";
 // ---------- DOM referansları ----------
 const authScreen = document.getElementById("auth-screen");
 const appScreen = document.getElementById("app-screen");
@@ -51,9 +47,8 @@ function settleIosInitialPaint() {
 
     requestAnimationFrame(() => {
         repaintStickyAndNav();
-        setTimeout(repaintStickyAndNav, 150);
     });
-    if (document.fonts && document.fonts.ready) {
+    if (document.fonts && document.fonts.status !== 'loaded' && document.fonts.ready) {
         document.fonts.ready.then(() => requestAnimationFrame(repaintStickyAndNav)).catch(() => {});
     }
 }
@@ -152,7 +147,7 @@ onAuthStateChanged(auth, async (user) => {
 
             
             if (user.uid !== localStorage.getItem('uid')) {
-                clearProfile();
+                if (_clearProfile) _clearProfile();
                 clearSharedState();
             }
             localStorage.setItem('uid', user.uid);
@@ -167,15 +162,13 @@ onAuthStateChanged(auth, async (user) => {
             const dsDate = document.getElementById("dashboard-date");
             if(dsDate) dsDate.textContent = today.toLocaleDateString('tr-TR', options);
 
-            // Modülleri başlat
-            // Ana thread'i bloklamamak için fonksiyon çağrılarını sıraya koyuyoruz (Staggering)
+            // Yalnızca Dashboard + hafif profil fotoğrafı başlar; diğer tüm modüller sekme açılınca lazy-load edilir
             setTimeout(() => initDashboard(user.uid), 0);
-            setTimeout(() => initWater(user.uid), 10);
-            setTimeout(() => initProfile(user.uid), 20);
-            setTimeout(() => {
-                initCalories(user.uid);
-                initFinance(user.uid);
-            }, 50);
+            fetchSharedProfile(user.uid).then(profileData => {
+                if (profileData && profileData.photoUrl) {
+                    document.querySelectorAll('.user-profile-img').forEach(img => { img.src = profileData.photoUrl; });
+                }
+            }).catch(() => {});
 
 
         } catch (err) {
@@ -226,8 +219,9 @@ onAuthStateChanged(auth, async (user) => {
         clearAllFirestoreListeners();
         clearSharedState();
         clearDashboard();
-        clearWater();
-        clearProfile();
+        if (_clearWater) _clearWater();
+        if (_clearProfile) _clearProfile();
+        if (_clearFinance) _clearFinance();
         if (loadedModules['view-history']) {
             import('./history.js').then(m => m.clearHistory && m.clearHistory());
         }
@@ -240,6 +234,9 @@ onAuthStateChanged(auth, async (user) => {
 // ---------- Lazy Load State ----------
 const loadedModules = {};
 let _renderSplitView = null;
+let _clearWater = null;
+let _clearProfile = null;
+let _clearFinance = null;
 
 // ---------- Global Proxy Fonksiyonlar ----------
 window.openProgressDetail = async function(exerciseId, exerciseName, category) {
@@ -291,61 +288,106 @@ window.showView = async function(viewId) {
 
     const uid = localStorage.getItem('uid');
     
-    // Lazy Load logic
-    if (uid && !loadedModules[viewId]) {
-        let loader = document.getElementById('lazy-loader');
-        if (!loader) {
-            loader = document.createElement('div');
-            loader.id = 'lazy-loader';
-            loader.className = 'fixed inset-0 z-[200] flex items-center justify-center bg-[#F0F2F8]';
-            loader.innerHTML = '<div class="w-10 h-10 rounded-full border-4 border-[#D1D9E6] border-t-[#3B82F6] animate-spin"></div>';
-            document.body.appendChild(loader);
-        }
+    // Lazy Load logic (yalnızca ilk açılışta ilgili modülü yükle; >180ms sürerse spinner göster)
+    const moduleKeyMap = {
+        'view-water': 'water',
+        'view-profile': 'profile',
+        'view-calories': 'calories',
+        'view-foods': 'calories',
+        'view-finance': 'finance',
+        'view-finance-detail': 'finance',
+        'view-books': 'books',
+        'view-movies': 'movies',
+        'view-shopping': 'shopping',
+        'view-history': 'history',
+        'view-tools': 'tools',
+        'view-workout': 'workout',
+        'view-my-splits': 'workout',
+        'view-exercise-library': 'workout',
+        'view-progress': 'workout'
+    };
+    const modKey = moduleKeyMap[viewId];
+
+    if (uid && modKey && !loadedModules[modKey]) {
+        let loader = null;
+        const loaderTimer = setTimeout(() => {
+            if (!document.getElementById('lazy-loader')) {
+                loader = document.createElement('div');
+                loader.id = 'lazy-loader';
+                loader.className = 'fixed inset-0 z-[200] flex items-center justify-center bg-[#F0F2F8]/80';
+                loader.innerHTML = '<div class="w-9 h-9 rounded-full border-4 border-[#D1D9E6] border-t-[#3B82F6] animate-spin"></div>';
+                document.body.appendChild(loader);
+            }
+        }, 180);
 
         try {
-            switch (viewId) {
-                case 'view-books': {
+            switch (modKey) {
+                case 'water': {
+                    const mod = await import('./water.js');
+                    _clearWater = mod.clearWater;
+                    mod.initWater(uid);
+                    break;
+                }
+                case 'profile': {
+                    const mod = await import('./profile.js');
+                    _clearProfile = mod.clearProfile;
+                    mod.initProfile(uid);
+                    break;
+                }
+                case 'calories': {
+                    const mod = await import('./calories.js');
+                    mod.initCalories(uid);
+                    break;
+                }
+                case 'finance': {
+                    const mod = await import('./finance.js');
+                    _clearFinance = mod.clearFinance;
+                    mod.initFinance(uid);
+                    break;
+                }
+                case 'books': {
                     const { initBooks } = await import('./books.js');
                     initBooks(uid);
                     break;
                 }
-                case 'view-movies': {
+                case 'movies': {
                     const { initMovies } = await import('./movies.js');
                     initMovies(uid);
                     break;
                 }
-                case 'view-shopping': {
+                case 'shopping': {
                     const { initShopping } = await import('./shopping.js');
                     initShopping(uid);
                     break;
                 }
-                case 'view-history': {
+                case 'history': {
                     const { initHistory } = await import('./history.js');
                     initHistory(uid);
                     break;
                 }
-                case 'view-tools': {
+                case 'tools': {
                     const { initTools } = await import('./tools.js');
                     initTools(uid);
                     break;
                 }
-                case 'view-workout': {
-                    const [workoutMod] = await Promise.all([
-                        import('./workout.js'),
-                        window.__loadScript ? window.__loadScript(window.__SORTABLE_URL || 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js').catch((e) => console.warn("SortableJS yüklenemedi:", e)) : Promise.resolve()
-                    ]);
+                case 'workout': {
+                    if (window.__loadScript) {
+                        window.__loadScript(window.__SORTABLE_URL || 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js').catch(() => {});
+                    }
+                    const workoutMod = await import('./workout.js');
                     _renderSplitView = workoutMod.renderSplitView;
                     workoutMod.initWorkout(uid);
                     break;
                 }
             }
+            loadedModules[modKey] = true;
             loadedModules[viewId] = true;
         } catch (err) {
             console.error(viewId, "lazy load hatası:", err);
         } finally {
-            if (loader && document.body.contains(loader)) {
-                loader.remove();
-            }
+            clearTimeout(loaderTimer);
+            const existingLoader = document.getElementById('lazy-loader');
+            if (existingLoader) existingLoader.remove();
         }
     }
 
