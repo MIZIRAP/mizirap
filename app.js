@@ -66,6 +66,61 @@ if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', syncIosViewport, { passive: true });
 }
 
+// ---------- Geçici iOS Viewport Ölçüm Paneli (?debug=1) ----------
+if (new URLSearchParams(window.location.search).get('debug') === '1') {
+    const initViewportDebugBox = () => {
+        if (document.getElementById('ios-viewport-debug-box')) return;
+        const probe = document.createElement('div');
+        probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-bottom:env(safe-area-inset-bottom,0px);';
+        document.body.appendChild(probe);
+
+        const box = document.createElement('pre');
+        box.id = 'ios-viewport-debug-box';
+        box.style.cssText = 'position:fixed;left:8px;bottom:88px;z-index:9999;max-width:260px;padding:8px 10px;margin:0;border-radius:12px;background:rgba(15,23,42,0.88);color:#F8FAFC;font:10px/1.35 ui-monospace,monospace;white-space:pre-wrap;pointer-events:auto;';
+        document.body.appendChild(box);
+
+        const updateBox = () => {
+            const nav = document.getElementById('main-bottom-navbar');
+            const appEl = document.getElementById('app-container');
+            const saBottom = getComputedStyle(probe).paddingBottom;
+            const htmlBg = getComputedStyle(document.documentElement).backgroundColor;
+            const dmStandalone = window.matchMedia ? window.matchMedia('(display-mode: standalone)').matches : 'n/a';
+            const navBot = nav ? Math.round(nav.getBoundingClientRect().bottom) : 'none';
+            const hHtml = Math.round(document.documentElement.getBoundingClientRect().height);
+            const hBody = Math.round(document.body.getBoundingClientRect().height);
+            const hApp = appEl ? Math.round(appEl.getBoundingClientRect().height) : 'none';
+            box.textContent = [
+                `innerH: ${window.innerHeight}`,
+                `vvH: ${window.visualViewport ? Math.round(window.visualViewport.height) : 'n/a'}`,
+                `screenH: ${window.screen ? window.screen.height : 'n/a'}`,
+                `clientH: ${document.documentElement.clientHeight}`,
+                `safeBot: ${saBottom}`,
+                `nav.standalone: ${String(navigator.standalone)}`,
+                `dm.standalone: ${dmStandalone}`,
+                `nav.bottom: ${navBot}`,
+                `html.bg: ${htmlBg}`,
+                `rectH html/body/app: ${hHtml}/${hBody}/${hApp}`
+            ].join('\n');
+        };
+
+        updateBox();
+        window.addEventListener('resize', updateBox, { passive: true });
+        window.addEventListener('orientationchange', () => setTimeout(updateBox, 150), { passive: true });
+        window.addEventListener('pageshow', updateBox, { passive: true });
+        document.addEventListener('viewChanged', () => setTimeout(updateBox, 50));
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', updateBox, { passive: true });
+        }
+        setTimeout(updateBox, 300);
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initViewportDebugBox);
+    } else {
+        initViewportDebugBox();
+    }
+}
+
 // ---------- Başlangıç ----------
 setupAuthUI();
 
