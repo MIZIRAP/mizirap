@@ -17,7 +17,7 @@ let subDayManuallyChanged = false;
 let pendingDeleteSubId = null;
 
 const CURRENCY_SYMBOLS = { TRY: '₺', USD: '$', EUR: '€', GBP: '£' };
-const DEFAULT_CATEGORIES = ['Market', 'Yemek', 'Ulaşım', 'Faturalar', 'Eğlence', 'Sağlık', 'Maaş', 'Diğer'];
+const DEFAULT_CATEGORIES = ['Market', 'Yemek', 'Ulaşım', 'Faturalar', 'Eğlence', 'Sağlık', 'Diğer'];
 const DEFAULT_PAYMENT_METHODS = ['Nakit', 'Banka Kartı', 'Kredi Kartı'];
 let activeCurrency = 'TRY';
 let _defaultsSeededCheckDone = false;
@@ -456,6 +456,30 @@ function updateSubscriptionToggleVisibility() {
     if (!row) return;
 
     const isExpense = !typeEl || typeEl.value === 'expense';
+    currentTxType = isExpense ? 'expense' : 'income';
+
+    // Gelir seçiliyken Harcama Türü ve Ödeme Yöntemi gizlenir, Hızlı Gelir Kaynağı görünür
+    const catRow = document.getElementById('tx-category-row');
+    const pmRow = document.getElementById('tx-payment-row');
+    const incQuickRow = document.getElementById('tx-income-quick-row');
+    const titleInput = document.getElementById('tx-title');
+
+    if (catRow) {
+        catRow.classList.toggle('hidden', !isExpense);
+        catRow.classList.toggle('flex', isExpense);
+    }
+    if (pmRow) {
+        pmRow.classList.toggle('hidden', !isExpense);
+        pmRow.classList.toggle('flex', isExpense);
+    }
+    if (incQuickRow) {
+        incQuickRow.classList.toggle('hidden', isExpense);
+        incQuickRow.classList.toggle('flex', !isExpense);
+    }
+    if (titleInput) {
+        titleInput.placeholder = isExpense ? 'Örn: Market, Kahve' : 'Örn: Maaş, Ek Gelir, Freelance';
+    }
+
     if (isNewFinanceTx && isExpense) {
         row.classList.remove('hidden');
         row.classList.add('flex');
@@ -952,7 +976,8 @@ function renderTransactions(isFromScroll = false) {
         }
 
         const cat = financeCategories.find(c => c.id === tx.categoryId) || { name: 'Genel', icon: 'payments', type: tx.type };
-        const pm = financePaymentMethods.find(p => p.id === tx.paymentMethodId) || { name: 'Bilinmiyor', type: 'Nakit' };
+        const pm = tx.paymentMethodId ? financePaymentMethods.find(p => p.id === tx.paymentMethodId) : null;
+        const pmBadgeHtml = pm ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#E0E5EC] text-[#64748B] font-medium truncate max-w-[80px]">${escapeHtml(pm.name)}</span>` : '';
 
         const isIncome = tx.type === 'income';
         const sign = isIncome ? "+" : "-";
@@ -1025,7 +1050,7 @@ function renderTransactions(isFromScroll = false) {
                     ${tx.note ? `<p class="text-[11px] text-[#64748B] truncate">${escapeHtml(tx.note)}</p>` : ''}
                     <div class="flex items-center gap-1.5 mt-0.5">
                         <p class="text-[11px] text-[#64748B] whitespace-nowrap">${escapeHtml(dateFormatted)}</p>
-                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#E0E5EC] text-[#64748B] font-medium truncate max-w-[80px]">${escapeHtml(pm.name)}</span>
+                        ${pmBadgeHtml}
                         ${tx.subscriptionId ? '<span class="text-[10px] font-semibold rounded" style="padding: 1px 6px; background-color: #3B82F61A; color: #3B82F6;">Sabit Gider</span>' : ''}
                     </div>
                 </div>
@@ -1252,17 +1277,19 @@ async function saveTransaction() {
         alert('Lütfen işlem adı girin.');
         return;
     }
-    if(!activeCat) {
-        alert('Lütfen bir kategori seçin.');
-        return;
-    }
-    if(!activePm) {
-        alert('Lütfen bir ödeme yöntemi seçin.');
-        return;
+    if (type === 'expense') {
+        if(!activeCat) {
+            alert('Lütfen bir harcama türü seçin.');
+            return;
+        }
+        if(!activePm) {
+            alert('Lütfen bir ödeme yöntemi seçin.');
+            return;
+        }
     }
 
-    const categoryId = activeCat.dataset.id;
-    const paymentMethodId = activePm.dataset.id;
+    const categoryId = type === 'expense' && activeCat ? activeCat.dataset.id : null;
+    const paymentMethodId = type === 'expense' && activePm ? activePm.dataset.id : null;
     const noteEl = document.getElementById('tx-note');
     const note = noteEl ? noteEl.value.trim() : '';
 
@@ -1282,11 +1309,13 @@ async function saveTransaction() {
         }
     }
 
-    // Son kullanılan kategori ve ödeme yöntemini hatırla
-    try {
-        localStorage.setItem(`miz_fin_last_cat_${currentUid}_${type}`, categoryId);
-        localStorage.setItem(`miz_fin_last_pm_${currentUid}`, paymentMethodId);
-    } catch {}
+    // Son kullanılan harcama türü ve ödeme yöntemini hatırla (gider için)
+    if (type === 'expense' && categoryId && paymentMethodId) {
+        try {
+            localStorage.setItem(`miz_fin_last_cat_${currentUid}_${type}`, categoryId);
+            localStorage.setItem(`miz_fin_last_pm_${currentUid}`, paymentMethodId);
+        } catch {}
+    }
 
     const saveBtn = document.getElementById('finance-save-tx-btn');
     const originalText = saveBtn.innerHTML;
@@ -1722,26 +1751,25 @@ export function renderFinanceDetail() {
         incomeListEl.innerHTML = '<div class="text-center text-sm text-[#64748B] italic">Kayıt yok.</div>';
     } else {
         incomeListEl.innerHTML = incomes.map(tx => {
-            const pm = financePaymentMethods.find(p => p.id === tx.paymentMethodId) || { name: 'Genel' };
-            const cat = financeCategories.find(c => c.id === tx.categoryId) || { name: 'Genel', icon: 'payments' };
+            const pm = tx.paymentMethodId ? financePaymentMethods.find(p => p.id === tx.paymentMethodId) : null;
             const d = new Date(tx.dateStr);
             const dateStr = d.getDate() + ' ' + monthNames[d.getMonth()] + ' ' + d.getFullYear();
 
             return `
             <div class="flex items-center justify-between p-4 rounded-2xl bg-[#F7F9FF]" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">
-                <div class="flex items-center gap-4">
-                    <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                        <span class="material-symbols-rounded text-[#22C55E]">${escapeHtml(cat.icon || 'payments')}</span>
+                <div class="flex items-center gap-4 min-w-0">
+                    <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center shrink-0" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                        <span class="material-symbols-rounded text-[#22C55E]">trending_up</span>
                     </div>
-                    <div>
-                        <p class="text-sm font-bold text-[#1E293B]">${escapeHtml(tx.title)}</p>
+                    <div class="min-w-0">
+                        <p class="text-sm font-bold text-[#1E293B] truncate">${escapeHtml(tx.title)}</p>
                         <div class="flex items-center gap-2">
                             <p class="text-xs text-[#64748B]">${escapeHtml(dateStr)}</p>
-                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#E0E5EC] text-[#64748B] font-medium">${escapeHtml(pm.name)}</span>
+                            ${pm ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#E0E5EC] text-[#64748B] font-medium">${escapeHtml(pm.name)}</span>` : ''}
                         </div>
                     </div>
                 </div>
-                <span class="font-bold text-[#22C55E]">+${formatFinMoney(tx.amount)}</span>
+                <span class="font-bold text-[#22C55E] whitespace-nowrap ml-2">+${formatFinMoney(tx.amount)}</span>
             </div>`;
         }).join('');
     }
@@ -2381,6 +2409,7 @@ function openTxModalFromRecord(tx, isDuplicate = false) {
     document.querySelectorAll('input[name="tx-type"]').forEach(r => {
         r.checked = (r.value === currentTxType);
     });
+    updateSubscriptionToggleVisibility();
     if (typeof renderCategoryOptions === 'function') renderCategoryOptions();
 
     setTimeout(() => {
@@ -2537,6 +2566,28 @@ function setupFinanceUpgradeEvents() {
         restoreDefBtn.addEventListener('click', async () => {
             if (!currentUid) return;
             await ensureDefaultFinanceOptions(currentUid, true);
+        });
+    }
+
+    // 6. Hızlı Gelir Kaynağı çipleri
+    const incQuickRow = document.getElementById('tx-income-quick-row');
+    if (incQuickRow) {
+        incQuickRow.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-income-preset]');
+            if (!btn) return;
+            const preset = btn.getAttribute('data-income-preset');
+            const titleEl = document.getElementById('tx-title');
+            if (titleEl && preset) {
+                titleEl.value = preset;
+            }
+            incQuickRow.querySelectorAll('.tx-income-chip').forEach(b => {
+                const isSel = b === btn;
+                b.classList.toggle('text-[#22C55E]', isSel);
+                b.classList.toggle('text-[#64748B]', !isSel);
+                b.style.boxShadow = isSel
+                    ? 'inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF'
+                    : '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF';
+            });
         });
     }
 }

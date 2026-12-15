@@ -27,7 +27,7 @@
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
         "./auth.js": "./auth.js?v=20261208-1",
         "./profile.js": "./profile.js?v=20261214-1",
-        "./finance.js": "./finance.js?v=20261215-3",
+        "./finance.js": "./finance.js?v=20261215-4",
         "./tools.js": "./tools.js?v=20261208-1",
         "./ai-chat.js": "./ai-chat.js?v=20261214-1",
         "./activeSession.js": "./activeSession.js?v=20261208-1",
@@ -4894,10 +4894,23 @@
                 </div>
             </div>
 
-            <!-- Spending Type (Category) -->
-            <div class="flex flex-col gap-1">
+            <!-- Quick Income Sources (Income only, optional quick-fill) -->
+            <div id="tx-income-quick-row" class="hidden flex-col gap-1.5">
+                <label class="text-xs font-bold text-[#22C55E] uppercase px-2">HIZLI GELİR KAYNAĞI</label>
+                <div class="flex flex-wrap gap-2 px-1">
+                    <button type="button" data-income-preset="Maaş" class="tx-income-chip rounded-full bg-[#F7F9FF] text-xs font-bold text-[#64748B] active:scale-95 transition-transform whitespace-nowrap" style="padding: 6px 12px; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">Maaş</button>
+                    <button type="button" data-income-preset="Ek Gelir" class="tx-income-chip rounded-full bg-[#F7F9FF] text-xs font-bold text-[#64748B] active:scale-95 transition-transform whitespace-nowrap" style="padding: 6px 12px; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">Ek Gelir</button>
+                    <button type="button" data-income-preset="Freelance" class="tx-income-chip rounded-full bg-[#F7F9FF] text-xs font-bold text-[#64748B] active:scale-95 transition-transform whitespace-nowrap" style="padding: 6px 12px; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">Freelance</button>
+                    <button type="button" data-income-preset="Yatırım" class="tx-income-chip rounded-full bg-[#F7F9FF] text-xs font-bold text-[#64748B] active:scale-95 transition-transform whitespace-nowrap" style="padding: 6px 12px; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">Yatırım</button>
+                    <button type="button" data-income-preset="Hediye" class="tx-income-chip rounded-full bg-[#F7F9FF] text-xs font-bold text-[#64748B] active:scale-95 transition-transform whitespace-nowrap" style="padding: 6px 12px; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">Hediye</button>
+                    <button type="button" data-income-preset="İade" class="tx-income-chip rounded-full bg-[#F7F9FF] text-xs font-bold text-[#64748B] active:scale-95 transition-transform whitespace-nowrap" style="padding: 6px 12px; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">İade</button>
+                </div>
+            </div>
+
+            <!-- Spending Type (Category - Expense only) -->
+            <div id="tx-category-row" class="flex flex-col gap-1">
                 <div class="flex items-center justify-between px-2">
-                    <label class="text-xs font-bold text-silk-blue uppercase">KATEGORİ</label>
+                    <label class="text-xs font-bold text-silk-blue uppercase">HARCAMA TÜRÜ</label>
                     <span id="tx-cat-suggest-hint" class="text-[10px] font-bold text-[#22C55E]"></span>
                 </div>
                 <div class="flex gap-3 overflow-x-auto no-scrollbar snap-x px-2 py-1" id="tx-category-container">
@@ -4906,8 +4919,8 @@
                 </div>
             </div>
 
-            <!-- Payment Method -->
-            <div class="flex flex-col gap-1">
+            <!-- Payment Method (Expense only) -->
+            <div id="tx-payment-row" class="flex flex-col gap-1">
                 <label class="text-xs font-bold text-silk-blue uppercase px-2">ÖDEME YÖNTEMİ</label>
                 <div class="flex gap-3 overflow-x-auto no-scrollbar snap-x px-2 py-1" id="tx-payment-container">
                     <!-- Dynamic Payment Methods will be injected here -->
