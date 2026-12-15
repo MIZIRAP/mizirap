@@ -2430,11 +2430,17 @@ function applyRememberedTxSelections(type) {
 }
 
 function openTxModalFromRecord(tx, isDuplicate = false) {
+    editingSubId = null;
     currentEditFinanceTxId = isDuplicate
         ? ("tx_" + Date.now() + "_" + Math.floor(Math.random() * 10000))
         : tx.id;
     isNewFinanceTx = isDuplicate;
-    currentTxType = tx.type || 'expense';
+    const targetType = tx.type === 'income' ? 'income' : 'expense';
+    currentTxType = targetType;
+
+    document.querySelectorAll('input[name="tx-type"]').forEach(r => {
+        r.checked = (r.value === targetType);
+    });
 
     const subCheck = document.getElementById('tx-is-subscription');
     if (subCheck) subCheck.checked = false;
@@ -2458,16 +2464,13 @@ function openTxModalFromRecord(tx, isDuplicate = false) {
         if (typeof window.updateFinanceDateDisplay === 'function') window.updateFinanceDateDisplay();
     }
 
-    document.querySelectorAll('input[name="tx-type"]').forEach(r => {
-        r.checked = (r.value === currentTxType);
-    });
-    updateSubscriptionToggleVisibility();
-    if (typeof renderCategoryOptions === 'function') renderCategoryOptions();
-
-    setTimeout(() => {
-        selectCategoryBtnById(tx.categoryId);
-        selectPaymentBtnById(tx.paymentMethodId);
-    }, 50);
+    if (targetType === 'expense') {
+        if (typeof renderCategoryOptions === 'function') renderCategoryOptions();
+        setTimeout(() => {
+            selectCategoryBtnById(tx.categoryId);
+            selectPaymentBtnById(tx.paymentMethodId);
+        }, 50);
+    }
 }
 
 function setupFinanceUpgradeEvents() {
