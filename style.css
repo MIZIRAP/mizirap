@@ -298,3 +298,9 @@ html.dark-theme input::placeholder,
 html.dark-theme textarea::placeholder {
     color: #64748B !important;
 }
+
+html.dark-theme .fin-currency-btn,
+html.dark-theme .finance-filter-pill,
+html.dark-theme .tx-income-chip {
+    background-color: #182032 !important;
+}

@@ -147,7 +147,7 @@ onAuthStateChanged(auth, async (user) => {
 
             
             if (user.uid !== localStorage.getItem('uid')) {
-                if (_clearProfile) _clearProfile();
+                if (_clearHooks.profile) _clearHooks.profile();
                 clearSharedState();
             }
             localStorage.setItem('uid', user.uid);
@@ -219,12 +219,9 @@ onAuthStateChanged(auth, async (user) => {
         clearAllFirestoreListeners();
         clearSharedState();
         clearDashboard();
-        if (_clearWater) _clearWater();
-        if (_clearProfile) _clearProfile();
-        if (_clearFinance) _clearFinance();
-        if (loadedModules['view-history']) {
-            import('./history.js').then(m => m.clearHistory && m.clearHistory());
-        }
+        Object.values(_clearHooks).forEach(fn => {
+            try { if (typeof fn === 'function') fn(); } catch {}
+        });
         if (loadedModules['view-challenge']) {
             import('./challenges.js').then(m => m.clearChallenges && m.clearChallenges());
         }
@@ -233,10 +230,8 @@ onAuthStateChanged(auth, async (user) => {
 
 // ---------- Lazy Load State ----------
 const loadedModules = {};
+const _clearHooks = {};
 let _renderSplitView = null;
-let _clearWater = null;
-let _clearProfile = null;
-let _clearFinance = null;
 
 // ---------- Global Proxy Fonksiyonlar ----------
 window.openProgressDetail = async function(exerciseId, exerciseName, category) {
@@ -324,50 +319,56 @@ window.showView = async function(viewId) {
             switch (modKey) {
                 case 'water': {
                     const mod = await import('./water.js');
-                    _clearWater = mod.clearWater;
+                    _clearHooks.water = mod.clearWater;
                     mod.initWater(uid);
                     break;
                 }
                 case 'profile': {
                     const mod = await import('./profile.js');
-                    _clearProfile = mod.clearProfile;
+                    _clearHooks.profile = mod.clearProfile;
                     mod.initProfile(uid);
                     break;
                 }
                 case 'calories': {
                     const mod = await import('./calories.js');
+                    _clearHooks.calories = mod.clearCalories;
                     mod.initCalories(uid);
                     break;
                 }
                 case 'finance': {
                     const mod = await import('./finance.js');
-                    _clearFinance = mod.clearFinance;
+                    _clearHooks.finance = mod.clearFinance;
                     mod.initFinance(uid);
                     break;
                 }
                 case 'books': {
-                    const { initBooks } = await import('./books.js');
-                    initBooks(uid);
+                    const mod = await import('./books.js');
+                    _clearHooks.books = mod.clearBooks;
+                    mod.initBooks(uid);
                     break;
                 }
                 case 'movies': {
-                    const { initMovies } = await import('./movies.js');
-                    initMovies(uid);
+                    const mod = await import('./movies.js');
+                    _clearHooks.movies = mod.clearMovies;
+                    mod.initMovies(uid);
                     break;
                 }
                 case 'shopping': {
-                    const { initShopping } = await import('./shopping.js');
-                    initShopping(uid);
+                    const mod = await import('./shopping.js');
+                    _clearHooks.shopping = mod.clearShopping;
+                    mod.initShopping(uid);
                     break;
                 }
                 case 'history': {
-                    const { initHistory } = await import('./history.js');
-                    initHistory(uid);
+                    const mod = await import('./history.js');
+                    _clearHooks.history = mod.clearHistory;
+                    mod.initHistory(uid);
                     break;
                 }
                 case 'tools': {
-                    const { initTools } = await import('./tools.js');
-                    initTools(uid);
+                    const mod = await import('./tools.js');
+                    _clearHooks.tools = mod.clearTools;
+                    mod.initTools(uid);
                     break;
                 }
                 case 'workout': {
@@ -375,6 +376,7 @@ window.showView = async function(viewId) {
                         window.__loadScript(window.__SORTABLE_URL || 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js').catch(() => {});
                     }
                     const workoutMod = await import('./workout.js');
+                    _clearHooks.workout = workoutMod.clearWorkout;
                     _renderSplitView = workoutMod.renderSplitView;
                     workoutMod.initWorkout(uid);
                     break;
