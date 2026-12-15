@@ -164,6 +164,23 @@ onAuthStateChanged(auth, async (user) => {
 
             // Yalnızca Dashboard + hafif profil fotoğrafı başlar; diğer tüm modüller sekme açılınca lazy-load edilir
             setTimeout(() => initDashboard(user.uid), 0);
+            try {
+                const medsRaw = localStorage.getItem(`miz_meds_dash_${user.uid}`);
+                const mTitle = document.getElementById('dashboard-meds-title');
+                const mSub = document.getElementById('dashboard-meds-sub');
+                if (medsRaw && mTitle && mSub) {
+                    const md = JSON.parse(medsRaw);
+                    const now = new Date();
+                    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                    if (md.dateStr === todayKey) {
+                        mTitle.textContent = md.title || 'Takip Başlat';
+                        mSub.textContent = md.sub || 'İlaç, takviye & vitamin planı';
+                    } else if (md.activeCount > 0) {
+                        mTitle.textContent = `${md.activeCount} aktif takip`;
+                        mSub.textContent = md.lowStockCount > 0 ? `${md.lowStockCount} üründe az stok` : 'Günlük planı görüntüle';
+                    }
+                }
+            } catch {}
             fetchSharedProfile(user.uid).then(profileData => {
                 if (profileData && profileData.photoUrl) {
                     document.querySelectorAll('.user-profile-img').forEach(img => { img.src = profileData.photoUrl; });
@@ -296,6 +313,7 @@ window.showView = async function(viewId) {
         'view-shopping': 'shopping',
         'view-history': 'history',
         'view-tools': 'tools',
+        'view-meds': 'meds',
         'view-workout': 'workout',
         'view-my-splits': 'workout',
         'view-exercise-library': 'workout',
@@ -369,6 +387,12 @@ window.showView = async function(viewId) {
                     const mod = await import('./tools.js');
                     _clearHooks.tools = mod.clearTools;
                     mod.initTools(uid);
+                    break;
+                }
+                case 'meds': {
+                    const mod = await import('./meds.js');
+                    _clearHooks.meds = mod.clearMeds;
+                    mod.initMeds(uid);
                     break;
                 }
                 case 'workout': {
