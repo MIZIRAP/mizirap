@@ -1,5 +1,5 @@
 import { db } from "./firebase-config.js";
-import { doc, getDoc, setDoc, collection, addDoc, serverTimestamp, getDocs, writeBatch, increment, query, where, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, serverTimestamp, getDocs, writeBatch, increment, query, where, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getDailySummaryRef } from "./dashboard.js";
 import { escapeHtml, formatLocalDateYMD, getPendingSubscriptionOccurrences } from "./utils.js";
 import { updateSharedProfile } from "./sharedState.js";
@@ -24,7 +24,14 @@ Kullanıcı senden değerlendirme veya öneri istediğinde:
 2. Eksik kalan makrolara (örn: protein veya sağlıklı yağ yetersizliğine) veya yetersiz su tüketimine dikkat çek.
 3. Pratik ve uygulanabilir besin önerilerinde bulun (Örn: 'Protein hedefin için akşam yemeğine süzme yoğurt veya ızgara somon ekleyebilirsin', 'Su hedeflenenin gerisinde, yatmadan önce 2 bardak daha içmeyi hedefleyelim').
 ARAÇ SEÇİM KURALI: Kullanıcı 'kalori hedefi', 'su hedefi', 'protein hedefi' gibi HEDEF ifadeleri kullanırsa update_calorie_goal veya update_water_goal kullan. Kullanıcı 'kilom', 'boyum', 'yaşım', 'cinsiyetim' gibi FİZİKSEL BİLGİ verirse update_profile_data kullan. İkisini ASLA karıştırma.
-FİNANS KURALI: Kullanıcı aylık harcama, gelir, bakiye veya kategori dağılımı sorduğunda get_finance_summary aracını çağır. Aylık sabit gider / abonelik (kira, Netflix, Spotify vb.) ekleme için add_subscription, listeleme için list_subscriptions kullan.
+FİNANS KURALI:
+- Aylık özet, aylık analiz, harcama değerlendirmesi, tasarruf oranı, sabit/değişken gider oranı veya harcama/tasarruf önerisi istendiğinde ÖNCE get_finance_summary aracını çağır. Gerçek verilere dayanarak (en yüksek kategoriler, sabit vs değişken gider oranı, günlük ortalama, tasarruf oranı, önceki ayla değişim, yaklaşan sabit giderler ve ay sonu tahmini bakiye) somut, yargılamayan ve uygulanabilir 2-3 maddelik harcama/tasarruf önerisi sun.
+- Tek seferlik işlem eklemek için addFinanceTransaction kullan. Gelir (income) eklerken categoryId ve paymentMethodId GÖNDERME; gider (expense) eklerken bağlamdaki FinCat ve FinPM listesinden en uygun ID'yi seç. Kullanıcı geçmiş bir tarih söylediyse (örn. dün) yerel YYYY-MM-DD olarak dateStr alanına yaz.
+- İşlem arama/listeleme için get_finance_transactions, işlem silme için delete_finance_transaction kullan.
+- Harcama türü (kategori) listeleme/ekleme/silme için: list_finance_categories, add_finance_category, delete_finance_category.
+- Ödeme yöntemi listeleme/ekleme/silme için: list_payment_methods, add_payment_method, delete_payment_method.
+- Aylık sabit gider (kira, Netflix, Spotify, fatura vb.) yönetimi için: list_subscriptions, add_subscription, toggle_subscription (durdur/devam ettir), delete_subscription.
+- Para birimi değişikliği için (TRY/USD/EUR/GBP) set_finance_currency kullan. Finans yanıtlarında kullanıcının aktif para birimini kullan.
 PROGRAM OLUŞTURMA KURALI: Kullanıcı program veya hareket oluşturmanı istediğinde (örn. 'PPL oluştur'), önce get_user_workout_context aracını çağırarak kullanıcının geçmiş antrenman verilerini ve mevcut programlarını incele. Kullanıcının daha önce yaptığı hareketleri dikkate alarak makul, kişiselleştirilmiş bir program/hareket seti oluştur. Eğer 'PPL oluştur' gibi kısa bir istekte bulunursa detay sormadan sırasıyla: 1) create_new_program ile programı oluştur, 2) add_day_to_program ile günleri ekle, 3) add_exercise_to_day ile her güne makul hareketleri geçmiş verilerine dayanarak peş peşe ekle. İşlem bitince ne oluşturduğunu özetle. Eğer kullanıcının özel bir isteği varsa (örn. 'sadece dambıl') bu kısıtlamaya uy.
 HEDEF PROGRAMLAR (100 ŞINAV / 100 MEKİK / 50 BARFİKS) KURALI: Uygulamada pushup (100 Şınav), situp (100 Mekik) ve pullup (50 Barfiks) olmak üzere 3 adet 18 günlük 5 setlik hedef modülü vardır. Kullanıcı bunların durumunu/gününü/setlerini sorduğunda get_challenge_status, başlatmak/seviye belirlemek istediğinde start_challenge, bugünkü günü tamamladığını söylediğinde log_challenge_day aracını kullan.
 HAFTALIK ÖZET KURALI: Kullanıcı 'bu haftam nasıl geçti', 'son 7 gün özetim' veya 'haftalık değerlendirme' gibi genel haftalık özet istediğinde get_weekly_overview aracını çağır ve gerçek verilere göre kısa, motive edici bir değerlendirme sun.`;
@@ -59,6 +66,30 @@ function formatAiMarkdown(rawText) {
 export function isReadOnlyAiToolCall(fc) {
     const name = fc && typeof fc.name === 'string' ? fc.name : '';
     return name.startsWith("get_") || name.startsWith("list_");
+}
+
+const AI_CURRENCY_SYMBOLS = { TRY: '₺', USD: '$', EUR: '€', GBP: '£' };
+
+function getAiFinCurrency() {
+    try {
+        const saved = (currentUid && localStorage.getItem(`miz_fin_currency_${currentUid}`)) || localStorage.getItem('miz_fin_currency');
+        return AI_CURRENCY_SYMBOLS[saved] ? saved : 'TRY';
+    } catch {
+        return 'TRY';
+    }
+}
+
+function formatAiMoney(val) {
+    const num = Number(val) || 0;
+    const cur = getAiFinCurrency();
+    const sym = AI_CURRENCY_SYMBOLS[cur] || '₺';
+    const formatted = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(num);
+    return `${formatted} ${sym}`;
+}
+
+function invalidateAiContextCache() {
+    _cachedContext = null;
+    _cachedContextAt = 0;
 }
 
 function getChatStorageKey() {
@@ -442,8 +473,12 @@ async function buildAiContext() {
             const sum = summarySnap.data();
             const cal = sum.caloriesConsumed || sum.consumedCalories || 0;
             const w = sum.waterAmount || 0;
+            const mb = sum.monthlyBalance;
             ctx += `Today: ${cal}kcal, ${w}ml, P:${Math.round(p)}g C:${Math.round(c)}g F:${Math.round(f)}g\n`;
             if (foods.length > 0) ctx += `Food: [${foods.join(',')}]\n`;
+            ctx += `FinCurrency: ${getAiFinCurrency()}${typeof mb === 'number' ? `, MonthlyBalance: ${formatAiMoney(mb)}` : ''}\n`;
+        } else {
+            ctx += `FinCurrency: ${getAiFinCurrency()}\n`;
         }
 
         if (catSnap && !catSnap.empty) {
@@ -508,22 +543,24 @@ const aiTools = [{
         },
         {
             name: "addFinanceTransaction",
-            description: "Kullanıcının finans/gelir-gider tablosuna tek seferlik işlem ekler. (örn. 50 TL market harcadım)",
+            description: "Kullanıcının finans tablosuna tek seferlik gelir veya gider işlemi ekler (örn. '50 TL market harcadım', 'dün 15000 TL maaş geldi'). Gelir (income) için categoryId ve paymentMethodId GÖNDERME.",
             parameters: {
                 type: "OBJECT",
                 properties: {
                     amount: { type: "NUMBER", description: "İşlem tutarı (pozitif sayı)" },
                     type: { type: "STRING", description: "İşlem türü. Yalnızca 'expense' (gider) veya 'income' (gelir)." },
-                    categoryId: { type: "STRING", description: "Mevcut Finans Kategorileri listesindeki uygun kategorinin ID'si. Yoksa boş bırakın." },
-                    paymentMethodId: { type: "STRING", description: "Mevcut Ödeme Yöntemleri listesindeki uygun ID. Yoksa boş bırakın." },
-                    description: { type: "STRING", description: "İşlemin açıklaması" }
+                    categoryId: { type: "STRING", description: "Yalnızca gider (expense) için mevcut Finans Kategorileri listesindeki uygun kategorinin ID'si. Gelirde veya eşleşme yoksa boş bırakın." },
+                    paymentMethodId: { type: "STRING", description: "Yalnızca gider (expense) için mevcut Ödeme Yöntemleri listesindeki uygun ID. Gelirde veya eşleşme yoksa boş bırakın." },
+                    description: { type: "STRING", description: "İşlemin başlığı/açıklaması (örn. 'Market alışverişi', 'Maaş')" },
+                    dateStr: { type: "STRING", description: "Opsiyonel tarih (YYYY-MM-DD yerel format). Belirtilmezse bugün kullanılır." },
+                    note: { type: "STRING", description: "Opsiyonel ek not" }
                 },
                 required: ["amount", "type", "description"]
             }
         },
         {
             name: "get_finance_summary",
-            description: "Belirtilen ay (veya mevcut ay) için kullanıcının toplam gelir, toplam gider, net bakiye, kategori bazlı harcama dökümü ve son işlemlerini okur.",
+            description: "Belirtilen ay (veya mevcut ay) için detaylı aylık finans analizini okur: toplam gelir, toplam gider, net bakiye, tasarruf oranı, günlük ortalama harcama, sabit/değişken gider oranı, ay sonu tahmini bakiye, önceki ayla karşılaştırma, kategori ve ödeme yöntemi dağılımı, en yüksek 3 harcama, yaklaşan sabit giderler ve son işlemler. Kullanıcı aylık özet, analiz veya harcama önerisi istediğinde bunu çağır.",
             parameters: {
                 type: "OBJECT",
                 properties: {
@@ -533,8 +570,91 @@ const aiTools = [{
             }
         },
         {
+            name: "get_finance_transactions",
+            description: "Kullanıcının finans işlemlerini arama, filtreleme ve listeleme aracı. Belirli bir kelime, kategori, tür (gelir/gider) veya aya göre işlemleri ve filtrelenmiş toplamı döndürür.",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    queryText: { type: "STRING", description: "İşlem başlığı veya notunda aranacak kelime (opsiyonel, örn. 'kahve', 'Migros')" },
+                    type: { type: "STRING", description: "Filtre: 'expense' (gider) veya 'income' (gelir). Boşsa hepsi." },
+                    categoryName: { type: "STRING", description: "Kategori adına göre filtre (opsiyonel, örn. 'Market', 'Yemek')" },
+                    month: { type: "STRING", description: "Ay filtresi YYYY-MM (opsiyonel; boş bırakılırsa mevcut ay, 'all' verilirse son işlemler içinde aranır)" },
+                    maxResults: { type: "NUMBER", description: "Döndürülecek maksimum işlem sayısı (varsayılan 15, en fazla 30)" }
+                },
+                required: []
+            }
+        },
+        {
+            name: "delete_finance_transaction",
+            description: "Kullanıcının belirttiği bir gelir veya gider işlemini siler ve mevcut aya aitse aylık bakiyeyi günceller.",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    title: { type: "STRING", description: "Silinecek işlemin başlığı veya başlığından bir parça (örn. 'Kahve', 'Market')" },
+                    amount: { type: "NUMBER", description: "Aynı başlıkta birden fazla işlem varsa ayırt etmek için tutar (opsiyonel)" },
+                    dateStr: { type: "STRING", description: "Ayırt etmek için işlem tarihi YYYY-MM-DD (opsiyonel)" }
+                },
+                required: ["title"]
+            }
+        },
+        {
+            name: "list_finance_categories",
+            description: "Kullanıcının tanımlı tüm harcama türlerini (kategorilerini) listeler.",
+            parameters: { type: "OBJECT", properties: {}, required: [] }
+        },
+        {
+            name: "add_finance_category",
+            description: "Yeni bir harcama türü (kategori) ekler (örn. 'Kahve', 'Evcil Hayvan', 'Spor').",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    name: { type: "STRING", description: "Yeni harcama türü adı" }
+                },
+                required: ["name"]
+            }
+        },
+        {
+            name: "delete_finance_category",
+            description: "Mevcut bir harcama türünü (kategoriyi) adına göre siler.",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    name: { type: "STRING", description: "Silinecek harcama türü adı" }
+                },
+                required: ["name"]
+            }
+        },
+        {
+            name: "list_payment_methods",
+            description: "Kullanıcının tanımlı tüm ödeme yöntemlerini (Nakit, Banka Kartı, Kredi Kartı vb.) listeler.",
+            parameters: { type: "OBJECT", properties: {}, required: [] }
+        },
+        {
+            name: "add_payment_method",
+            description: "Yeni bir ödeme yöntemi ekler (örn. 'Garanti Kredi Kartı', 'Papara', 'Yemek Kartı').",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    name: { type: "STRING", description: "Ödeme yöntemi adı" },
+                    type: { type: "STRING", description: "Ödeme türü: 'Nakit' veya 'Kart' (opsiyonel, varsayılan 'Kart')" }
+                },
+                required: ["name"]
+            }
+        },
+        {
+            name: "delete_payment_method",
+            description: "Mevcut bir ödeme yöntemini adına göre siler.",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    name: { type: "STRING", description: "Silinecek ödeme yöntemi adı" }
+                },
+                required: ["name"]
+            }
+        },
+        {
             name: "list_subscriptions",
-            description: "Kullanıcının tüm aylık sabit giderlerini (aboneliklerini) ve toplam aylık sabit gider tutarını listeler.",
+            description: "Kullanıcının tüm aylık sabit giderlerini (aboneliklerini), durumlarını (aktif/pasif), kesim günlerini ve toplam aktif aylık sabit gider tutarını listeler.",
             parameters: { type: "OBJECT", properties: {}, required: [] }
         },
         {
@@ -544,12 +664,47 @@ const aiTools = [{
                 type: "OBJECT",
                 properties: {
                     title: { type: "STRING", description: "Sabit gider adı (örn. Netflix, Kira, Spotify)" },
-                    amount: { type: "NUMBER", description: "Aylık tutar (pozitif sayı, TL)" },
+                    amount: { type: "NUMBER", description: "Aylık tutar (pozitif sayı)" },
                     dayOfMonth: { type: "NUMBER", description: "Ödemenin yapıldığı ayın günü (1-31 arası). Belirtilmezse bugünün günü kullanılır." },
                     categoryId: { type: "STRING", description: "Mevcut Finans Kategorileri listesindeki uygun kategori ID'si (opsiyonel)" },
                     paymentMethodId: { type: "STRING", description: "Mevcut Ödeme Yöntemleri listesindeki uygun ID (opsiyonel)" }
                 },
                 required: ["title", "amount"]
+            }
+        },
+        {
+            name: "toggle_subscription",
+            description: "Mevcut bir aylık sabit gideri duraklatır (pasif yapar) veya tekrar devam ettirir (aktif yapar).",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    title: { type: "STRING", description: "Sabit giderin adı (örn. 'Netflix')" },
+                    active: { type: "BOOLEAN", description: "true = aktif/devam ettir, false = durdur/pasif yap" }
+                },
+                required: ["title", "active"]
+            }
+        },
+        {
+            name: "delete_subscription",
+            description: "Mevcut bir aylık sabit gideri siler. İsteğe bağlı olarak geçmişte bu sabit giderden üretilmiş işlemleri de silebilir.",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    title: { type: "STRING", description: "Silinecek sabit giderin adı (örn. 'Spotify')" },
+                    deleteTransactions: { type: "BOOLEAN", description: "true ise geçmişte bu sabit giderden üretilmiş işlemler de silinir; false/boş ise sadece sabit gider kaydı silinir." }
+                },
+                required: ["title"]
+            }
+        },
+        {
+            name: "set_finance_currency",
+            description: "Finans bölümünde kullanılan para birimini değiştirir (TRY, USD, EUR veya GBP).",
+            parameters: {
+                type: "OBJECT",
+                properties: {
+                    currency: { type: "STRING", description: "Para birimi kodu: 'TRY', 'USD', 'EUR' veya 'GBP'" }
+                },
+                required: ["currency"]
             }
         },
         {
@@ -1133,7 +1288,22 @@ window.showFunctionConfirmation = function(funcCalls) {
             desc = `🛒 Alışveriş: ${displayItems.join(', ')}`;
         } else if (funcCall.name === "addFinanceTransaction") {
             const t = args.type === 'expense' ? 'Gider' : 'Gelir';
-            desc = `💰 Finans: ${args.amount} TL ${t} (${args.description})`;
+            const datePart = args.dateStr ? `, ${args.dateStr}` : '';
+            const notePart = args.note ? ` [${args.note}]` : '';
+            desc = `💰 Finans: ${formatAiMoney(args.amount)} ${t} (${args.description}${datePart})${notePart}`;
+        } else if (funcCall.name === "delete_finance_transaction") {
+            const amtPart = args.amount ? ` (${formatAiMoney(args.amount)})` : '';
+            const datePart = args.dateStr ? ` [${args.dateStr}]` : '';
+            desc = `🗑️ İşlem Sil: ${args.title || ''}${amtPart}${datePart}`;
+        } else if (funcCall.name === "add_finance_category") {
+            desc = `🏷️ Harcama Türü Ekle: ${args.name || ''}`;
+        } else if (funcCall.name === "delete_finance_category") {
+            desc = `🗑️ Harcama Türü Sil: ${args.name || ''}`;
+        } else if (funcCall.name === "add_payment_method") {
+            const pmType = args.type ? ` (${args.type})` : '';
+            desc = `💳 Ödeme Yöntemi Ekle: ${args.name || ''}${pmType}`;
+        } else if (funcCall.name === "delete_payment_method") {
+            desc = `🗑️ Ödeme Yöntemi Sil: ${args.name || ''}`;
         } else if (funcCall.name === "addWaterLog") {
             desc = `💧 Su: ${args.amount} ml`;
         } else if (funcCall.name === "addCalorieLog") {
@@ -1154,7 +1324,15 @@ window.showFunctionConfirmation = function(funcCalls) {
             desc = `📺 Medya Durumu: ${args.title} (${args.status})`;
         } else if (funcCall.name === "add_subscription") {
             const dayText = args.dayOfMonth ? `her ayın ${args.dayOfMonth}. günü` : 'bugünden itibaren';
-            desc = `🔁 Sabit Gider: ${args.title} (${args.amount} TL, ${dayText})`;
+            desc = `🔁 Sabit Gider Ekle: ${args.title} (${formatAiMoney(args.amount)}, ${dayText})`;
+        } else if (funcCall.name === "toggle_subscription") {
+            const actionText = args.active ? 'Aktif Et' : 'Durdur';
+            desc = `🔁 Sabit Gider ${actionText}: ${args.title || ''}`;
+        } else if (funcCall.name === "delete_subscription") {
+            const extra = args.deleteTransactions ? ' (üretilen işlemler dahil)' : ' (sadece sabit gider)';
+            desc = `🗑️ Sabit Gider Sil: ${args.title || ''}${extra}`;
+        } else if (funcCall.name === "set_finance_currency") {
+            desc = `💱 Para Birimi Değiştir: ${String(args.currency || '').toUpperCase()}`;
         } else if (funcCall.name === "update_profile_data") {
             const labels = { weight: 'Kilo', height: 'Boy', age: 'Yaş', gender: 'Cinsiyet', goal: 'Hedef', activity: 'Aktivite', waist: 'Bel', neck: 'Boyun', hip: 'Kalça', wrist: 'Bilek' };
             const parts = Object.entries(args || {})
@@ -1250,64 +1428,98 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 const amount = parseFloat(funcCall.args.amount);
                 if (isNaN(amount) || amount <= 0) throw new Error("Geçersiz veya eksik işlem tutarı.");
 
-                let pmId = funcCall.args.paymentMethodId;
-                if (!pmId) {
-                    const pmSnap = await getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(1)));
-                    if (!pmSnap.empty) {
-                        pmId = pmSnap.docs[0].id;
+                const txType = funcCall.args.type === 'expense' ? 'expense' : 'income';
+                let categoryId = null;
+                let pmId = null;
+
+                if (txType === 'expense') {
+                    categoryId = funcCall.args.categoryId || null;
+                    pmId = funcCall.args.paymentMethodId || null;
+                    if (!pmId) {
+                        const pmSnap = await getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(1)));
+                        if (!pmSnap.empty) {
+                            pmId = pmSnap.docs[0].id;
+                        }
                     }
                 }
 
-                // Yerel tarih kullan (UTC ile gün kayması olmasın)
-                const dateStr = formatLocalDateYMD();
+                // Yerel tarih kullan (opsiyonel YYYY-MM-DD desteği)
+                const now = new Date();
+                const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                const reqDate = typeof funcCall.args.dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(funcCall.args.dateStr.trim())
+                    ? funcCall.args.dateStr.trim()
+                    : formatLocalDateYMD(now);
+                const noteStr = typeof funcCall.args.note === 'string' ? funcCall.args.note.trim().slice(0, 200) : '';
 
-                const txType = funcCall.args.type === 'expense' ? 'expense' : 'income';
                 const txData = {
-                    title: funcCall.args.description || "AI İşlemi",
+                    title: (funcCall.args.description || "AI İşlemi").trim(),
                     amount: amount,
                     type: txType,
-                    categoryId: funcCall.args.categoryId || null,
-                    paymentMethodId: pmId || null,
-                    dateStr: dateStr,
+                    categoryId,
+                    paymentMethodId: pmId,
+                    dateStr: reqDate,
                     createdAt: serverTimestamp(),
                     updatedAt: serverTimestamp()
                 };
+                if (noteStr) txData.note = noteStr;
 
-                // Mevcut bakiyeyi oku, delta ekle (batch öncesi getDocs race condition'ı önler)
-                const sumSnap = await getDoc(getDailySummaryRef(currentUid));
-                const currentBalance = sumSnap.exists() ? (sumSnap.data().monthlyBalance || 0) : 0;
-                const delta = txType === 'income' ? amount : -amount;
-
-                // Batch: işlemi yaz + dailySummary.monthlyBalance güncelle
                 const batch = writeBatch(db);
                 const newTxRef = doc(collection(db, "users", currentUid, "finance_transactions"));
                 batch.set(newTxRef, txData);
-                batch.set(getDailySummaryRef(currentUid), {
-                    monthlyBalance: currentBalance + delta
-                }, { merge: true });
+
+                if (reqDate.startsWith(curYm)) {
+                    const sumSnap = await getDoc(getDailySummaryRef(currentUid));
+                    const currentBalance = sumSnap.exists() ? (sumSnap.data().monthlyBalance || 0) : 0;
+                    const delta = txType === 'income' ? amount : -amount;
+                    batch.set(getDailySummaryRef(currentUid), {
+                        monthlyBalance: currentBalance + delta
+                    }, { merge: true });
+                }
                 await batch.commit();
+                invalidateAiContextCache();
+                message = `${formatAiMoney(amount)} ${txType === 'income' ? 'gelir' : 'gider'} (${txData.title}, ${reqDate}) eklendi.`;
 
             } else if (funcCall.name === "get_finance_summary") {
                 const now = new Date();
+                const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
                 const reqMonth = (funcCall.args?.month && /^\d{4}-\d{2}$/.test(funcCall.args.month))
                     ? funcCall.args.month
-                    : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                    : curYm;
 
-                const [txSnap, catSnap] = await Promise.all([
+                const [reqY, reqM] = reqMonth.split('-').map(Number);
+                const prevDate = new Date(reqY, reqM - 2, 1);
+                const prevMonth = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+
+                const [txSnap, prevTxSnap, catSnap, pmSnap, subsSnap] = await Promise.all([
                     getDocs(query(
                         collection(db, "users", currentUid, "finance_transactions"),
                         where("dateStr", ">=", `${reqMonth}-01`),
-                        where("dateStr", "<=", `${reqMonth}-31`)
+                        where("dateStr", "<=", `${reqMonth}-31`),
+                        limit(500)
                     )),
-                    getDocs(query(collection(db, "users", currentUid, "finance_categories"), limit(50)))
+                    getDocs(query(
+                        collection(db, "users", currentUid, "finance_transactions"),
+                        where("dateStr", ">=", `${prevMonth}-01`),
+                        where("dateStr", "<=", `${prevMonth}-31`),
+                        limit(500)
+                    )).catch(() => null),
+                    getDocs(query(collection(db, "users", currentUid, "finance_categories"), limit(50))),
+                    getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(50))),
+                    getDocs(query(collection(db, "users", currentUid, "finance_subscriptions"), limit(50)))
                 ]);
 
                 const catMap = {};
                 catSnap.forEach(d => { catMap[d.id] = d.data().name || 'Diğer'; });
+                const pmMap = {};
+                pmSnap.forEach(d => { pmMap[d.id] = d.data().name || 'Diğer'; });
 
                 let totalIncome = 0;
                 let totalExpense = 0;
+                let fixedExpense = 0;
+                let variableExpense = 0;
                 const byCategory = {};
+                const byPaymentMethod = {};
+                const expenses = [];
                 const recent = [];
 
                 txSnap.forEach(d => {
@@ -1317,27 +1529,299 @@ window.confirmFunctionCall = async function(isSilent = false) {
                         totalIncome += amt;
                     } else if (tx.type === 'expense') {
                         totalExpense += amt;
+                        if (tx.subscriptionId) fixedExpense += amt;
+                        else variableExpense += amt;
                         const cName = (tx.categoryId && catMap[tx.categoryId]) ? catMap[tx.categoryId] : 'Diğer';
                         byCategory[cName] = (byCategory[cName] || 0) + amt;
+                        const pName = (tx.paymentMethodId && pmMap[tx.paymentMethodId]) ? pmMap[tx.paymentMethodId] : 'Belirtilmemiş';
+                        byPaymentMethod[pName] = (byPaymentMethod[pName] || 0) + amt;
+                        expenses.push({ title: tx.title || 'Gider', amount: amt, dateStr: tx.dateStr || '', category: cName });
                     }
                     recent.push({ dateStr: tx.dateStr || '', title: tx.title || '', type: tx.type, amount: amt });
                 });
 
+                const net = totalIncome - totalExpense;
+                const savingsRate = totalIncome > 0 ? Math.round((net / totalIncome) * 100) : null;
+                const daysInReqMonth = new Date(reqY, reqM, 0).getDate();
+                const elapsedDays = reqMonth === curYm ? Math.max(1, now.getDate()) : daysInReqMonth;
+                const dailyAvg = totalExpense / elapsedDays;
+
+                let prevExpense = 0;
+                let prevIncome = 0;
+                if (prevTxSnap) {
+                    prevTxSnap.forEach(d => {
+                        const tx = d.data();
+                        const amt = parseFloat(tx.amount) || 0;
+                        if (tx.type === 'income') prevIncome += amt;
+                        else if (tx.type === 'expense') prevExpense += amt;
+                    });
+                }
+
+                let upcomingSubs = [];
+                let upcomingTotal = 0;
+                if (reqMonth === curYm) {
+                    const todayDay = now.getDate();
+                    subsSnap.forEach(d => {
+                        const s = d.data();
+                        const amt = parseFloat(s.amount) || 0;
+                        if (s.active !== false && (s.dayOfMonth || 1) > todayDay) {
+                            upcomingTotal += amt;
+                            upcomingSubs.push(`${s.title || 'Sabit Gider'} (${formatAiMoney(amt)}, ayın ${s.dayOfMonth}. günü)`);
+                        }
+                    });
+                }
+
                 recent.sort((a, b) => (b.dateStr || '').localeCompare(a.dateStr || ''));
+                expenses.sort((a, b) => b.amount - a.amount);
+
                 const catBreakdown = Object.entries(byCategory)
                     .sort((a, b) => b[1] - a[1])
-                    .map(([k, v]) => `${k}: ${Math.round(v)} TL`)
+                    .map(([k, v]) => `${k}: ${formatAiMoney(v)} (%${totalExpense > 0 ? Math.round((v / totalExpense) * 100) : 0})`)
                     .join(', ');
+                const pmBreakdown = Object.entries(byPaymentMethod)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([k, v]) => `${k}: ${formatAiMoney(v)}`)
+                    .join(', ');
+                const top3Str = expenses.slice(0, 3)
+                    .map(e => `${e.title} (${formatAiMoney(e.amount)}, ${e.category}, ${e.dateStr})`)
+                    .join(' | ');
                 const recentStr = recent.slice(0, 5)
-                    .map(r => `${r.dateStr} ${r.title} (${r.type === 'income' ? '+' : '-'}${Math.round(r.amount)} TL)`)
+                    .map(r => `${r.dateStr} ${r.title} (${r.type === 'income' ? '+' : '-'}${formatAiMoney(r.amount)})`)
                     .join(' | ');
 
-                message = `${reqMonth} Özeti -> Toplam Gelir: ${Math.round(totalIncome)} TL, Toplam Gider: ${Math.round(totalExpense)} TL, Net: ${Math.round(totalIncome - totalExpense)} TL (${txSnap.size} işlem).` +
-                    (catBreakdown ? ` Kategori giderleri: ${catBreakdown}.` : '') +
-                    (recentStr ? ` Son işlemler: ${recentStr}.` : '');
+                const parts = [
+                    `${reqMonth} Aylık Analiz (${getAiFinCurrency()}) -> Gelir: ${formatAiMoney(totalIncome)}, Gider: ${formatAiMoney(totalExpense)}, Net: ${formatAiMoney(net)} (${txSnap.size} işlem).`,
+                    `Günlük Ort. Harcama: ${formatAiMoney(Math.round(dailyAvg))} (${elapsedDays} gün).`
+                ];
+                if (savingsRate !== null) parts.push(`Tasarruf Oranı: %${savingsRate}.`);
+                if (totalExpense > 0) {
+                    const fixedPct = Math.round((fixedExpense / totalExpense) * 100);
+                    parts.push(`Sabit/Değişken Gider: Sabit ${formatAiMoney(fixedExpense)} (%${fixedPct}), Değişken ${formatAiMoney(variableExpense)} (%${100 - fixedPct}).`);
+                }
+                if (reqMonth === curYm) {
+                    parts.push(`Ay Sonu Tahmini Bakiye: ${formatAiMoney(net - upcomingTotal)} (kalan ${upcomingSubs.length} sabit gider: ${formatAiMoney(upcomingTotal)}).`);
+                }
+                if (prevExpense > 0) {
+                    const diffPct = Math.round(((totalExpense - prevExpense) / prevExpense) * 100);
+                    parts.push(`Önceki Ay (${prevMonth}): Gider ${formatAiMoney(prevExpense)} (${diffPct >= 0 ? '+' : ''}%${diffPct} değişim), Gelir ${formatAiMoney(prevIncome)}.`);
+                }
+                if (catBreakdown) parts.push(`Kategori Dağılımı: ${catBreakdown}.`);
+                if (pmBreakdown) parts.push(`Ödeme Yöntemi Dağılımı: ${pmBreakdown}.`);
+                if (top3Str) parts.push(`En Yüksek 3 Harcama: ${top3Str}.`);
+                if (upcomingSubs.length > 0) parts.push(`Yaklaşan Sabit Giderler: ${upcomingSubs.join(' | ')}.`);
+                if (recentStr) parts.push(`Son 5 İşlem: ${recentStr}.`);
+
+                message = parts.join(' ');
+
+            } else if (funcCall.name === "get_finance_transactions") {
+                const args = funcCall.args || {};
+                const now = new Date();
+                const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                const monthArg = typeof args.month === 'string' ? args.month.trim() : '';
+                const maxRes = Math.min(30, Math.max(1, parseInt(args.maxResults, 10) || 15));
+
+                let txQuery;
+                if (monthArg === 'all') {
+                    txQuery = query(collection(db, "users", currentUid, "finance_transactions"), limit(250));
+                } else {
+                    const targetMonth = /^\d{4}-\d{2}$/.test(monthArg) ? monthArg : curYm;
+                    txQuery = query(
+                        collection(db, "users", currentUid, "finance_transactions"),
+                        where("dateStr", ">=", `${targetMonth}-01`),
+                        where("dateStr", "<=", `${targetMonth}-31`),
+                        limit(500)
+                    );
+                }
+
+                const [txSnap, catSnap, pmSnap] = await Promise.all([
+                    getDocs(txQuery),
+                    getDocs(query(collection(db, "users", currentUid, "finance_categories"), limit(50))),
+                    getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(50)))
+                ]);
+
+                const catMap = {};
+                catSnap.forEach(d => { catMap[d.id] = d.data().name || 'Diğer'; });
+                const pmMap = {};
+                pmSnap.forEach(d => { pmMap[d.id] = d.data().name || ''; });
+
+                const qText = (args.queryText || '').trim().toLowerCase();
+                const catFilter = (args.categoryName || '').trim().toLowerCase();
+                const typeFilter = (args.type === 'expense' || args.type === 'income') ? args.type : '';
+
+                const matched = [];
+                let sumIncome = 0;
+                let sumExpense = 0;
+
+                txSnap.forEach(d => {
+                    const tx = d.data();
+                    if (typeFilter && tx.type !== typeFilter) return;
+                    const cName = (tx.categoryId && catMap[tx.categoryId]) ? catMap[tx.categoryId] : '';
+                    if (catFilter && !cName.toLowerCase().includes(catFilter)) return;
+                    const hay = `${tx.title || ''} ${tx.note || ''}`.toLowerCase();
+                    if (qText && !hay.includes(qText)) return;
+
+                    const amt = parseFloat(tx.amount) || 0;
+                    if (tx.type === 'income') sumIncome += amt;
+                    else sumExpense += amt;
+
+                    matched.push({
+                        dateStr: tx.dateStr || '',
+                        title: tx.title || 'İşlem',
+                        type: tx.type,
+                        amount: amt,
+                        cat: cName,
+                        pm: (tx.paymentMethodId && pmMap[tx.paymentMethodId]) ? pmMap[tx.paymentMethodId] : '',
+                        note: tx.note || ''
+                    });
+                });
+
+                matched.sort((a, b) => (b.dateStr || '').localeCompare(a.dateStr || ''));
+                if (matched.length === 0) {
+                    message = "Bu kriterlere uyan finans işlemi bulunamadı.";
+                } else {
+                    const lines = matched.slice(0, maxRes).map(m => {
+                        const sign = m.type === 'income' ? '+' : '-';
+                        const extra = [m.cat, m.pm, m.note].filter(Boolean).join(', ');
+                        return `${m.dateStr} | ${m.title}: ${sign}${formatAiMoney(m.amount)}${extra ? ` (${extra})` : ''}`;
+                    });
+                    message = `${matched.length} işlem bulundu (Gelir: ${formatAiMoney(sumIncome)}, Gider: ${formatAiMoney(sumExpense)}). Liste: ${lines.join(' ; ')}`;
+                }
+
+            } else if (funcCall.name === "delete_finance_transaction") {
+                const titleQuery = (funcCall.args?.title || '').trim().toLowerCase();
+                if (!titleQuery) throw new Error("Silinecek işlem başlığı belirtilmedi.");
+                const targetAmt = funcCall.args?.amount !== undefined && funcCall.args?.amount !== null && funcCall.args?.amount !== ''
+                    ? parseFloat(funcCall.args.amount) : null;
+                const targetDate = typeof funcCall.args?.dateStr === 'string' ? funcCall.args.dateStr.trim() : '';
+
+                const txSnap = await getDocs(query(collection(db, "users", currentUid, "finance_transactions"), limit(200)));
+                const candidates = [];
+                txSnap.forEach(d => {
+                    const data = d.data();
+                    const t = (data.title || '').trim().toLowerCase();
+                    if (!t.includes(titleQuery)) return;
+                    if (targetDate && data.dateStr !== targetDate) return;
+                    if (targetAmt !== null && !isNaN(targetAmt) && Math.abs((parseFloat(data.amount) || 0) - targetAmt) > 0.01) return;
+                    candidates.push({ id: d.id, exact: t === titleQuery, ...data });
+                });
+
+                if (candidates.length === 0) throw new Error(`'${funcCall.args.title}' ile eşleşen bir işlem bulunamadı.`);
+                candidates.sort((a, b) => {
+                    if (a.exact !== b.exact) return a.exact ? -1 : 1;
+                    return (b.dateStr || '').localeCompare(a.dateStr || '');
+                });
+                const chosen = candidates[0];
+                const amt = parseFloat(chosen.amount) || 0;
+                const now = new Date();
+                const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+                const batch = writeBatch(db);
+                batch.delete(doc(db, "users", currentUid, "finance_transactions", chosen.id));
+                if (chosen.dateStr && chosen.dateStr.startsWith(curYm)) {
+                    const sumSnap = await getDoc(getDailySummaryRef(currentUid));
+                    const currentBalance = sumSnap.exists() ? (sumSnap.data().monthlyBalance || 0) : 0;
+                    const reverseDelta = chosen.type === 'income' ? -amt : amt;
+                    batch.set(getDailySummaryRef(currentUid), {
+                        monthlyBalance: currentBalance + reverseDelta
+                    }, { merge: true });
+                }
+                await batch.commit();
+                invalidateAiContextCache();
+                message = `'${chosen.title}' (${formatAiMoney(amt)}, ${chosen.dateStr || ''}) işlemi silindi.`;
+
+            } else if (funcCall.name === "list_finance_categories") {
+                const catSnap = await getDocs(query(collection(db, "users", currentUid, "finance_categories"), limit(50)));
+                if (catSnap.empty) {
+                    message = "Kayıtlı harcama türü bulunmuyor.";
+                } else {
+                    const names = catSnap.docs.map(d => d.data().name || 'İsimsiz');
+                    message = `Harcama Türleri (${names.length} adet): ${names.join(', ')}`;
+                }
+
+            } else if (funcCall.name === "add_finance_category") {
+                const name = (funcCall.args?.name || '').trim().slice(0, 40);
+                if (!name) throw new Error("Harcama türü adı boş olamaz.");
+                const catSnap = await getDocs(query(collection(db, "users", currentUid, "finance_categories"), limit(50)));
+                const exists = catSnap.docs.some(d => (d.data().name || '').trim().toLowerCase() === name.toLowerCase());
+                if (exists) {
+                    message = `'${name}' harcama türü zaten mevcut.`;
+                } else {
+                    await addDoc(collection(db, "users", currentUid, "finance_categories"), {
+                        name,
+                        icon: 'category',
+                        createdAt: serverTimestamp()
+                    });
+                    invalidateAiContextCache();
+                    message = `'${name}' harcama türü eklendi.`;
+                }
+
+            } else if (funcCall.name === "delete_finance_category") {
+                const nameQuery = (funcCall.args?.name || '').trim().toLowerCase();
+                if (!nameQuery) throw new Error("Silinecek harcama türü adı belirtilmedi.");
+                const catSnap = await getDocs(query(collection(db, "users", currentUid, "finance_categories"), limit(50)));
+                const target = catSnap.docs.find(d => (d.data().name || '').trim().toLowerCase() === nameQuery)
+                    || catSnap.docs.find(d => (d.data().name || '').trim().toLowerCase().includes(nameQuery));
+                if (!target) throw new Error(`'${funcCall.args.name}' adlı harcama türü bulunamadı.`);
+                const deletedName = target.data().name || funcCall.args.name;
+                await deleteDoc(doc(db, "users", currentUid, "finance_categories", target.id));
+                invalidateAiContextCache();
+                message = `'${deletedName}' harcama türü silindi.`;
+
+            } else if (funcCall.name === "list_payment_methods") {
+                const pmSnap = await getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(50)));
+                if (pmSnap.empty) {
+                    message = "Kayıtlı ödeme yöntemi bulunmuyor.";
+                } else {
+                    const list = pmSnap.docs.map(d => {
+                        const p = d.data();
+                        return `${p.name || 'İsimsiz'}${p.type ? ` (${p.type})` : ''}`;
+                    });
+                    message = `Ödeme Yöntemleri (${list.length} adet): ${list.join(', ')}`;
+                }
+
+            } else if (funcCall.name === "add_payment_method") {
+                const name = (funcCall.args?.name || '').trim().slice(0, 40);
+                if (!name) throw new Error("Ödeme yöntemi adı boş olamaz.");
+                const rawType = (funcCall.args?.type || '').trim();
+                const pmType = (rawType === 'Nakit' || rawType === 'Kart')
+                    ? rawType
+                    : (name.toLowerCase().includes('nakit') ? 'Nakit' : 'Kart');
+
+                const pmSnap = await getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(50)));
+                const exists = pmSnap.docs.some(d => (d.data().name || '').trim().toLowerCase() === name.toLowerCase());
+                if (exists) {
+                    message = `'${name}' ödeme yöntemi zaten mevcut.`;
+                } else {
+                    await addDoc(collection(db, "users", currentUid, "finance_payment_methods"), {
+                        name,
+                        type: pmType,
+                        icon: 'credit_card',
+                        createdAt: serverTimestamp()
+                    });
+                    invalidateAiContextCache();
+                    message = `'${name}' (${pmType}) ödeme yöntemi eklendi.`;
+                }
+
+            } else if (funcCall.name === "delete_payment_method") {
+                const nameQuery = (funcCall.args?.name || '').trim().toLowerCase();
+                if (!nameQuery) throw new Error("Silinecek ödeme yöntemi adı belirtilmedi.");
+                const pmSnap = await getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(50)));
+                const target = pmSnap.docs.find(d => (d.data().name || '').trim().toLowerCase() === nameQuery)
+                    || pmSnap.docs.find(d => (d.data().name || '').trim().toLowerCase().includes(nameQuery));
+                if (!target) throw new Error(`'${funcCall.args.name}' adlı ödeme yöntemi bulunamadı.`);
+                const deletedName = target.data().name || funcCall.args.name;
+                await deleteDoc(doc(db, "users", currentUid, "finance_payment_methods", target.id));
+                invalidateAiContextCache();
+                message = `'${deletedName}' ödeme yöntemi silindi.`;
 
             } else if (funcCall.name === "list_subscriptions") {
-                const subsSnap = await getDocs(query(collection(db, "users", currentUid, "finance_subscriptions"), limit(50)));
+                const [subsSnap, catSnap] = await Promise.all([
+                    getDocs(query(collection(db, "users", currentUid, "finance_subscriptions"), limit(50))),
+                    getDocs(query(collection(db, "users", currentUid, "finance_categories"), limit(50)))
+                ]);
+                const catMap = {};
+                catSnap.forEach(d => { catMap[d.id] = d.data().name || ''; });
+
                 if (subsSnap.empty) {
                     message = "Kayıtlı aylık sabit gider bulunmuyor.";
                 } else {
@@ -1348,9 +1832,10 @@ window.confirmFunctionCall = async function(isSilent = false) {
                         const amt = parseFloat(s.amount) || 0;
                         const isActive = s.active !== false;
                         if (isActive) activeTotal += amt;
-                        lines.push(`${s.title || 'Sabit Gider'}: ${Math.round(amt)} TL (Her ayın ${s.dayOfMonth || 1}. günü, ${isActive ? 'Aktif' : 'Pasif'})`);
+                        const catText = (s.categoryId && catMap[s.categoryId]) ? `, ${catMap[s.categoryId]}` : '';
+                        lines.push(`${s.title || 'Sabit Gider'}: ${formatAiMoney(amt)} (Her ayın ${s.dayOfMonth || 1}. günü${catText}, ${isActive ? 'Aktif' : 'Pasif'})`);
                     });
-                    message = `Aylık Sabit Giderler (${lines.length} adet, aktif toplam ${Math.round(activeTotal)} TL/ay): ${lines.join(' | ')}`;
+                    message = `Aylık Sabit Giderler (${lines.length} adet, aktif toplam ${formatAiMoney(activeTotal)}/ay): ${lines.join(' | ')}`;
                 }
 
             } else if (funcCall.name === "add_subscription") {
@@ -1422,7 +1907,82 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 }
 
                 await batch.commit();
-                message = `'${title}' (${amount} TL, her ayın ${dayOfMonth}. günü) aylık sabit gider olarak eklendi.`;
+                invalidateAiContextCache();
+                message = `'${title}' (${formatAiMoney(amount)}, her ayın ${dayOfMonth}. günü) aylık sabit gider olarak eklendi.`;
+
+            } else if (funcCall.name === "toggle_subscription") {
+                const titleQuery = (funcCall.args?.title || '').trim().toLowerCase();
+                if (!titleQuery) throw new Error("Sabit gider adı belirtilmedi.");
+                const nextActive = Boolean(funcCall.args?.active);
+                const subsSnap = await getDocs(query(collection(db, "users", currentUid, "finance_subscriptions"), limit(50)));
+                const target = subsSnap.docs.find(d => (d.data().title || '').trim().toLowerCase() === titleQuery)
+                    || subsSnap.docs.find(d => (d.data().title || '').trim().toLowerCase().includes(titleQuery));
+                if (!target) throw new Error(`'${funcCall.args.title}' adlı sabit gider bulunamadı.`);
+                const subTitle = target.data().title || funcCall.args.title;
+                await updateDoc(doc(db, "users", currentUid, "finance_subscriptions", target.id), {
+                    active: nextActive,
+                    updatedAt: serverTimestamp()
+                });
+                invalidateAiContextCache();
+                message = `'${subTitle}' sabit gideri ${nextActive ? 'aktif edildi' : 'durduruldu'}.`;
+
+            } else if (funcCall.name === "delete_subscription") {
+                const titleQuery = (funcCall.args?.title || '').trim().toLowerCase();
+                if (!titleQuery) throw new Error("Silinecek sabit gider adı belirtilmedi.");
+                const deleteTxs = Boolean(funcCall.args?.deleteTransactions);
+                const subsSnap = await getDocs(query(collection(db, "users", currentUid, "finance_subscriptions"), limit(50)));
+                const target = subsSnap.docs.find(d => (d.data().title || '').trim().toLowerCase() === titleQuery)
+                    || subsSnap.docs.find(d => (d.data().title || '').trim().toLowerCase().includes(titleQuery));
+                if (!target) throw new Error(`'${funcCall.args.title}' adlı sabit gider bulunamadı.`);
+                const subTitle = target.data().title || funcCall.args.title;
+
+                if (deleteTxs) {
+                    const txSnap = await getDocs(query(
+                        collection(db, "users", currentUid, "finance_transactions"),
+                        where("subscriptionId", "==", target.id),
+                        limit(350)
+                    ));
+                    const now = new Date();
+                    const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                    let curMonthDeletedExpense = 0;
+
+                    const batch = writeBatch(db);
+                    batch.delete(doc(db, "users", currentUid, "finance_subscriptions", target.id));
+                    txSnap.forEach(d => {
+                        const tx = d.data();
+                        if (tx.dateStr && tx.dateStr.startsWith(curYm) && tx.type === 'expense') {
+                            curMonthDeletedExpense += parseFloat(tx.amount) || 0;
+                        }
+                        batch.delete(d.ref);
+                    });
+                    if (curMonthDeletedExpense > 0) {
+                        const sumSnap = await getDoc(getDailySummaryRef(currentUid));
+                        const currentBalance = sumSnap.exists() ? (sumSnap.data().monthlyBalance || 0) : 0;
+                        batch.set(getDailySummaryRef(currentUid), {
+                            monthlyBalance: currentBalance + curMonthDeletedExpense
+                        }, { merge: true });
+                    }
+                    await batch.commit();
+                    invalidateAiContextCache();
+                    message = `'${subTitle}' sabit gideri ve ürettiği ${txSnap.size} işlem silindi.`;
+                } else {
+                    await deleteDoc(doc(db, "users", currentUid, "finance_subscriptions", target.id));
+                    invalidateAiContextCache();
+                    message = `'${subTitle}' sabit gideri silindi (geçmiş işlemleri korundu).`;
+                }
+
+            } else if (funcCall.name === "set_finance_currency") {
+                const code = String(funcCall.args?.currency || '').trim().toUpperCase();
+                if (!AI_CURRENCY_SYMBOLS[code]) throw new Error("Geçersiz para birimi. Yalnızca TRY, USD, EUR veya GBP seçilebilir.");
+                try {
+                    if (currentUid) localStorage.setItem(`miz_fin_currency_${currentUid}`, code);
+                    localStorage.setItem('miz_fin_currency', code);
+                } catch {}
+                if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+                    window.dispatchEvent(new CustomEvent('financeCurrencyChanged', { detail: { currency: code } }));
+                }
+                invalidateAiContextCache();
+                message = `Finans para birimi ${code} (${AI_CURRENCY_SYMBOLS[code]}) olarak güncellendi.`;
 
             } else if (funcCall.name === "update_profile_data") {
                 const args = funcCall.args || {};
