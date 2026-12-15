@@ -42,8 +42,6 @@ body {
     left: 0 !important;
     right: 0 !important;
     margin: 0 auto !important;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    box-sizing: content-box;
     transform: none !important;
     -webkit-transform: none !important;
 }
