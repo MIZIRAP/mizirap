@@ -2392,6 +2392,11 @@ function setupFinanceUpgradeEvents() {
     if (_financeUpgradeEventsBound) return;
     _financeUpgradeEventsBound = true;
 
+    window.addEventListener('financeCurrencyChanged', (ev) => {
+        const code = ev?.detail?.currency;
+        if (code && CURRENCY_SYMBOLS[code]) setActiveCurrency(code);
+    });
+
     // 1. Arama girişi (Aylık Analiz)
     const searchEl = document.getElementById('finance-tx-search');
     if (searchEl) {
