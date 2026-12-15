@@ -373,7 +373,7 @@ function renderActiveSession(container, cfg, data) {
                         <span class="text-xs font-extrabold tracking-wide text-[#1E293B]">${cfg.title}</span>
                         <div class="w-full flex items-center gap-2">${stepDots}</div>
                     </div>
-                    <div class="flex flex-col items-center gap-3 w-full my-auto">
+                    <div class="flex flex-col items-center gap-3 w-full" style="margin-top: auto; margin-bottom: auto;">
                         <div class="w-16 h-16 rounded-full flex items-center justify-center" style="background-color: #22C55E1A;">
                             <span class="material-symbols-rounded text-4xl text-[#22C55E]">emoji_events</span>
                         </div>
@@ -415,8 +415,8 @@ function renderActiveSession(container, cfg, data) {
                     </div>
 
                     <!-- Dinlenme Sayacı Dairesi -->
-                    <div class="flex flex-col items-center gap-4 my-auto">
-                        <div class="w-40 h-40 rounded-full bg-[#F0F2F8] flex flex-col items-center justify-center" style="box-shadow: inset 6px 6px 12px #D1D9E6, inset -6px -6px 12px rgba(255, 255, 255, 0.8);">
+                    <div class="flex flex-col items-center gap-4" style="margin-top: auto; margin-bottom: auto;">
+                        <div class="rounded-full bg-[#F0F2F8] flex flex-col items-center justify-center" style="width: 164px; height: 164px; box-shadow: inset 6px 6px 12px #D1D9E6, inset -6px -6px 12px rgba(255, 255, 255, 0.8);">
                             <span id="challenge-rest-display" class="text-4xl font-extrabold text-[#1E293B]">${timeStr}</span>
                             <span class="text-xs font-semibold text-[#64748B] mt-1">${s.restPaused ? 'Duraklatıldı' : 'Dinleniliyor'}</span>
                         </div>
@@ -465,10 +465,10 @@ function renderActiveSession(container, cfg, data) {
                 </div>
 
                 <!-- Dokunulabilir Büyük Kalan Tekrar Sayacı -->
-                <div class="flex flex-col items-center gap-4 my-auto">
-                    <button type="button" onclick="window.decrementChallengeRep()" class="w-40 h-40 rounded-full bg-[#F0F2F8] flex flex-col items-center justify-center active:scale-95 transition-transform select-none" style="box-shadow: 8px 8px 16px #D1D9E6, -8px -8px 16px rgba(255, 255, 255, 0.8);">
+                <div class="flex flex-col items-center gap-4" style="margin-top: auto; margin-bottom: auto;">
+                    <button type="button" onclick="window.decrementChallengeRep()" class="rounded-full bg-[#F0F2F8] flex flex-col items-center justify-center active:scale-95 transition-transform select-none" style="width: 164px; height: 164px; box-shadow: 8px 8px 16px #D1D9E6, -8px -8px 16px rgba(255, 255, 255, 0.8);">
                         <span class="text-5xl font-extrabold leading-none" style="color: ${cfg.accentColor};">${s.remainingReps}</span>
-                        <span class="text-xs font-bold text-[#64748B] mt-1.5">kalan (${doneInSet}/${targetReps})</span>
+                        <span class="text-xs font-bold text-[#64748B] mt-2">kalan (${doneInSet}/${targetReps})</span>
                         <span class="text-[10px] font-semibold text-[#64748B] mt-0.5">Her tekrarda dokun</span>
                     </button>
 
@@ -491,7 +491,7 @@ function renderActiveSession(container, cfg, data) {
                     </button>
                     <div class="flex items-center justify-between gap-2.5">
                         <button type="button" onclick="window.skipChallengeSet()" class="flex-1 py-2.5 px-4 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#64748B] flex items-center justify-center gap-1 active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
-                            <span class="material-symbols-rounded text-[17px]">skip_next</span>
+                            <span class="material-symbols-rounded text-[18px]">skip_next</span>
                             <span>Seti Geç</span>
                         </button>
                         <button type="button" onclick="window.exitChallengeSession()" class="py-2.5 px-5 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-red-500 active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
