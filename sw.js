@@ -4,7 +4,7 @@
 // - Network-first (with cache fallback) for same-origin HTML & JS so updates appear immediately
 // - Never intercept Firestore / Auth / Gemini API calls
 
-const CACHE_NAME = 'mizirap-static-v6';
+const CACHE_NAME = 'mizirap-static-v7';
 
 self.addEventListener('install', (event) => {
     self.skipWaiting();
@@ -29,7 +29,13 @@ function isCacheFirstRequest(url) {
         return true;
     }
     if (url.origin === self.location.origin) {
-        return /\.(css|png|jpg|jpeg|svg|webp|ico|woff2?)$/i.test(url.pathname);
+        if (/\.(css|png|jpg|jpeg|svg|webp|ico|woff2?)$/i.test(url.pathname)) {
+            return true;
+        }
+        // Sürüm etiketli (?v=...) JS modülleri değişmez (immutable) olduğundan cache-first ile anında yüklenir
+        if (/\.js$/i.test(url.pathname) && url.searchParams.has('v')) {
+            return true;
+        }
     }
     return false;
 }
