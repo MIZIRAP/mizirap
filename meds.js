@@ -384,13 +384,17 @@ function closeMedsModal(id) {
     const content = el.querySelector('[id$="-content"]');
     if (backdrop) backdrop.classList.add('opacity-0');
     if (content) {
-        content.classList.remove('scale-100', 'opacity-100');
-        content.classList.add('scale-95', 'opacity-0');
+        if (content.classList.contains('mzr-sheet-content')) {
+            content.classList.add('translate-y-full');
+        } else {
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+        }
     }
     setTimeout(() => {
         el.classList.remove('flex');
         el.classList.add('hidden');
-    }, 220);
+    }, 260);
 }
 
 function setSubTab(tab) {
@@ -685,6 +689,7 @@ function renderItemsTab() {
         const isLow = hasStock && Number(m.stockCount) <= Number(m.lowStockThreshold || 5);
         const rangeText = [m.startDate, m.endDate ? `→ ${m.endDate}` : ''].filter(Boolean).join(' ');
 
+        const subDetails = [`${m.doseAmount || ''} ${m.doseUnit || ''}`.trim(), m.form, m.timing].filter(Boolean).join(' • ');
         const card = document.createElement('div');
         card.className = 'p-4 rounded-2xl bg-[#F0F2F8] flex flex-col gap-2.5';
         card.style.boxShadow = '4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF';
@@ -696,9 +701,9 @@ function renderItemsTab() {
                         ${hasStock ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isLow ? 'text-red-500' : 'text-[#64748B]'}" style="background-color:${isLow ? '#EF44441A' : '#E0E5EC'};">Stok: ${Number(m.stockCount)}</span>` : ''}
                     </div>
                     <h4 class="text-sm font-bold text-[#1E293B] truncate">${escapeHtml(maskName(m.name))}</h4>
-                    <p class="text-xs font-medium text-[#64748B]">${escapeHtml(`${m.doseAmount || ''} ${m.doseUnit || ''}`.trim())} • ${escapeHtml(m.form || 'Tablet')} • ${escapeHtml(m.timing || 'Fark etmez')}</p>
+                    ${subDetails ? `<p class="text-xs font-medium text-[#64748B]">${escapeHtml(subDetails)}</p>` : ''}
                     <p class="text-[11px] text-[#64748B]">${escapeHtml(freqText)}${timesText ? ' • ' + escapeHtml(timesText) : ''}</p>
-                    ${rangeText ? `<p class="text-[11px] text-[#64748B]">Tarih: ${escapeHtml(rangeText)}</p>` : ''}
+                    ${m.note ? `<p class="text-[11px] text-[#64748B] truncate">${escapeHtml(m.note)}</p>` : ''}
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                     ${hasStock ? `<button type="button" class="meds-item-restock w-8 h-8 rounded-full flex items-center justify-center text-[#22C55E] active:scale-95" style="background-color:#F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;" title="+10 Stok Ekle" aria-label="10 stok ekle"><span class="material-symbols-rounded text-[18px]">add_box</span></button>` : ''}
@@ -878,24 +883,31 @@ function renderSymptomsAndReports() {
     });
 }
 
+function selectMedCategoryPill(cat) {
+    const hiddenEl = document.getElementById('med-form-category');
+    if (hiddenEl) hiddenEl.value = cat;
+    document.querySelectorAll('#med-form-cat-pills .med-cat-pill').forEach(btn => {
+        const isSel = btn.dataset.cat === cat;
+        btn.classList.toggle('text-[#3B82F6]', isSel);
+        btn.classList.toggle('text-[#64748B]', !isSel);
+        btn.style.boxShadow = isSel
+            ? 'inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF'
+            : '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF';
+    });
+}
+
 function openMedItemModal(med = null) {
     editingMedId = med ? med.id : null;
     const heading = document.getElementById('meds-item-modal-title');
     if (heading) heading.textContent = med ? 'Kaydı Düzenle' : 'İlaç / Takviye Ekle';
 
     const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val ?? ''; };
+    selectMedCategoryPill(med?.category || 'ilac');
     setVal('med-form-name', med?.name || '');
-    setVal('med-form-category', med?.category || 'ilac');
-    setVal('med-form-type', med?.form || 'Tablet');
-    setVal('med-form-dose', med?.doseAmount || '');
-    setVal('med-form-unit', med?.doseUnit || 'mg');
     setVal('med-form-timing', med?.timing || 'Tok karnına');
     setVal('med-form-frequency', med?.frequency || 'daily');
     setVal('med-form-times', Array.isArray(med?.times) ? med.times.join(', ') : '09:00');
-    setVal('med-form-start', med?.startDate || formatLocalDateYMD());
-    setVal('med-form-end', med?.endDate || '');
     setVal('med-form-stock', med?.stockCount !== undefined && med?.stockCount !== null ? med.stockCount : '');
-    setVal('med-form-low-stock', med?.lowStockThreshold || 5);
     setVal('med-form-note', med?.note || '');
 
     const selectedDays = Array.isArray(med?.weekDays) ? med.weekDays : [1, 3, 5];
@@ -918,16 +930,10 @@ async function saveMedItem() {
     if (!currentUid) return;
     const name = (document.getElementById('med-form-name')?.value || '').trim();
     const category = document.getElementById('med-form-category')?.value || 'ilac';
-    const form = document.getElementById('med-form-type')?.value || 'Tablet';
-    const doseAmount = (document.getElementById('med-form-dose')?.value || '').trim();
-    const doseUnit = document.getElementById('med-form-unit')?.value || 'mg';
     const timing = document.getElementById('med-form-timing')?.value || 'Tok karnına';
     const frequency = document.getElementById('med-form-frequency')?.value || 'daily';
     const timesRaw = (document.getElementById('med-form-times')?.value || '').trim();
-    const startDate = document.getElementById('med-form-start')?.value || formatLocalDateYMD();
-    const endDate = document.getElementById('med-form-end')?.value || '';
     const stockRaw = (document.getElementById('med-form-stock')?.value || '').trim();
-    const lowStockThreshold = Math.max(1, parseInt(document.getElementById('med-form-low-stock')?.value, 10) || 5);
     const note = (document.getElementById('med-form-note')?.value || '').trim().slice(0, 200);
 
     if (!name) { alert('Lütfen ürün adını girin.'); return; }
@@ -948,17 +954,12 @@ async function saveMedItem() {
     const payload = {
         name,
         category,
-        form,
-        doseAmount,
-        doseUnit,
         timing,
         frequency,
         weekDays,
         times,
-        startDate,
-        endDate,
         stockCount: stockRaw === '' ? null : Math.max(0, parseInt(stockRaw, 10) || 0),
-        lowStockThreshold,
+        lowStockThreshold: 5,
         note,
         active: true,
         updatedAt: serverTimestamp()
@@ -1153,10 +1154,13 @@ function setupMedsEvents() {
 
     // Add/Edit modal controls
     document.getElementById('meds-item-backdrop')?.addEventListener('click', () => closeMedsModal('meds-item-modal'));
+    document.getElementById('meds-item-drag')?.addEventListener('click', () => closeMedsModal('meds-item-modal'));
     document.getElementById('meds-item-close-btn')?.addEventListener('click', () => closeMedsModal('meds-item-modal'));
-    document.getElementById('meds-item-cancel-btn')?.addEventListener('click', () => closeMedsModal('meds-item-modal'));
     document.getElementById('meds-item-save-btn')?.addEventListener('click', saveMedItem);
     document.getElementById('med-form-frequency')?.addEventListener('change', updateFrequencyVisibility);
+    document.querySelectorAll('#med-form-cat-pills .med-cat-pill').forEach(btn => {
+        btn.addEventListener('click', () => selectMedCategoryPill(btn.dataset.cat || 'ilac'));
+    });
 
     // Privacy quick button & Settings modal
     document.getElementById('meds-privacy-btn')?.addEventListener('click', () => {

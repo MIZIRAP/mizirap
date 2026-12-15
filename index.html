@@ -38,7 +38,7 @@
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261214-1",
         "./utils.js": "./utils.js?v=20261214-1",
         "./challenges.js": "./challenges.js?v=20261215-4",
-        "./meds.js": "./meds.js?v=20261215-1"
+        "./meds.js": "./meds.js?v=20261216-1"
       }
     }
     </script>
@@ -825,88 +825,51 @@
         </main>
     </section>
 
-    <!-- İlaç / Takviye Ekle & Düzenle Modalı -->
-    <div id="meds-item-modal" class="fixed inset-0 z-[106] hidden flex-col justify-center items-center px-4">
-        <div id="meds-item-backdrop" class="absolute inset-0 bg-black/20 backdrop-blur-sm opacity-0 transition-opacity duration-300 cursor-pointer"></div>
-        <div id="meds-item-content" class="bg-[#F0F2F8] w-full max-w-sm mx-auto rounded-[28px] p-5 flex flex-col gap-3 transform transition-all duration-300 scale-95 opacity-0 z-10 max-h-[85vh] overflow-y-auto" style="box-shadow: 0 10px 40px rgba(0,0,0,0.12);">
+    <!-- İlaç / Takviye Ekle & Düzenle Modalı (Minimalist Bottom Sheet) -->
+    <div id="meds-item-modal" class="fixed inset-0 z-[106] hidden flex-col justify-end items-center md:p-4">
+        <div id="meds-item-backdrop" class="absolute inset-0 bg-black/10 backdrop-blur-sm opacity-0 transition-opacity duration-300 cursor-pointer"></div>
+        <div id="meds-item-content" class="mzr-sheet-content bg-[#F0F2F8] w-full max-w-sm mx-auto rounded-t-[32px] md:rounded-[32px] shadow-[0_-8px_30px_rgba(0,0,0,0.05)] p-5 pb-8 flex flex-col gap-4 transform transition-transform duration-300 translate-y-full z-10 max-h-[85vh] overflow-y-auto">
+            <div class="w-12 h-1.5 bg-gray-300 rounded-full mx-auto md:hidden cursor-pointer" id="meds-item-drag"></div>
             <div class="flex items-center justify-between">
-                <h3 id="meds-item-modal-title" class="text-base font-bold text-[#1E293B]">İlaç / Takviye Ekle</h3>
-                <button type="button" id="meds-item-close-btn" class="w-8 h-8 rounded-full flex items-center justify-center text-[#64748B] active:scale-95" style="background-color:#F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;" aria-label="Kapat">
-                    <span class="material-symbols-rounded text-[18px]">close</span>
+                <h3 id="meds-item-modal-title" class="text-lg font-bold text-[#1E293B]">İlaç / Takviye Ekle</h3>
+                <button type="button" id="meds-item-close-btn" class="w-9 h-9 rounded-full flex items-center justify-center text-[#1E293B] active:scale-95 transition-transform" style="background-color:#F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255,255,255,0.7);" aria-label="Kapat">
+                    <span class="material-symbols-rounded text-[20px]">close</span>
                 </button>
             </div>
-            <div class="grid grid-cols-2 gap-2">
-                <div class="flex flex-col gap-1">
-                    <label for="med-form-category" class="text-[11px] font-bold text-[#64748B] px-1">Tür</label>
-                    <select id="med-form-category" class="w-full px-3 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                        <option value="ilac">İlaç</option>
-                        <option value="takviye">Takviye</option>
-                        <option value="vitamin">Vitamin &amp; Mineral</option>
-                    </select>
-                </div>
-                <div class="flex flex-col gap-1">
-                    <label for="med-form-type" class="text-[11px] font-bold text-[#64748B] px-1">Form</label>
-                    <select id="med-form-type" class="w-full px-3 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                        <option value="Tablet">Tablet</option>
-                        <option value="Kapsül">Kapsül</option>
-                        <option value="Damla">Damla</option>
-                        <option value="Toz">Toz</option>
-                        <option value="Şurup">Şurup</option>
-                        <option value="Efervesan">Efervesan</option>
-                        <option value="Diğer">Diğer</option>
-                    </select>
-                </div>
+
+            <!-- Tür Seçimi (Minimalist Pill) -->
+            <div id="med-form-cat-pills" class="grid grid-cols-3 gap-2">
+                <button type="button" data-cat="ilac" class="med-cat-pill py-2.5 rounded-2xl text-xs font-bold text-[#3B82F6] bg-[#F0F2F8] active:scale-95 transition-transform" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">İlaç</button>
+                <button type="button" data-cat="takviye" class="med-cat-pill py-2.5 rounded-2xl text-xs font-bold text-[#64748B] bg-[#F0F2F8] active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">Takviye</button>
+                <button type="button" data-cat="vitamin" class="med-cat-pill py-2.5 rounded-2xl text-xs font-bold text-[#64748B] bg-[#F0F2F8] active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">Vitamin</button>
             </div>
-            <div class="flex flex-col gap-1">
-                <label for="med-form-name" class="text-[11px] font-bold text-[#64748B] px-1">Ürün Adı</label>
-                <input type="text" id="med-form-name" placeholder="Örn. D3 Vitamini, Magnezyum..." class="w-full px-3 py-2 rounded-xl bg-[#F0F2F8] text-sm font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+            <input type="hidden" id="med-form-category" value="ilac">
+
+            <!-- Ürün Adı -->
+            <div class="flex flex-col gap-1.5">
+                <label for="med-form-name" class="text-xs font-bold text-[#64748B] px-1">Ürün Adı</label>
+                <input type="text" id="med-form-name" placeholder="Örn. D3 Vitamini, Magnezyum..." class="w-full px-4 py-3 rounded-2xl bg-[#F0F2F8] text-sm font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
             </div>
-            <div class="grid grid-cols-3 gap-2">
-                <div class="flex flex-col gap-1">
-                    <label for="med-form-dose" class="text-[11px] font-bold text-[#64748B] px-1">Doz</label>
-                    <input type="text" id="med-form-dose" placeholder="500" class="w-full px-3 py-2 rounded-xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                </div>
-                <div class="flex flex-col gap-1">
-                    <label for="med-form-unit" class="text-[11px] font-bold text-[#64748B] px-1">Birim</label>
-                    <select id="med-form-unit" class="w-full px-2 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                        <option value="mg">mg</option>
-                        <option value="mcg">mcg</option>
-                        <option value="IU">IU</option>
-                        <option value="ml">ml</option>
-                        <option value="g">g</option>
-                        <option value="tablet">tablet</option>
-                        <option value="kapsül">kapsül</option>
-                        <option value="damla">damla</option>
-                    </select>
-                </div>
-                <div class="flex flex-col gap-1">
-                    <label for="med-form-timing" class="text-[11px] font-bold text-[#64748B] px-1">Zamanlama</label>
-                    <select id="med-form-timing" class="w-full px-2 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                        <option value="Tok karnına">Tok karnına</option>
-                        <option value="Aç karnına">Aç karnına</option>
-                        <option value="Sabah">Sabah</option>
-                        <option value="Akşam">Akşam</option>
-                        <option value="Yatmadan önce">Yatmadan önce</option>
-                        <option value="Fark etmez">Fark etmez</option>
-                    </select>
-                </div>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-                <div class="flex flex-col gap-1">
-                    <label for="med-form-frequency" class="text-[11px] font-bold text-[#64748B] px-1">Sıklık</label>
-                    <select id="med-form-frequency" class="w-full px-3 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+
+            <!-- Sıklık & Saat -->
+            <div class="grid grid-cols-2 gap-3">
+                <div class="flex flex-col gap-1.5">
+                    <label for="med-form-frequency" class="text-xs font-bold text-[#64748B] px-1">Sıklık</label>
+                    <select id="med-form-frequency" class="w-full px-3 py-3 rounded-2xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
                         <option value="daily">Her gün</option>
-                        <option value="weekly">Haftalık günler</option>
+                        <option value="weekly">Haftalık</option>
                         <option value="as_needed">İhtiyaç halinde</option>
                     </select>
                 </div>
-                <div id="med-form-times-row" class="flex flex-col gap-1">
-                    <label for="med-form-times" class="text-[11px] font-bold text-[#64748B] px-1">Saatler</label>
-                    <input type="text" id="med-form-times" placeholder="09:00, 21:00" class="w-full px-3 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                <div id="med-form-times-row" class="flex flex-col gap-1.5">
+                    <label for="med-form-times" class="text-xs font-bold text-[#64748B] px-1">Saat</label>
+                    <input type="text" id="med-form-times" placeholder="09:00, 21:00" class="w-full px-3 py-3 rounded-2xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
                 </div>
             </div>
-            <div id="med-form-weekdays-row" class="hidden flex flex-col gap-1">
-                <span class="text-[11px] font-bold text-[#64748B] px-1">Günler</span>
+
+            <!-- Haftalık Gün Seçici (Yalnızca Haftalık seçilince görünür) -->
+            <div id="med-form-weekdays-row" class="hidden flex flex-col gap-1.5">
+                <span class="text-xs font-bold text-[#64748B] px-1">Günler</span>
                 <div id="med-form-weekdays" class="flex items-center justify-between gap-1 text-[11px] font-bold text-[#1E293B]">
                     <label class="flex flex-col items-center gap-0.5"><input type="checkbox" value="1" style="accent-color:#3B82F6;">Pzt</label>
                     <label class="flex flex-col items-center gap-0.5"><input type="checkbox" value="2" style="accent-color:#3B82F6;">Sal</label>
@@ -917,31 +880,31 @@
                     <label class="flex flex-col items-center gap-0.5"><input type="checkbox" value="0" style="accent-color:#3B82F6;">Paz</label>
                 </div>
             </div>
-            <div class="grid grid-cols-2 gap-2">
-                <div class="flex flex-col gap-1">
-                    <label for="med-form-start" class="text-[11px] font-bold text-[#64748B] px-1">Başlangıç</label>
-                    <input type="date" id="med-form-start" class="w-full px-2 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+
+            <!-- Zamanlama & Kalan Stok -->
+            <div class="grid grid-cols-2 gap-3">
+                <div class="flex flex-col gap-1.5">
+                    <label for="med-form-timing" class="text-xs font-bold text-[#64748B] px-1">Zamanlama</label>
+                    <select id="med-form-timing" class="w-full px-3 py-3 rounded-2xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
+                        <option value="Tok karnına">Tok karnına</option>
+                        <option value="Aç karnına">Aç karnına</option>
+                        <option value="Sabah">Sabah</option>
+                        <option value="Akşam">Akşam</option>
+                        <option value="Yatmadan önce">Yatmadan önce</option>
+                        <option value="Fark etmez">Fark etmez</option>
+                    </select>
                 </div>
-                <div class="flex flex-col gap-1">
-                    <label for="med-form-end" class="text-[11px] font-bold text-[#64748B] px-1">Bitiş (ops.)</label>
-                    <input type="date" id="med-form-end" class="w-full px-2 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                <div class="flex flex-col gap-1.5">
+                    <label for="med-form-stock" class="text-xs font-bold text-[#64748B] px-1">Stok (ops.)</label>
+                    <input type="number" id="med-form-stock" min="0" placeholder="Örn. 30" class="w-full px-3 py-3 rounded-2xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
                 </div>
             </div>
-            <div class="grid grid-cols-2 gap-2">
-                <div class="flex flex-col gap-1">
-                    <label for="med-form-stock" class="text-[11px] font-bold text-[#64748B] px-1">Kalan Stok (ops.)</label>
-                    <input type="number" id="med-form-stock" min="0" placeholder="Örn. 30" class="w-full px-3 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                </div>
-                <div class="flex flex-col gap-1">
-                    <label for="med-form-low-stock" class="text-[11px] font-bold text-[#64748B] px-1">Az Stok Eşiği</label>
-                    <input type="number" id="med-form-low-stock" min="1" value="5" class="w-full px-3 py-2 rounded-xl bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                </div>
-            </div>
-            <input type="text" id="med-form-note" placeholder="Not (opsiyonel)" class="w-full px-3 py-2 rounded-xl bg-[#F0F2F8] text-xs font-medium text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-            <div class="flex gap-2 pt-1">
-                <button type="button" id="meds-item-cancel-btn" class="flex-1 py-2.5 rounded-2xl text-xs font-semibold text-[#64748B] active:scale-[0.98]" style="background-color:#F0F2F8; box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">Vazgeç</button>
-                <button type="button" id="meds-item-save-btn" class="flex-1 py-2.5 rounded-2xl text-xs font-bold text-[#3B82F6] active:scale-[0.98]" style="background-color:#F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">Kaydet</button>
-            </div>
+
+            <!-- Not -->
+            <input type="text" id="med-form-note" placeholder="Not (opsiyonel)" class="w-full px-4 py-3 rounded-2xl bg-[#F0F2F8] text-xs font-medium text-[#1E293B] border-none outline-none" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
+
+            <!-- Kaydet -->
+            <button type="button" id="meds-item-save-btn" class="w-full mt-1 py-3.5 rounded-full text-sm font-bold text-[#3B82F6] bg-[#F0F2F8] active:scale-[0.98] transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">Kaydet</button>
         </div>
     </div>
 
