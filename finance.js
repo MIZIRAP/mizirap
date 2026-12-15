@@ -15,6 +15,7 @@ let financeSubscriptions = [];
 let isGeneratingSubscriptions = false;
 let subDayManuallyChanged = false;
 let pendingDeleteSubId = null;
+let editingSubId = null;
 
 const CURRENCY_SYMBOLS = { TRY: '₺', USD: '$', EUR: '€', GBP: '£' };
 const DEFAULT_CATEGORIES = ['Market', 'Yemek', 'Ulaşım', 'Faturalar', 'Eğlence', 'Sağlık', 'Diğer'];
@@ -429,6 +430,17 @@ function setupFinanceModals() {
     if (delSubCancel) delSubCancel.addEventListener('click', () => closeModal('finance-sub-delete-modal'));
     if (delSubOnly) delSubOnly.addEventListener('click', () => executeDeleteSubscription(false));
     if (delSubAll) delSubAll.addEventListener('click', () => executeDeleteSubscription(true));
+
+    // Subscription Edit Modal buttons
+    const editSubBackdrop = document.getElementById('finance-sub-edit-backdrop');
+    const editSubClose = document.getElementById('finance-sub-edit-close-btn');
+    const editSubCancel = document.getElementById('finance-sub-edit-cancel-btn');
+    const editSubSave = document.getElementById('finance-sub-edit-save-btn');
+    const closeEditSub = () => { editingSubId = null; closeModal('finance-sub-edit-modal'); };
+    if (editSubBackdrop) editSubBackdrop.addEventListener('click', closeEditSub);
+    if (editSubClose) editSubClose.addEventListener('click', closeEditSub);
+    if (editSubCancel) editSubCancel.addEventListener('click', closeEditSub);
+    if (editSubSave) editSubSave.addEventListener('click', saveEditedSubscription);
 }
 
 function syncSubscriptionDayFromDate(force = false) {
@@ -2146,6 +2158,7 @@ function renderSubscriptions() {
     sorted.forEach(sub => {
         const isActive = sub.active !== false;
         const cat = financeCategories.find(c => c.id === sub.categoryId) || { icon: 'receipt_long' };
+        const pm = financePaymentMethods.find(p => p.id === sub.paymentMethodId);
         const nextDateStr = isActive ? getNextSubscriptionDateStr({
             startDateStr: sub.startDateStr,
             dayOfMonth: sub.dayOfMonth,
@@ -2154,7 +2167,10 @@ function renderSubscriptions() {
         }) : '';
         const nextLabel = isActive
             ? (nextDateStr ? `Sonraki: ${formatDate(nextDateStr, { day: 'numeric', month: 'short' })}` : '')
-            : 'Duraklatıldı';
+            : 'Pasif';
+        const subMetaParts = [`Her ayın ${Number(sub.dayOfMonth || 1)}. günü`];
+        if (pm?.name) subMetaParts.push(pm.name);
+        if (nextLabel) subMetaParts.push(nextLabel);
 
         const card = document.createElement('div');
         card.className = `flex items-center justify-between gap-3 p-4 rounded-2xl bg-[#F0F2F8] ${isActive ? '' : 'opacity-60'}`;
@@ -2167,13 +2183,13 @@ function renderSubscriptions() {
                 </div>
                 <div class="flex flex-col min-w-0">
                     <span class="text-sm font-bold text-[#1E293B] truncate">${escapeHtml(sub.title || 'Sabit Gider')}</span>
-                    <span class="text-[11px] font-medium text-[#64748B] truncate">Her ayın ${Number(sub.dayOfMonth || 1)}. günü${nextLabel ? ' • ' + escapeHtml(nextLabel) : ''}</span>
+                    <span class="text-[11px] font-medium text-[#64748B] truncate">${escapeHtml(subMetaParts.join(' • '))}</span>
                 </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
                 <span class="text-sm font-bold text-red-500">${formatFinMoney(Number(sub.amount) || 0)}</span>
-                <button type="button" class="sub-toggle-btn w-8 h-8 rounded-full flex items-center justify-center text-[#3B82F6] active:scale-95 transition-transform" style="background-color:#F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;" title="${isActive ? 'Durdur' : 'Devam ettir'}">
-                    <span class="material-symbols-rounded text-[18px]">${isActive ? 'pause' : 'play_arrow'}</span>
+                <button type="button" class="sub-edit-btn w-8 h-8 rounded-full flex items-center justify-center text-[#3B82F6] active:scale-95 transition-transform" style="background-color:#F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;" title="Düzenle">
+                    <span class="material-symbols-rounded text-[18px]">edit</span>
                 </button>
                 <button type="button" class="sub-delete-btn w-8 h-8 rounded-full flex items-center justify-center text-red-500 active:scale-95 transition-transform" style="background-color:#F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;" title="Sil">
                     <span class="material-symbols-rounded text-[18px]">delete</span>
@@ -2181,18 +2197,9 @@ function renderSubscriptions() {
             </div>
         `;
 
-        const toggleBtn = card.querySelector('.sub-toggle-btn');
-        if (toggleBtn) {
-            toggleBtn.onclick = async () => {
-                if (!currentUid) return;
-                try {
-                    const nextActive = !isActive;
-                    await updateDoc(doc(db, "users", currentUid, "finance_subscriptions", sub.id), { active: nextActive });
-                    if (nextActive) processActiveSubscriptions(currentUid);
-                } catch (err) {
-                    console.error("Abonelik güncelleme hatası:", err);
-                }
-            };
+        const editBtn = card.querySelector('.sub-edit-btn');
+        if (editBtn) {
+            editBtn.onclick = () => openEditSubscriptionModal(sub);
         }
 
         const delBtn = card.querySelector('.sub-delete-btn');
@@ -2208,6 +2215,84 @@ function renderSubscriptions() {
 
         listEl.appendChild(card);
     });
+}
+
+function openEditSubscriptionModal(sub) {
+    if (!sub || !currentUid) return;
+    editingSubId = sub.id;
+
+    const titleEl = document.getElementById('sub-edit-title');
+    const amountEl = document.getElementById('sub-edit-amount');
+    const dayEl = document.getElementById('sub-edit-day');
+    const catEl = document.getElementById('sub-edit-category');
+    const pmEl = document.getElementById('sub-edit-pm');
+    const activeEl = document.getElementById('sub-edit-active');
+
+    if (titleEl) titleEl.value = sub.title || '';
+    if (amountEl) amountEl.value = Number(sub.amount) || '';
+
+    if (dayEl) {
+        if (dayEl.options.length === 0) {
+            for (let d = 1; d <= 31; d++) {
+                const opt = document.createElement('option');
+                opt.value = String(d);
+                opt.textContent = `Her ayın ${d}. günü`;
+                dayEl.appendChild(opt);
+            }
+        }
+        dayEl.value = String(Math.min(31, Math.max(1, parseInt(sub.dayOfMonth, 10) || 1)));
+    }
+
+    if (catEl) {
+        catEl.innerHTML = '<option value="">Seçilmedi</option>' + financeCategories.map(c =>
+            `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name || 'Kategori')}</option>`
+        ).join('');
+        catEl.value = sub.categoryId || '';
+    }
+
+    if (pmEl) {
+        pmEl.innerHTML = '<option value="">Seçilmedi</option>' + financePaymentMethods.map(p =>
+            `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name || 'Ödeme Yöntemi')}</option>`
+        ).join('');
+        pmEl.value = sub.paymentMethodId || '';
+    }
+
+    if (activeEl) activeEl.checked = sub.active !== false;
+
+    openModal('finance-sub-edit-modal');
+}
+
+async function saveEditedSubscription() {
+    if (!currentUid || !editingSubId) return;
+    const title = (document.getElementById('sub-edit-title')?.value || '').trim();
+    const amount = parseFloat(document.getElementById('sub-edit-amount')?.value);
+    const dayOfMonth = parseInt(document.getElementById('sub-edit-day')?.value, 10);
+    const categoryId = document.getElementById('sub-edit-category')?.value || null;
+    const paymentMethodId = document.getElementById('sub-edit-pm')?.value || null;
+    const active = document.getElementById('sub-edit-active')?.checked !== false;
+
+    if (!title) { alert("Lütfen sabit gider adını girin."); return; }
+    if (isNaN(amount) || amount <= 0) { alert("Lütfen geçerli bir tutar girin."); return; }
+    const safeDay = (!isNaN(dayOfMonth) && dayOfMonth >= 1 && dayOfMonth <= 31) ? dayOfMonth : 1;
+
+    const subId = editingSubId;
+    try {
+        await updateDoc(doc(db, "users", currentUid, "finance_subscriptions", subId), {
+            title,
+            amount,
+            dayOfMonth: safeDay,
+            categoryId,
+            paymentMethodId,
+            active,
+            updatedAt: serverTimestamp()
+        });
+        editingSubId = null;
+        closeModal('finance-sub-edit-modal');
+        if (active) processActiveSubscriptions(currentUid);
+    } catch (err) {
+        console.error("Sabit gider güncelleme hatası:", err);
+        alert("Sabit gider güncellenirken bir hata oluştu.");
+    }
 }
 
 async function executeDeleteSubscription(deleteGeneratedTxs) {

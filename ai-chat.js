@@ -30,7 +30,7 @@ FİNANS KURALI:
 - İşlem arama/listeleme için get_finance_transactions, işlem silme için delete_finance_transaction kullan.
 - Harcama türü (kategori) listeleme/ekleme/silme için: list_finance_categories, add_finance_category, delete_finance_category.
 - Ödeme yöntemi listeleme/ekleme/silme için: list_payment_methods, add_payment_method, delete_payment_method.
-- Aylık sabit gider (kira, Netflix, Spotify, fatura vb.) yönetimi için: list_subscriptions, add_subscription, toggle_subscription (durdur/devam ettir), delete_subscription.
+- Aylık sabit gider (kira, Netflix, Spotify, fatura vb.) yönetimi için: list_subscriptions, add_subscription, toggle_subscription (durdur/devam ettir), delete_subscription. ÖNEMLİ: Kullanıcı yeni sabit gider eklemek istediğinde mesajında ödeme yöntemini belirtmediyse add_subscription aracını HEMEN ÇAĞIRMA; önce bağlamdaki FinPM listesindeki ödeme yöntemlerini (örn. Nakit, Banka Kartı, Kredi Kartı) belirterek hangi ödeme yöntemi ile ödeneceğini sor. Ödeme yöntemi netleşince add_subscription aracını ilgili paymentMethodId ile çağır.
 - Para birimi değişikliği için (TRY/USD/EUR/GBP) set_finance_currency kullan. Finans yanıtlarında kullanıcının aktif para birimini kullan.
 PROGRAM OLUŞTURMA KURALI: Kullanıcı program veya hareket oluşturmanı istediğinde (örn. 'PPL oluştur'), önce get_user_workout_context aracını çağırarak kullanıcının geçmiş antrenman verilerini ve mevcut programlarını incele. Kullanıcının daha önce yaptığı hareketleri dikkate alarak makul, kişiselleştirilmiş bir program/hareket seti oluştur. Eğer 'PPL oluştur' gibi kısa bir istekte bulunursa detay sormadan sırasıyla: 1) create_new_program ile programı oluştur, 2) add_day_to_program ile günleri ekle, 3) add_exercise_to_day ile her güne makul hareketleri geçmiş verilerine dayanarak peş peşe ekle. İşlem bitince ne oluşturduğunu özetle. Eğer kullanıcının özel bir isteği varsa (örn. 'sadece dambıl') bu kısıtlamaya uy.
 HEDEF PROGRAMLAR (100 ŞINAV / 100 MEKİK / 50 BARFİKS) KURALI: Uygulamada pushup (100 Şınav), situp (100 Mekik) ve pullup (50 Barfiks) olmak üzere 3 adet 18 günlük 5 setlik hedef modülü vardır. Kullanıcı bunların durumunu/gününü/setlerini sorduğunda get_challenge_status, başlatmak/seviye belirlemek istediğinde start_challenge, bugünkü günü tamamladığını söylediğinde log_challenge_day aracını kullan.
@@ -693,7 +693,7 @@ const aiTools = [{
         },
         {
             name: "add_subscription",
-            description: "Yeni bir aylık sabit gider (abonelik) oluşturur (örn. 'Her ayın 15'inde 250 TL Netflix ekle').",
+            description: "Yeni bir aylık sabit gider (abonelik) oluşturur (örn. 'Her ayın 15'inde 250 TL Netflix ekle'). ÖNEMLİ: Kullanıcı hangi ödeme yöntemiyle ödeneceğini belirtmediyse bu aracı ÇAĞIRMA, önce kullanıcıya mevcut ödeme yöntemlerini sayarak hangi ödeme yöntemiyle ödeneceğini sor.",
             parameters: {
                 type: "OBJECT",
                 properties: {
@@ -701,9 +701,9 @@ const aiTools = [{
                     amount: { type: "NUMBER", description: "Aylık tutar (pozitif sayı)" },
                     dayOfMonth: { type: "NUMBER", description: "Ödemenin yapıldığı ayın günü (1-31 arası). Belirtilmezse bugünün günü kullanılır." },
                     categoryId: { type: "STRING", description: "Mevcut Finans Kategorileri listesindeki uygun kategori ID'si (opsiyonel)" },
-                    paymentMethodId: { type: "STRING", description: "Mevcut Ödeme Yöntemleri listesindeki uygun ID (opsiyonel)" }
+                    paymentMethodId: { type: "STRING", description: "Kullanıcının seçtiği ödeme yönteminin FinPM listesindeki ID'si. Kullanıcı belirtmediyse önce sor." }
                 },
-                required: ["title", "amount"]
+                required: ["title", "amount", "paymentMethodId"]
             }
         },
         {
