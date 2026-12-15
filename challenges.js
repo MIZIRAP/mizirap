@@ -362,28 +362,35 @@ function renderActiveSession(container, cfg, data) {
         `;
     }).join('');
 
+    const overlayStyle = `position: fixed; top: 0; left: 0; right: 0; bottom: 84px; max-width: 420px; margin: 0 auto; z-index: 60; overflow: hidden; padding: calc(env(safe-area-inset-top, 12px) + 8px) 16px 8px 16px;`;
+
     if (s.phase === 'done') {
         const totalDone = s.completedReps.reduce((a, b) => a + b, 0);
         container.innerHTML = `
-            <div class="w-full flex-1 rounded-[28px] p-5 bg-[#F0F2F8] flex flex-col items-center justify-between text-center gap-4" style="min-height: calc(100dvh - 168px - env(safe-area-inset-top, 0px)); box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);">
-                <div class="w-full flex items-center gap-2">${stepDots}</div>
-                <div class="flex flex-col items-center gap-3.5 w-full my-auto py-2">
-                    <div class="w-16 h-16 rounded-full flex items-center justify-center" style="background-color: #22C55E1A;">
-                        <span class="material-symbols-rounded text-4xl text-[#22C55E]">emoji_events</span>
+            <div class="challenge-active-overlay bg-[#F0F2F8] flex flex-col" style="${overlayStyle}">
+                <div class="w-full flex-1 rounded-[28px] p-5 bg-[#F0F2F8] flex flex-col items-center justify-between text-center overflow-hidden" style="box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);">
+                    <div class="w-full flex flex-col items-center gap-2.5">
+                        <span class="text-xs font-extrabold tracking-wide text-[#1E293B]">${cfg.title}</span>
+                        <div class="w-full flex items-center gap-2">${stepDots}</div>
                     </div>
-                    <div>
-                        <h2 class="text-xl font-extrabold text-[#1E293B]">Tebrikler!</h2>
-                        <p class="text-xs text-[#64748B] mt-1">5 setlik ${cfg.title} antrenmanını tamamladın.</p>
+                    <div class="flex flex-col items-center gap-3 w-full my-auto">
+                        <div class="w-16 h-16 rounded-full flex items-center justify-center" style="background-color: #22C55E1A;">
+                            <span class="material-symbols-rounded text-4xl text-[#22C55E]">emoji_events</span>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-extrabold text-[#1E293B]">Tebrikler!</h2>
+                            <p class="text-xs text-[#64748B] mt-0.5">5 setlik ${cfg.title} antrenmanını tamamladın.</p>
+                        </div>
+                        <div class="w-full rounded-2xl p-4 bg-[#F0F2F8] flex flex-col gap-1" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255, 255, 255, 0.8);">
+                            <span class="text-xs font-semibold text-[#64748B]">Toplam Tekrar</span>
+                            <span class="text-3xl font-extrabold" style="color: ${cfg.accentColor};">${totalDone} ${cfg.unit}</span>
+                            <span class="text-[11px] text-[#64748B] mt-0.5">Setler: ${s.completedReps.join(' · ')}</span>
+                        </div>
                     </div>
-                    <div class="w-full rounded-2xl p-4 bg-[#F0F2F8] flex flex-col gap-1" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255, 255, 255, 0.8);">
-                        <span class="text-xs font-semibold text-[#64748B]">Toplam Tekrar</span>
-                        <span class="text-3xl font-extrabold" style="color: ${cfg.accentColor};">${totalDone} ${cfg.unit}</span>
-                        <span class="text-[11px] text-[#64748B] mt-0.5">Setler: ${s.completedReps.join(' · ')}</span>
-                    </div>
+                    <button type="button" onclick="window.exitChallengeSession()" class="w-full py-3.5 px-6 rounded-full font-bold text-sm text-[#1E293B] gradient-border shadow-md active:scale-[0.98] transition-transform">
+                        Program Ekranına Dön
+                    </button>
                 </div>
-                <button type="button" onclick="window.exitChallengeSession()" class="w-full py-3.5 px-6 rounded-full font-bold text-sm text-[#1E293B] gradient-border shadow-md active:scale-[0.98] transition-transform">
-                    Program Ekranına Dön
-                </button>
             </div>
         `;
         return;
@@ -396,42 +403,45 @@ function renderActiveSession(container, cfg, data) {
         const nextSetReps = s.sets[s.currentSetIdx];
 
         container.innerHTML = `
-            <div class="w-full flex-1 rounded-[28px] p-5 bg-[#F0F2F8] flex flex-col items-center justify-between text-center gap-3" style="min-height: calc(100dvh - 168px - env(safe-area-inset-top, 0px)); box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);">
-                <div class="w-full flex flex-col items-center gap-3">
-                    <div class="w-full flex items-center gap-2">${stepDots}</div>
-                    <div>
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Set Arası Dinlenme</span>
-                        <h2 class="text-base font-bold text-[#1E293B] mt-0.5">Sıradaki: Set ${s.currentSetIdx + 1} (${nextSetReps} ${cfg.unit})</h2>
-                    </div>
-                </div>
-
-                <!-- Dinlenme Sayacı Dairesi -->
-                <div class="flex flex-col items-center gap-4 my-auto py-2">
-                    <div class="w-44 h-44 rounded-full bg-[#F0F2F8] flex flex-col items-center justify-center" style="box-shadow: inset 6px 6px 12px #D1D9E6, inset -6px -6px 12px rgba(255, 255, 255, 0.8);">
-                        <span id="challenge-rest-display" class="text-4xl font-extrabold text-[#1E293B]">${timeStr}</span>
-                        <span class="text-xs font-semibold text-[#64748B] mt-1">${s.restPaused ? 'Duraklatıldı' : 'Dinleniliyor'}</span>
+            <div class="challenge-active-overlay bg-[#F0F2F8] flex flex-col" style="${overlayStyle}">
+                <div class="w-full flex-1 rounded-[28px] p-5 bg-[#F0F2F8] flex flex-col items-center justify-between text-center overflow-hidden" style="box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);">
+                    <div class="w-full flex flex-col items-center gap-2.5">
+                        <span class="text-xs font-extrabold tracking-wide text-[#1E293B]">${cfg.title}</span>
+                        <div class="w-full flex items-center gap-2">${stepDots}</div>
+                        <div class="pt-1">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Set Arası Dinlenme</span>
+                            <h2 class="text-base font-bold text-[#1E293B] mt-0.5">Sıradaki: Set ${s.currentSetIdx + 1} (${nextSetReps} ${cfg.unit})</h2>
+                        </div>
                     </div>
 
-                    <!-- Sayaç Kontrolleri: Durdur / +15sn -->
-                    <div class="flex items-center justify-center gap-3">
-                        <button type="button" onclick="window.toggleChallengeRestPause()" class="py-2.5 px-5 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] flex items-center justify-center gap-1.5 active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
-                            <span class="material-symbols-rounded text-[18px]" style="color: ${cfg.accentColor};">${s.restPaused ? 'play_arrow' : 'pause'}</span>
-                            <span>${s.restPaused ? 'Devam Et' : 'Durdur'}</span>
+                    <!-- Dinlenme Sayacı Dairesi -->
+                    <div class="flex flex-col items-center gap-4 my-auto">
+                        <div class="w-40 h-40 rounded-full bg-[#F0F2F8] flex flex-col items-center justify-center" style="box-shadow: inset 6px 6px 12px #D1D9E6, inset -6px -6px 12px rgba(255, 255, 255, 0.8);">
+                            <span id="challenge-rest-display" class="text-4xl font-extrabold text-[#1E293B]">${timeStr}</span>
+                            <span class="text-xs font-semibold text-[#64748B] mt-1">${s.restPaused ? 'Duraklatıldı' : 'Dinleniliyor'}</span>
+                        </div>
+
+                        <!-- Sayaç Kontrolleri: Durdur / +15sn -->
+                        <div class="flex items-center justify-center gap-3">
+                            <button type="button" onclick="window.toggleChallengeRestPause()" class="py-2.5 px-5 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] flex items-center justify-center gap-1.5 active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
+                                <span class="material-symbols-rounded text-[18px]" style="color: ${cfg.accentColor};">${s.restPaused ? 'play_arrow' : 'pause'}</span>
+                                <span>${s.restPaused ? 'Devam Et' : 'Durdur'}</span>
+                            </button>
+                            <button type="button" onclick="window.addChallengeRestSeconds(15)" class="py-2.5 px-5 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#64748B] active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
+                                +15 sn
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-2 w-full">
+                        <button type="button" onclick="window.skipChallengeRest()" class="w-full py-3.5 px-5 rounded-full font-bold text-sm text-[#1E293B] gradient-border shadow-md active:scale-[0.98] transition-transform flex items-center justify-center gap-2">
+                            <span class="material-symbols-rounded text-[18px]" style="color: ${cfg.accentColor};">skip_next</span>
+                            <span>Dinlenmeyi Geç — Set ${s.currentSetIdx + 1}'e Başla</span>
                         </button>
-                        <button type="button" onclick="window.addChallengeRestSeconds(15)" class="py-2.5 px-5 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#64748B] active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
-                            +15 sn
+                        <button type="button" onclick="window.exitChallengeSession()" class="text-xs font-semibold text-[#64748B] py-1">
+                            Antrenmandan Çık
                         </button>
                     </div>
-                </div>
-
-                <div class="flex flex-col gap-2 w-full">
-                    <button type="button" onclick="window.skipChallengeRest()" class="w-full py-3.5 px-5 rounded-full font-bold text-sm text-[#1E293B] gradient-border shadow-md active:scale-[0.98] transition-transform flex items-center justify-center gap-2">
-                        <span class="material-symbols-rounded text-[18px]" style="color: ${cfg.accentColor};">skip_next</span>
-                        <span>Dinlenmeyi Geç — Set ${s.currentSetIdx + 1}'e Başla</span>
-                    </button>
-                    <button type="button" onclick="window.exitChallengeSession()" class="text-xs font-semibold text-[#64748B] py-1">
-                        Antrenmandan Çık
-                    </button>
                 </div>
             </div>
         `;
@@ -443,48 +453,51 @@ function renderActiveSession(container, cfg, data) {
     const doneInSet = Math.max(0, targetReps - s.remainingReps);
 
     container.innerHTML = `
-        <div class="w-full flex-1 rounded-[28px] p-5 bg-[#F0F2F8] flex flex-col items-center justify-between text-center gap-3" style="min-height: calc(100dvh - 168px - env(safe-area-inset-top, 0px)); box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);">
-            <div class="w-full flex flex-col items-center gap-3">
-                <div class="w-full flex items-center gap-2">${stepDots}</div>
-                <div>
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Set ${s.currentSetIdx + 1} / 5 • Hedef ${targetReps} ${cfg.unit}</span>
-                    <h2 class="text-base font-bold text-[#1E293B] mt-0.5">Kalan Tekrar Sayacı</h2>
+        <div class="challenge-active-overlay bg-[#F0F2F8] flex flex-col" style="${overlayStyle}">
+            <div class="w-full flex-1 rounded-[28px] p-5 bg-[#F0F2F8] flex flex-col items-center justify-between text-center overflow-hidden" style="box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);">
+                <div class="w-full flex flex-col items-center gap-2.5">
+                    <span class="text-xs font-extrabold tracking-wide text-[#1E293B]">${cfg.title}</span>
+                    <div class="w-full flex items-center gap-2">${stepDots}</div>
+                    <div class="pt-1">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Set ${s.currentSetIdx + 1} / 5 • Hedef ${targetReps} ${cfg.unit}</span>
+                        <h2 class="text-base font-bold text-[#1E293B] mt-0.5">Kalan Tekrar Sayacı</h2>
+                    </div>
                 </div>
-            </div>
 
-            <!-- Dokunulabilir Büyük Kalan Tekrar Sayacı -->
-            <div class="flex flex-col items-center gap-4 my-auto py-2">
-                <button type="button" onclick="window.decrementChallengeRep()" class="w-44 h-44 rounded-full bg-[#F0F2F8] flex flex-col items-center justify-center active:scale-95 transition-transform select-none" style="box-shadow: 8px 8px 16px #D1D9E6, -8px -8px 16px rgba(255, 255, 255, 0.8);">
-                    <span class="text-5xl font-extrabold leading-none" style="color: ${cfg.accentColor};">${s.remainingReps}</span>
-                    <span class="text-xs font-bold text-[#64748B] mt-2">kalan (${doneInSet}/${targetReps})</span>
-                    <span class="text-[10px] font-semibold text-[#64748B] mt-0.5">Her tekrarda dokun</span>
-                </button>
+                <!-- Dokunulabilir Büyük Kalan Tekrar Sayacı -->
+                <div class="flex flex-col items-center gap-4 my-auto">
+                    <button type="button" onclick="window.decrementChallengeRep()" class="w-40 h-40 rounded-full bg-[#F0F2F8] flex flex-col items-center justify-center active:scale-95 transition-transform select-none" style="box-shadow: 8px 8px 16px #D1D9E6, -8px -8px 16px rgba(255, 255, 255, 0.8);">
+                        <span class="text-5xl font-extrabold leading-none" style="color: ${cfg.accentColor};">${s.remainingReps}</span>
+                        <span class="text-xs font-bold text-[#64748B] mt-1.5">kalan (${doneInSet}/${targetReps})</span>
+                        <span class="text-[10px] font-semibold text-[#64748B] mt-0.5">Her tekrarda dokun</span>
+                    </button>
 
-                <!-- -1 / +1 İnce Ayar -->
-                <div class="flex items-center justify-center gap-4">
-                    <button type="button" onclick="window.adjustChallengeRep(1)" class="neo-button w-11 h-11 rounded-full flex items-center justify-center bg-[#F0F2F8] text-[#64748B]" aria-label="Kalan tekrarı artır">
-                        <span class="material-symbols-rounded text-xl">add</span>
-                    </button>
-                    <button type="button" onclick="window.decrementChallengeRep()" class="neo-button w-11 h-11 rounded-full flex items-center justify-center bg-[#F0F2F8] text-[#22C55E]" aria-label="1 tekrar yapıldı">
-                        <span class="material-symbols-rounded text-xl">remove</span>
-                    </button>
+                    <!-- -1 / +1 İnce Ayar -->
+                    <div class="flex items-center justify-center gap-4">
+                        <button type="button" onclick="window.adjustChallengeRep(1)" class="neo-button w-11 h-11 rounded-full flex items-center justify-center bg-[#F0F2F8] text-[#64748B]" aria-label="Kalan tekrarı artır">
+                            <span class="material-symbols-rounded text-xl">add</span>
+                        </button>
+                        <button type="button" onclick="window.decrementChallengeRep()" class="neo-button w-11 h-11 rounded-full flex items-center justify-center bg-[#F0F2F8] text-[#22C55E]" aria-label="1 tekrar yapıldı">
+                            <span class="material-symbols-rounded text-xl">remove</span>
+                        </button>
+                    </div>
                 </div>
-            </div>
 
-            <!-- Seti Tamamla + Seti Geç -->
-            <div class="flex flex-col gap-2.5 w-full">
-                <button type="button" onclick="window.completeChallengeSet()" class="w-full py-3.5 px-6 rounded-full font-bold text-sm text-[#1E293B] gradient-border shadow-md active:scale-[0.98] transition-transform flex items-center justify-center gap-2">
-                    <span class="material-symbols-rounded text-[#22C55E] text-[20px]">check_circle</span>
-                    <span>Seti Tamamla</span>
-                </button>
-                <div class="flex items-center justify-between gap-2.5">
-                    <button type="button" onclick="window.skipChallengeSet()" class="flex-1 py-2.5 px-4 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#64748B] flex items-center justify-center gap-1 active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
-                        <span class="material-symbols-rounded text-[17px]">skip_next</span>
-                        <span>Seti Geç</span>
+                <!-- Seti Tamamla + Seti Geç -->
+                <div class="flex flex-col gap-2.5 w-full">
+                    <button type="button" onclick="window.completeChallengeSet()" class="w-full py-3.5 px-6 rounded-full font-bold text-sm text-[#1E293B] gradient-border shadow-md active:scale-[0.98] transition-transform flex items-center justify-center gap-2">
+                        <span class="material-symbols-rounded text-[#22C55E] text-[20px]">check_circle</span>
+                        <span>Seti Tamamla</span>
                     </button>
-                    <button type="button" onclick="window.exitChallengeSession()" class="py-2.5 px-5 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-red-500 active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
-                        Çık
-                    </button>
+                    <div class="flex items-center justify-between gap-2.5">
+                        <button type="button" onclick="window.skipChallengeSet()" class="flex-1 py-2.5 px-4 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#64748B] flex items-center justify-center gap-1 active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
+                            <span class="material-symbols-rounded text-[17px]">skip_next</span>
+                            <span>Seti Geç</span>
+                        </button>
+                        <button type="button" onclick="window.exitChallengeSession()" class="py-2.5 px-5 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-red-500 active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
+                            Çık
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>

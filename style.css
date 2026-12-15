@@ -244,7 +244,8 @@ html.dark-theme .bg-white {
 
 html.dark-theme .bg-surface-light,
 html.dark-theme .bg-surface-container-low,
-html.dark-theme .bg-\[\#F8FAFC\] {
+html.dark-theme .bg-\[\#F8FAFC\],
+html.dark-theme .challenge-active-overlay {
     background-color: #121826 !important;
 }
 

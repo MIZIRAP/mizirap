@@ -260,7 +260,9 @@ window.showView = async function(viewId) {
             }
         });
 
-        window.scrollTo(0,0);
+        const appContainer = document.getElementById('app-container');
+        if (appContainer) appContainer.scrollTop = 0;
+        window.scrollTo(0, 0);
         
         if (viewId === 'view-workout') {
             if (_renderSplitView) _renderSplitView();
@@ -278,7 +280,9 @@ window.showView = async function(viewId) {
         const dash = document.getElementById("view-dashboard");
         if (dash) {
             dash.classList.remove("hidden");
-            window.scrollTo(0,0);
+            const appContainer = document.getElementById('app-container');
+        if (appContainer) appContainer.scrollTop = 0;
+        window.scrollTo(0, 0);
             document.dispatchEvent(new CustomEvent('viewChanged', { detail: { viewId: "view-dashboard" } }));
         }
     }
