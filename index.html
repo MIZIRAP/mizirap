@@ -27,7 +27,7 @@
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
         "./auth.js": "./auth.js?v=20261208-1",
         "./profile.js": "./profile.js?v=20261214-1",
-        "./finance.js": "./finance.js?v=20261215-4",
+        "./finance.js": "./finance.js?v=20261215-5",
         "./tools.js": "./tools.js?v=20261208-1",
         "./ai-chat.js": "./ai-chat.js?v=20261214-1",
         "./activeSession.js": "./activeSession.js?v=20261208-1",
@@ -3824,29 +3824,9 @@
     </button>
 </section>
 
-<!-- History Log (Arama + Filtre + Tarihe Göre Gruplu İşlemler) -->
+<!-- History Log (Sadece Son 5 İşlem) -->
 <section class="flex flex-col gap-3">
-    <div class="flex items-center justify-between gap-2">
-        <h3 class="text-h2 font-bold text-[#1E293B]">İşlemler</h3>
-        <span id="finance-tx-filter-summary" class="text-[11px] font-bold text-[#64748B] truncate"></span>
-    </div>
-    <!-- Arama ve Filtre Çubuğu -->
-    <div class="flex flex-col gap-2">
-        <div class="flex items-center gap-2 rounded-2xl bg-[#F0F2F8] px-3 py-2" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
-            <span class="material-symbols-rounded text-[18px] text-[#64748B]">search</span>
-            <input id="finance-tx-search" type="text" placeholder="İşlem veya not ara..." class="w-full bg-transparent border-none outline-none text-xs font-medium text-[#1E293B] p-0">
-        </div>
-        <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5 shrink-0" id="finance-tx-type-filters">
-                <button type="button" data-tx-filter="all" class="finance-filter-pill rounded-full text-[11px] font-bold text-[#3B82F6] bg-[#F0F2F8] whitespace-nowrap" style="padding: 6px 12px; box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">Tümü</button>
-                <button type="button" data-tx-filter="expense" class="finance-filter-pill rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8] whitespace-nowrap" style="padding: 6px 12px; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Gider</button>
-                <button type="button" data-tx-filter="income" class="finance-filter-pill rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8] whitespace-nowrap" style="padding: 6px 12px; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Gelir</button>
-            </div>
-            <select id="finance-tx-cat-filter" class="rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8] border-none outline-none truncate min-w-0" style="max-width: 135px; padding: 6px 10px; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">
-                <option value="all">Tüm Kategoriler</option>
-            </select>
-        </div>
-    </div>
+    <h3 class="text-h2 font-bold text-[#1E293B]">Son İşlemler</h3>
     <div class="flex flex-col gap-3" id="finance-recent-transactions">
         <div class="flex justify-center items-center py-8"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div>
     </div>
@@ -4435,8 +4415,30 @@
         </div>
     </section>
 
+    <!-- İşlem Arama ve Filtreleme (Aylık Analiz) -->
+    <section class="flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+            <h3 class="text-h2 font-bold text-[#1E293B]">İşlem Arama</h3>
+            <span id="finance-tx-filter-summary" class="text-[11px] font-bold text-[#64748B] truncate"></span>
+        </div>
+        <div class="flex items-center gap-2 rounded-2xl bg-[#F0F2F8] px-3 py-2" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
+            <span class="material-symbols-rounded text-[18px] text-[#64748B]">search</span>
+            <input id="finance-tx-search" type="text" placeholder="İşlem veya not ara..." class="w-full bg-transparent border-none outline-none text-xs font-medium text-[#1E293B] p-0">
+        </div>
+        <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 shrink-0" id="finance-tx-type-filters">
+                <button type="button" data-tx-filter="all" class="finance-filter-pill rounded-full text-[11px] font-bold text-[#3B82F6] bg-[#F0F2F8] whitespace-nowrap" style="padding: 6px 12px; box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">Tümü</button>
+                <button type="button" data-tx-filter="expense" class="finance-filter-pill rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8] whitespace-nowrap" style="padding: 6px 12px; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Gider</button>
+                <button type="button" data-tx-filter="income" class="finance-filter-pill rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8] whitespace-nowrap" style="padding: 6px 12px; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Gelir</button>
+            </div>
+            <select id="finance-tx-cat-filter" class="rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8] border-none outline-none truncate min-w-0" style="max-width: 135px; padding: 6px 10px; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">
+                <option value="all">Tüm Türler</option>
+            </select>
+        </div>
+    </section>
+
     <!-- History Log: Gelirlerim -->
-    <section class="flex flex-col gap-4">
+    <section id="fd-income-section" class="flex flex-col gap-4">
         <h3 class="text-h2 font-bold text-[#1E293B]">Gelirlerim</h3>
         <div class="flex flex-col gap-4" id="fd-income-list">
             <!-- Dynamic Income List -->
@@ -4444,7 +4446,7 @@
     </section>
 
     <!-- History Log: Giderlerim -->
-    <section class="flex flex-col gap-4">
+    <section id="fd-expense-section" class="flex flex-col gap-4">
         <h3 class="text-h2 font-bold text-[#1E293B]">Giderlerim</h3>
         <div class="flex flex-col gap-4" id="fd-expense-list">
             <!-- Dynamic Expense List -->

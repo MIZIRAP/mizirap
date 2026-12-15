@@ -899,81 +899,16 @@ function renderTransactions(isFromScroll = false) {
         ringEl.style.strokeDashoffset = offset;
     }
 
-    // Populate category filter dropdown cleanly while preserving current selection
-    const catFilterEl = document.getElementById('finance-tx-cat-filter');
-    if (catFilterEl) {
-        const prevVal = txFilterCategory || 'all';
-        const optionsHtml = ['<option value="all">Tüm Kategoriler</option>']
-            .concat(financeCategories.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`))
-            .join('');
-        if (catFilterEl.innerHTML !== optionsHtml) {
-            catFilterEl.innerHTML = optionsHtml;
-            catFilterEl.value = financeCategories.some(c => c.id === prevVal) ? prevVal : 'all';
-            txFilterCategory = catFilterEl.value;
-        }
-    }
-
-    const searchQ = (txFilterSearch || '').trim().toLowerCase();
-    const isFiltering = txFilterType !== 'all' || txFilterCategory !== 'all' || searchQ.length > 0;
-
-    const filteredTxs = monthTxs.filter(tx => {
-        if (txFilterType !== 'all' && tx.type !== txFilterType) return false;
-        if (txFilterCategory !== 'all' && tx.categoryId !== txFilterCategory) return false;
-        if (searchQ) {
-            const cat = financeCategories.find(c => c.id === tx.categoryId);
-            const pm = financePaymentMethods.find(p => p.id === tx.paymentMethodId);
-            const hay = `${tx.title || ''} ${tx.note || ''} ${cat ? cat.name : ''} ${pm ? pm.name : ''}`.toLowerCase();
-            if (!hay.includes(searchQ)) return false;
-        }
-        return true;
-    });
-
-    const summaryEl = document.getElementById('finance-tx-filter-summary');
-    if (summaryEl) {
-        if (filteredTxs.length === 0) {
-            summaryEl.textContent = '0 işlem';
-        } else {
-            const fNet = calcBalance(filteredTxs);
-            const fSign = fNet >= 0 ? '+' : '';
-            summaryEl.textContent = `${filteredTxs.length} işlem • ${fSign}${formatFinMoney(fNet)}`;
-        }
-    }
-
-    if (filteredTxs.length === 0) {
-        list.innerHTML = `<div class="text-center text-[#64748B] text-sm py-4 font-medium">${isFiltering ? 'Filtreye uygun işlem bulunamadı.' : 'Henüz bir işlem bulunmuyor.'}</div>`;
+    if (monthTxs.length === 0) {
+        list.innerHTML = `<div class="text-center text-[#64748B] text-sm py-4 font-medium">Henüz bir işlem bulunmuyor.</div>`;
         return;
     }
 
     list.innerHTML = "";
-    const defaultLimit = 15;
-    const displayed = (isFiltering || showAllMonthTxs) ? filteredTxs : filteredTxs.slice(0, defaultLimit);
-
-    const todayStr = formatLocalDateYMD(new Date());
-    const yestDate = new Date();
-    yestDate.setDate(yestDate.getDate() - 1);
-    const yesterdayStr = formatLocalDateYMD(yestDate);
+    const displayed = monthTxs.slice(0, 5);
     const monthNamesTr = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 
-    let lastGroupKey = null;
-
     displayed.forEach(tx => {
-        const groupKey = tx.dateStr || 'unknown';
-        if (groupKey !== lastGroupKey) {
-            lastGroupKey = groupKey;
-            let groupLabel = groupKey;
-            if (groupKey === todayStr) groupLabel = 'Bugün';
-            else if (groupKey === yesterdayStr) groupLabel = 'Dün';
-            else if (groupKey !== 'unknown') {
-                const p = groupKey.split('-').map(Number);
-                if (p.length === 3 && !isNaN(p[1]) && !isNaN(p[2])) {
-                    groupLabel = `${p[2]} ${monthNamesTr[p[1] - 1] || ''}`;
-                }
-            }
-            const grpHeader = document.createElement('div');
-            grpHeader.className = 'text-[11px] font-bold uppercase tracking-wider text-[#64748B] px-1 pt-1';
-            grpHeader.textContent = groupLabel;
-            list.appendChild(grpHeader);
-        }
 
         const cat = financeCategories.find(c => c.id === tx.categoryId) || { name: 'Genel', icon: 'payments', type: tx.type };
         const pm = tx.paymentMethodId ? financePaymentMethods.find(p => p.id === tx.paymentMethodId) : null;
@@ -1110,19 +1045,6 @@ function renderTransactions(isFromScroll = false) {
         wrapper.appendChild(item);
         list.appendChild(wrapper);
     });
-
-    if (!isFiltering && !showAllMonthTxs && filteredTxs.length > defaultLimit) {
-        const moreBtn = document.createElement('button');
-        moreBtn.type = 'button';
-        moreBtn.className = 'w-full py-2.5 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#3B82F6] active:scale-[0.98] transition-transform';
-        moreBtn.style.boxShadow = '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF';
-        moreBtn.textContent = `Tümünü Gör (${filteredTxs.length})`;
-        moreBtn.onclick = () => {
-            showAllMonthTxs = true;
-            renderTransactions();
-        };
-        list.appendChild(moreBtn);
-    }
 }
 
 export function calcBalance(txs) {
@@ -1746,11 +1668,58 @@ export function renderFinanceDetail() {
         }).join('');
     }
 
+    // 4 & 5. Arama / Filtre Uygulaması (Aylık Analiz)
+    const catFilterEl = document.getElementById('finance-tx-cat-filter');
+    if (catFilterEl) {
+        const prevVal = txFilterCategory || 'all';
+        const optionsHtml = ['<option value="all">Tüm Türler</option>']
+            .concat(financeCategories.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`))
+            .join('');
+        if (catFilterEl.innerHTML !== optionsHtml) {
+            catFilterEl.innerHTML = optionsHtml;
+            catFilterEl.value = financeCategories.some(c => c.id === prevVal) ? prevVal : 'all';
+            txFilterCategory = catFilterEl.value;
+        }
+    }
+
+    const searchQ = (txFilterSearch || '').trim().toLowerCase();
+    const matchesDetailFilter = (tx) => {
+        if (txFilterType !== 'all' && tx.type !== txFilterType) return false;
+        if (txFilterCategory !== 'all' && tx.categoryId !== txFilterCategory) return false;
+        if (searchQ) {
+            const cat = financeCategories.find(c => c.id === tx.categoryId);
+            const pm = financePaymentMethods.find(p => p.id === tx.paymentMethodId);
+            const hay = `${tx.title || ''} ${tx.note || ''} ${cat ? cat.name : ''} ${pm ? pm.name : ''}`.toLowerCase();
+            if (!hay.includes(searchQ)) return false;
+        }
+        return true;
+    };
+
+    const filteredIncomes = incomes.filter(matchesDetailFilter);
+    const filteredExpenses = expenses.filter(matchesDetailFilter);
+    const allFiltered = [...filteredIncomes, ...filteredExpenses];
+
+    const summaryEl = document.getElementById('finance-tx-filter-summary');
+    if (summaryEl) {
+        if (allFiltered.length === 0) {
+            summaryEl.textContent = '0 işlem';
+        } else {
+            const fNet = calcBalance(allFiltered);
+            const fSign = fNet >= 0 ? '+' : '';
+            summaryEl.textContent = `${allFiltered.length} işlem • ${fSign}${formatFinMoney(fNet)}`;
+        }
+    }
+
+    const incomeSectionEl = document.getElementById('fd-income-section');
+    const expenseSectionEl = document.getElementById('fd-expense-section');
+    if (incomeSectionEl) incomeSectionEl.classList.toggle('hidden', txFilterType === 'expense' || txFilterCategory !== 'all');
+    if (expenseSectionEl) expenseSectionEl.classList.toggle('hidden', txFilterType === 'income');
+
     // 4. Gelirlerim Listesi
-    if(incomes.length === 0) {
+    if(filteredIncomes.length === 0) {
         incomeListEl.innerHTML = '<div class="text-center text-sm text-[#64748B] italic">Kayıt yok.</div>';
     } else {
-        incomeListEl.innerHTML = incomes.map(tx => {
+        incomeListEl.innerHTML = filteredIncomes.map(tx => {
             const pm = tx.paymentMethodId ? financePaymentMethods.find(p => p.id === tx.paymentMethodId) : null;
             const d = new Date(tx.dateStr);
             const dateStr = d.getDate() + ' ' + monthNames[d.getMonth()] + ' ' + d.getFullYear();
@@ -1763,6 +1732,7 @@ export function renderFinanceDetail() {
                     </div>
                     <div class="min-w-0">
                         <p class="text-sm font-bold text-[#1E293B] truncate">${escapeHtml(tx.title)}</p>
+                        ${tx.note ? `<p class="text-[11px] text-[#64748B] truncate">${escapeHtml(tx.note)}</p>` : ''}
                         <div class="flex items-center gap-2">
                             <p class="text-xs text-[#64748B]">${escapeHtml(dateStr)}</p>
                             ${pm ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#E0E5EC] text-[#64748B] font-medium">${escapeHtml(pm.name)}</span>` : ''}
@@ -1775,11 +1745,11 @@ export function renderFinanceDetail() {
     }
 
     // 5. Giderlerim Listesi
-    if(expenses.length === 0) {
+    if(filteredExpenses.length === 0) {
         expenseListEl.innerHTML = '<div class="text-center text-sm text-[#64748B] italic">Kayıt yok.</div>';
     } else {
         const expenseColors = ["text-[#3B82F6]", "text-[#A855F7]"];
-        expenseListEl.innerHTML = expenses.map((tx, idx) => {
+        expenseListEl.innerHTML = filteredExpenses.map((tx, idx) => {
             const pm = financePaymentMethods.find(p => p.id === tx.paymentMethodId) || { name: 'Genel' };
             const cat = financeCategories.find(c => c.id === tx.categoryId) || { name: 'Genel', icon: 'shopping_basket' };
             const d = new Date(tx.dateStr);
@@ -2422,12 +2392,12 @@ function setupFinanceUpgradeEvents() {
     if (_financeUpgradeEventsBound) return;
     _financeUpgradeEventsBound = true;
 
-    // 1. Arama girişi
+    // 1. Arama girişi (Aylık Analiz)
     const searchEl = document.getElementById('finance-tx-search');
     if (searchEl) {
         searchEl.addEventListener('input', () => {
             txFilterSearch = searchEl.value || '';
-            renderTransactions();
+            if (typeof renderFinanceDetail === 'function') renderFinanceDetail();
         });
     }
 
@@ -2446,7 +2416,7 @@ function setupFinanceUpgradeEvents() {
                     ? 'inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF'
                     : '2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF';
             });
-            renderTransactions();
+            if (typeof renderFinanceDetail === 'function') renderFinanceDetail();
         });
     }
 
@@ -2455,7 +2425,7 @@ function setupFinanceUpgradeEvents() {
     if (catFilterEl) {
         catFilterEl.addEventListener('change', () => {
             txFilterCategory = catFilterEl.value || 'all';
-            renderTransactions();
+            if (typeof renderFinanceDetail === 'function') renderFinanceDetail();
         });
     }
 
