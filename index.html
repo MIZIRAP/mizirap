@@ -27,7 +27,7 @@
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
         "./auth.js": "./auth.js?v=20261208-1",
         "./profile.js": "./profile.js?v=20261214-1",
-        "./finance.js": "./finance.js?v=20261214-1",
+        "./finance.js": "./finance.js?v=20261215-1",
         "./tools.js": "./tools.js?v=20261208-1",
         "./ai-chat.js": "./ai-chat.js?v=20261214-1",
         "./activeSession.js": "./activeSession.js?v=20261208-1",
@@ -3802,6 +3802,18 @@
 <!-- Quick Add Section -->
 <section class="flex flex-col gap-card-gap"><div class="grid grid-cols-2 gap-6"><button class="flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-[#F0F2F8]" style="background-color: #F0F2F8; box-shadow: rgb(209, 217, 230) 6px 6px 12px, rgb(255, 255, 255) -6px -6px 12px;"><div class="flex flex-col items-center"><span class="text-xs font-bold text-[#1E293B]">Gram Altın</span><span class="text-[10px] font-medium text-[#64748B]" id="metal-gold-price">-- TL</span></div></button><button class="flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-[#F0F2F8]" style="background-color: #F0F2F8; box-shadow: rgb(209, 217, 230) 6px 6px 12px, rgb(255, 255, 255) -6px -6px 12px;"><div class="flex flex-col items-center"><span class="text-xs font-bold text-[#1E293B]">Gram Gümüş</span><span class="text-[10px] font-medium text-[#64748B]" id="metal-silver-price">-- TL</span></div></button></div></section>
 
+<!-- Upcoming Fixed Expenses (Auto-hidden when empty) -->
+<section id="finance-upcoming-subs-card" class="hidden rounded-2xl bg-[#F0F2F8] p-4 flex flex-col gap-2.5" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
+    <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+            <span class="material-symbols-rounded text-[#A855F7] text-[18px]">event_repeat</span>
+            <span class="text-xs font-bold text-[#1E293B]">Yaklaşan Sabit Giderler</span>
+        </div>
+        <span id="finance-upcoming-subs-total" class="text-xs font-bold text-[#A855F7]">₺0</span>
+    </div>
+    <div id="finance-upcoming-subs-list" class="flex flex-col gap-1.5"></div>
+</section>
+
 <!-- Weekly Chart Section -->
 <section class="flex flex-col gap-card-gap">
     <button class="w-full py-4 rounded-2xl bg-[#F0F2F8] flex justify-between items-center px-6 active:scale-[0.98] transition-transform" style="background-color: #F0F2F8; box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);" onclick="history.pushState({view: 'view-finance-detail'}, '', '?view=view-finance-detail'); window.showView('view-finance-detail'); renderFinanceDetail();">
@@ -3815,10 +3827,58 @@
     </button>
 </section>
 
-<!-- History Log -->
-<section class="flex flex-col gap-4"><h3 class="text-h2 font-bold text-[#1E293B]">Son İşlemler</h3><div class="flex flex-col gap-4" id="finance-recent-transactions">
-    <div class="flex justify-center items-center py-8"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div>
-</div></section>
+<!-- Tasarruf Hedefleri (Minimalist) -->
+<section id="finance-goals-section" class="flex flex-col gap-3">
+    <div class="flex items-center justify-between">
+        <h3 class="text-h2 font-bold text-[#1E293B]">Tasarruf Hedefleri</h3>
+        <button type="button" id="finance-toggle-goal-form-btn" class="px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-bold text-[#3B82F6] flex items-center gap-1 active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">
+            <span class="material-symbols-rounded text-[15px]">add</span>
+            Hedef Ekle
+        </button>
+    </div>
+    <div id="finance-goal-form" class="hidden rounded-2xl bg-[#F0F2F8] p-4 flex flex-col gap-2.5" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
+        <input id="finance-goal-title" type="text" placeholder="Hedef adı (örn: Tatil, Acil Fon)" class="w-full rounded-xl bg-[#F7F9FF] px-3 py-2 text-xs font-medium text-[#1E293B] outline-none border-none">
+        <div class="grid grid-cols-2 gap-2">
+            <input id="finance-goal-target" type="number" min="1" step="1" placeholder="Hedef tutar (₺)" class="w-full rounded-xl bg-[#F7F9FF] px-3 py-2 text-xs font-medium text-[#1E293B] outline-none border-none">
+            <input id="finance-goal-deadline" type="date" class="w-full rounded-xl bg-[#F7F9FF] px-3 py-2 text-xs font-medium text-[#64748B] outline-none border-none">
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+            <button type="button" id="finance-goal-cancel-btn" class="px-3 py-1.5 rounded-xl text-xs font-bold text-[#64748B]">Vazgeç</button>
+            <button type="button" id="finance-goal-save-btn" class="px-4 py-1.5 rounded-xl bg-[#3B82F6] text-white text-xs font-bold active:scale-95 transition-transform">Kaydet</button>
+        </div>
+    </div>
+    <div id="finance-goals-list" class="flex flex-col gap-3">
+        <div class="text-xs text-[#64748B] italic">Henüz tasarruf hedefi eklenmedi.</div>
+    </div>
+</section>
+
+<!-- History Log (Arama + Filtre + Tarihe Göre Gruplu İşlemler) -->
+<section class="flex flex-col gap-3">
+    <div class="flex items-center justify-between gap-2">
+        <h3 class="text-h2 font-bold text-[#1E293B]">İşlemler</h3>
+        <span id="finance-tx-filter-summary" class="text-[11px] font-bold text-[#64748B] truncate"></span>
+    </div>
+    <!-- Arama ve Filtre Çubuğu -->
+    <div class="flex flex-col gap-2">
+        <div class="flex items-center gap-2 rounded-2xl bg-[#F0F2F8] px-3 py-2" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
+            <span class="material-symbols-rounded text-[18px] text-[#64748B]">search</span>
+            <input id="finance-tx-search" type="text" placeholder="İşlem veya not ara..." class="w-full bg-transparent border-none outline-none text-xs font-medium text-[#1E293B] p-0">
+        </div>
+        <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5" id="finance-tx-type-filters">
+                <button type="button" data-tx-filter="all" class="finance-filter-pill px-3 py-1 rounded-full text-[11px] font-bold text-[#3B82F6] bg-[#F0F2F8]" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">Tümü</button>
+                <button type="button" data-tx-filter="expense" class="finance-filter-pill px-3 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Gider</button>
+                <button type="button" data-tx-filter="income" class="finance-filter-pill px-3 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8]" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Gelir</button>
+            </div>
+            <select id="finance-tx-cat-filter" class="rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8] border-none outline-none max-w-[130px] truncate" style="padding: 4px 10px; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">
+                <option value="all">Tüm Kategoriler</option>
+            </select>
+        </div>
+    </div>
+    <div class="flex flex-col gap-3" id="finance-recent-transactions">
+        <div class="flex justify-center items-center py-8"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div>
+    </div>
+</section>
 </main>
 </section>
 
@@ -4344,6 +4404,11 @@
         </div>
     </div>
 
+    <!-- KPI Grid: Tasarruf Oranı, Günlük Ortalama, Sabit/Değişken, Ay Sonu Tahmini -->
+    <section class="grid grid-cols-2 gap-4" id="fd-kpi-grid">
+        <!-- Dynamically populated in JS -->
+    </section>
+
     <!-- Card 1: Harcama Dağılımı -->
     <section class="bg-[#F0F2F8] shadow-sm rounded-[32px] p-6 flex flex-col gap-6" style="background-color: #F0F2F8; box-shadow: 8px 8px 16px #D1D9E6, -8px -8px 16px rgba(255, 255, 255, 0.7);">
         <div class="flex justify-between items-center">
@@ -4371,6 +4436,16 @@
         </div>
         <div class="flex flex-col gap-6" id="fd-payment-methods">
             <!-- Dynamic Payment Methods -->
+        </div>
+    </section>
+
+    <!-- Card 4: En Yüksek Harcamalar -->
+    <section class="bg-[#F0F2F8] shadow-sm rounded-[32px] p-6 flex flex-col gap-4" style="background-color: #F0F2F8; box-shadow: 8px 8px 16px #D1D9E6, -8px -8px 16px rgba(255, 255, 255, 0.7);">
+        <div class="flex justify-between items-center">
+            <h3 class="text-h2 font-bold text-[#1E293B]">En Yüksek Harcamalar</h3>
+        </div>
+        <div class="flex flex-col gap-3" id="fd-top-expenses">
+            <!-- Dynamic Top 3 Expenses -->
         </div>
     </section>
 
@@ -4839,9 +4914,20 @@
                 </div>
             </div>
 
+            <!-- Optional Note -->
+            <div class="flex flex-col gap-1">
+                <label class="text-xs font-bold text-[#64748B] uppercase px-2">NOT (OPSİYONEL)</label>
+                <div class="flex items-center rounded-2xl px-4 py-2.5 shadow-neumorphic-inset bg-[#F0F2F8]">
+                    <input id="tx-note" class="w-full bg-transparent border-none focus:ring-0 text-xs font-medium text-gray-800 p-0 appearance-none outline-none" placeholder="Örn: Haftalık alışveriş..." type="text">
+                </div>
+            </div>
+
             <!-- Spending Type (Category) -->
             <div class="flex flex-col gap-1">
-                <label class="text-xs font-bold text-silk-blue uppercase px-2">KATEGORİ</label>
+                <div class="flex items-center justify-between px-2">
+                    <label class="text-xs font-bold text-silk-blue uppercase">KATEGORİ</label>
+                    <span id="tx-cat-suggest-hint" class="text-[10px] font-bold text-[#22C55E]"></span>
+                </div>
                 <div class="flex gap-3 overflow-x-auto no-scrollbar snap-x px-2 py-1" id="tx-category-container">
                     <!-- Dynamic Categories will be injected here -->
                     <div class="text-sm text-[#64748B] italic w-full text-center py-2">Kategori yükleniyor...</div>
