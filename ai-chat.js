@@ -92,6 +92,40 @@ function invalidateAiContextCache() {
     _cachedContextAt = 0;
 }
 
+function extractCandidateText(candidate) {
+    const parts = candidate?.content?.parts || [];
+    const visible = parts
+        .filter(p => typeof p.text === 'string' && !p.thought)
+        .map(p => p.text)
+        .join('');
+    if (visible.trim()) return visible.trim();
+    return parts
+        .filter(p => typeof p.text === 'string')
+        .map(p => p.text)
+        .join('')
+        .trim();
+}
+
+function getSafeTrimmedHistory(maxTurns = 10) {
+    const sliced = chatHistory.slice(-maxTurns);
+    while (sliced.length > 1) {
+        const first = sliced[0];
+        const isUserText = first?.role === 'user' && Array.isArray(first.parts) && !first.parts.some(p => p.functionResponse);
+        if (isUserText) break;
+        sliced.shift();
+    }
+    return sliced;
+}
+
+function _isAbnormalFinish(candidate, functionCallParts, modelText) {
+    const fr = candidate?.finishReason;
+    if (!fr || fr === 'STOP') return false;
+    if (functionCallParts.length > 0) return false;
+    if (fr === 'MALFORMED_FUNCTION_CALL' || fr === 'UNEXPECTED_TOOL_CALL' || fr === 'OTHER') return true;
+    if (fr === 'MAX_TOKENS' && (!modelText || modelText.length < 40)) return true;
+    return false;
+}
+
 function getChatStorageKey() {
     return currentUid ? `miz_ai_chat_${currentUid}` : null;
 }
@@ -1206,25 +1240,43 @@ window.sendAiMessage = async function(isSystemResponse = false) {
     try {
         const dynamicInstruction = await buildAiContext();
         
-        // Truncate history to last 10 turns to keep payload small and fast
-        const trimmedHistory = chatHistory.slice(-10);
+        // Truncate history safely so we never orphan a functionResponse turn
+        const trimmedHistory = getSafeTrimmedHistory(10);
 
         const payload = {
             system_instruction: {
                 parts: { text: dynamicInstruction }
             },
             contents: trimmedHistory,
-            tools: aiTools
+            tools: aiTools,
+            generationConfig: {
+                maxOutputTokens: 2048,
+                temperature: 0.7
+            }
         };
 
-        const data = await _geminiRequestWithRetry(payload);
+        let data = await _geminiRequestWithRetry(payload);
+        let candidate = data.candidates?.[0];
+        let functionCallParts = candidate?.content?.parts?.filter(p => p.functionCall) || [];
+        let modelText = extractCandidateText(candidate);
+
+        if (_isAbnormalFinish(candidate, functionCallParts, modelText)) {
+            console.warn("Gemini abnormal finishReason on primary, retrying fallback:", candidate?.finishReason, modelText);
+            try {
+                const fb = await _fetchOnce(_FALLBACK_MODEL, payload, _REQUEST_TIMEOUT_MS);
+                if (fb.res.ok && fb.data?.candidates?.[0]) {
+                    data = fb.data;
+                    candidate = data.candidates[0];
+                    functionCallParts = candidate?.content?.parts?.filter(p => p.functionCall) || [];
+                    modelText = extractCandidateText(candidate);
+                }
+            } catch (fbErr) {
+                console.warn("Fallback after abnormal finish failed:", fbErr);
+            }
+        }
         
         _removeRetryToast();
         removeLoading();
-
-        const candidate = data.candidates?.[0];
-        const functionCallParts = candidate?.content?.parts?.filter(p => p.functionCall) || [];
-        const modelText = candidate?.content?.parts?.find(p => p.text)?.text;
 
         if (functionCallParts.length > 0) {
             // Kaydet ki response dönebilelim
@@ -2496,12 +2548,16 @@ window.rejectFunctionCall = function() {
 };
 
 async function sendFunctionResponses(responsesPartArray) {
-    if (!pendingFunctionCalls || pendingFunctionCalls.length === 0) return;
+    if (!responsesPartArray || responsesPartArray.length === 0) return;
 
     const card = document.getElementById("pending-func-card");
     if (card) card.removeAttribute("id");
 
-    chatHistory.push({ role: "user", parts: responsesPartArray });
+    const lastTurn = chatHistory[chatHistory.length - 1];
+    const alreadyPushed = lastTurn?.role === "user" && lastTurn?.parts === responsesPartArray;
+    if (!alreadyPushed) {
+        chatHistory.push({ role: "user", parts: responsesPartArray });
+    }
     
     pendingFunctionCalls = [];
     appendLoading();
@@ -2509,21 +2565,40 @@ async function sendFunctionResponses(responsesPartArray) {
 
     try {
         const dynamicInstruction = await buildAiContext();
-        // Truncate history to last 10 turns to keep payload small and fast
-        const trimmedHistory = chatHistory.slice(-10);
+        // Truncate history safely so we never orphan a functionResponse turn
+        const trimmedHistory = getSafeTrimmedHistory(10);
         const payload = {
             system_instruction: { parts: { text: dynamicInstruction } },
             contents: trimmedHistory,
-            tools: aiTools
+            tools: aiTools,
+            generationConfig: {
+                maxOutputTokens: 2048,
+                temperature: 0.7
+            }
         };
 
-        const data = await _geminiRequestWithRetry(payload);
+        let data = await _geminiRequestWithRetry(payload);
+        let candidate = data.candidates?.[0];
+        let functionCallParts = candidate?.content?.parts?.filter(p => p.functionCall) || [];
+        let modelText = extractCandidateText(candidate);
+
+        if (_isAbnormalFinish(candidate, functionCallParts, modelText)) {
+            console.warn("Gemini abnormal finishReason after func, retrying fallback:", candidate?.finishReason, modelText);
+            try {
+                const fb = await _fetchOnce(_FALLBACK_MODEL, payload, _REQUEST_TIMEOUT_MS);
+                if (fb.res.ok && fb.data?.candidates?.[0]) {
+                    data = fb.data;
+                    candidate = data.candidates[0];
+                    functionCallParts = candidate?.content?.parts?.filter(p => p.functionCall) || [];
+                    modelText = extractCandidateText(candidate);
+                }
+            } catch (fbErr) {
+                console.warn("Fallback after func abnormal finish failed:", fbErr);
+            }
+        }
+
         _removeRetryToast();
         removeLoading();
-
-        const candidate = data.candidates?.[0];
-        const functionCallParts = candidate?.content?.parts?.filter(p => p.functionCall) || [];
-        const modelText = candidate?.content?.parts?.find(p => p.text)?.text;
 
         if (functionCallParts.length > 0) {
             pendingFunctionCalls = functionCallParts.map(p => p.functionCall);
