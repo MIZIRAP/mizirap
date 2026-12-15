@@ -17,11 +17,11 @@
         <script type="importmap">
     {
       "imports": {
-        "./app.js": "./app.js?v=20261215-4",
+        "./app.js": "./app.js?v=20261215-5",
         "./dashboard.js": "./dashboard.js?v=20261208-1",
         "./calories.js": "./calories.js?v=20261214-1",
         "./water.js": "./water.js?v=20261214-1",
-        "./workout.js": "./workout.js?v=20261214-1",
+        "./workout.js": "./workout.js?v=20261215-1",
         "./sharedState.js": "./sharedState.js?v=20261208-1",
         "./listenerManager.js": "./listenerManager.js?v=20261208-1",
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
@@ -41,7 +41,7 @@
       }
     }
     </script>
-    <link rel="modulepreload" href="app.js?v=20261215-4">
+    <link rel="modulepreload" href="app.js?v=20261215-5">
     <link rel="modulepreload" href="dashboard.js?v=20261208-1">
     <link rel="modulepreload" href="firebase-config.js?v=20261208-1">
     <link rel="modulepreload" href="auth.js?v=20261208-1">
@@ -100,7 +100,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261215-3" rel="stylesheet" />
+    <link href="style.css?v=20261215-4" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -273,7 +273,7 @@
     <!-- Sortable, Muscle Map, Panzoom & Chart.js are lazy-loaded on demand via window.__loadScript -->
 
 
-    <script type="module" src="app.js?v=20261215-4"></script>
+    <script type="module" src="app.js?v=20261215-5"></script>
 
     <style>
         .material-symbols-rounded {
@@ -641,7 +641,7 @@
             <div class="flex items-center justify-between w-full">
                 <div class="w-10 h-10 shrink-0"></div>
                 <h1 class="text-h1 font-bold text-[#1E293B]">Araçlar</h1>
-                <button class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-[#F7F9FF] active:scale-95 transition-transform" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">
+                <button type="button" class="nav-tab w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-[#F7F9FF] active:scale-95 transition-transform" data-target="view-profile" title="Ayarlar" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">
                     <span class="material-symbols-rounded text-[#1E293B] text-[20px]">settings</span>
                 </button>
             </div>
@@ -1135,9 +1135,6 @@
                                 <div class="flex items-center gap-3">
                                     <button id="active-split-edit-btn" class="w-9 h-9 flex items-center justify-center rounded-2xl bg-[#F0F2F8] active:scale-95 transition-transform text-[#64748B] hover:text-[#1E293B]" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
                                         <span class="material-symbols-rounded text-[15px]">edit</span>
-                                    </button>
-                                    <button class="w-9 h-9 flex items-center justify-center rounded-2xl bg-[#F0F2F8] active:scale-95 transition-transform text-[#64748B] hover:text-[#1E293B]" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
-                                        <span class="material-symbols-rounded text-[15px]">content_copy</span>
                                     </button>
                                 </div>
                             </div>
@@ -3178,7 +3175,7 @@
             <div class="flex items-center justify-between w-full">
                 <div class="w-10 h-10 shrink-0"></div>
                 <h1 class="text-h1 font-bold text-[#1E293B]">Kitap Takibi</h1>
-                <button class="w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8]" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
+                <button type="button" class="nav-tab w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8] active:scale-95 transition-transform" data-target="view-profile" title="Ayarlar" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
                     <span class="material-symbols-rounded text-[#1E293B]">settings</span>
                 </button>
             </div>
@@ -3383,7 +3380,7 @@
         <div class="flex items-center justify-between w-full">
             <div class="w-10 h-10 shrink-0"></div>
             <h1 class="text-h1 font-bold text-[#1E293B]">Su Takibi</h1>
-            <button class="w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8]" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
+            <button type="button" onclick="document.getElementById('water-goal-btn')?.click()" title="Su Hedefi" class="w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8] active:scale-95 transition-transform" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
                 <span class="material-symbols-rounded text-[#1E293B]">settings</span>
             </button>
         </div>
@@ -3555,7 +3552,7 @@
 <!-- ================= DİZİ / FİLM ================= -->
     <section id="view-movies" class="view hidden">
     <!-- Top App Bar -->
-    <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-[#F0F2F8]"><div class="flex items-center justify-between w-full"><div class="w-10 h-10 shrink-0"></div><h1 class="text-h1 font-bold text-[#1E293B]">Film Dizi Takibi</h1><button class="w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8] active:scale-[0.98] transition-transform" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);" title="Ayarlar"><span class="material-symbols-rounded text-[#1E293B]">settings</span></button></div></header>
+    <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-[#F0F2F8]"><div class="flex items-center justify-between w-full"><div class="w-10 h-10 shrink-0"></div><h1 class="text-h1 font-bold text-[#1E293B]">Film Dizi Takibi</h1><button type="button" class="nav-tab w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8] active:scale-[0.98] transition-transform" data-target="view-profile" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);" title="Ayarlar"><span class="material-symbols-rounded text-[#1E293B]">settings</span></button></div></header>
     <!-- Main Content Container -->
     <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
         <!-- Search Box -->
@@ -4457,7 +4454,7 @@
 
 <section id="view-calories" class="view hidden">
 <!-- Top App Bar -->
-<header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-[#F0F2F8]"><div class="flex items-center justify-between w-full"><div class="w-10 h-10 shrink-0"></div><h1 class="text-h1 font-bold text-[#1E293B]">Kalori &nbsp;Takibi</h1><button class="w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8] active:scale-[0.98] transition-transform" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);" title="Ayarlar"><span class="material-symbols-rounded text-[#1E293B]">settings</span></button></div></header>
+<header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-[#F0F2F8]"><div class="flex items-center justify-between w-full"><div class="w-10 h-10 shrink-0"></div><h1 class="text-h1 font-bold text-[#1E293B]">Kalori &nbsp;Takibi</h1><button type="button" onclick="document.getElementById('calories-goal-btn')?.click()" class="w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8] active:scale-[0.98] transition-transform" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);" title="Kalori Hedefi"><span class="material-symbols-rounded text-[#1E293B]">settings</span></button></div></header>
 <!-- Main Content Container -->
 <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
 <!-- Circular Progress Section -->
@@ -4508,7 +4505,7 @@
     <!-- ================= BESİNLERİM (Foods Library) ================= -->
     <section id="view-foods" class="view hidden">
 <!-- Top App Bar -->
-<header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-[#F0F2F8]"><div class="flex items-center justify-between w-full"><div class="w-10 h-10 shrink-0"></div><h1 class="text-h1 font-bold text-[#1E293B]">Öğün Ekle</h1><button class="w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8] active:scale-[0.98] transition-transform" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);" title="Ayarlar"><span class="material-symbols-rounded text-[#1E293B]">settings</span></button></div></header>
+<header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-[#F0F2F8]"><div class="flex items-center justify-between w-full"><div class="w-10 h-10 shrink-0"></div><h1 class="text-h1 font-bold text-[#1E293B]">Öğün Ekle</h1><button type="button" class="nav-tab w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8] active:scale-[0.98] transition-transform" data-target="view-profile" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);" title="Ayarlar"><span class="material-symbols-rounded text-[#1E293B]">settings</span></button></div></header>
 <!-- Main Content Container -->
 <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
 
@@ -5754,35 +5751,35 @@
         <div class="absolute inset-0 bg-on-background/40 backdrop-blur-sm z-40 transition-opacity duration-300" onclick="closeSplitModal()"></div>
 
         <!-- Modal Container -->
-        <div class="relative bg-background shadow-neo w-full max-w-md mx-margin-mobile md:mx-auto rounded-[32px] shadow-xl z-50 flex flex-col overflow-hidden max-h-[90vh]">
+        <div class="relative bg-background shadow-neo w-full max-w-md mx-4 md:mx-auto rounded-[32px] shadow-xl z-50 flex flex-col overflow-hidden max-h-[90vh]">
             <!-- Header -->
-            <div class="px-lg pt-lg pb-md flex items-center justify-between sticky top-0 bg-background shadow-neo z-10">
+            <div class="px-5 pt-5 pb-3 flex items-center justify-between sticky top-0 bg-background shadow-neo z-10">
                 <h2 class="font-title-lg text-title-lg text-on-surface">Aktif Spliti Değiştir</h2>
-                <button onclick="closeSplitModal()" class="text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest p-sm rounded-full transition-colors flex items-center justify-center w-10 h-10">
+                <button onclick="closeSplitModal()" class="text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest p-2 rounded-full transition-colors flex items-center justify-center w-10 h-10">
                     <span class="material-symbols-rounded">close</span>
                 </button>
             </div>
 
             <!-- Scrollable Content -->
-            <div class="px-lg py-sm overflow-y-auto flex-1 flex flex-col gap-md">
-                <p class="font-body-md text-body-md text-on-surface-variant mb-xs">
+            <div class="px-5 py-3 overflow-y-auto flex-1 flex flex-col gap-4">
+                <p class="font-body-md text-body-md text-on-surface-variant mb-2">
                     Antrenman programınızı değiştirmek için listeden yeni bir split seçin veya sıfırdan oluşturun.
                 </p>
 
                 <!-- Split Options List -->
-                <div class="flex flex-col gap-sm" id="split-modal-options">
+                <div class="flex flex-col gap-2" id="split-modal-options">
                     <!-- Options populated by JS -->
                 </div>
 
                 <!-- Create New Split Button -->
-                <button data-action="closeSplitModalAndOpenCreate" class="mt-md w-full border border-dashed border-outline text-neon-blue font-label-lg text-label-lg h-12 rounded-[32px] flex items-center justify-center gap-sm hover:bg-gradient-to-r from-neon-purple to-neon-blue-container/10 transition-colors duration-200">
+                <button data-action="closeSplitModalAndOpenCreate" class="mt-4 w-full border border-dashed border-outline text-neon-blue font-label-lg text-label-lg h-12 rounded-[32px] flex items-center justify-center gap-2 hover:bg-gradient-to-r from-neon-purple to-neon-blue-container/10 transition-colors duration-200">
                     <span class="material-symbols-rounded">add</span>
                     Yeni Split Oluştur
                 </button>
             </div>
 
             <!-- Footer Actions -->
-            <div class="px-lg py-lg flex justify-end gap-md mt-auto bg-background shadow-neo border-t border-surface-container-highest">
+            <div class="px-5 py-4 flex justify-end gap-4 mt-auto bg-background shadow-neo border-t border-surface-container-highest">
                 <button onclick="closeSplitModal()" class="w-1/3 py-4 px-6 rounded-full font-bold text-gray-500 bg-[#F0F2F8] shadow-neumorphic flex items-center justify-center hover:scale-[1.02] active:scale-[0.98] transition-transform">
                     Vazgeç
                 </button>

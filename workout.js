@@ -1203,9 +1203,19 @@ function closeSplitSelectionModal() {
 };
 
 
+function safeGetFavExercises() {
+    if (!currentUid) return [];
+    try {
+        const parsed = JSON.parse(localStorage.getItem(`miz_fav_exercises_${currentUid}`) || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
 function initFavoritesUI() {
     if(!currentUid) return;
-    const favs = JSON.parse(localStorage.getItem(`miz_fav_exercises_${currentUid}`) || "[]");
+    const favs = safeGetFavExercises();
     document.querySelectorAll('.exercise-item').forEach(item => {
         const title = item.querySelector('h4').innerText;
         const btn = item.querySelector('.exercise-fav-btn');
@@ -1228,7 +1238,7 @@ function initFavoritesUI() {
 function toggleFavorite(e, btn) {
     e.stopPropagation();
     const exName = btn.closest('.exercise-item').querySelector('h4').innerText;
-    let favs = JSON.parse(localStorage.getItem(`miz_fav_exercises_${currentUid}`) || "[]");
+    let favs = safeGetFavExercises();
 
     if (favs.includes(exName)) {
         favs = favs.filter(f => f !== exName);
