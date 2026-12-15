@@ -24,11 +24,12 @@ html, body {
     margin: 0;
     padding: 0;
     overflow: hidden;
+    background-color: #F0F2F8;
 }
 body {
     -webkit-tap-highlight-color: transparent;
     overflow-x: hidden;
-    background-color: #F7F9FF;
+    background-color: #F0F2F8;
     font-family: 'Plus Jakarta Sans', sans-serif;
     color: #64748B;
 }
@@ -41,6 +42,8 @@ body {
     left: 0 !important;
     right: 0 !important;
     margin: 0 auto !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-sizing: content-box;
     transform: none !important;
     -webkit-transform: none !important;
 }
