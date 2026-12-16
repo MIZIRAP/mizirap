@@ -4,7 +4,7 @@
 // - Network-first (with cache fallback) for same-origin HTML & JS so updates appear immediately
 // - Never intercept Firestore / Auth / Gemini API calls
 
-const CACHE_NAME = 'mizirap-static-v10';
+const CACHE_NAME = 'mizirap-static-v11';
 
 self.addEventListener('install', (event) => {
     self.skipWaiting();
