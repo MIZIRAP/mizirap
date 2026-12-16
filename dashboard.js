@@ -1,6 +1,6 @@
 import { db } from "./firebase-config.js";
 import { collection, doc, updateDoc, setDoc, getDoc, getDocs, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { formatCurrency, formatLocalDateYMD } from "./utils.js";
+import { formatCurrency, formatLocalDateYMD, escapeHtml } from "./utils.js";
 import { calcBalance } from "./finance.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { registerFirestoreListener } from "./listenerManager.js";
@@ -422,9 +422,9 @@ function renderDashboard() {
         if(currentDashboardData.activeBookTotal > 0) {
             const read = currentDashboardData.activeBookRead || 0;
             const total = currentDashboardData.activeBookTotal || 1;
-            dashBooksText.innerHTML = `<span class="text-2xl font-bold text-on-surface leading-none">${read}</span><span class="text-xs text-on-surface-variant mb-1">/${total} p.</span>`;
+            dashBooksText.innerHTML = `<span class="text-2xl font-bold text-on-surface leading-none">${read}</span><span class="text-xs text-on-surface-variant mb-1">/${total} sf.</span>`;
         } else {
-            dashBooksText.innerHTML = `<span class="text-2xl font-bold text-on-surface leading-none">0</span><span class="text-xs text-on-surface-variant mb-1">/0 p.</span>`;
+            dashBooksText.innerHTML = `<span class="text-2xl font-bold text-on-surface leading-none">0</span><span class="text-xs text-on-surface-variant mb-1">/0 sf.</span>`;
         }
     }
 
@@ -433,12 +433,12 @@ function renderDashboard() {
     if (dashMoviesText) {
         if (currentDashboardData.activeMovieTitle !== 'YOK' && currentDashboardData.activeMovieTitle !== '') {
             if (currentDashboardData.activeMovieType === 'series') {
-                dashMoviesText.innerHTML = `<span class="text-sm font-bold text-on-surface">S${currentDashboardData.activeMovieSeason || 1} B${currentDashboardData.activeMovieEpisode || 1}</span>`;
+                dashMoviesText.innerHTML = `<span class="text-sm font-bold text-on-surface truncate block max-w-full">S${currentDashboardData.activeMovieSeason || 1} B${currentDashboardData.activeMovieEpisode || 1}</span>`;
             } else {
-                dashMoviesText.innerHTML = `<span class="text-sm font-bold text-on-surface">Film</span>`;
+                dashMoviesText.innerHTML = `<span class="text-sm font-bold text-on-surface truncate block max-w-full">${escapeHtml(currentDashboardData.activeMovieTitle)}</span>`;
             }
         } else {
-            dashMoviesText.innerHTML = `<span class="text-sm font-bold text-on-surface">YOK</span>`;
+            dashMoviesText.innerHTML = `<span class="text-sm font-bold text-on-surface-variant">İzlenmiyor</span>`;
         }
     }
 
