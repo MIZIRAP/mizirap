@@ -16,7 +16,7 @@ let pendingImagePreviewUrl = null;
 let speechRecognition = null;
 let isListeningVoice = false;
 let _uiListenersBound = false;
-const WELCOME_MSG = 'Merhaba! Sana beslenme, antrenman ve harcamaların konusunda nasıl yardımcı olabilirim?';
+const WELCOME_MSG = 'Merhaba! Bana su, öğün, harcama veya antrenman anlatabilirsin.';
 const systemInstruction = `Sen uzman, yapıcı ve empati kuran profesyonel bir 'Beslenme Koçusun' ve MIZIRAP uygulamasının asistanısın.
 Türkçe, kısa ve öz yanıt ver. İşlem başarılıysa SADECE tek cümleyle onayla, uzun açıklama yapma. Yiyecek sorulursa makrolarını tahmin et.
 Kullanıcı senden değerlendirme veya öneri istediğinde:
@@ -234,7 +234,27 @@ window.clearAiChat = function() {
         try { localStorage.removeItem(key); } catch (e) { console.warn(e); }
     }
     if (chatMessages) chatMessages.innerHTML = '';
-    appendMessage('model', WELCOME_MSG);
+    if (geminiApiKey) {
+        appendMessage('model', WELCOME_MSG);
+    } else {
+        appendMessage('model', "Önce Profil'den Gemini anahtarı ekle.", true);
+    }
+    syncAiQuickChipsVisibility();
+};
+
+function syncAiQuickChipsVisibility() {
+    const chipsEl = document.getElementById('ai-quick-chips');
+    if (!chipsEl) return;
+    const show = chatHistory.length === 0 && Boolean(geminiApiKey);
+    chipsEl.classList.toggle('hidden', !show);
+}
+
+window.fillAiPrompt = function(text) {
+    if (!text || _isRequestInFlight) return;
+    if (chatInput) {
+        chatInput.value = text;
+        chatInput.focus();
+    }
 };
 
 window.sendAiQuickPrompt = function(text) {
@@ -348,11 +368,16 @@ export async function initAiChat(uid) {
                 if (oldWarn) oldWarn.remove();
             } else {
                 if (profileApiKeyInput) profileApiKeyInput.value = '';
+                if (!restored && chatMessages) {
+                    chatMessages.innerHTML = '';
+                    appendMessage('model', "Önce Profil'den Gemini anahtarı ekle.", true);
+                }
             }
         } catch (err) {
             console.error("AI Settings fetch error:", err);
         } finally {
             apiKeyLoaded = true;
+            syncAiQuickChipsVisibility();
         }
     })();
 
@@ -378,8 +403,10 @@ window.toggleAiChatPanel = function() {
                 await apiKeyLoadPromise;
             }
             if (!geminiApiKey && !chatPanel.classList.contains('hidden') && !chatMessages.querySelector('[data-apikey-warning]')) {
-                appendMessage('model', 'Sohbeti kullanmak için önce Ayarlar\'dan bir Gemini API anahtarı ekleyin.', true);
+                if (chatHistory.length === 0) chatMessages.innerHTML = '';
+                appendMessage('model', "Önce Profil'den Gemini anahtarı ekle.", true);
             }
+            syncAiQuickChipsVisibility();
         })();
     } else {
         chatBackdrop.classList.remove('opacity-100');
@@ -415,7 +442,10 @@ function appendMessage(role, text, isWarning = false, imageUrl = null) {
             ${avatar}
             <div class="${bubbleClasses}" style="${bubbleStyle}">
                 <p class="mb-2">${escapeHtml(text)}</p>
-                <button onclick="window.showView('view-profile'); setTimeout(() => { document.getElementById('profile-ai-content').classList.remove('hidden'); document.getElementById('profile-gemini-apikey').focus(); window.toggleAiChatPanel(); }, 300);" class="px-3 py-1 bg-background text-neon-blue rounded-full text-xs font-bold neo-surface-small">Ayarlar'a Git</button>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="window.showView('view-profile'); setTimeout(() => { document.getElementById('profile-ai-content').classList.remove('hidden'); document.getElementById('profile-gemini-apikey').focus(); window.toggleAiChatPanel(); }, 300);" class="px-3 py-1 bg-background text-neon-blue rounded-full text-xs font-bold neo-surface-small">Ayarlar'a Git</button>
+                    <button onclick="if(typeof window.openGeminiKeyHelp==='function') window.openGeminiKeyHelp();" class="px-3 py-1 bg-background text-neon-purple rounded-full text-xs font-bold neo-surface-small">Nasıl alırım?</button>
+                </div>
             </div>
         `;
     } else {
@@ -1342,6 +1372,7 @@ window.sendAiMessage = async function(isSystemResponse = false) {
             chatHistory.push({ role: "user", parts: [{ text: promptText }] });
         }
         saveChatHistory();
+        syncAiQuickChipsVisibility();
     }
 
     // Show loading

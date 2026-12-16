@@ -83,6 +83,7 @@ function renderShoppingList() {
 
     const activeSection = activeList.closest('section');
     const completedSection = completedList.closest('section');
+    const emptyHint = document.getElementById('shopping-empty-hint');
 
     if (activeSection) {
         activeSection.style.display = activeItems.length > 0 ? '' : 'none';
@@ -90,6 +91,10 @@ function renderShoppingList() {
     
     if (completedSection) {
         completedSection.style.display = completedItems.length > 0 ? '' : 'none';
+    }
+
+    if (emptyHint) {
+        emptyHint.classList.toggle('hidden', allShopping.length > 0);
     }
 
     const dashboardCountLabel = document.getElementById("dashboard-shopping-count");

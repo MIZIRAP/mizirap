@@ -320,3 +320,37 @@ export function buildProfileContextLine({ profile = null, calorieSettings = null
     if (parts.length === 0) return '';
     return `PROFIL: ${parts.join(', ')}\n`;
 }
+
+export function evaluateOnboardingProgress(input = {}) {
+    const safe = (input && typeof input === 'object') ? input : {};
+    const p = (safe.profile && typeof safe.profile === 'object') ? safe.profile : {};
+
+    const height = Number(p.height);
+    const weight = Number(p.weight);
+    const hasHeight = Number.isFinite(height) && height >= 50 && height <= 260;
+    const hasWeight = Number.isFinite(weight) && weight >= 20 && weight <= 350;
+    const ageFromDob = calculateAgeFromDob(p.dob);
+    const fallbackAge = Number(p.age);
+    const hasAge = ageFromDob !== null || (Number.isFinite(fallbackAge) && fallbackAge >= 1 && fallbackAge <= 120);
+    const hasGender = p.gender === 'm' || p.gender === 'f';
+    const goalKey = typeof p.goal === 'string' ? p.goal.trim().toLowerCase() : '';
+    const hasGoal = Boolean(PROFILE_GOAL_LABELS[goalKey]);
+    const profileDone = hasHeight && hasWeight && hasAge && hasGender && hasGoal;
+
+    const steps = [
+        { id: 'profile', label: 'Profilini doldur', done: profileDone, targetView: 'view-profile' },
+        { id: 'apikey', label: 'AI anahtarını ekle', done: Boolean(safe.hasApiKey), targetView: 'view-profile', focusApiKey: true },
+        { id: 'water', label: 'İlk suyunu ekle', done: Boolean(safe.hasWater), targetView: 'view-water' },
+        { id: 'calorie', label: 'İlk öğününü ekle', done: Boolean(safe.hasCalorie), targetView: 'view-calories' },
+        { id: 'finance', label: 'İlk harcamanı ekle', done: Boolean(safe.hasFinance), targetView: 'view-finance' }
+    ];
+
+    const doneCount = steps.filter(s => s.done).length;
+    const total = steps.length;
+    return {
+        steps,
+        doneCount,
+        total,
+        allDone: doneCount === total
+    };
+}

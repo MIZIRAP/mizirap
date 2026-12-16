@@ -18,7 +18,7 @@
     {
       "imports": {
         "./app.js": "./app.js?v=20261215-6",
-        "./dashboard.js": "./dashboard.js?v=20261216-1",
+        "./dashboard.js": "./dashboard.js?v=20261216-2",
         "./calories.js": "./calories.js?v=20261216-1",
         "./water.js": "./water.js?v=20261216-1",
         "./workout.js": "./workout.js?v=20261215-1",
@@ -29,14 +29,14 @@
         "./profile.js": "./profile.js?v=20261214-1",
         "./finance.js": "./finance.js?v=20261215-9",
         "./tools.js": "./tools.js?v=20261208-1",
-        "./ai-chat.js": "./ai-chat.js?v=20261216-3",
+        "./ai-chat.js": "./ai-chat.js?v=20261216-4",
         "./activeSession.js": "./activeSession.js?v=20261208-1",
         "./books.js": "./books.js?v=20261208-1",
         "./movies.js": "./movies.js?v=20261212-2",
-        "./shopping.js": "./shopping.js?v=20261208-1",
+        "./shopping.js": "./shopping.js?v=20261216-1",
         "./history.js": "./history.js?v=20261208-1",
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261214-1",
-        "./utils.js": "./utils.js?v=20261216-1",
+        "./utils.js": "./utils.js?v=20261216-2",
         "./challenges.js": "./challenges.js?v=20261215-4",
         "./meds.js": "./meds.js?v=20261216-4",
         "./photoCaloriesCore.js": "./photoCaloriesCore.js?v=20261216-1"
@@ -44,7 +44,7 @@
     }
     </script>
     <link rel="modulepreload" href="app.js?v=20261215-6">
-    <link rel="modulepreload" href="dashboard.js?v=20261216-1">
+    <link rel="modulepreload" href="dashboard.js?v=20261216-2">
     <link rel="modulepreload" href="firebase-config.js?v=20261208-1">
     <link rel="modulepreload" href="auth.js?v=20261208-1">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block" rel="stylesheet">
@@ -537,6 +537,9 @@
         </header>
 
         <main class="px-6 pt-4 pb-[100px] max-w-md mx-auto flex flex-col gap-6">
+            <!-- Onboarding Checklist Slot (Outside Sortable Widget Grid) -->
+            <div id="dashboard-onboarding-slot" class="hidden w-full"></div>
+
             <!-- Featured Workout Card -->
             <div class="neon-card cursor-pointer nav-tab w-full rounded-[24px]" style="background-color: #F0F2F8; box-shadow: 6px 6px 12px rgba(0, 0, 0, 0.08), -6px -6px 12px rgba(255, 255, 255, 0.8);" data-target="view-workout">
                 <div class="bg-[#F0F2F8] rounded-[21px] p-6 flex justify-between items-start w-full">
@@ -1209,6 +1212,9 @@
             <input id="shopping-input" type="text" placeholder="Ürün Ekle" class="bg-transparent border-none outline-none font-[400] text-[14px] leading-[18px] text-[#1E293B] w-full placeholder-[#64748B] focus:ring-0 px-3 h-[36px]" style="font-family: 'Plus Jakarta Sans', sans-serif;">
         </form>
     </section>
+
+    <!-- Empty Hint (Shown only after load when list is empty) -->
+    <div id="shopping-empty-hint" class="hidden p-5 rounded-2xl bg-[#F0F2F8] text-center text-xs font-medium text-[#64748B]" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">Alışveriş listen boş. Yukarıdan ilk ürününü ekle.</div>
 
     <!-- History Log -->
     <section class="flex flex-col gap-4">
@@ -3494,7 +3500,10 @@
                 </div>
             </section>
 
-            <!-- History Log -->
+            <!-- Empty Hint (Shown only after load when list is empty) -->
+    <div id="shopping-empty-hint" class="hidden p-5 rounded-2xl bg-[#F0F2F8] text-center text-xs font-medium text-[#64748B]" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">Alışveriş listen boş. Yukarıdan ilk ürününü ekle.</div>
+
+    <!-- History Log -->
             <section class="flex flex-col gap-4">
                 <h3 class="text-h2 font-bold text-[#1E293B] px-2">Kitaplarım</h3>
                 <div id="books-all-list-new" class="flex flex-col gap-4">
@@ -3708,7 +3717,10 @@
             </div>
         </div>
 
-        <!-- History Log -->
+        <!-- Empty Hint (Shown only after load when list is empty) -->
+    <div id="shopping-empty-hint" class="hidden p-5 rounded-2xl bg-[#F0F2F8] text-center text-xs font-medium text-[#64748B]" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">Alışveriş listen boş. Yukarıdan ilk ürününü ekle.</div>
+
+    <!-- History Log -->
         <div class="flex flex-col gap-4">
             <h3 class="text-h2 font-bold text-[#1E293B]">Bugünün Kayıtları</h3>
             <div id="water-history-list" class="flex flex-col gap-4 py-4 px-2 -mx-2">
@@ -3847,7 +3859,10 @@
         <!-- Quick Add Section -->
         <section class="flex flex-col gap-4"><div class="grid grid-cols-2 gap-6"><button id="add-movie-btn-new" class="flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-[#F0F2F8] col-span-2 active:scale-95 transition-transform" style="background-color: #F0F2F8; box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);"><span class="material-symbols-rounded text-[#3B82F6] text-3xl">movie</span><span class="text-xs font-bold text-[#1E293B]">İçerik Ekle</span></button></div></section>
 
-        <!-- History Log -->
+        <!-- Empty Hint (Shown only after load when list is empty) -->
+    <div id="shopping-empty-hint" class="hidden p-5 rounded-2xl bg-[#F0F2F8] text-center text-xs font-medium text-[#64748B]" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">Alışveriş listen boş. Yukarıdan ilk ürününü ekle.</div>
+
+    <!-- History Log -->
         <section class="flex flex-col gap-4">
             <h3 class="text-h2 font-bold text-[#1E293B] px-2">İzleme Listem</h3>
             <div id="movies-all-list-new" class="flex flex-col gap-4">
@@ -4520,7 +4535,10 @@
                     </div>
                     
                     <div id="profile-ai-content" class="hidden space-y-4 pt-2">
-                        <p class="text-sm text-on-surface-variant mb-2">Ücretsiz bir anahtar almak için <a href="https://aistudio.google.com/apikey" target="_blank" class="text-neon-blue font-semibold">Google AI Studio'yu ziyaret edin</a>.</p>
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <p class="text-xs text-on-surface-variant">Gemini API anahtarını Google AI Studio'dan oluşturabilirsin.</p>
+                            <button type="button" onclick="window.openGeminiKeyHelp()" class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#A855F7] bg-[#F0F2F8] active:scale-95" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Nasıl alırım?</button>
+                        </div>
                         
                         <div class="space-y-2">
                             <div class="relative flex items-center">
@@ -4576,6 +4594,18 @@
                         </span>
                     </label>
                 </div>
+
+                <!-- Onboarding Guide Restore Row -->
+                <button type="button" id="profile-reset-onboarding-btn" onclick="window.resetOnboardingGuide()" class="w-full bg-background shadow-neo rounded-[32px] p-container-padding shadow-sm mb-6 flex items-center justify-between active:scale-[0.99] transition-transform text-left">
+                    <div class="flex items-center gap-3">
+                        <span class="material-symbols-rounded text-[#22C55E] text-[24px]">checklist</span>
+                        <div class="flex flex-col">
+                            <span class="text-on-surface font-title-md text-title-md font-bold">Başlangıç rehberini tekrar göster</span>
+                            <span class="text-xs text-on-surface-variant">Ana sayfadaki kurulum adımlarını yeniden aç</span>
+                        </div>
+                    </div>
+                    <span class="material-symbols-rounded text-on-surface-variant">chevron_right</span>
+                </button>
 
                 <!-- Account & Data Deletion -->
                 <div class="w-full bg-background shadow-neo rounded-[32px] p-container-padding shadow-sm mb-6 flex flex-col gap-3">
@@ -6647,15 +6677,12 @@
                 <!-- Messages will be injected here -->
             </div>
 
-            <!-- Quick Prompt Chips -->
+            <!-- Quick Prompt Chips (Empty Chat Examples — fills input without auto-sending) -->
             <div id="ai-quick-chips" class="px-4 py-2 flex items-center gap-2 overflow-x-auto hide-scrollbar">
-                <button type="button" onclick="window.sendAiQuickPrompt('Bugünkü kalori, su ve makro durumumu kısaca özetle, neye dikkat edeyim?')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">Bugün özetim</button>
-                <button type="button" onclick="window.sendAiQuickPrompt('Son 7 günümü kalori, su, antrenman, hedef programlar ve harcama açısından özetleyip değerlendirir misin?')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">Haftalık özetim</button>
-                <button type="button" onclick="window.sendAiQuickPrompt('Bu ayki finans analizimi yap: gelir, gider, tasarruf oranı, sabit/değişken dağılımım ve somut harcama/tasarruf önerileri ver')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">Aylık finans analizi</button>
-                <button type="button" onclick="window.sendAiQuickPrompt('Harcamalarıma bakıp gereksiz veya kısabileceğim kalemler için 3 somut tasarruf önerisi ver')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">Harcama önerisi</button>
-                <button type="button" onclick="window.sendAiQuickPrompt('500ml su içtim')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">+500ml su</button>
-                <button type="button" onclick="window.sendAiQuickPrompt('Aylık sabit giderlerimi listele')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">Sabit giderlerim</button>
-                <button type="button" onclick="window.sendAiQuickPrompt('Bugünkü kalan makrolarıma göre pratik bir akşam yemeği öner')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">Akşam önerisi</button>
+                <button type="button" onclick="window.fillAiPrompt('250 ml su ekle')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">250 ml su ekle</button>
+                <button type="button" onclick="window.fillAiPrompt('Öğle yemeğinde 2 yumurta ve ekmek yedim')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">Öğle yemeği ekle</button>
+                <button type="button" onclick="window.fillAiPrompt('Market için 450 TL harcadım')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">450 TL market</button>
+                <button type="button" onclick="window.fillAiPrompt('3 günlük antrenman programı oluştur')" class="shrink-0 px-3 py-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B] whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8);">3 günlük program</button>
             </div>
 
             <!-- Input Area -->
@@ -6683,6 +6710,33 @@
                     </button>
                 </form>
             </div>
+        </div>
+    </div>
+
+    <!-- Gemini API Key Help Bottom Sheet -->
+    <div id="gemini-key-help-modal" class="hidden fixed inset-0 flex-col justify-end items-center md:p-4" style="z-index: 170;">
+        <div id="gemini-help-backdrop" class="absolute inset-0 bg-black/15 backdrop-blur-sm opacity-0 transition-opacity duration-300 cursor-pointer" onclick="window.closeGeminiKeyHelp()"></div>
+        <div id="gemini-help-content" class="mzr-sheet-content relative w-full max-w-sm bg-[#F0F2F8] rounded-t-[32px] md:rounded-[32px] shadow-[0_-8px_30px_rgba(0,0,0,0.06)] p-5 pb-8 z-20 flex flex-col gap-3 transform transition-transform duration-300 translate-y-full max-h-[85vh] overflow-y-auto">
+            <div class="w-12 h-1.5 bg-gray-300 rounded-full mx-auto md:hidden cursor-pointer" onclick="window.closeGeminiKeyHelp()"></div>
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="text-lg font-bold text-[#1E293B]">Gemini Anahtarı Nasıl Alınır?</h2>
+                <button type="button" onclick="window.closeGeminiKeyHelp()" class="w-9 h-9 rounded-full flex items-center justify-center text-[#1E293B] active:scale-95" style="background-color:#F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255,255,255,0.7);" aria-label="Kapat">
+                    <span class="material-symbols-rounded text-[20px]">close</span>
+                </button>
+            </div>
+            <ol class="flex flex-col gap-2 text-xs font-medium text-[#1E293B] list-decimal pl-5">
+                <li><a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="text-[#3B82F6] font-bold underline">Google AI Studio</a> sayfasına git.</li>
+                <li>Google hesabınla giriş yap.</li>
+                <li><strong>Create API key</strong> düğmesine dokunarak yeni anahtar oluştur.</li>
+                <li>Oluşan anahtarı kopyala ve uygulamada <strong>Profil &gt; AI Asistan (Gemini)</strong> alanına yapıştır.</li>
+                <li><strong>Anahtarı Kaydet</strong> düğmesine bas.</li>
+            </ol>
+            <div class="p-3 rounded-2xl bg-[#F0F2F8] flex flex-col gap-1.5 text-[11px] text-[#64748B]" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                <p><strong class="text-[#1E293B]">Güvenlik:</strong> Anahtarını kimseyle paylaşma.</p>
+                <p><strong class="text-[#1E293B]">Kota:</strong> Kota ve ücretlendirme Google'a bağlıdır.</p>
+                <p><strong class="text-[#1E293B]">Gizlilik:</strong> AI özellikleri kullandığında sorguların (yemek, harcama, profil özeti) Google Gemini'ye gönderilir.</p>
+            </div>
+            <button type="button" onclick="window.closeGeminiKeyHelp()" class="w-full py-3 rounded-full text-xs font-bold text-[#3B82F6] bg-[#F0F2F8] active:scale-95" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">Tamam</button>
         </div>
     </div>
 </body>
