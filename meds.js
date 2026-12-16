@@ -39,6 +39,7 @@ const CATEGORY_COLORS = {
 };
 
 const DAY_SHORT_TR = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+const MONTH_SHORT_TR = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 
 function getPrefsKey(uid) {
     return uid ? `miz_meds_prefs_${uid}` : 'miz_meds_prefs';
@@ -415,29 +416,39 @@ function renderCalendarStrip() {
     if (!strip) return;
 
     const todayStr = formatLocalDateYMD();
-    const days = [];
-    for (let i = -3; i <= 3; i++) {
-        days.push(addDaysYMD(selectedDateStr, i));
-    }
+    const yesterdayStr = addDaysYMD(todayStr, -1);
+    const tomorrowStr = addDaysYMD(todayStr, 1);
+    const days = [
+        addDaysYMD(selectedDateStr, -1),
+        selectedDateStr,
+        addDaysYMD(selectedDateStr, 1)
+    ];
 
     strip.innerHTML = days.map(ds => {
         const dObj = parseYMDLocal(ds);
         const isSel = ds === selectedDateStr;
-        const isToday = ds === todayStr;
+        const label = ds === todayStr
+            ? 'Bugün'
+            : ds === yesterdayStr
+                ? 'Dün'
+                : ds === tomorrowStr
+                    ? 'Yarın'
+                    : `${dObj.getDate()} ${MONTH_SHORT_TR[dObj.getMonth()]}`;
+
         const doses = getScheduledDosesForDate(ds).filter(d => d.med.frequency !== 'as_needed');
         const taken = doses.filter(d => d.status === 'taken').length;
-        let dotColor = '#CBD5E1';
+        let dotColor = '';
         if (doses.length > 0) {
             if (taken === doses.length) dotColor = '#22C55E';
             else if (taken > 0) dotColor = '#3B82F6';
             else if (ds < todayStr) dotColor = '#EF4444';
         }
+
         return `
-            <button type="button" data-date="${ds}" class="meds-cal-day flex-1 min-w-[42px] py-2 rounded-2xl flex flex-col items-center gap-1 transition-transform active:scale-95"
-                style="background-color:#F0F2F8; box-shadow:${isSel ? 'inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF' : '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF'};">
-                <span class="text-[10px] font-bold ${isSel ? 'text-[#3B82F6]' : 'text-[#64748B]'}">${DAY_SHORT_TR[dObj.getDay()]}</span>
-                <span class="text-sm font-bold ${isSel ? 'text-[#3B82F6]' : (isToday ? 'text-[#22C55E]' : 'text-[#1E293B]')}">${dObj.getDate()}</span>
-                <span class="w-1.5 h-1.5 rounded-full" style="background-color:${dotColor};"></span>
+            <button type="button" data-date="${ds}" class="meds-cal-day whitespace-nowrap px-5 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 ${isSel ? 'text-[#3B82F6]' : 'text-[#64748B]'}"
+                style="box-shadow:${isSel ? 'inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF' : '4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF'};">
+                <span>${escapeHtml(label)}</span>
+                ${dotColor ? `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:${dotColor};"></span>` : ''}
             </button>
         `;
     }).join('');
@@ -458,14 +469,19 @@ function renderPlanTab() {
     const skipped = planned.filter(d => d.status === 'skipped').length;
     const rate = planned.length > 0 ? Math.round((taken / planned.length) * 100) : 0;
 
-    const sumTaken = document.getElementById('meds-day-taken');
-    const sumSnoozed = document.getElementById('meds-day-snoozed');
-    const sumSkipped = document.getElementById('meds-day-skipped');
-    const sumRate = document.getElementById('meds-day-rate');
-    if (sumTaken) sumTaken.textContent = String(taken);
-    if (sumSnoozed) sumSnoozed.textContent = String(snoozed);
-    if (sumSkipped) sumSkipped.textContent = String(skipped);
-    if (sumRate) sumRate.textContent = planned.length > 0 ? `%${rate}` : '—';
+    const ringEl = document.getElementById('meds-progress-ring');
+    const rateEl = document.getElementById('meds-day-rate');
+    const subCountEl = document.getElementById('meds-day-sub-count');
+    const metaEl = document.getElementById('meds-day-meta');
+
+    if (rateEl) rateEl.textContent = planned.length > 0 ? `%${rate}` : '—';
+    if (subCountEl) subCountEl.textContent = `${taken} / ${planned.length} doz alındı`;
+    if (metaEl) metaEl.textContent = `Ertelenen: ${snoozed} • Atlanan: ${skipped}`;
+    if (ringEl) {
+        const circumference = 314.159;
+        const ratio = planned.length > 0 ? Math.min(1, Math.max(0, taken / planned.length)) : 0;
+        ringEl.style.strokeDashoffset = String(circumference - (ratio * circumference));
+    }
 
     // Az stok uyarı bandı
     const lowStockBox = document.getElementById('meds-low-stock-banner');
@@ -717,13 +733,13 @@ async function deleteMedItem(med) {
 }
 
 function renderSymptomsAndReports() {
-    // 1. Son 7 günlük rapor
-    const todayStr = formatLocalDateYMD();
+    // 1. Seçili tarihten geriye 7 günlük rapor
+    const anchorDate = selectedDateStr || formatLocalDateYMD();
     let totalPlanned7 = 0, taken7 = 0, snoozed7 = 0, skipped7 = 0;
     const dailyRows = [];
 
     for (let i = 0; i < 7; i++) {
-        const ds = addDaysYMD(todayStr, -i);
+        const ds = addDaysYMD(anchorDate, -i);
         const doses = getScheduledDosesForDate(ds).filter(d => d.med.frequency !== 'as_needed');
         const t = doses.filter(d => d.status === 'taken').length;
         const sn = doses.filter(d => d.status === 'snoozed').length;

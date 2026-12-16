@@ -38,7 +38,7 @@
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261214-1",
         "./utils.js": "./utils.js?v=20261214-1",
         "./challenges.js": "./challenges.js?v=20261215-4",
-        "./meds.js": "./meds.js?v=20261216-3"
+        "./meds.js": "./meds.js?v=20261216-4"
       }
     }
     </script>
@@ -672,37 +672,42 @@
                 <button type="button" data-tab="reports" role="tab" class="meds-subtab-btn flex-1 py-2.5 rounded-2xl text-xs font-bold text-[#64748B] bg-[#F0F2F8] active:scale-95 transition-transform whitespace-nowrap" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">Rapor</button>
             </div>
 
-            <!-- 1. PLAN & TAKVİM PANELİ -->
-            <div id="meds-panel-plan" class="flex flex-col gap-4">
-                <!-- Takvim Başlık + Tarih Seçici -->
-                <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                        <input type="date" id="meds-date-picker" aria-label="Tarih seç" class="px-3 py-1.5 rounded-xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                        <button type="button" id="meds-today-btn" class="px-3 py-1.5 rounded-xl bg-[#F0F2F8] text-xs font-bold text-[#3B82F6] active:scale-95" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Bugün</button>
+            <!-- 1. PLAN PANELİ -->
+            <div id="meds-panel-plan" class="flex flex-col gap-5">
+                <!-- 3 Günlük Yatay Gün Şeridi (Finans Ay Şeridi Tasarımı) -->
+                <div class="relative w-full">
+                    <div class="absolute left-0 top-0 bottom-0 w-6 bg-gradient-to-r from-[#F0F2F8] to-transparent z-10 pointer-events-none"></div>
+                    <div class="absolute right-0 top-0 bottom-0 w-6 bg-gradient-to-l from-[#F0F2F8] to-transparent z-10 pointer-events-none"></div>
+                    <div id="meds-calendar-strip" class="flex items-center justify-center gap-3 py-2 px-4 w-full"></div>
+                </div>
+
+                <!-- Yuvarlak İlerleme Barı (Su / Kalori / Finans Tasarımı) -->
+                <section class="flex flex-col items-center justify-center relative">
+                    <div class="relative w-64 h-64 flex items-center justify-center rounded-full bg-[#F0F2F8]" style="background-color: #F0F2F8; box-shadow: 10px 10px 20px #D1D9E6, -10px -10px 20px rgba(255, 255, 255, 0.7);">
+                        <svg class="absolute inset-0 w-full h-full" viewBox="0 0 120 120">
+                            <defs>
+                                <linearGradient id="neonMedsGradient" x1="0%" x2="100%" y1="0%" y2="100%">
+                                    <stop offset="0%" style="stop-color:#A855F7"></stop>
+                                    <stop offset="50%" style="stop-color:#3B82F6"></stop>
+                                    <stop offset="100%" style="stop-color:#22C55E"></stop>
+                                </linearGradient>
+                            </defs>
+                            <circle cx="60" cy="60" fill="transparent" r="50" stroke="#E0E5EC" stroke-width="8"></circle>
+                            <circle id="meds-progress-ring" cx="60" cy="60" fill="transparent" r="50" stroke="url(#neonMedsGradient)" stroke-dasharray="314.159" stroke-dashoffset="314.159" stroke-linecap="round" stroke-width="8" style="filter: drop-shadow(0 0 5px rgba(59, 130, 246, 0.5)); transition: stroke-dashoffset 0.6s ease-out; transform: rotate(-90deg); transform-origin: 50% 50%;"></circle>
+                        </svg>
+                        <div class="flex flex-col items-center z-10 text-center px-4">
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-1">GÜNLÜK UYUM</p>
+                            <h2 id="meds-day-rate" class="text-4xl font-bold text-[#1E293B]">—</h2>
+                            <p id="meds-day-sub-count" class="text-xs font-semibold text-[#64748B] mt-1">0 / 0 doz alındı</p>
+                            <div class="mt-2 px-2.5 py-0.5 rounded-full bg-[#3B82F6]/10">
+                                <span id="meds-day-meta" class="text-[10px] font-bold text-[#3B82F6]">Ertelenen: 0 • Atlanan: 0</span>
+                            </div>
+                        </div>
                     </div>
-                    <button type="button" id="meds-add-btn" class="px-3 py-2 rounded-full bg-[#F0F2F8] text-xs font-bold text-[#22C55E] flex items-center gap-1 active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;" aria-label="Yeni ilaç veya takviye ekle">
-                        <span class="material-symbols-rounded text-[18px]">add</span>Ekle
+                    <button type="button" id="meds-add-btn" class="mt-6 px-8 py-3 rounded-full bg-[#F0F2F8] text-[#1E293B] font-bold uppercase tracking-wider text-xs active:scale-[0.98] transition-transform flex items-center gap-2" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;" aria-label="Yeni ilaç veya takviye ekle">
+                        <span class="material-symbols-rounded text-lg text-[#22C55E]">add_circle</span> Ürün Ekle
                     </button>
-                </div>
-
-                <!-- 7 Günlük Takvim Şeridi -->
-                <div id="meds-calendar-strip" class="flex items-center gap-1.5 w-full"></div>
-
-                <!-- Günlük Doz Özeti -->
-                <div class="p-4 rounded-2xl bg-[#F0F2F8] grid grid-cols-3 gap-2 text-center" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">
-                    <div class="flex flex-col">
-                        <span class="text-[11px] font-bold text-[#64748B]">Alınan</span>
-                        <span id="meds-day-taken" class="text-lg font-extrabold text-[#22C55E]">0</span>
-                    </div>
-                    <div class="flex flex-col">
-                        <span class="text-[11px] font-bold text-[#64748B]">Ertelenen</span>
-                        <span id="meds-day-snoozed" class="text-lg font-extrabold text-[#F59E0B]">0</span>
-                    </div>
-                    <div class="flex flex-col">
-                        <span class="text-[11px] font-bold text-[#64748B]">Atlanan / Uyum</span>
-                        <span class="text-sm font-extrabold text-[#1E293B] mt-0.5"><span id="meds-day-skipped" class="text-red-500">0</span> • <span id="meds-day-rate" class="text-[#3B82F6]">—</span></span>
-                    </div>
-                </div>
+                </section>
 
                 <!-- Az Stok Uyarı Bandı -->
                 <div id="meds-low-stock-banner" class="hidden flex flex-col gap-2"></div>
@@ -727,8 +732,14 @@
                 <div id="meds-items-list" class="flex flex-col gap-3"></div>
             </div>
 
-            <!-- 4. BELİRTİ GÜNLÜĞÜ & RAPORLAR PANELİ -->
+            <!-- 3. BELİRTİ GÜNLÜĞÜ & RAPORLAR PANELİ -->
             <div id="meds-panel-reports" class="hidden flex flex-col gap-5">
+                <!-- Tarih Seçici (Rapor & Geçmiş) -->
+                <div class="flex items-center justify-between gap-2">
+                    <input type="date" id="meds-date-picker" aria-label="Rapor tarihi seç" class="flex-1 px-3 py-2 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                    <button type="button" id="meds-today-btn" class="px-4 py-2 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#3B82F6] active:scale-95 shrink-0" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">Bugün</button>
+                </div>
+
                 <!-- Son 7 Gün Kullanım Raporu -->
                 <div class="p-4 rounded-2xl bg-[#F0F2F8] flex flex-col gap-3" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">
                     <div class="flex items-center justify-between">
