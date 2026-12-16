@@ -20,7 +20,7 @@
         "./app.js": "./app.js?v=20261215-6",
         "./dashboard.js": "./dashboard.js?v=20261208-1",
         "./calories.js": "./calories.js?v=20261214-1",
-        "./water.js": "./water.js?v=20261214-1",
+        "./water.js": "./water.js?v=20261216-1",
         "./workout.js": "./workout.js?v=20261215-1",
         "./sharedState.js": "./sharedState.js?v=20261208-1",
         "./listenerManager.js": "./listenerManager.js?v=20261208-1",
@@ -101,7 +101,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261215-4" rel="stylesheet" />
+    <link href="style.css?v=20261216-1" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -430,7 +430,7 @@
             </div>
             <p id="forgot-password-message" class="text-xs font-bold min-h-[20px] mb-4 text-center"></p>
             <div class="flex gap-4 w-full">
-                <button id="forgot-password-cancel" class="w-1/3 py-4 rounded-full font-bold text-gray-500 bg-[#F0F2F8] shadow-neumorphic hover:scale-[1.02] active:scale-[0.98] transition-transform">Vazgeç</button>
+                <button id="forgot-password-cancel" class="w-1/3 py-4 rounded-full font-bold text-gray-500 bg-[#F0F2F8] shadow-neumorphic hover:scale-[1.02] active:scale-[0.98] transition-transform">İptal</button>
                 <button id="forgot-password-send" class="flex-1 py-4 px-6 rounded-full font-bold text-lg text-gray-800 gradient-border shadow-md focus:outline-none active:scale-[0.98] transition-transform">Gönder</button>
             </div>
         </div>
@@ -540,7 +540,7 @@
             <div class="neon-card cursor-pointer nav-tab w-full rounded-[24px]" style="background-color: #F0F2F8; box-shadow: 6px 6px 12px rgba(0, 0, 0, 0.08), -6px -6px 12px rgba(255, 255, 255, 0.8);" data-target="view-workout">
                 <div class="bg-[#F0F2F8] rounded-[21px] p-6 flex justify-between items-start w-full">
                     <div class="flex flex-col gap-1">
-                        <h2 class="text-[#181C20] font-[600] text-[14px] leading-[20px] tracking-[0.7px] uppercase" style="font-family: 'Plus Jakarta Sans', sans-serif;">Workout</h2>
+                        <h2 class="text-[#181C20] font-[600] text-[14px] leading-[20px] tracking-[0.7px] uppercase" style="font-family: 'Plus Jakarta Sans', sans-serif;">Antrenman</h2>
                         <h3 class="text-[#181C20] font-[700] text-[24px] leading-[32px]" style="font-family: 'Plus Jakarta Sans', sans-serif;" id="stat-workout-split">...</h3>
                     </div>
                     <div class="w-12 h-12 rounded-[16px] bg-[#F0F2F8] flex items-center justify-center shrink-0" style="background-color: #F0F2F8; box-shadow: inset 4px 4px 8px rgba(0, 0, 0, 0.06), inset -4px -4px 8px rgba(255, 255, 255, 0.8);">
@@ -605,7 +605,7 @@
                             </div>
                         </div>
                         <div class="mt-auto relative z-10">
-                            <h3 class="text-[#181C20] font-[600] text-[14px] leading-[20px] mb-1" style="font-family: 'Plus Jakarta Sans', sans-serif;">Reading</h3>
+                            <h3 class="text-[#181C20] font-[600] text-[14px] leading-[20px] mb-1" style="font-family: 'Plus Jakarta Sans', sans-serif;">Kitap Takibi</h3>
                             <div class="flex items-end gap-1" id="dashboard-books-text">
                                 <span class="text-[#181C20] font-[700] text-[24px] leading-[24px]" style="font-family: 'Plus Jakarta Sans', sans-serif;">...</span>
                                 <span class="text-[#181C20] font-[400] text-[12px] leading-[16px] mb-0.5" style="font-family: 'Plus Jakarta Sans', sans-serif;"></span>
@@ -623,7 +623,7 @@
                             </div>
                         </div>
                         <div class="mt-auto">
-                            <h3 class="text-[#181C20] font-[600] text-[14px] leading-[20px] mb-1" style="font-family: 'Plus Jakarta Sans', sans-serif;">Watching</h3>
+                            <h3 class="text-[#181C20] font-[600] text-[14px] leading-[20px] mb-1" style="font-family: 'Plus Jakarta Sans', sans-serif;">Film &amp; Dizi</h3>
                             <div class="flex items-end gap-1" id="dashboard-movies-text">
                                 <span class="text-[#181C20] font-[700] text-[24px] leading-[24px]" style="font-family: 'Plus Jakarta Sans', sans-serif;">...</span>
                                 <span class="text-[#181C20] font-[400] text-[12px] leading-[16px] mb-0.5" style="font-family: 'Plus Jakarta Sans', sans-serif;"></span>
@@ -1249,7 +1249,7 @@
 
             <div class="flex justify-between items-start">
                 <div>
-                    <h2 class="text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1">WORKOUT</h2>
+                    <h2 class="text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1">ANTRENMAN</h2>
                     <h3 class="text-2xl font-bold text-[#1E293B] mb-2 sync-split-title" id="workout-split-title">Push Day</h3>
                     <p class="text-sm font-medium text-[#64748B] sync-split-desc" id="workout-split-desc">Göğüs, Omuz ve Triceps odaklı antrenman</p>
                     <div class="flex items-center gap-2 mt-4 sync-split-indicator" id="workout-day-indicator"></div>
@@ -3672,10 +3672,10 @@
                 </svg>
                 <div class="flex flex-col items-center z-10">
                     <h2 id="water-current-amount" class="text-4xl font-bold text-[#1E293B]">0</h2>
-                    <p id="water-goal-text" class="text-sm text-[#64748B]">of 2000 ml</p>
+                    <p id="water-goal-text" class="text-sm text-[#64748B]">/ 2000 ml</p>
                 </div>
             </div>
-            <button id="btn-edit-water-goal" class="mt-8 px-8 py-3 rounded-full bg-[#F0F2F8] text-[#1E293B] font-bold uppercase tracking-wider text-xs" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">Daily Goal</button>
+            <button id="btn-edit-water-goal" class="mt-8 px-8 py-3 rounded-full bg-[#F0F2F8] text-[#1E293B] font-bold uppercase tracking-wider text-xs" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">Günlük Hedef</button>
         </div>
 
         <!-- Quick Add Section -->
@@ -3709,7 +3709,7 @@
 
         <!-- History Log -->
         <div class="flex flex-col gap-4">
-            <h3 class="text-h2 font-bold text-[#1E293B]">Today's Log</h3>
+            <h3 class="text-h2 font-bold text-[#1E293B]">Bugünün Kayıtları</h3>
             <div id="water-history-list" class="flex flex-col gap-4 py-4 px-2 -mx-2">
                 <!-- HISTORY LOGS WILL BE INJECTED HERE -->
             </div></main>
@@ -3807,7 +3807,7 @@
             <!-- Bottom Action Bar -->
             <div class="absolute bottom-0 left-0 right-0 p-6 bg-background/90 backdrop-blur-md rounded-t-[32px] z-40 border-t border-transparent flex gap-4">
                 <button class="flex-1 h-[56px] rounded-full bg-[#F0F2F8] shadow-neumorphic font-bold text-gray-500 hover:scale-[1.02] active:scale-[0.98] transition-transform flex items-center justify-center" type="button" onclick="closeAddExerciseSheet()">
-                    Vazgeç
+                    İptal
                 </button>
                 <button class="flex-[1.5] h-[56px] py-4 px-6 rounded-full font-bold text-lg text-gray-800 gradient-border shadow-md focus:outline-none active:scale-[0.98] transition-transform flex items-center justify-center gap-2" type="button" onclick="saveNewExercise()">
                     Kaydet
@@ -3820,7 +3820,7 @@
 <!-- ================= DİZİ / FİLM ================= -->
     <section id="view-movies" class="view hidden">
     <!-- Top App Bar -->
-    <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-[#F0F2F8]"><div class="flex items-center justify-between w-full"><div class="w-10 h-10 shrink-0"></div><h1 class="text-h1 font-bold text-[#1E293B]">Film Dizi Takibi</h1><button type="button" class="nav-tab w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8] active:scale-[0.98] transition-transform" data-target="view-profile" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);" title="Ayarlar"><span class="material-symbols-rounded text-[#1E293B]">settings</span></button></div></header>
+    <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-[#F0F2F8]"><div class="flex items-center justify-between w-full"><div class="w-10 h-10 shrink-0"></div><h1 class="text-h1 font-bold text-[#1E293B]">Film &amp; Dizi</h1><button type="button" class="nav-tab w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8] active:scale-[0.98] transition-transform" data-target="view-profile" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);" title="Ayarlar"><span class="material-symbols-rounded text-[#1E293B]">settings</span></button></div></header>
     <!-- Main Content Container -->
     <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
         <!-- Search Box -->
@@ -4050,7 +4050,7 @@
 <!-- ================= FİNANS ================= -->
 
 <section id="view-finance" class="view hidden bg-background text-on-background min-h-[100dvh] flex flex-col font-inter">
-<header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-[#F0F2F8]"><div class="flex items-center justify-between w-full"><div class="w-10 h-10 shrink-0"></div><h1 class="text-h1 font-bold text-[#1E293B]">Finans </h1><button class="w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8] active:scale-[0.98] transition-transform" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);" data-action="openFinanceSettingsModal" title="Ayarlar"><span class="material-symbols-rounded text-[#1E293B]">settings</span></button></div></header>
+<header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-[#F0F2F8]"><div class="flex items-center justify-between w-full"><div class="w-10 h-10 shrink-0"></div><h1 class="text-h1 font-bold text-[#1E293B]">Finans</h1><button class="w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8] active:scale-[0.98] transition-transform" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);" data-action="openFinanceSettingsModal" title="Ayarlar"><span class="material-symbols-rounded text-[#1E293B]">settings</span></button></div></header>
 <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
 
 <!-- Circular Progress Section -->
@@ -4062,7 +4062,7 @@
     </div>
 </div>
 
-<section class="flex flex-col items-center justify-center relative"><div class="relative w-64 h-64 flex items-center justify-center rounded-full bg-[#F0F2F8]" style="background-color: #F0F2F8; box-shadow: 10px 10px 20px #D1D9E6, -10px -10px 20px rgba(255, 255, 255, 0.7);"><svg class="absolute inset-0 w-full h-full" viewbox="0 0 120 120"><defs><lineargradient id="neonFinanceGradient" x1="0%" x2="100%" y1="0%" y2="100%"><stop offset="0%" style="stop-color:#A855F7"></stop><stop offset="50%" style="stop-color:#3B82F6"></stop><stop offset="100%" style="stop-color:#22C55E"></stop></lineargradient></defs><circle cx="60" cy="60" fill="transparent" r="50" stroke="#E0E5EC" stroke-width="8"></circle><circle cx="60" cy="60" fill="transparent" r="50" stroke="url(#neonFinanceGradient)" stroke-dasharray="314.159" stroke-dashoffset="117.8" stroke-linecap="round" stroke-width="8" style="filter: drop-shadow(0 0 5px rgba(59, 130, 246, 0.5)); transition: stroke-dashoffset 1s ease-in-out;" id="finance-balance-ring"></circle></svg><div class="flex flex-col items-center z-10"><p class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-1">TOPLAM BAKİYE</p><h2 class="text-3xl font-bold text-[#1E293B]" id="finance-total-balance">₺0,00</h2><div class="mt-2 flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#22C55E]/10"><span class="text-[10px] font-bold text-[#22C55E]" id="finance-monthly-trend">▲ +₺0 Bu Ay</span></div></div></div><button class="mt-8 px-8 py-3 rounded-full bg-[#F0F2F8] text-[#1E293B] font-bold uppercase tracking-wider text-xs active:scale-[0.98] transition-transform flex items-center gap-2" style="background-color: #F0F2F8; box-shadow: rgb(209, 217, 230) 4px 4px 8px, rgb(255, 255, 255) -4px -4px 8px;" data-action="openAddTransactionModal"><span class="material-symbols-rounded text-lg">add_circle</span> İşlem GİR</button></section>
+<section class="flex flex-col items-center justify-center relative"><div class="relative w-64 h-64 flex items-center justify-center rounded-full bg-[#F0F2F8]" style="background-color: #F0F2F8; box-shadow: 10px 10px 20px #D1D9E6, -10px -10px 20px rgba(255, 255, 255, 0.7);"><svg class="absolute inset-0 w-full h-full" viewbox="0 0 120 120"><defs><lineargradient id="neonFinanceGradient" x1="0%" x2="100%" y1="0%" y2="100%"><stop offset="0%" style="stop-color:#A855F7"></stop><stop offset="50%" style="stop-color:#3B82F6"></stop><stop offset="100%" style="stop-color:#22C55E"></stop></lineargradient></defs><circle cx="60" cy="60" fill="transparent" r="50" stroke="#E0E5EC" stroke-width="8"></circle><circle cx="60" cy="60" fill="transparent" r="50" stroke="url(#neonFinanceGradient)" stroke-dasharray="314.159" stroke-dashoffset="117.8" stroke-linecap="round" stroke-width="8" style="filter: drop-shadow(0 0 5px rgba(59, 130, 246, 0.5)); transition: stroke-dashoffset 1s ease-in-out;" id="finance-balance-ring"></circle></svg><div class="flex flex-col items-center z-10"><p class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-1">TOPLAM BAKİYE</p><h2 class="text-3xl font-bold text-[#1E293B]" id="finance-total-balance">₺0,00</h2><div class="mt-2 flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#22C55E]/10"><span class="text-[10px] font-bold text-[#22C55E]" id="finance-monthly-trend">▲ +₺0 Bu Ay</span></div></div></div><button class="mt-8 px-8 py-3 rounded-full bg-[#F0F2F8] text-[#1E293B] font-bold uppercase tracking-wider text-xs active:scale-[0.98] transition-transform flex items-center gap-2" style="background-color: #F0F2F8; box-shadow: rgb(209, 217, 230) 4px 4px 8px, rgb(255, 255, 255) -4px -4px 8px;" data-action="openAddTransactionModal"><span class="material-symbols-rounded text-lg">add_circle</span> İşlem Ekle</button></section>
 
 <!-- Upcoming Fixed Expenses (Auto-hidden when empty) -->
 <section id="finance-upcoming-subs-card" class="hidden rounded-2xl bg-[#F0F2F8] p-4 flex flex-col gap-2.5" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
@@ -4604,7 +4604,7 @@
 <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-[#F0F2F8]">
     <div class="flex items-center justify-between w-full">
         <div class="w-10 h-10 shrink-0"></div>
-        <h1 class="text-h1 font-bold text-[#1E293B]">Finans &nbsp;Detayı</h1>
+        <h1 class="text-h1 font-bold text-[#1E293B]">Finans Detayı</h1>
         <button type="button" onclick="window.exportFinanceCsv && window.exportFinanceCsv()" class="w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8] active:scale-[0.98] transition-transform" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);" title="CSV Dışa Aktar" aria-label="CSV Dışa Aktar">
             <span class="material-symbols-rounded text-[#1E293B]">download</span>
         </button>
@@ -4722,13 +4722,13 @@
 
 <section id="view-calories" class="view hidden">
 <!-- Top App Bar -->
-<header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-[#F0F2F8]"><div class="flex items-center justify-between w-full"><div class="w-10 h-10 shrink-0"></div><h1 class="text-h1 font-bold text-[#1E293B]">Kalori &nbsp;Takibi</h1><button type="button" onclick="document.getElementById('calories-goal-btn')?.click()" class="w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8] active:scale-[0.98] transition-transform" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);" title="Kalori Hedefi"><span class="material-symbols-rounded text-[#1E293B]">settings</span></button></div></header>
+<header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-[#F0F2F8]"><div class="flex items-center justify-between w-full"><div class="w-10 h-10 shrink-0"></div><h1 class="text-h1 font-bold text-[#1E293B]">Kalori Takibi</h1><button type="button" onclick="document.getElementById('calories-goal-btn')?.click()" class="w-10 h-10 flex items-center justify-center rounded-full bg-[#F0F2F8] active:scale-[0.98] transition-transform" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);" title="Kalori Hedefi"><span class="material-symbols-rounded text-[#1E293B]">settings</span></button></div></header>
 <!-- Main Content Container -->
 <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
 <!-- Circular Progress Section -->
-<section class="flex flex-col items-center justify-center relative"><div class="relative w-64 h-64 flex items-center justify-center rounded-full bg-[#F0F2F8]" style="background-color: #F0F2F8; box-shadow: 10px 10px 20px #D1D9E6, -10px -10px 20px rgba(255, 255, 255, 0.7);"><svg class="absolute inset-0 w-full h-full" viewBox="0 0 120 120"><defs><linearGradient id="neonGradientCal" x1="0%" x2="100%" y1="0%" y2="100%"><stop offset="0%" style="stop-color:#A855F7"></stop><stop offset="50%" style="stop-color:#3B82F6"></stop><stop offset="100%" style="stop-color:#22C55E"></stop></linearGradient></defs><circle cx="60" cy="60" fill="transparent" r="50" stroke="#E0E5EC" stroke-width="8"></circle><circle id="ui-calorie-circle" cx="60" cy="60" fill="transparent" r="50" stroke="url(#neonGradientCal)" stroke-dasharray="314.159" stroke-dashoffset="314.159" stroke-linecap="round" stroke-width="8" style="filter: drop-shadow(0 0 5px rgba(59, 130, 246, 0.5)); transition: stroke-dashoffset 0.5s ease-out; transform: rotate(-90deg); transform-origin: 50% 50%;"></circle></svg><div class="flex flex-col items-center z-10"><h2 id="ui-calorie-consumed" class="text-4xl font-bold text-[#1E293B]">0</h2><p class="text-sm text-[#64748B]">of <span id="ui-calorie-goal">2000</span> kcal</p></div></div><button id="calories-goal-btn" class="mt-8 px-8 py-3 rounded-full bg-[#F0F2F8] text-[#1E293B] font-bold uppercase tracking-wider text-xs active:scale-95 transition-transform" style="background-color: #F0F2F8; box-shadow: rgb(209, 217, 230) 4px 4px 8px, rgb(255, 255, 255) -4px -4px 8px;">Daily Goal</button></section>
+<section class="flex flex-col items-center justify-center relative"><div class="relative w-64 h-64 flex items-center justify-center rounded-full bg-[#F0F2F8]" style="background-color: #F0F2F8; box-shadow: 10px 10px 20px #D1D9E6, -10px -10px 20px rgba(255, 255, 255, 0.7);"><svg class="absolute inset-0 w-full h-full" viewBox="0 0 120 120"><defs><linearGradient id="neonGradientCal" x1="0%" x2="100%" y1="0%" y2="100%"><stop offset="0%" style="stop-color:#A855F7"></stop><stop offset="50%" style="stop-color:#3B82F6"></stop><stop offset="100%" style="stop-color:#22C55E"></stop></linearGradient></defs><circle cx="60" cy="60" fill="transparent" r="50" stroke="#E0E5EC" stroke-width="8"></circle><circle id="ui-calorie-circle" cx="60" cy="60" fill="transparent" r="50" stroke="url(#neonGradientCal)" stroke-dasharray="314.159" stroke-dashoffset="314.159" stroke-linecap="round" stroke-width="8" style="filter: drop-shadow(0 0 5px rgba(59, 130, 246, 0.5)); transition: stroke-dashoffset 0.5s ease-out; transform: rotate(-90deg); transform-origin: 50% 50%;"></circle></svg><div class="flex flex-col items-center z-10"><h2 id="ui-calorie-consumed" class="text-4xl font-bold text-[#1E293B]">0</h2><p class="text-sm text-[#64748B]">/ <span id="ui-calorie-goal">2000</span> kcal</p></div></div><button id="calories-goal-btn" class="mt-8 px-8 py-3 rounded-full bg-[#F0F2F8] text-[#1E293B] font-bold uppercase tracking-wider text-xs active:scale-95 transition-transform" style="background-color: #F0F2F8; box-shadow: rgb(209, 217, 230) 4px 4px 8px, rgb(255, 255, 255) -4px -4px 8px;">Günlük Hedef</button></section>
 <!-- Quick Add Section -->
-<section class="flex flex-col gap-card-gap"><div class="grid grid-cols-2 gap-6"><button class="nav-tab flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-[#F0F2F8] active:scale-95 transition-transform" style="background-color: #F0F2F8; box-shadow: rgb(209, 217, 230) 6px 6px 12px, rgb(255, 255, 255) -6px -6px 12px;" data-target="view-foods"><span class="material-symbols-rounded text-[#3B82F6] text-3xl">restaurant</span><span class="text-xs font-bold text-[#1E293B]">Öğün Ekle</span></button><button id="calories-quick-add-btn" class="flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-[#F0F2F8] active:scale-95 transition-transform" style="background-color: #F0F2F8; box-shadow: rgb(209, 217, 230) 6px 6px 12px, rgb(255, 255, 255) -6px -6px 12px;"><span class="material-symbols-rounded text-[#22C55E] text-3xl">add</span><span class="text-xs font-bold text-[#1E293B]">&nbsp;Hızlı Ekle</span></button></div></section><section class="flex flex-col gap-4">
+<section class="flex flex-col gap-card-gap"><div class="grid grid-cols-2 gap-6"><button class="nav-tab flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-[#F0F2F8] active:scale-95 transition-transform" style="background-color: #F0F2F8; box-shadow: rgb(209, 217, 230) 6px 6px 12px, rgb(255, 255, 255) -6px -6px 12px;" data-target="view-foods"><span class="material-symbols-rounded text-[#3B82F6] text-3xl">restaurant</span><span class="text-xs font-bold text-[#1E293B]">Öğün Ekle</span></button><button id="calories-quick-add-btn" class="flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-[#F0F2F8] active:scale-95 transition-transform" style="background-color: #F0F2F8; box-shadow: rgb(209, 217, 230) 6px 6px 12px, rgb(255, 255, 255) -6px -6px 12px;"><span class="material-symbols-rounded text-[#22C55E] text-3xl">add</span><span class="text-xs font-bold text-[#1E293B]">Hızlı Ekle</span></button></div></section><section class="flex flex-col gap-4">
   <div class="grid grid-cols-3 gap-4">
     <!-- Protein Card -->
     <div class="flex flex-col gap-3 p-4 rounded-2xl bg-[#F0F2F8]" style="background-color: #F0F2F8; box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);">
@@ -4764,7 +4764,7 @@
 </div>
 </section>
 <!-- History Log -->
-<section class="flex flex-col gap-4"><h3 class="text-h2 font-bold text-[#1E293B]">Today's Log</h3><div class="flex flex-col gap-4 py-4 px-2 -mx-2" id="daily-log-list">
+<section class="flex flex-col gap-4"><h3 class="text-h2 font-bold text-[#1E293B]">Bugünün Kayıtları</h3><div class="flex flex-col gap-4 py-4 px-2 -mx-2" id="daily-log-list">
 <!-- Logs injected here -->
 </div></section>
 </main>
@@ -5238,7 +5238,7 @@
         <div class="flex flex-col gap-2.5 w-full">
             <button type="button" id="finance-sub-del-only-btn" class="w-full py-3 px-4 rounded-2xl text-xs font-bold text-[#1E293B] active:scale-[0.98] transition-transform" style="background-color:#F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">Sadece sabit gideri sil</button>
             <button type="button" id="finance-sub-del-all-btn" class="w-full py-3 px-4 rounded-2xl text-xs font-bold text-red-500 active:scale-[0.98] transition-transform" style="background-color:#F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">Sabit gideri ve ürettiği işlemleri sil</button>
-            <button type="button" id="finance-sub-del-cancel-btn" class="w-full py-2.5 px-4 rounded-2xl text-xs font-semibold text-[#64748B] active:scale-[0.98] transition-transform" style="background-color:#F0F2F8; box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">Vazgeç</button>
+            <button type="button" id="finance-sub-del-cancel-btn" class="w-full py-2.5 px-4 rounded-2xl text-xs font-semibold text-[#64748B] active:scale-[0.98] transition-transform" style="background-color:#F0F2F8; box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">İptal</button>
         </div>
     </div>
 </div>
@@ -6049,7 +6049,7 @@
             <!-- Footer Actions -->
             <div class="px-5 py-4 flex justify-end gap-4 mt-auto bg-background shadow-neo border-t border-surface-container-highest">
                 <button onclick="closeSplitModal()" class="w-1/3 py-4 px-6 rounded-full font-bold text-gray-500 bg-[#F0F2F8] shadow-neumorphic flex items-center justify-center hover:scale-[1.02] active:scale-[0.98] transition-transform">
-                    Vazgeç
+                    İptal
                 </button>
                 <button onclick="applySplitSelection()" class="flex-1 py-4 px-6 rounded-full font-bold text-lg text-gray-800 gradient-border shadow-md focus:outline-none active:scale-[0.98] transition-transform flex items-center justify-center gap-2">
                     Uygula
@@ -6511,7 +6511,7 @@
             <h3 class="text-lg font-bold text-[#1E293B] mb-2 text-center">Emin misiniz?</h3>
             <p class="text-sm text-gray-500 text-center mb-6 font-semibold">Bu işlem geri alınamaz. Seçilen veriler tamamen silinecektir.</p>
             <div class="flex gap-3 w-full">
-                <button class="flex-1 py-3 rounded-full font-bold text-gray-600 neo-surface-small" id="confirm-delete-cancel" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">Vazgeç</button>
+                <button class="flex-1 py-3 rounded-full font-bold text-gray-600 neo-surface-small" id="confirm-delete-cancel" style="background-color: #F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">İptal</button>
                 <button class="flex-1 py-3 rounded-full font-bold text-red-500 neo-surface-inset" id="confirm-delete-yes" style="background-color: #F0F2F8; box-shadow: inset 4px 4px 8px #D1D9E6, inset -4px -4px 8px rgba(255, 255, 255, 0.7);">Sil</button>
             </div>
         </div>

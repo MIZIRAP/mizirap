@@ -392,7 +392,7 @@ function updateWaterUI() {
     const goalText = document.getElementById("water-goal-text");
 
     if(currentText) currentText.textContent = currentAmount;
-    if(goalText) goalText.textContent = `of ${dailyGoal} ml`;
+    if(goalText) goalText.textContent = `/ ${dailyGoal} ml`;
 
     if(circle) {
         const radius = circle.r.baseVal.value; // 50

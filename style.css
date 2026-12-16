@@ -304,3 +304,38 @@ html.dark-theme .finance-filter-pill,
 html.dark-theme .tx-income-chip {
     background-color: #182032 !important;
 }
+
+/* =========================================================
+   UNIFIED TYPOGRAPHY STANDARD (Plus Jakarta Sans)
+   ========================================================= */
+html, body, button, input, select, textarea {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+header h1.text-h1 {
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+}
+
+.text-h2 {
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.mzr-sheet-content h2,
+.mzr-sheet-content h3 {
+    font-size: 18px;
+    line-height: 26px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+button {
+    letter-spacing: 0.005em;
+}
