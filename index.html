@@ -19,7 +19,7 @@
       "imports": {
         "./app.js": "./app.js?v=20261215-6",
         "./dashboard.js": "./dashboard.js?v=20261216-1",
-        "./calories.js": "./calories.js?v=20261214-1",
+        "./calories.js": "./calories.js?v=20261216-1",
         "./water.js": "./water.js?v=20261216-1",
         "./workout.js": "./workout.js?v=20261215-1",
         "./sharedState.js": "./sharedState.js?v=20261208-1",
@@ -38,7 +38,8 @@
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261214-1",
         "./utils.js": "./utils.js?v=20261214-1",
         "./challenges.js": "./challenges.js?v=20261215-4",
-        "./meds.js": "./meds.js?v=20261216-4"
+        "./meds.js": "./meds.js?v=20261216-4",
+        "./photoCaloriesCore.js": "./photoCaloriesCore.js?v=20261216-1"
       }
     }
     </script>
@@ -4728,7 +4729,7 @@
 <!-- Circular Progress Section -->
 <section class="flex flex-col items-center justify-center relative"><div class="relative w-64 h-64 flex items-center justify-center rounded-full bg-[#F0F2F8]" style="background-color: #F0F2F8; box-shadow: 10px 10px 20px #D1D9E6, -10px -10px 20px rgba(255, 255, 255, 0.7);"><svg class="absolute inset-0 w-full h-full" viewBox="0 0 120 120"><defs><linearGradient id="neonGradientCal" x1="0%" x2="100%" y1="0%" y2="100%"><stop offset="0%" style="stop-color:#A855F7"></stop><stop offset="50%" style="stop-color:#3B82F6"></stop><stop offset="100%" style="stop-color:#22C55E"></stop></linearGradient></defs><circle cx="60" cy="60" fill="transparent" r="50" stroke="#E0E5EC" stroke-width="8"></circle><circle id="ui-calorie-circle" cx="60" cy="60" fill="transparent" r="50" stroke="url(#neonGradientCal)" stroke-dasharray="314.159" stroke-dashoffset="314.159" stroke-linecap="round" stroke-width="8" style="filter: drop-shadow(0 0 5px rgba(59, 130, 246, 0.5)); transition: stroke-dashoffset 0.5s ease-out; transform: rotate(-90deg); transform-origin: 50% 50%;"></circle></svg><div class="flex flex-col items-center z-10"><h2 id="ui-calorie-consumed" class="text-4xl font-bold text-[#1E293B]">0</h2><p class="text-sm text-[#64748B]">/ <span id="ui-calorie-goal">2000</span> kcal</p></div></div><button id="calories-goal-btn" class="mt-8 px-8 py-3 rounded-full bg-[#F0F2F8] text-[#1E293B] font-bold uppercase tracking-wider text-xs active:scale-95 transition-transform" style="background-color: #F0F2F8; box-shadow: rgb(209, 217, 230) 4px 4px 8px, rgb(255, 255, 255) -4px -4px 8px;">Günlük Hedef</button></section>
 <!-- Quick Add Section -->
-<section class="flex flex-col gap-card-gap"><div class="grid grid-cols-2 gap-6"><button class="nav-tab flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-[#F0F2F8] active:scale-95 transition-transform" style="background-color: #F0F2F8; box-shadow: rgb(209, 217, 230) 6px 6px 12px, rgb(255, 255, 255) -6px -6px 12px;" data-target="view-foods"><span class="material-symbols-rounded text-[#3B82F6] text-3xl">restaurant</span><span class="text-xs font-bold text-[#1E293B]">Öğün Ekle</span></button><button id="calories-quick-add-btn" class="flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-[#F0F2F8] active:scale-95 transition-transform" style="background-color: #F0F2F8; box-shadow: rgb(209, 217, 230) 6px 6px 12px, rgb(255, 255, 255) -6px -6px 12px;"><span class="material-symbols-rounded text-[#22C55E] text-3xl">add</span><span class="text-xs font-bold text-[#1E293B]">Hızlı Ekle</span></button></div></section><section class="flex flex-col gap-4">
+<section class="flex flex-col gap-card-gap"><div class="grid grid-cols-3 gap-4"><button class="nav-tab flex flex-col items-center justify-center gap-2 py-5 px-2 rounded-2xl bg-[#F0F2F8] active:scale-95 transition-transform" style="background-color: #F0F2F8; box-shadow: rgb(209, 217, 230) 6px 6px 12px, rgb(255, 255, 255) -6px -6px 12px;" data-target="view-foods"><span class="material-symbols-rounded text-[#3B82F6] text-3xl">restaurant</span><span class="text-xs font-bold text-[#1E293B]">Öğün Ekle</span></button><button id="calories-quick-add-btn" class="flex flex-col items-center justify-center gap-2 py-5 px-2 rounded-2xl bg-[#F0F2F8] active:scale-95 transition-transform" style="background-color: #F0F2F8; box-shadow: rgb(209, 217, 230) 6px 6px 12px, rgb(255, 255, 255) -6px -6px 12px;"><span class="material-symbols-rounded text-[#22C55E] text-3xl">add</span><span class="text-xs font-bold text-[#1E293B]">Hızlı Ekle</span></button><button type="button" id="calories-photo-add-btn" class="flex flex-col items-center justify-center gap-2 py-5 px-2 rounded-2xl bg-[#F0F2F8] active:scale-95 transition-transform" style="background-color: #F0F2F8; box-shadow: rgb(209, 217, 230) 6px 6px 12px, rgb(255, 255, 255) -6px -6px 12px;" aria-label="Fotoğraftan ekle"><span class="material-symbols-rounded text-[#A855F7] text-3xl">photo_camera</span><span class="text-xs font-bold text-[#1E293B]">Fotoğraftan</span></button></div><input type="file" id="calories-photo-input" accept="image/*" class="hidden"></section><section class="flex flex-col gap-4">
   <div class="grid grid-cols-3 gap-4">
     <!-- Protein Card -->
     <div class="flex flex-col gap-3 p-4 rounded-2xl bg-[#F0F2F8]" style="background-color: #F0F2F8; box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);">
@@ -4918,6 +4919,63 @@
                 <button id="quick-add-save-btn" class="w-full py-4 px-6 rounded-full font-bold text-lg text-gray-800 gradient-border shadow-md focus:outline-none active:scale-[0.98] transition-transform flex items-center justify-center gap-2">
                     Kaydet <span class="material-symbols-rounded text-silk-blue" style="font-variation-settings: 'FILL' 1;">check_circle</span>
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Photo Calorie Estimation (Bottom Sheet) -->
+    <div id="photo-calories-modal" class="hidden fixed inset-0 z-[106] flex-col justify-end items-center md:p-4">
+        <div id="photo-cal-backdrop" class="absolute inset-0 bg-black/15 backdrop-blur-sm opacity-0 transition-opacity duration-300 cursor-pointer"></div>
+        <div id="photo-cal-content" class="mzr-sheet-content relative w-full max-w-sm bg-[#F0F2F8] rounded-t-[32px] md:rounded-[32px] shadow-[0_-8px_30px_rgba(0,0,0,0.06)] p-5 pb-8 z-20 flex flex-col gap-4 transform transition-transform duration-300 translate-y-full max-h-[85vh] overflow-y-auto">
+            <div class="w-12 h-1.5 bg-gray-300 rounded-full mx-auto md:hidden cursor-pointer" id="photo-cal-drag"></div>
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-lg font-bold text-[#1E293B]">Fotoğraftan Tahmin</h2>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold text-[#A855F7]" style="background-color:#A855F71A;">Tahmin</span>
+                </div>
+                <button type="button" id="photo-cal-close-btn" class="w-9 h-9 rounded-full flex items-center justify-center text-[#1E293B] active:scale-95 transition-transform" style="background-color:#F0F2F8; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255,255,255,0.7);" aria-label="Kapat">
+                    <span class="material-symbols-rounded text-[20px]">close</span>
+                </button>
+            </div>
+
+            <!-- Loading State -->
+            <div id="photo-cal-loading" class="hidden flex flex-col items-center justify-center gap-3 py-10">
+                <div class="w-10 h-10 rounded-full border-4 border-[#D1D9E6] border-t-[#A855F7] animate-spin"></div>
+                <p id="photo-cal-loading-text" class="text-xs font-bold text-[#64748B]">Yemek analiz ediliyor...</p>
+            </div>
+
+            <!-- Error State -->
+            <div id="photo-cal-error" class="hidden flex flex-col items-center gap-3 py-6 text-center">
+                <span class="material-symbols-rounded text-4xl text-red-500">error_outline</span>
+                <p id="photo-cal-error-text" class="text-sm font-semibold text-[#1E293B]"></p>
+                <div class="flex gap-3 w-full pt-2">
+                    <button type="button" id="photo-cal-err-cancel-btn" class="flex-1 py-3 rounded-full text-xs font-bold text-[#64748B] bg-[#F0F2F8] active:scale-95" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">İptal</button>
+                    <button type="button" id="photo-cal-retry-btn" class="flex-1 py-3 rounded-full text-xs font-bold text-[#3B82F6] bg-[#F0F2F8] active:scale-95" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">Tekrar Dene</button>
+                </div>
+            </div>
+
+            <!-- Confirmation State -->
+            <div id="photo-cal-confirm" class="hidden flex flex-col gap-3">
+                <p class="text-[11px] font-medium text-[#64748B] px-1">Gerçek değerlerden sapabilir. Kaydetmeden önce düzenleyebilirsin.</p>
+                <div id="photo-cal-notes" class="hidden text-[11px] font-medium text-[#3B82F6] px-3 py-2 rounded-xl bg-[#F0F2F8]" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;"></div>
+
+                <div id="photo-cal-items-list" class="flex flex-col gap-3"></div>
+
+                <!-- Total Summary -->
+                <div class="p-3 rounded-2xl bg-[#F0F2F8] flex items-center justify-between" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
+                    <span class="text-xs font-bold text-[#64748B]">Toplam</span>
+                    <div class="text-right">
+                        <span id="photo-cal-total-kcal" class="text-base font-extrabold text-[#1E293B]">0 kcal</span>
+                        <span id="photo-cal-total-macros" class="block text-[10px] font-semibold text-[#64748B]">P: 0g • K: 0g • Y: 0g</span>
+                    </div>
+                </div>
+
+                <p class="text-[10px] text-[#64748B] text-center px-1">Fotoğraf yalnızca analiz için Google Gemini'ye gönderilir, saklanmaz.</p>
+
+                <div class="flex gap-3 pt-1">
+                    <button type="button" id="photo-cal-cancel-btn" class="flex-1 py-3 rounded-full text-xs font-bold text-[#64748B] bg-[#F0F2F8] active:scale-95" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">İptal</button>
+                    <button type="button" id="photo-cal-save-btn" class="flex-1 py-3 rounded-full text-xs font-bold text-[#22C55E] bg-[#F0F2F8] active:scale-95" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">Kaydet</button>
+                </div>
             </div>
         </div>
     </div>
