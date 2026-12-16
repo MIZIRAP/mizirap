@@ -1,6 +1,6 @@
 import { db } from "./firebase-config.js";
-import { collection, doc, updateDoc, setDoc, getDoc, getDocs, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { formatCurrency, formatLocalDateYMD, escapeHtml } from "./utils.js";
+import { collection, doc, updateDoc, setDoc, getDoc, getDocs, onSnapshot, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { formatCurrency, formatLocalDateYMD, escapeHtml, evaluateOnboardingProgress } from "./utils.js";
 import { calcBalance } from "./finance.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { registerFirestoreListener } from "./listenerManager.js";
@@ -94,6 +94,9 @@ export async function initDashboard(uid) {
 
     // Listen to daily summary
     startDashboardListener(uid);
+
+    // Onboarding checklist (outside sortable widget grid; non-blocking)
+    refreshOnboardingChecklist(uid);
 }
 
 function startDashboardListener(uid) {
@@ -373,6 +376,9 @@ async function initWidgetSorting(uid) {
 }
 
 export function clearDashboard() {
+    _onboardingDismissedOrDone = false;
+    _onboardingLoading = false;
+    hideOnboardingSlot();
     currentDashboardData = {
         waterAmount: 0,
         waterGoal: 2000,
@@ -454,3 +460,179 @@ function renderDashboard() {
         console.error("Finance format error:", e);
     }
 }
+
+// =========================================================
+// BAŞLANGIÇ REHBERİ (Onboarding Checklist — Sortable Grid Dışında)
+// =========================================================
+let _onboardingDismissedOrDone = false;
+let _onboardingLoading = false;
+
+function hideOnboardingSlot() {
+    const slot = document.getElementById('dashboard-onboarding-slot');
+    if (slot) {
+        slot.classList.add('hidden');
+        slot.innerHTML = '';
+    }
+}
+
+export async function refreshOnboardingChecklist(uid = currentUid) {
+    const slot = document.getElementById('dashboard-onboarding-slot');
+    if (!uid || !slot || _onboardingDismissedOrDone || _onboardingLoading) return;
+
+    _onboardingLoading = true;
+    try {
+        const obRef = doc(db, "users", uid, "settings", "onboarding");
+        const obSnap = await getDoc(obRef);
+        const obData = obSnap.exists() ? obSnap.data() : {};
+
+        if (obData.dismissed === true || obData.completedAt) {
+            _onboardingDismissedOrDone = true;
+            hideOnboardingSlot();
+            return;
+        }
+
+        const [profile, aiSnap, waterSnap, calSnap, finSnap] = await Promise.all([
+            fetchSharedProfile(uid).catch(() => ({})),
+            getDoc(doc(db, "users", uid, "settings", "aiAssistant")).catch(() => null),
+            getDocs(query(collection(db, "users", uid, "waterLogs"), limit(1))).catch(() => null),
+            getDocs(query(collection(db, "users", uid, "calorieLogs"), limit(1))).catch(() => null),
+            getDocs(query(collection(db, "users", uid, "finance_transactions"), limit(1))).catch(() => null)
+        ]);
+
+        const progress = evaluateOnboardingProgress({
+            profile,
+            hasApiKey: Boolean(aiSnap && aiSnap.exists() && aiSnap.data().geminiApiKey),
+            hasWater: Boolean(waterSnap && !waterSnap.empty),
+            hasCalorie: Boolean(calSnap && !calSnap.empty),
+            hasFinance: Boolean(finSnap && !finSnap.empty)
+        });
+
+        if (progress.allDone) {
+            _onboardingDismissedOrDone = true;
+            hideOnboardingSlot();
+            setDoc(obRef, { completedAt: serverTimestamp(), dismissed: false, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
+            return;
+        }
+
+        renderOnboardingCard(slot, uid, progress);
+    } catch (err) {
+        // Çevrimdışı veya okuma hatasında listeyi gösterme
+        hideOnboardingSlot();
+    } finally {
+        _onboardingLoading = false;
+    }
+}
+
+function renderOnboardingCard(slot, uid, progress) {
+    slot.innerHTML = `
+        <div class="w-full rounded-[24px] p-4 bg-[#F0F2F8] flex flex-col gap-3" style="box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px #FFFFFF;">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="material-symbols-rounded text-[#3B82F6] text-[20px]">checklist</span>
+                    <h3 class="text-sm font-bold text-[#1E293B]">Başlangıç</h3>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold text-[#3B82F6]" style="background-color:#3B82F61A;">${progress.doneCount}/${progress.total}</span>
+                </div>
+                <button type="button" id="onboarding-dismiss-btn" class="px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8] active:scale-95" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Gizle</button>
+            </div>
+            <div class="flex flex-col gap-2">
+                ${progress.steps.map(s => `
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-[#F0F2F8] ${s.done ? 'opacity-60' : ''}" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                        <button type="button" data-ob-target="${escapeHtml(s.targetView)}" data-ob-apikey="${s.focusApiKey ? '1' : '0'}" class="ob-step-btn flex-1 flex items-center gap-2.5 text-left min-w-0">
+                            <span class="material-symbols-rounded text-[18px] shrink-0 ${s.done ? 'text-[#22C55E]' : 'text-[#64748B]'}">${s.done ? 'check_circle' : 'radio_button_unchecked'}</span>
+                            <span class="text-xs font-semibold ${s.done ? 'line-through text-[#64748B]' : 'text-[#1E293B]'} truncate">${escapeHtml(s.label)}</span>
+                        </button>
+                        ${s.focusApiKey && !s.done ? `<button type="button" class="ob-apikey-help-btn shrink-0 px-2 py-1 rounded-full text-[10px] font-bold text-[#A855F7] bg-[#F0F2F8] active:scale-95" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Nasıl alırım?</button>` : ''}
+                    </div>
+                `).join('')}
+            </div>
+        </div>
+    `;
+    slot.classList.remove('hidden');
+
+    slot.querySelector('#onboarding-dismiss-btn')?.addEventListener('click', async () => {
+        _onboardingDismissedOrDone = true;
+        hideOnboardingSlot();
+        try {
+            await setDoc(doc(db, "users", uid, "settings", "onboarding"), {
+                dismissed: true,
+                updatedAt: serverTimestamp()
+            }, { merge: true });
+        } catch {}
+    });
+
+    slot.querySelectorAll('.ob-step-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const target = btn.dataset.obTarget;
+            const focusKey = btn.dataset.obApikey === '1';
+            if (typeof window.showView === 'function' && target) {
+                window.showView(target);
+                if (focusKey) {
+                    setTimeout(() => {
+                        const content = document.getElementById('profile-ai-content');
+                        const input = document.getElementById('profile-gemini-apikey');
+                        if (content) content.classList.remove('hidden');
+                        if (input) input.focus();
+                    }, 320);
+                }
+            }
+        });
+    });
+
+    slot.querySelector('.ob-apikey-help-btn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (typeof window.openGeminiKeyHelp === 'function') window.openGeminiKeyHelp();
+    });
+}
+
+window.openGeminiKeyHelp = function() {
+    const modal = document.getElementById('gemini-key-help-modal');
+    const backdrop = document.getElementById('gemini-help-backdrop');
+    const content = document.getElementById('gemini-help-content');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    const appContainer = document.getElementById('app-container');
+    if (appContainer) appContainer.style.overflow = 'hidden';
+    requestAnimationFrame(() => {
+        if (backdrop) backdrop.classList.remove('opacity-0');
+        if (content) content.classList.remove('translate-y-full');
+    });
+};
+
+window.closeGeminiKeyHelp = function() {
+    const modal = document.getElementById('gemini-key-help-modal');
+    const backdrop = document.getElementById('gemini-help-backdrop');
+    const content = document.getElementById('gemini-help-content');
+    if (backdrop) backdrop.classList.add('opacity-0');
+    if (content) content.classList.add('translate-y-full');
+    const appContainer = document.getElementById('app-container');
+    if (appContainer) appContainer.style.overflow = '';
+    setTimeout(() => {
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+    }, 260);
+};
+
+window.resetOnboardingGuide = async function() {
+    if (!currentUid) return;
+    _onboardingDismissedOrDone = false;
+    try {
+        await setDoc(doc(db, "users", currentUid, "settings", "onboarding"), {
+            dismissed: false,
+            completedAt: null,
+            updatedAt: serverTimestamp()
+        }, { merge: true });
+    } catch {}
+    if (typeof window.showView === 'function') {
+        await window.showView('view-dashboard');
+    }
+    refreshOnboardingChecklist(currentUid);
+};
+
+document.addEventListener('viewChanged', (e) => {
+    if (e.detail?.viewId === 'view-dashboard' && currentUid && !_onboardingDismissedOrDone) {
+        refreshOnboardingChecklist(currentUid);
+    }
+});
