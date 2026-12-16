@@ -1,9 +1,10 @@
 import { db } from "./firebase-config.js";
-import { collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy, limit, where, serverTimestamp, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, doc, getDoc, setDoc, deleteDoc, onSnapshot, query, orderBy, limit, where, serverTimestamp, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, formatLocalDateYMD } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { setSharedState } from "./sharedState.js";
 import { getDailySummaryRef } from "./dashboard.js";
+import { analyzeFoodPhotoWithGemini, computePhotoTotals, createSaveGuard, estimateBase64Bytes, PHOTO_MAX_BASE64_BYTES } from "./photoCaloriesCore.js";
 
 let dailyCalorieGoal = 2000;
 let proteinGoal = 110;
@@ -803,6 +804,376 @@ if (caloriesGoalBackdrop) {
                 quickAddSaveBtn.innerHTML = originalText;
             }
         };
+    }
+
+    setupPhotoCaloriesUI();
+}
+
+// =========================================================
+// FOTOĞRAFTAN KALORİ TAHMİNİ (Gemini Vision — fotoğraf saklanmaz)
+// =========================================================
+let photoCalItems = [];
+let photoCalLastFile = null;
+let photoCalSaveRunner = null;
+let _photoCalBound = false;
+
+async function compressFoodPhotoToJpeg(file) {
+    const isHeic = /heic|heif/i.test(file?.type || '') || /\.(heic|heif)$/i.test(file?.name || '');
+    const MAX_DIM = 1024;
+    let source = null;
+    let width = 0;
+    let height = 0;
+    let shouldCloseBitmap = false;
+
+    try {
+        if (typeof createImageBitmap === 'function') {
+            try {
+                const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+                source = bmp;
+                width = bmp.width;
+                height = bmp.height;
+                shouldCloseBitmap = true;
+            } catch {
+                // Fallback to FileReader + Image below
+            }
+        }
+
+        if (!source) {
+            source = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('Fotoğraf okunamadı.'));
+                reader.onload = () => {
+                    const img = new Image();
+                    img.onerror = () => reject(new Error(isHeic
+                        ? 'Bu fotoğraf biçimi (HEIC/HEIF) tarayıcıda çözülemedi; lütfen JPEG/PNG seçin veya Kamera ile çekin.'
+                        : 'Görsel çözülemedi, lütfen başka bir fotoğraf dene.'));
+                    img.onload = () => resolve(img);
+                    img.src = reader.result;
+                };
+                reader.readAsDataURL(file);
+            });
+            width = source.naturalWidth || source.width;
+            height = source.naturalHeight || source.height;
+        }
+
+        if (!width || !height) {
+            throw new Error('Geçersiz görsel boyutları.');
+        }
+
+        if (width > MAX_DIM || height > MAX_DIM) {
+            if (width >= height) {
+                height = Math.round((height * MAX_DIM) / width);
+                width = MAX_DIM;
+            } else {
+                width = Math.round((width * MAX_DIM) / height);
+                height = MAX_DIM;
+            }
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(source, 0, 0, width, height);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        const base64 = dataUrl.split(',')[1] || '';
+        if (estimateBase64Bytes(base64) > PHOTO_MAX_BASE64_BYTES) {
+            throw new Error('Fotoğraf boyutu çok büyük (en fazla 2 MB).');
+        }
+        return base64;
+    } catch (err) {
+        if (isHeic && !String(err.message || '').includes('HEIC')) {
+            throw new Error('Bu fotoğraf biçimi (HEIC/HEIF) tarayıcıda çözülemedi; lütfen JPEG/PNG seçin veya Kamera ile çekin.');
+        }
+        throw err;
+    } finally {
+        if (shouldCloseBitmap && source && typeof source.close === 'function') {
+            try { source.close(); } catch {}
+        }
+    }
+}
+
+function openPhotoCalModal(state) {
+    const modal = document.getElementById('photo-calories-modal');
+    const backdrop = document.getElementById('photo-cal-backdrop');
+    const content = document.getElementById('photo-cal-content');
+    const loadingEl = document.getElementById('photo-cal-loading');
+    const errorEl = document.getElementById('photo-cal-error');
+    const confirmEl = document.getElementById('photo-cal-confirm');
+    if (!modal) return;
+
+    if (loadingEl) loadingEl.classList.toggle('hidden', state !== 'loading');
+    if (errorEl) errorEl.classList.toggle('hidden', state !== 'error');
+    if (confirmEl) confirmEl.classList.toggle('hidden', state !== 'confirm');
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    const appContainer = document.getElementById('app-container');
+    if (appContainer) appContainer.style.overflow = 'hidden';
+
+    requestAnimationFrame(() => {
+        if (backdrop) backdrop.classList.remove('opacity-0');
+        if (content) content.classList.remove('translate-y-full');
+    });
+}
+
+function closePhotoCalModal() {
+    const modal = document.getElementById('photo-calories-modal');
+    const backdrop = document.getElementById('photo-cal-backdrop');
+    const content = document.getElementById('photo-cal-content');
+    const input = document.getElementById('calories-photo-input');
+    if (input) input.value = '';
+    photoCalItems = [];
+    photoCalSaveRunner = null;
+
+    if (backdrop) backdrop.classList.add('opacity-0');
+    if (content) content.classList.add('translate-y-full');
+    const appContainer = document.getElementById('app-container');
+    if (appContainer) appContainer.style.overflow = '';
+    setTimeout(() => {
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+    }, 260);
+}
+
+function updatePhotoCalTotalsUI() {
+    const totals = computePhotoTotals(photoCalItems);
+    const kcalEl = document.getElementById('photo-cal-total-kcal');
+    const macroEl = document.getElementById('photo-cal-total-macros');
+    const saveBtn = document.getElementById('photo-cal-save-btn');
+    if (kcalEl) kcalEl.textContent = `${totals.kcal} kcal`;
+    if (macroEl) macroEl.textContent = `P: ${totals.protein}g • K: ${totals.karb}g • Y: ${totals.yag}g`;
+    if (saveBtn) saveBtn.disabled = photoCalItems.length === 0;
+}
+
+function renderPhotoCalItemsUI() {
+    const listEl = document.getElementById('photo-cal-items-list');
+    if (!listEl) return;
+
+    if (photoCalItems.length === 0) {
+        listEl.innerHTML = `<div class="text-xs text-[#64748B] text-center py-4">Tüm kalemler kaldırıldı.</div>`;
+        updatePhotoCalTotalsUI();
+        return;
+    }
+
+    listEl.innerHTML = photoCalItems.map((item, idx) => `
+        <div class="p-3 rounded-2xl bg-[#F0F2F8] flex flex-col gap-2" data-photo-idx="${idx}" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">
+            <div class="flex items-center gap-2">
+                <input type="text" data-field="name" value="${escapeHtml(item.name)}" class="photo-item-input flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+                <button type="button" data-remove-idx="${idx}" class="photo-item-remove w-8 h-8 rounded-full flex items-center justify-center text-red-500 shrink-0 active:scale-95" style="background-color:#F0F2F8; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;" aria-label="Kalemi kaldır">
+                    <span class="material-symbols-rounded text-[18px]">delete</span>
+                </button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <label class="flex items-center justify-between gap-1 px-2.5 py-1 rounded-xl bg-[#F0F2F8] text-[11px] font-bold text-[#64748B]" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+                    <span>Gram</span>
+                    <input type="number" min="1" max="2000" data-field="grams" value="${Number(item.grams) || 100}" class="photo-item-input w-16 text-right bg-transparent border-none outline-none text-xs font-bold text-[#1E293B] p-0">
+                </label>
+                <label class="flex items-center justify-between gap-1 px-2.5 py-1 rounded-xl bg-[#F0F2F8] text-[11px] font-bold text-[#64748B]" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+                    <span>kcal</span>
+                    <input type="number" min="0" max="3000" data-field="kcal" value="${Number(item.kcal) || 0}" class="photo-item-input w-16 text-right bg-transparent border-none outline-none text-xs font-bold text-[#1E293B] p-0">
+                </label>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+                <label class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-[#F0F2F8] text-[10px] font-bold text-[#A855F7]" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+                    <span>P</span>
+                    <input type="number" min="0" max="500" data-field="protein" value="${Number(item.protein) || 0}" class="photo-item-input w-10 text-right bg-transparent border-none outline-none text-[11px] font-bold text-[#1E293B] p-0">
+                </label>
+                <label class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-[#F0F2F8] text-[10px] font-bold text-[#3B82F6]" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+                    <span>K</span>
+                    <input type="number" min="0" max="500" data-field="karb" value="${Number(item.karb) || 0}" class="photo-item-input w-10 text-right bg-transparent border-none outline-none text-[11px] font-bold text-[#1E293B] p-0">
+                </label>
+                <label class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-[#F0F2F8] text-[10px] font-bold text-[#22C55E]" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+                    <span>Y</span>
+                    <input type="number" min="0" max="500" data-field="yag" value="${Number(item.yag) || 0}" class="photo-item-input w-10 text-right bg-transparent border-none outline-none text-[11px] font-bold text-[#1E293B] p-0">
+                </label>
+            </div>
+        </div>
+    `).join('');
+
+    listEl.querySelectorAll('.photo-item-input').forEach(inp => {
+        inp.addEventListener('input', () => {
+            const card = inp.closest('[data-photo-idx]');
+            const idx = Number(card?.dataset.photoIdx);
+            if (!Number.isInteger(idx) || !photoCalItems[idx]) return;
+            const field = inp.dataset.field;
+            if (field === 'name') {
+                photoCalItems[idx].name = inp.value;
+            } else {
+                const n = parseFloat(inp.value);
+                photoCalItems[idx][field] = Number.isFinite(n) && n >= 0 ? n : 0;
+                updatePhotoCalTotalsUI();
+            }
+        });
+    });
+
+    listEl.querySelectorAll('.photo-item-remove').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.removeIdx);
+            if (!Number.isInteger(idx)) return;
+            photoCalItems.splice(idx, 1);
+            renderPhotoCalItemsUI();
+        });
+    });
+
+    updatePhotoCalTotalsUI();
+}
+
+async function runFoodPhotoAnalysis(file) {
+    if (!currentUid || !file) return;
+    photoCalLastFile = file;
+    const loadingText = document.getElementById('photo-cal-loading-text');
+    const errorText = document.getElementById('photo-cal-error-text');
+    if (loadingText) loadingText.textContent = 'Yemek analiz ediliyor...';
+    openPhotoCalModal('loading');
+
+    try {
+        const keySnap = await getDoc(doc(db, "users", currentUid, "settings", "aiAssistant"));
+        const apiKey = keySnap.exists() ? (keySnap.data().geminiApiKey || '') : '';
+        if (!apiKey.trim()) {
+            throw new Error("Önce Profil'den Gemini API anahtarı ekle.");
+        }
+
+        const base64Jpeg = await compressFoodPhotoToJpeg(file);
+        const result = await analyzeFoodPhotoWithGemini({
+            base64Jpeg,
+            mimeType: 'image/jpeg',
+            apiKey,
+            onRetry: (attempt, max) => {
+                if (loadingText) loadingText.textContent = `Asistan yoğun, tekrar deneniyor... (${attempt}/${max})`;
+            }
+        });
+
+        if (!result.ok) {
+            throw new Error(result.message || 'Yemek algılanamadı, daha net bir fotoğraf dene.');
+        }
+
+        photoCalItems = result.items.map(it => ({ ...it }));
+        const notesEl = document.getElementById('photo-cal-notes');
+        if (notesEl) {
+            if (result.notes) {
+                notesEl.textContent = result.notes;
+                notesEl.classList.remove('hidden');
+            } else {
+                notesEl.textContent = '';
+                notesEl.classList.add('hidden');
+            }
+        }
+
+        const saveBtn = document.getElementById('photo-cal-save-btn');
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Kaydet';
+        }
+        photoCalSaveRunner = createSaveGuard(savePhotoCalItemsToFirestore);
+        renderPhotoCalItemsUI();
+        openPhotoCalModal('confirm');
+    } catch (err) {
+        if (errorText) errorText.textContent = err?.message || 'Fotoğraf analiz edilemedi, tekrar dene.';
+        openPhotoCalModal('error');
+    }
+}
+
+async function savePhotoCalItemsToFirestore() {
+    if (!currentUid) return;
+    const validToSave = photoCalItems
+        .map(it => ({
+            name: String(it.name || '').trim().slice(0, 80),
+            amount: Math.min(2000, Math.max(1, Math.round(Number(it.grams) || 100))),
+            kcal: Math.min(3000, Math.max(0, Math.round(Number(it.kcal) || 0))),
+            protein: Math.min(500, Math.max(0, Math.round(Number(it.protein) || 0))),
+            karb: Math.min(500, Math.max(0, Math.round(Number(it.karb) || 0))),
+            yag: Math.min(500, Math.max(0, Math.round(Number(it.yag) || 0)))
+        }))
+        .filter(it => it.name && it.kcal > 0);
+
+    if (validToSave.length === 0) {
+        alert('Kaydedilecek geçerli bir öğün bulunamadı.');
+        throw new Error('EMPTY_SAVE');
+    }
+
+    const saveBtn = document.getElementById('photo-cal-save-btn');
+    if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Kaydediliyor...';
+    }
+
+    const todayStr = formatLocalDateYMD();
+    const batch = writeBatch(db);
+    let totalKcal = 0;
+
+    validToSave.forEach(item => {
+        totalKcal += item.kcal;
+        const logRef = doc(collection(db, "users", currentUid, "calorieLogs"));
+        batch.set(logRef, {
+            name: item.name,
+            kcal: item.kcal,
+            protein: item.protein,
+            karb: item.karb,
+            yag: item.yag,
+            amount: item.amount,
+            createdAt: serverTimestamp(),
+            type: "Food",
+            dateStr: todayStr
+        });
+    });
+
+    batch.set(getDailySummaryRef(currentUid), { caloriesConsumed: increment(totalKcal) }, { merge: true });
+    await batch.commit();
+    closePhotoCalModal();
+}
+
+function setupPhotoCaloriesUI() {
+    if (_photoCalBound) return;
+    _photoCalBound = true;
+
+    const triggerBtn = document.getElementById('calories-photo-add-btn');
+    const fileInput = document.getElementById('calories-photo-input');
+    const backdrop = document.getElementById('photo-cal-backdrop');
+    const drag = document.getElementById('photo-cal-drag');
+    const closeBtn = document.getElementById('photo-cal-close-btn');
+    const cancelBtn = document.getElementById('photo-cal-cancel-btn');
+    const errCancelBtn = document.getElementById('photo-cal-err-cancel-btn');
+    const retryBtn = document.getElementById('photo-cal-retry-btn');
+    const saveBtn = document.getElementById('photo-cal-save-btn');
+
+    if (triggerBtn && fileInput) {
+        triggerBtn.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (file) runFoodPhotoAnalysis(file);
+        });
+    }
+
+    [backdrop, drag, closeBtn, cancelBtn, errCancelBtn].forEach(el => {
+        if (el) el.addEventListener('click', closePhotoCalModal);
+    });
+
+    if (retryBtn) {
+        retryBtn.addEventListener('click', () => {
+            if (photoCalLastFile) runFoodPhotoAnalysis(photoCalLastFile);
+            else if (fileInput) fileInput.click();
+        });
+    }
+
+    if (saveBtn) {
+        saveBtn.addEventListener('click', async () => {
+            if (!photoCalSaveRunner) return;
+            try {
+                await photoCalSaveRunner();
+            } catch (err) {
+                if (err?.message !== 'EMPTY_SAVE') {
+                    console.error('Fotoğraf kalori kayıt hatası:', err);
+                    alert('Kaydedilirken bir hata oluştu.');
+                    photoCalSaveRunner = createSaveGuard(savePhotoCalItemsToFirestore);
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = 'Kaydet';
+                }
+            }
+        });
     }
 }
 
