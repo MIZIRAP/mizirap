@@ -229,3 +229,94 @@ export function getNextSubscriptionDateStr({
 
     return dateStr;
 }
+
+export function calculateAgeFromDob(dobStr, nowDate = new Date()) {
+    if (typeof dobStr !== 'string') return null;
+    const m = dobStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return null;
+    const year = Number(m[1]);
+    const month = Number(m[2]);
+    const day = Number(m[3]);
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+    const now = nowDate instanceof Date ? nowDate : new Date(nowDate);
+    if (isNaN(now.getTime())) return null;
+
+    let age = now.getFullYear() - year;
+    const nowMonth = now.getMonth() + 1;
+    const nowDay = now.getDate();
+    if (nowMonth < month || (nowMonth === month && nowDay < day)) {
+        age -= 1;
+    }
+    if (!Number.isFinite(age) || age < 1 || age > 120) return null;
+    return age;
+}
+
+const PROFILE_ACTIVITY_LABELS = {
+    '1.2': 'Hareketsiz',
+    '1.375': 'Az aktif',
+    '1.55': 'Orta aktif',
+    '1.725': 'Çok aktif',
+    '1.9': 'Aşırı aktif'
+};
+
+const PROFILE_GOAL_LABELS = {
+    kilo_verme: 'Kilo verme',
+    lose: 'Kilo verme',
+    koruma: 'Kilo koruma',
+    maintain: 'Kilo koruma',
+    kilo_alma: 'Kilo alma',
+    gain: 'Kilo alma'
+};
+
+export function buildProfileContextLine({ profile = null, calorieSettings = null, waterSettings = null, summary = null, nowDate = new Date() } = {}) {
+    const p = (profile && typeof profile === 'object') ? profile : {};
+    const parts = [];
+
+    const ageFromDob = calculateAgeFromDob(p.dob, nowDate);
+    const fallbackAge = Number(p.age);
+    const finalAge = ageFromDob !== null
+        ? ageFromDob
+        : (Number.isFinite(fallbackAge) && fallbackAge >= 1 && fallbackAge <= 120 ? Math.round(fallbackAge) : null);
+    if (finalAge !== null) parts.push(`Yaş:${finalAge}`);
+
+    const height = Number(p.height);
+    if (Number.isFinite(height) && height >= 50 && height <= 260) {
+        parts.push(`Boy:${Math.round(height)}cm`);
+    }
+
+    const weight = Number(p.weight);
+    if (Number.isFinite(weight) && weight >= 20 && weight <= 350) {
+        const wRounded = Math.round(weight * 10) / 10;
+        parts.push(`Kilo:${wRounded}kg`);
+    }
+
+    if (p.gender === 'm' || p.gender === 'f') {
+        parts.push(`Cinsiyet:${p.gender === 'm' ? 'Erkek' : 'Kadın'}`);
+    }
+
+    const actKey = p.activity !== undefined && p.activity !== null ? String(p.activity).trim() : '';
+    if (PROFILE_ACTIVITY_LABELS[actKey]) {
+        parts.push(`Aktivite:${PROFILE_ACTIVITY_LABELS[actKey]}`);
+    }
+
+    const goalKey = typeof p.goal === 'string' ? p.goal.trim().toLowerCase() : '';
+    if (PROFILE_GOAL_LABELS[goalKey]) {
+        parts.push(`Hedef:${PROFILE_GOAL_LABELS[goalKey]}`);
+    }
+
+    const calGoalRaw = calorieSettings?.dailyCalorieGoal ?? summary?.caloriesGoal;
+    const calGoal = Number(calGoalRaw);
+    if (Number.isFinite(calGoal) && calGoal > 0 && calGoal <= 15000) {
+        parts.push(`KaloriHedef:${Math.round(calGoal)}kcal`);
+    }
+
+    const waterGoalRaw = waterSettings?.dailyGoal ?? summary?.waterGoal;
+    const waterGoal = Number(waterGoalRaw);
+    if (Number.isFinite(waterGoal) && waterGoal > 0 && waterGoal <= 20000) {
+        parts.push(`SuHedef:${Math.round(waterGoal)}ml`);
+    }
+
+    if (parts.length === 0) return '';
+    return `PROFIL: ${parts.join(', ')}\n`;
+}

@@ -1,8 +1,8 @@
 import { db } from "./firebase-config.js";
 import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, serverTimestamp, getDocs, writeBatch, increment, query, where, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getDailySummaryRef } from "./dashboard.js";
-import { escapeHtml, formatLocalDateYMD, getPendingSubscriptionOccurrences } from "./utils.js";
-import { updateSharedProfile } from "./sharedState.js";
+import { escapeHtml, formatLocalDateYMD, getPendingSubscriptionOccurrences, buildProfileContextLine } from "./utils.js";
+import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { aiCreateNewProgram, aiAddDayToProgram, aiAddExerciseToDay, aiDeleteDay, aiGetSplits, aiGetUserWorkoutContext, aiRemoveExerciseFromDay, aiUpdateExerciseSets } from "./workout.js";
 
 // State
@@ -47,7 +47,8 @@ HAFTALIK ÖZET KURALI: Kullanıcı 'bu haftam nasıl geçti', 'son 7 gün özeti
   • Probiyotik: 'Aç karnına' ve ['08:00'].
   • Kreatin, Kolajen: 'Fark etmez' ve ['18:00'] veya ['09:00'].
   • Bilinmeyen veya reçeteli ilaçlarda güvenli varsayılan ('Tok karnına', ['09:00']) seç ve doktor/eczacı talimatının esas olduğunu kısaca hatırlat.
-  • İşlem sonrası neden o zamanı seçtiğini 1 kısa cümleyle açıkla.`;
+  • İşlem sonrası neden o zamanı seçtiğini 1 kısa cümleyle açıkla.
+PROFIL KURALI: Bağlamda PROFIL bölümü varsa önerilerini buna göre kişiselleştir; olmayan bilgiyi uydurma, gerekirse kullanıcıya sor.`;
 
 // DOM Elements
 const chatPanel = document.getElementById('ai-chat-panel');
@@ -491,14 +492,20 @@ async function buildAiContext() {
             catSnap,
             pmSnap,
             booksSnap,
-            challengesSnap
+            challengesSnap,
+            profileData,
+            calSettingsSnap,
+            waterSettingsSnap
         ] = await Promise.all([
             getDocs(logsQ).catch(e => { console.warn("logsQ error", e); return null; }),
             getDoc(getDailySummaryRef(currentUid)).catch(e => { console.warn("summary error", e); return null; }),
             getDocs(query(collection(db, "users", currentUid, "finance_categories"), limit(50))).catch(e => { console.warn("cat error", e); return null; }),
             getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(50))).catch(e => { console.warn("pm error", e); return null; }),
             getDocs(booksQ).catch(e => { console.warn("books error", e); return null; }),
-            getDocs(collection(db, "users", currentUid, "challenges")).catch(e => { console.warn("challenges error", e); return null; })
+            getDocs(collection(db, "users", currentUid, "challenges")).catch(e => { console.warn("challenges error", e); return null; }),
+            fetchSharedProfile(currentUid).catch(e => { console.warn("profile error", e); return null; }),
+            getDoc(doc(db, "users", currentUid, "settings", "calories")).catch(e => { console.warn("calSettings error", e); return null; }),
+            getDoc(doc(db, "users", currentUid, "settings", "water")).catch(e => { console.warn("waterSettings error", e); return null; })
         ]);
         
         let p = 0, c = 0, f = 0;
@@ -516,8 +523,17 @@ async function buildAiContext() {
             });
         }
 
-        if (summarySnap && summarySnap.exists()) {
-            const sum = summarySnap.data();
+        const summaryData = (summarySnap && summarySnap.exists()) ? summarySnap.data() : null;
+        const profileLine = buildProfileContextLine({
+            profile: profileData,
+            calorieSettings: (calSettingsSnap && calSettingsSnap.exists()) ? calSettingsSnap.data() : null,
+            waterSettings: (waterSettingsSnap && waterSettingsSnap.exists()) ? waterSettingsSnap.data() : null,
+            summary: summaryData
+        });
+        if (profileLine) ctx += profileLine;
+
+        if (summaryData) {
+            const sum = summaryData;
             const cal = sum.caloriesConsumed || sum.consumedCalories || 0;
             const w = sum.waterAmount || 0;
             const mb = sum.monthlyBalance;
