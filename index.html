@@ -18,7 +18,7 @@
     {
       "imports": {
         "./app.js": "./app.js?v=20261215-6",
-        "./dashboard.js": "./dashboard.js?v=20261216-2",
+        "./dashboard.js": "./dashboard.js?v=20261217-1",
         "./calories.js": "./calories.js?v=20261216-1",
         "./water.js": "./water.js?v=20261216-1",
         "./workout.js": "./workout.js?v=20261215-1",
@@ -39,12 +39,14 @@
         "./utils.js": "./utils.js?v=20261216-2",
         "./challenges.js": "./challenges.js?v=20261215-4",
         "./meds.js": "./meds.js?v=20261216-4",
-        "./photoCaloriesCore.js": "./photoCaloriesCore.js?v=20261216-1"
+        "./photoCaloriesCore.js": "./photoCaloriesCore.js?v=20261216-1",
+        "./tourCore.js": "./tourCore.js?v=20261217-1",
+        "./tour.js": "./tour.js?v=20261217-1"
       }
     }
     </script>
     <link rel="modulepreload" href="app.js?v=20261215-6">
-    <link rel="modulepreload" href="dashboard.js?v=20261216-2">
+    <link rel="modulepreload" href="dashboard.js?v=20261217-1">
     <link rel="modulepreload" href="firebase-config.js?v=20261208-1">
     <link rel="modulepreload" href="auth.js?v=20261208-1">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block" rel="stylesheet">
@@ -4596,12 +4598,24 @@
                 </div>
 
                 <!-- Onboarding Guide Restore Row -->
-                <button type="button" id="profile-reset-onboarding-btn" onclick="window.resetOnboardingGuide()" class="w-full bg-background shadow-neo rounded-[32px] p-container-padding shadow-sm mb-6 flex items-center justify-between active:scale-[0.99] transition-transform text-left">
+                <button type="button" id="profile-reset-onboarding-btn" onclick="window.resetOnboardingGuide()" class="w-full bg-background shadow-neo rounded-[32px] p-container-padding shadow-sm mb-4 flex items-center justify-between active:scale-[0.99] transition-transform text-left">
                     <div class="flex items-center gap-3">
                         <span class="material-symbols-rounded text-[#22C55E] text-[24px]">checklist</span>
                         <div class="flex flex-col">
                             <span class="text-on-surface font-title-md text-title-md font-bold">Başlangıç rehberini tekrar göster</span>
                             <span class="text-xs text-on-surface-variant">Ana sayfadaki kurulum adımlarını yeniden aç</span>
+                        </div>
+                    </div>
+                    <span class="material-symbols-rounded text-on-surface-variant">chevron_right</span>
+                </button>
+
+                <!-- Guided Tour Manual Start Row -->
+                <button type="button" id="profile-start-tour-btn" onclick="window.startAppTour()" class="w-full bg-background shadow-neo rounded-[32px] p-container-padding shadow-sm mb-6 flex items-center justify-between active:scale-[0.99] transition-transform text-left">
+                    <div class="flex items-center gap-3">
+                        <span class="material-symbols-rounded text-[#A855F7] text-[24px]">tour</span>
+                        <div class="flex flex-col">
+                            <span class="text-on-surface font-title-md text-title-md font-bold">Uygulama turunu başlat</span>
+                            <span class="text-xs text-on-surface-variant">Ekran üstü adım adım rehberi yeniden izle</span>
                         </div>
                     </div>
                     <span class="material-symbols-rounded text-on-surface-variant">chevron_right</span>
