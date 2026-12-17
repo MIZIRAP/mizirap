@@ -1,6 +1,7 @@
 import { db } from "./firebase-config.js";
 import { collection, doc, updateDoc, setDoc, getDoc, getDocs, onSnapshot, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { formatCurrency, formatLocalDateYMD, escapeHtml, evaluateOnboardingProgress } from "./utils.js";
+import { shouldAutoStartTour } from "./tourCore.js";
 import { calcBalance } from "./finance.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { registerFirestoreListener } from "./listenerManager.js";
@@ -378,6 +379,7 @@ async function initWidgetSorting(uid) {
 export function clearDashboard() {
     _onboardingDismissedOrDone = false;
     _onboardingLoading = false;
+    _tourAutoTriggered = false;
     hideOnboardingSlot();
     currentDashboardData = {
         waterAmount: 0,
@@ -466,6 +468,7 @@ function renderDashboard() {
 // =========================================================
 let _onboardingDismissedOrDone = false;
 let _onboardingLoading = false;
+let _tourAutoTriggered = false;
 
 function hideOnboardingSlot() {
     const slot = document.getElementById('dashboard-onboarding-slot');
@@ -499,12 +502,17 @@ export async function refreshOnboardingChecklist(uid = currentUid) {
             getDocs(query(collection(db, "users", uid, "finance_transactions"), limit(1))).catch(() => null)
         ]);
 
+        const hasApiKey = Boolean(aiSnap && aiSnap.exists() && aiSnap.data().geminiApiKey);
+        const hasWater = Boolean(waterSnap && !waterSnap.empty);
+        const hasCalorie = Boolean(calSnap && !calSnap.empty);
+        const hasFinance = Boolean(finSnap && !finSnap.empty);
+
         const progress = evaluateOnboardingProgress({
             profile,
-            hasApiKey: Boolean(aiSnap && aiSnap.exists() && aiSnap.data().geminiApiKey),
-            hasWater: Boolean(waterSnap && !waterSnap.empty),
-            hasCalorie: Boolean(calSnap && !calSnap.empty),
-            hasFinance: Boolean(finSnap && !finSnap.empty)
+            hasApiKey,
+            hasWater,
+            hasCalorie,
+            hasFinance
         });
 
         if (progress.allDone) {
@@ -515,6 +523,17 @@ export async function refreshOnboardingChecklist(uid = currentUid) {
         }
 
         renderOnboardingCard(slot, uid, progress);
+
+        // Yeni hesaplarda (mevcut profili veya kaydı olmayan) ve tourSeen yoksa rehber turu lazy başlat
+        const isExistingUser = Boolean(progress.steps[0]?.done || hasWater || hasCalorie || hasFinance);
+        if (!_tourAutoTriggered && shouldAutoStartTour({ onboardingDoc: obData, isExistingUser, loadFailed: false })) {
+            _tourAutoTriggered = true;
+            setTimeout(() => {
+                const dashView = document.getElementById('view-dashboard');
+                if (!dashView || dashView.classList.contains('hidden')) return;
+                import('./tour.js').then(m => m.startGuidedTour(uid, { manual: false })).catch(() => {});
+            }, 400);
+        }
     } catch (err) {
         // Çevrimdışı veya okuma hatasında listeyi gösterme
         hideOnboardingSlot();
@@ -613,6 +632,16 @@ window.closeGeminiKeyHelp = function() {
             modal.classList.remove('flex');
         }
     }, 260);
+};
+
+window.startAppTour = async function() {
+    if (!currentUid) return;
+    try {
+        const mod = await import('./tour.js');
+        await mod.startGuidedTour(currentUid, { manual: true });
+    } catch (err) {
+        console.error("Guided tour load error:", err);
+    }
 };
 
 window.resetOnboardingGuide = async function() {
