@@ -60,6 +60,9 @@ let _exState = {};
 // Debounce timers keyed by `${exId}_${setIdx}`
 const _debounceTimers = {};
 
+// Bu süreden eski yarım seanslar devam ettirilirken süre ve tarih bugünden başlar
+const STALE_SESSION_MS = 6 * 60 * 60 * 1000;
+
 // ─── Init / Destroy ────────────────────────────────────────────────────────
 
 export async function openActiveSession(uid, splitId, dayId, dayObj) {
@@ -88,6 +91,17 @@ export async function openActiveSession(uid, splitId, dayId, dayObj) {
         _sessionId = docSnap.id;
         _sessionDoc = docSnap.data();
         _sessionStartTs = _sessionDoc.startedAt?.toDate?.() || new Date();
+
+        // Eski yarım seans: tamamlanan setler korunur, süre ve tarih bugünden başlar
+        if (Date.now() - _sessionStartTs.getTime() > STALE_SESSION_MS) {
+            _sessionStartTs = new Date();
+            const resumedDateStr = formatLocalDateYMD();
+            _sessionDoc = { ..._sessionDoc, dateStr: resumedDateStr };
+            setDoc(doc(db, 'users', uid, 'workout_logs', _sessionId), {
+                startedAt: serverTimestamp(),
+                dateStr: resumedDateStr
+            }, { merge: true }).catch(e => console.error('[activeSession] stale session refresh error:', e));
+        }
     } else {
         // Create a fresh session document with a unique ID so we don't overwrite completed ones
         const todayStr = new Date().toLocaleDateString('en-CA');
@@ -188,7 +202,8 @@ function _buildExState() {
     if (!_day || !_day.exercises) return;
 
     _day.exercises.forEach(ex => {
-        let draftSets = _sessionDoc?.exercises?.[ex.id]?.sets || [];
+        const draftEx = _sessionDoc?.exercises?.[ex.id];
+        let draftSets = draftEx?.sets || [];
         let prevSets = _prevData?.[ex.id]?.sets || [];
         if (!Array.isArray(draftSets)) draftSets = Object.values(draftSets);
         if (!Array.isArray(prevSets)) prevSets = Object.values(prevSets);
@@ -216,7 +231,9 @@ function _buildExState() {
         _exState[ex.id] = {
             sets,
             initialSetsSnapshot: JSON.stringify(sets),
-            activeSetIdx: 0,
+            activeSetIdx: Math.min(sets.length, Math.max(0, Number(draftEx?.completedCount) || 0)),
+            // Firestore'da taslağı varsa kullanıcı bu harekete daha önce dokunmuştur
+            hasDraft: draftSets.length > 0,
             prevBestWeight: prevBest?.sets?.[0]?.weight ?? null,
             prevBestReps:   prevBest?.sets?.[0]?.reps ?? null
         };
@@ -563,7 +580,7 @@ async function finishSession() {
                 const hasModifiedValues = currentSetsStr !== state.initialSetsSnapshot;
 
                 // If NO sets are completed AND NO values were changed, skip this exercise entirely!
-                if (!hasCompletedSets && !hasModifiedValues) {
+                if (!hasCompletedSets && !hasModifiedValues && !state.hasDraft) {
                     continue;
                 }
 
@@ -589,7 +606,8 @@ async function finishSession() {
 
                 exercises[ex.id] = {
                     name: ex.name,
-                    sets: sessionLogSets
+                    sets: sessionLogSets,
+                    completedCount: state.activeSetIdx
                 };
                 
                 if (completedSets.length === 0) {
@@ -932,7 +950,12 @@ async function _flushPersistSessionState() {
         // Build full exercises object to merge
         const exercises = {};
         for (const [eId, state] of Object.entries(_exState)) {
+            // Dokunulmamış hareketleri taslağa yazma (seans sonunda yapılmış sayılmasınlar)
+            const touched = state.hasDraft || state.activeSetIdx > 0 || JSON.stringify(state.sets) !== state.initialSetsSnapshot;
+            if (!touched) continue;
+            state.hasDraft = true;
             exercises[eId] = {
+                completedCount: state.activeSetIdx,
                 sets: state.sets.map(s => ({
                     weight: s.weight,
                     reps: s.reps,
@@ -992,6 +1015,7 @@ function completeSet(exId, setIdx) {
 
     // Save IMMEDIATELY to Firestore — don't wait debounce
     _persistSessionState();
+    flushPendingSessionState();
 
     // Check if all sets for this exercise are done
     const allDone = state.activeSetIdx >= state.sets.length;

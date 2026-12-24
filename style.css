@@ -299,6 +299,39 @@ html.dark-theme textarea::placeholder {
     color: #64748B !important;
 }
 
+/* Ay/gün şeritlerinin kenar geçişleri */
+html.dark-theme .from-\[\#F0F2F8\],
+html.dark-theme .from-background {
+    --tw-gradient-from: #121826 var(--tw-gradient-from-position) !important;
+}
+html.dark-theme #view-meds .from-\[\#F0F2F8\] {
+    --tw-gradient-from: #182032 var(--tw-gradient-from-position) !important;
+}
+html.dark-theme #view-meds [style*="background-color:#E0E5EC"] {
+    background-color: #253047 !important;
+}
+
+/* Stil metninde boşluksuz yazılan gölgeler (ilaç ekranı) ve hareketli çerçeveli kartlar */
+html.dark-theme [style*="box-shadow:2px 2px"],
+html.dark-theme [style*="box-shadow:3px 3px"],
+html.dark-theme [style*="box-shadow:4px 4px"],
+html.dark-theme [style*="box-shadow:6px 6px"],
+html.dark-theme .neon-card {
+    box-shadow: 6px 6px 14px rgba(0, 0, 0, 0.48), -4px -4px 10px rgba(255, 255, 255, 0.04) !important;
+}
+
+html.dark-theme [style*="box-shadow:inset"] {
+    background-color: #0F1523 !important;
+    box-shadow: inset 3px 3px 7px rgba(0, 0, 0, 0.55), inset -3px -3px 6px rgba(255, 255, 255, 0.04) !important;
+}
+
+html.dark-theme .text-on-surface\/40,
+html.dark-theme .text-on-surface\/50,
+html.dark-theme .text-on-surface\/60,
+html.dark-theme .text-on-surface\/70 {
+    color: #94A3B8 !important;
+}
+
 html.dark-theme .fin-currency-btn,
 html.dark-theme .finance-filter-pill,
 html.dark-theme .tx-income-chip {

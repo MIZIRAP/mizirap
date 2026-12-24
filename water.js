@@ -33,7 +33,8 @@ function startWaterListeners(uid) {
     // Logs listener (last 7 days)
     const logsRef = query(collection(db, "users", uid, "waterLogs"), orderBy("createdAt", "desc"), limit(100));
     registerFirestoreListener('water_logs', onSnapshot(logsRef, (snap) => {
-        waterLogs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        // 'estimate': çevrimdışıyken sunucu saati bekleyen kayıtlar da bugüne sayılır
+        waterLogs = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }));
         setSharedState('water', waterLogs);
         updateWaterUI();
     }));
@@ -240,7 +241,7 @@ function setupWaterUI(uid) {
     }
 
     if(customSaveBtn) {
-        customSaveBtn.onclick = async () => {
+        customSaveBtn.onclick = () => {
             if(tempCustomAmount > 0) {
                 try {
                     const batch = writeBatch(db);
@@ -261,11 +262,14 @@ function setupWaterUI(uid) {
                         waterAmount: currentAmount + tempCustomAmount
                     }, { merge: true });
 
-                    await batch.commit();
-                    closeCustomModal();
-                } catch (err) { console.error("Firestore test hatası:", err);
-                    waterLogs.unshift({ amount: tempCustomAmount, type: "Custom", icon: "add", createdAt: { toDate: () => new Date() } });
-                    updateWaterUI();
+                    // Beklenmez: çevrimdışıyken kayıt sıraya girer, pencere hemen kapanır
+                    batch.commit().catch(err => {
+                        console.error("Su kaydı hatası:", err);
+                        alert("Su eklenirken bir hata oluştu.");
+                    });
+                } catch (err) {
+                    console.error("Su kaydı hatası:", err);
+                    alert("Su eklenirken bir hata oluştu.");
                 }
             }
             closeCustomModal();
@@ -351,19 +355,20 @@ function setupWaterUI(uid) {
     if(backdrop) backdrop.onclick = closeModal;
 
     if(saveBtn) {
-        saveBtn.onclick = async () => {
+        saveBtn.onclick = () => {
             if(tempGoal > 0) {
                 try {
                     const batch = writeBatch(db);
                     const settingsRef = doc(db, "users", uid, "settings", "water");
                     batch.set(settingsRef, { dailyGoal: tempGoal }, { merge: true });
                     batch.set(getDailySummaryRef(uid), { waterGoal: tempGoal }, { merge: true });
-                    await batch.commit();
-                    closeModal();
-                } catch (err) { console.error("Firestore kaydetme hatası (Test modunda normaldir):", err);
-                    // Test modu için yerel olarak güncelle
-                    dailyGoal = tempGoal;
-                    updateWaterUI();
+                    batch.commit().catch(err => {
+                        console.error("Su hedefi kaydetme hatası:", err);
+                        alert("Su hedefi kaydedilemedi.");
+                    });
+                } catch (err) {
+                    console.error("Su hedefi kaydetme hatası:", err);
+                    alert("Su hedefi kaydedilemedi.");
                 }
             }
             closeModal();

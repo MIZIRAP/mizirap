@@ -1,6 +1,6 @@
 import { db } from "./firebase-config.js";
 import { collection, doc, updateDoc, setDoc, getDoc, getDocs, onSnapshot, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { formatCurrency, formatLocalDateYMD, escapeHtml, evaluateOnboardingProgress } from "./utils.js";
+import { formatCurrency, formatLocalDateYMD, escapeHtml, evaluateOnboardingProgress, toMillisSafe } from "./utils.js";
 import { shouldAutoStartTour } from "./tourCore.js";
 import { calcBalance } from "./finance.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
@@ -43,7 +43,7 @@ export async function initDashboard(uid) {
         const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 3000));
         const snap = await Promise.race([getDoc(dailyRef), timeoutPromise]);
         
-        if (!snap.exists()) {
+        if (!isDailySummaryComplete(snap)) {
             // Show empty widgets instantly while migration happens in background
             renderDashboard();
             const loader = document.getElementById("dashboard-initial-loader");
@@ -134,29 +134,46 @@ document.addEventListener('visibilitychange', () => {
     }
 });
 
+// Gün içinde ilk yazılan kayıt (ör. su) özeti yarım oluşturabilir; hedefler yoksa eksik say
+function isDailySummaryComplete(snap) {
+    if (!snap.exists()) return false;
+    const data = snap.data();
+    return data.waterGoal !== undefined && data.caloriesGoal !== undefined && data.monthlyBalance !== undefined;
+}
+
+async function ensureTodaySummary(uid) {
+    try {
+        const dailyRef = getDailySummaryRef(uid);
+        const snap = await getDoc(dailyRef);
+        if (!isDailySummaryComplete(snap)) await runDashboardMigration(uid, dailyRef);
+    } catch (err) {
+        console.warn("Yeni gün özeti hazırlanamadı:", err);
+    }
+}
+
+// Yedekten geri yükleme sonrası bugünün özetini kayıtlardan yeniden hesaplar
+export async function rebuildTodaySummary(uid) {
+    if (!uid) return;
+    await runDashboardMigration(uid, getDailySummaryRef(uid), true);
+}
+
 function checkAndRefreshDashboardListener() {
     if (!currentUid) return;
     const todayStr = formatLocalDateYMD();
     if (currentListenerDateStr && currentListenerDateStr !== todayStr) {
+        // Yalnızca güne ait değerler sıfırlanır; hedefler, kitap ve dizi bilgisi korunur
         currentDashboardData = {
+            ...currentDashboardData,
             waterAmount: 0,
-            waterGoal: 2000,
             caloriesConsumed: 0,
-            caloriesGoal: 2000,
-            activeSplitName: "Yapılmadı",
-            monthlyBalance: 0,
-            activeBookRead: 0,
-            activeBookTotal: 0,
-            activeMovieTitle: 'YOK',
-            activeMovieSeason: null,
-            activeMovieEpisode: null,
-            activeMovieType: null
+            activeSplitName: "Yapılmadı"
         };
         startDashboardListener(currentUid);
+        ensureTodaySummary(currentUid);
     }
 }
 
-async function runDashboardMigration(uid, dailyRef) {
+async function runDashboardMigration(uid, dailyRef, force = false) {
     // We fetch the current state from the db to initialize today's document
     let initialData = { ...currentDashboardData };
     
@@ -216,7 +233,7 @@ async function runDashboardMigration(uid, dailyRef) {
     let latestTime = 0;
     booksSnap.forEach(docSnap => {
         const data = docSnap.data();
-        const time = data.updatedAt ? data.updatedAt.toMillis() : 0;
+        const time = toMillisSafe(data.updatedAt);
         if (time > latestTime) {
             latestTime = time;
             latestBook = data;
@@ -234,7 +251,7 @@ async function runDashboardMigration(uid, dailyRef) {
     let latestMovieTime = 0;
     moviesSnap.forEach(docSnap => {
         const data = docSnap.data();
-        const time = data.updatedAt ? data.updatedAt.toMillis() : 0;
+        const time = toMillisSafe(data.updatedAt);
         if (time > latestMovieTime) {
             latestMovieTime = time;
             latestMovie = data;
@@ -266,8 +283,9 @@ async function runDashboardMigration(uid, dailyRef) {
     
     // Save to Firestore
     const freshSnap = await getDoc(dailyRef);
-    if (freshSnap.exists()) {
+    if (freshSnap.exists() && !force) {
         const freshData = freshSnap.data();
+        if (freshData.activeSplitName !== undefined) delete initialData.activeSplitName;
         if (freshData.caloriesConsumed !== undefined) delete initialData.caloriesConsumed;
         if (freshData.waterAmount !== undefined) delete initialData.waterAmount;
     }

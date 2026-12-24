@@ -1,9 +1,10 @@
 import { db, auth } from "./firebase-config.js";
-import { doc, setDoc, getDoc, getDocs, collection, query, orderBy, limit, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { doc, setDoc, getDoc, getDocs, getDocFromServer, getDocsFromServer, collection, query, orderBy, limit, writeBatch, Timestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { updatePassword, EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, updateProfile, deleteUser } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { CalculatorEngine } from './tools.js';
 import { fetchSharedProfile, updateSharedProfile } from './sharedState.js';
 import { formatLocalDateYMD } from './utils.js';
+import { rebuildTodaySummary } from './dashboard.js';
 
 let currentUid = null;
 let currentPhotoUrl = null;
@@ -1300,6 +1301,28 @@ function serializeDocData(obj) {
     return obj;
 }
 
+// Yedeğe giren koleksiyonlar (dışa ve içe aktarma aynı listeyi kullanır)
+const BACKUP_COLLECTIONS = [
+    'splits', 'challenges', 'books', 'movies', 'shoppingList',
+    'finance_categories', 'finance_payment_methods', 'finance_subscriptions', 'finance_transactions',
+    'calorieLogs', 'foodLibrary', 'waterLogs', 'workout_logs', 'exerciseProgress', 'summary',
+    'meds_items', 'meds_logs', 'meds_symptoms'
+];
+const BACKUP_MAX_FILE_BYTES = 100 * 1024 * 1024;
+
+// Yedekteki createdAt/updatedAt gibi "...At" alanlarını ISO metninden Firestore zamanına geri çevirir
+const ISO_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+function restoreDocData(value, key = '') {
+    if (typeof value === 'string') {
+        return /At$/.test(key) && ISO_TIMESTAMP_RE.test(value) ? Timestamp.fromDate(new Date(value)) : value;
+    }
+    if (Array.isArray(value)) return value.map(v => restoreDocData(v));
+    if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, restoreDocData(v, k)]));
+    }
+    return value;
+}
+
 function setupBackupEvents() {
     if (_backupEventsBound) return;
     _backupEventsBound = true;
@@ -1329,16 +1352,12 @@ async function exportUserDataJson() {
     if (exportBtn) exportBtn.disabled = true;
 
     try {
-        const collectionNames = [
-            'splits', 'challenges', 'books', 'movies', 'shoppingList',
-            'finance_categories', 'finance_payment_methods', 'finance_subscriptions'
-        ];
-        const [profileSnap, waterSetSnap, calSetSnap, txSnap, ...colSnaps] = await Promise.all([
-            getDoc(doc(db, 'users', currentUid, 'profile', 'data')).catch(() => null),
-            getDoc(doc(db, 'users', currentUid, 'settings', 'water')).catch(() => null),
-            getDoc(doc(db, 'users', currentUid, 'settings', 'calories')).catch(() => null),
-            getDocs(query(collection(db, 'users', currentUid, 'finance_transactions'), orderBy('dateStr', 'desc'), limit(500))).catch(() => null),
-            ...collectionNames.map(c => getDocs(collection(db, 'users', currentUid, c)).catch(() => null))
+        // Sunucudan okunur ve hata yutulmaz: eksik yedek sessizce "başarılı" görünmesin
+        const [profileSnap, waterSetSnap, calSetSnap, ...colSnaps] = await Promise.all([
+            getDocFromServer(doc(db, 'users', currentUid, 'profile', 'data')),
+            getDocFromServer(doc(db, 'users', currentUid, 'settings', 'water')),
+            getDocFromServer(doc(db, 'users', currentUid, 'settings', 'calories')),
+            ...BACKUP_COLLECTIONS.map(c => getDocsFromServer(collection(db, 'users', currentUid, c)))
         ]);
 
         const payload = {
@@ -1353,18 +1372,10 @@ async function exportUserDataJson() {
             collections: {}
         };
 
-        collectionNames.forEach((name, idx) => {
-            const snap = colSnaps[idx];
+        BACKUP_COLLECTIONS.forEach((name, idx) => {
             payload.collections[name] = {};
-            if (snap) {
-                snap.forEach(d => { payload.collections[name][d.id] = serializeDocData(d.data()); });
-            }
+            colSnaps[idx].forEach(d => { payload.collections[name][d.id] = serializeDocData(d.data()); });
         });
-
-        payload.collections.finance_transactions = {};
-        if (txSnap) {
-            txSnap.forEach(d => { payload.collections.finance_transactions[d.id] = serializeDocData(d.data()); });
-        }
 
         const jsonStr = JSON.stringify(payload, null, 2);
         const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8;' });
@@ -1380,7 +1391,7 @@ async function exportUserDataJson() {
         if (msgEl) msgEl.textContent = 'Yedek dosyası indirildi (API anahtarları güvenlik için hariç tutuldu).';
     } catch (err) {
         console.error('JSON export error:', err);
-        if (msgEl) msgEl.textContent = 'Yedek oluşturulurken hata oluştu.';
+        if (msgEl) msgEl.textContent = 'Yedek oluşturulamadı. İnternet bağlantını kontrol edip tekrar dene.';
     } finally {
         if (exportBtn) exportBtn.disabled = false;
     }
@@ -1389,8 +1400,8 @@ async function exportUserDataJson() {
 async function importUserDataJson(file) {
     if (!currentUid || !file) return;
     const msgEl = document.getElementById('profile-backup-msg');
-    if (file.size > 10 * 1024 * 1024) {
-        alert('Dosya boyutu 10MB sınırını aşıyor.');
+    if (file.size > BACKUP_MAX_FILE_BYTES) {
+        alert('Dosya boyutu 100MB sınırını aşıyor.');
         return;
     }
 
@@ -1408,14 +1419,12 @@ async function importUserDataJson(file) {
         return;
     }
 
-    if (!confirm('Yedekteki veriler hesabınıza birleştirilerek (merge) geri yüklenecek. Devam edilsin mi?')) {
+    if (!confirm('Yedekteki veriler hesabınıza birleştirilerek (merge) geri yüklenecek. Yedekte de bulunan kayıtlar yedekteki hâline döner. Devam edilsin mi?')) {
         return;
     }
 
-    const allowedCols = new Set([
-        'splits', 'challenges', 'books', 'movies', 'shoppingList',
-        'finance_categories', 'finance_payment_methods', 'finance_subscriptions', 'finance_transactions'
-    ]);
+    const allowedCols = new Set(BACKUP_COLLECTIONS);
+    const todaySummaryId = `daily-${formatLocalDateYMD()}`;
 
     const ops = [];
     if (parsed.docs && typeof parsed.docs === 'object') {
@@ -1423,7 +1432,7 @@ async function importUserDataJson(file) {
             const val = parsed.docs[pathKey];
             if (val && typeof val === 'object') {
                 const [colName, docId] = pathKey.split('/');
-                const clean = { ...val };
+                const clean = restoreDocData(val);
                 delete clean.geminiApiKey;
                 delete clean.collectApiKey;
                 ops.push({ ref: doc(db, 'users', currentUid, colName, docId), data: clean });
@@ -1435,7 +1444,9 @@ async function importUserDataJson(file) {
         if (!allowedCols.has(colName) || !docsObj || typeof docsObj !== 'object') continue;
         for (const [docId, docData] of Object.entries(docsObj)) {
             if (!docId || !docData || typeof docData !== 'object') continue;
-            ops.push({ ref: doc(db, 'users', currentUid, colName, docId), data: docData });
+            // Bugünün özeti aşağıda kayıtlardan yeniden hesaplanır
+            if (colName === 'summary' && docId === todaySummaryId) continue;
+            ops.push({ ref: doc(db, 'users', currentUid, colName, docId), data: restoreDocData(docData) });
         }
     }
 
@@ -1446,12 +1457,26 @@ async function importUserDataJson(file) {
 
     if (msgEl) msgEl.textContent = `Geri yükleniyor (${ops.length} kayıt)...`;
     try {
-        const CHUNK = 400;
-        for (let i = 0; i < ops.length; i += CHUNK) {
-            const batch = writeBatch(db);
-            ops.slice(i, i + CHUNK).forEach(op => batch.set(op.ref, op.data, { merge: true }));
-            await batch.commit();
+        // Firestore tek istekte ~10MB kabul eder; hem kayıt sayısı hem boyuta göre böl
+        const MAX_OPS = 400;
+        const MAX_CHARS = 3 * 1024 * 1024;
+        let batch = writeBatch(db);
+        let count = 0;
+        let chars = 0;
+        for (const op of ops) {
+            const size = JSON.stringify(op.data).length;
+            if (count > 0 && (count >= MAX_OPS || chars + size > MAX_CHARS)) {
+                await batch.commit();
+                batch = writeBatch(db);
+                count = 0;
+                chars = 0;
+            }
+            batch.set(op.ref, op.data, { merge: true });
+            count++;
+            chars += size;
         }
+        if (count > 0) await batch.commit();
+        await rebuildTodaySummary(currentUid).catch(err => console.warn('Günlük özet yenilenemedi:', err));
         if (msgEl) msgEl.textContent = `${ops.length} kayıt başarıyla geri yüklendi. Sayfayı yenileyebilirsiniz.`;
         loadProfile();
     } catch (err) {
@@ -1470,7 +1495,7 @@ async function deleteAccountAndAllData() {
     const msgEl = document.getElementById('profile-delete-msg');
     const btn = document.getElementById('profile-delete-account-btn');
 
-    if (!confirm('Hesabınız ve tüm kişisel verileriniz (profil, finans, kalori, su, antrenman, kitap, film) KALICI olarak silinecek. Bu işlem geri alınamaz. Devam etmek istiyor musunuz?')) {
+    if (!confirm('Hesabınız ve tüm kişisel verileriniz (profil, finans, kalori, su, antrenman, ilaç, kitap, film) KALICI olarak silinecek. Bu işlem geri alınamaz. Devam etmek istiyor musunuz?')) {
         return;
     }
 
@@ -1504,7 +1529,8 @@ async function deleteAccountAndAllData() {
             'profile', 'settings', 'summary', 'calorieLogs', 'foodLibrary', 'waterLogs',
             'finance_categories', 'finance_payment_methods', 'finance_transactions', 'finance_subscriptions',
             'books', 'movies', 'shoppingList', 'splits', 'workout_logs',
-            'stretch_sessions', 'exercise_progress', 'challenges'
+            'stretch_sessions', 'exercise_progress', 'exerciseProgress', 'challenges',
+            'meds_items', 'meds_logs', 'meds_symptoms'
         ];
 
         const refsToDelete = [];

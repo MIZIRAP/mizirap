@@ -3,7 +3,7 @@ import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, serverTi
 import { getDailySummaryRef } from "./dashboard.js";
 import { escapeHtml, formatLocalDateYMD, getPendingSubscriptionOccurrences, buildProfileContextLine } from "./utils.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
-import { aiCreateNewProgram, aiAddDayToProgram, aiAddExerciseToDay, aiDeleteDay, aiGetSplits, aiGetUserWorkoutContext, aiRemoveExerciseFromDay, aiUpdateExerciseSets } from "./workout.js";
+import { aiCreateNewProgram, aiAddDayToProgram, aiAddExerciseToDay, aiDeleteDay, aiGetSplits, aiGetUserWorkoutContext, aiRemoveExerciseFromDay, aiUpdateExerciseSets, aiEnsureWorkoutLoaded } from "./workout.js";
 
 // State
 let geminiApiKey = null;
@@ -2636,6 +2636,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 }, { merge: true });
                 await batch.commit();
             } else if (funcCall.name === "list_programs") {
+                await aiEnsureWorkoutLoaded();
                 const splits = aiGetSplits();
                 if(!splits || splits.length === 0) {
                     message = "Kayıtlı hiçbir program bulunamadı.";
@@ -2647,11 +2648,14 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     })));
                 }
             } else if (funcCall.name === "create_new_program") {
+                await aiEnsureWorkoutLoaded();
                 const id = await aiCreateNewProgram(funcCall.args.name, funcCall.args.template, funcCall.args.note);
                 message = `Program '${funcCall.args.name}' başarıyla oluşturuldu. ID: ${id}`;
             } else if (funcCall.name === "get_user_workout_context") {
+                await aiEnsureWorkoutLoaded();
                 message = JSON.stringify(aiGetUserWorkoutContext());
             } else if (["add_day_to_program", "add_exercise_to_day", "delete_day", "remove_exercise_from_day", "update_exercise_sets"].includes(funcCall.name)) {
+                await aiEnsureWorkoutLoaded();
                 const args = funcCall.args;
                 const splits = aiGetSplits();
                 const pname = (args.program_name || "").toLowerCase();
@@ -2661,8 +2665,8 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     message = `Böyle bir program bulunamadı. Mevcut programlar: ${splits.map(s => s.name).join(", ")}`;
                 } else {
                     if (funcCall.name === "add_day_to_program") {
-                        await aiAddDayToProgram(split.id, args.day_name);
-                        message = `Program '${split.name}' içine '${args.day_name}' başarıyla eklendi.`;
+                        const addedDayName = await aiAddDayToProgram(split.id, args.day_name);
+                        message = `Program '${split.name}' içine '${addedDayName}' başarıyla eklendi.`;
                     } else {
                         const dname = (args.day_name || "").toLowerCase();
                         const dayIdx = split.days.findIndex(d => d.name.toLowerCase().includes(dname));
@@ -2674,8 +2678,8 @@ window.confirmFunctionCall = async function(isSilent = false) {
                                 await aiAddExerciseToDay(split.id, dayIdx, args.exercise_name, args.sets);
                                 message = `'${args.exercise_name}' başarıyla eklendi.`;
                             } else if (funcCall.name === "delete_day") {
-                                await aiDeleteDay(split.id, dayIdx);
-                                message = `'${split.days[dayIdx].name}' başarıyla silindi.`;
+                                const deletedDayName = await aiDeleteDay(split.id, dayIdx);
+                                message = `'${deletedDayName}' başarıyla silindi.`;
                             } else if (funcCall.name === "remove_exercise_from_day") {
                                 await aiRemoveExerciseFromDay(split.id, dayIdx, args.exercise_name);
                                 message = `'${args.exercise_name}' başarıyla silindi.`;

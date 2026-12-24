@@ -1,12 +1,10 @@
-import { formatDate } from "./utils.js";
+import { formatDate, formatLocalDateYMD } from "./utils.js";
 import { db } from "./firebase-config.js";
-import { collection, query, orderBy, limit, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, query, orderBy, limit, onSnapshot, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
-import { getSharedState, subscribeSharedState } from "./sharedState.js";
 
-let unsubCalories = null;
-let unsubWater = null;
-let unsubFinance = null;
+// Geçmişte gösterilen gün sayısı
+const HISTORY_DAYS = 60;
 
 let rawCalories = [];
 let rawWater = [];
@@ -25,29 +23,21 @@ export function initHistory(uid) {
 function startHistoryListeners(uid) {
     if (!uid) return;
 
-    // Clear previous unsubs
-    if(unsubCalories) unsubCalories();
-    if(unsubWater) unsubWater();
-    if(unsubFinance) unsubFinance();
+    // Diğer ekranlar hiç açılmamış olsa da geçmiş dolu gelsin diye kayıtlar doğrudan dinlenir
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - (HISTORY_DAYS - 1));
 
-    // Subscribe to shared state for calories, water, finance
-    rawCalories = getSharedState('calories') || [];
-    unsubCalories = subscribeSharedState('calories', data => {
-        rawCalories = data;
-        renderHistory();
-    });
-
-    rawWater = getSharedState('water') || [];
-    unsubWater = subscribeSharedState('water', data => {
-        rawWater = data;
-        renderHistory();
-    });
-
-    rawFinance = getSharedState('finance') || [];
-    unsubFinance = subscribeSharedState('finance', data => {
-        rawFinance = data;
-        renderHistory();
-    });
+    const listen = (key, colName, field, from, apply) => {
+        const q = query(collection(db, "users", uid, colName), where(field, ">=", from), orderBy(field, "desc"));
+        registerFirestoreListener(key, onSnapshot(q, snap => {
+            apply(snap.docs.map(d => d.data({ serverTimestamps: 'estimate' })));
+            renderHistory();
+        }, err => console.error(`Geçmiş yüklenemedi [${colName}]:`, err)));
+    };
+    listen('history_calories', 'calorieLogs', 'createdAt', start, docs => { rawCalories = docs; });
+    listen('history_water', 'waterLogs', 'createdAt', start, docs => { rawWater = docs; });
+    listen('history_finance', 'finance_transactions', 'dateStr', formatLocalDateYMD(start), docs => { rawFinance = docs; });
 
     // Keep independent Firestore listener for books
     const bookRef = query(collection(db, "users", uid, "book_logs"), orderBy("createdAt", "desc"), limit(100));
@@ -58,14 +48,7 @@ function startHistoryListeners(uid) {
 }
 
 function stopHistoryListeners() {
-    if(unsubCalories) unsubCalories();
-    if(unsubWater) unsubWater();
-    if(unsubFinance) unsubFinance();
-    unregisterFirestoreListener('history_books');
-    
-    unsubCalories = null;
-    unsubWater = null;
-    unsubFinance = null;
+    ['history_calories', 'history_water', 'history_finance', 'history_books'].forEach(unregisterFirestoreListener);
 }
 
 document.addEventListener('viewChanged', (e) => {
@@ -78,6 +61,10 @@ document.addEventListener('viewChanged', (e) => {
 
 export function clearHistory() {
     stopHistoryListeners();
+    rawCalories = [];
+    rawWater = [];
+    rawFinance = [];
+    rawBooks = [];
 }
 
 function renderHistory() {

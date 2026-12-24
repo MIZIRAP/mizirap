@@ -14,6 +14,7 @@ let currentWorkoutLog = null;
 let callback = null;
 
 let unsubSplits = null;
+let splitsLoaded = false;
 let unsubLogs = null;
 
 let sessionDraftMovements = []; // [{id, name, duration, imageBase64}]
@@ -134,6 +135,7 @@ export function initWorkout(uid, onChangeCallback) {
     const splitsRef = collection(db, "users", uid, "splits");
     unsubSplits = registerListener(onSnapshot(splitsRef, (snap) => {
         splits = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        splitsLoaded = true;
 
         const savedSplit = localStorage.getItem(`miz_activeSplit_${uid}`);
         if(savedSplit && splits.find(s => s.id === savedSplit)) {
@@ -184,6 +186,9 @@ export function initWorkout(uid, onChangeCallback) {
 export function clearWorkout() {
     if(unsubSplits) unsubSplits();
     if(unsubLogs) unsubLogs();
+    unsubSplits = null;
+    unsubLogs = null;
+    splitsLoaded = false;
     currentUid = null;
     splits = [];
     activeSplitId = null;
@@ -3946,8 +3951,24 @@ window.createNewSplitFromPopup = async function() {
 };
 
 // AI Chat Assistant Helpers
+
+// Spor ekranı hiç açılmadıysa AI araçları için programları ve son kayıtları yükler
+export async function aiEnsureWorkoutLoaded() {
+    if(!auth.currentUser) throw new Error("Giriş yapmadınız.");
+    const uid = auth.currentUser.uid;
+    if (unsubSplits && splitsLoaded && currentUid === uid) return;
+
+    const [splitsSnap, logsSnap] = await Promise.all([
+        getDocs(collection(db, "users", uid, "splits")),
+        getDocs(query(collection(db, "users", uid, "workout_logs"), orderBy("dateStr", "desc"), limit(50)))
+    ]);
+    currentUid = uid;
+    splits = splitsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    window._miz_last_workout_logs = logsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+
 export async function aiCreateNewProgram(name, template, note) {
-    if(!auth.currentUser) throw new Error("Giri� yapmad�n�z.");
+    if(!auth.currentUser) throw new Error("Giriş yapmadınız.");
     const newSplitId = "split_" + Date.now();
     const newSplit = {
         id: newSplitId,
@@ -3962,14 +3983,14 @@ export async function aiCreateNewProgram(name, template, note) {
 }
 
 export async function aiAddDayToProgram(splitId, dayName) {
-    if(!auth.currentUser) throw new Error("Giri� yapmad�n�z.");
+    if(!auth.currentUser) throw new Error("Giriş yapmadınız.");
     const splitIndex = splits.findIndex(s => s.id === splitId);
-    if(splitIndex === -1) throw new Error("Program bulunamad�.");
+    if(splitIndex === -1) throw new Error("Program bulunamadı.");
     const split = splits[splitIndex];
     
     const newDay = {
         id: "day_" + Date.now(),
-        name: dayName || `G�n ${split.days.length + 1}`,
+        name: dayName || `Gün ${split.days.length + 1}`,
         exercises: []
     };
     split.days.push(newDay);
@@ -3978,16 +3999,16 @@ export async function aiAddDayToProgram(splitId, dayName) {
     await updateDoc(docRef, { days: split.days, updatedAt: serverTimestamp() });
     if (window.renderSplitEditView) window.renderSplitEditView();
     if (window.renderSplitView) window.renderSplitView();
-    return newDay.id;
+    return newDay.name;
 }
 
 export async function aiAddExerciseToDay(splitId, dayIdx, exerciseName, sets) {
-    if(!auth.currentUser) throw new Error("Giri� yapmad�n�z.");
+    if(!auth.currentUser) throw new Error("Giriş yapmadınız.");
     const splitIndex = splits.findIndex(s => s.id === splitId);
-    if(splitIndex === -1) throw new Error("Program bulunamad�.");
+    if(splitIndex === -1) throw new Error("Program bulunamadı.");
     const split = splits[splitIndex];
     
-    if(!split.days[dayIdx]) throw new Error("G�n bulunamad�.");
+    if(!split.days[dayIdx]) throw new Error("Gün bulunamadı.");
     
     split.days[dayIdx].exercises.push({
         id: `e${Date.now()}_${Math.floor(Math.random()*1000)}`,
@@ -4002,18 +4023,18 @@ export async function aiAddExerciseToDay(splitId, dayIdx, exerciseName, sets) {
 }
 
 export async function aiDeleteDay(splitId, dayIdx) {
-    if(!auth.currentUser) throw new Error("Giri� yapmad�n�z.");
+    if(!auth.currentUser) throw new Error("Giriş yapmadınız.");
     const splitIndex = splits.findIndex(s => s.id === splitId);
-    if(splitIndex === -1) throw new Error("Program bulunamad�.");
+    if(splitIndex === -1) throw new Error("Program bulunamadı.");
     const split = splits[splitIndex];
     
     const day = split.days[dayIdx];
-    if(!day) throw new Error("G�n bulunamad�.");
+    if(!day) throw new Error("Gün bulunamadı.");
     
     const inProgressLog = (window._miz_last_workout_logs || []).find(l => l.status === "in_progress");
     const currentActiveDayId = inProgressLog ? inProgressLog.dayId : getActiveSessionDayId();
     if (day.id === currentActiveDayId) {
-        throw new Error("Bu g�n �u anda aktif antrenmanda kullan�l�yor, silemezsiniz.");
+        throw new Error("Bu gün şu anda aktif antrenmanda kullanılıyor, silemezsiniz.");
     }
     
     split.days.splice(dayIdx, 1);
@@ -4023,6 +4044,7 @@ export async function aiDeleteDay(splitId, dayIdx) {
     if (window.renderSplitEditView) window.renderSplitEditView();
     if (window.renderSplitView) window.renderSplitView();
     if (window.renderMySplitsView) window.renderMySplitsView();
+    return day.name;
 }
 
 export function aiGetSplits() {

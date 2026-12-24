@@ -330,8 +330,9 @@ export function initTools(uid) {
         document.getElementById('tool-sheet-title').textContent = config.title;
 
         // Auto-fill from profile if available
+        let cachedProfile = null;
         try {
-            const cachedProfile = await fetchSharedProfile(uid);
+            cachedProfile = await fetchSharedProfile(uid);
             if (cachedProfile) {
                 const profileMap = {
                     height: 'height',
@@ -384,26 +385,25 @@ export function initTools(uid) {
         }
         
         // Handle gender, goal, activity
-        const genderEl = document.getElementById('profile-gender');
-        if (genderEl && genderEl.value) {
-            if(window.setToolGender) window.setToolGender(genderEl.value);
-        }
-        const goalEl = document.getElementById('profile-goal');
-        if (goalEl && goalEl.value) {
+        // Kayıtlı profil esas alınır; Profil ekranı açılmadan form alanları varsayılan değerdedir
+        const genderVal = cachedProfile?.gender || document.getElementById('profile-gender')?.value;
+        if (genderVal && window.setToolGender) window.setToolGender(genderVal);
+        const goalVal = cachedProfile?.goal || document.getElementById('profile-goal')?.value;
+        if (goalVal) {
             const sel = document.getElementById('tool-goal-select');
             if (sel) {
-                sel.value = goalEl.value;
-                if(window.setToolGoal) window.setToolGoal(goalEl.value);
+                sel.value = goalVal;
+                if(window.setToolGoal) window.setToolGoal(goalVal);
                 const textEl = document.getElementById('tool-goal-text');
                 if(textEl) textEl.textContent = sel.options[sel.selectedIndex].text;
             }
         }
-        const activityEl = document.getElementById('profile-activity');
-        if (activityEl && activityEl.value) {
+        const activityVal = cachedProfile?.activity || document.getElementById('profile-activity')?.value;
+        if (activityVal) {
             const sel = document.getElementById('tool-activity-select');
             if (sel) {
-                sel.value = activityEl.value;
-                if(window.setToolActivity) window.setToolActivity(activityEl.value);
+                sel.value = String(activityVal);
+                if(window.setToolActivity) window.setToolActivity(activityVal);
                 const textEl = document.getElementById('tool-activity-text');
                 if(textEl) textEl.textContent = sel.options[sel.selectedIndex].text;
             }

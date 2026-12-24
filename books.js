@@ -1,6 +1,6 @@
 import { db } from "./firebase-config.js";
 import { collection, onSnapshot, serverTimestamp, doc, writeBatch, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml } from "./utils.js";
+import { escapeHtml, toMillisSafe } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
 
@@ -274,8 +274,8 @@ function startBooksListener() {
 
         // Sort by updatedAt descending
         currentBooks.sort((a, b) => {
-            const timeA = a.updatedAt ? a.updatedAt.toMillis() : 0;
-            const timeB = b.updatedAt ? b.updatedAt.toMillis() : 0;
+            const timeA = toMillisSafe(a.updatedAt);
+            const timeB = toMillisSafe(b.updatedAt);
             return timeB - timeA;
         });
 

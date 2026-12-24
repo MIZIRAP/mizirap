@@ -4,7 +4,7 @@ import {
     query, where, limit, onSnapshot, serverTimestamp, writeBatch, getDocs
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
-import { escapeHtml, formatLocalDateYMD } from "./utils.js";
+import { escapeHtml, formatLocalDateYMD, toMillisSafe } from "./utils.js";
 
 let currentUid = null;
 let medsItems = [];
@@ -127,6 +127,20 @@ function isMedScheduledForDate(med, dateStr) {
         return days.includes(dayIdx);
     }
     return true;
+}
+
+// Ürünün eklendiği gün (createdAt yoksa boş döner ve kısıtlama uygulanmaz)
+function getMedAddedDateStr(med) {
+    const ms = toMillisSafe(med && med.createdAt);
+    return ms ? formatLocalDateYMD(new Date(ms)) : '';
+}
+
+// Rapor ve gün noktaları için: ürün eklenmeden önceki işaretlenmemiş dozlar "alınmadı" sayılmaz
+function getCountableDosesForDate(dateStr) {
+    return getScheduledDosesForDate(dateStr).filter(d =>
+        d.med.frequency !== 'as_needed' &&
+        (d.status !== 'pending' || dateStr >= getMedAddedDateStr(d.med))
+    );
 }
 
 function getMedLogId(dateStr, medId, timeStr) {
@@ -435,7 +449,7 @@ function renderCalendarStrip() {
                     ? 'Yarın'
                     : `${dObj.getDate()} ${MONTH_SHORT_TR[dObj.getMonth()]}`;
 
-        const doses = getScheduledDosesForDate(ds).filter(d => d.med.frequency !== 'as_needed');
+        const doses = getCountableDosesForDate(ds);
         const taken = doses.filter(d => d.status === 'taken').length;
         let dotColor = '';
         if (doses.length > 0) {
@@ -740,7 +754,7 @@ function renderSymptomsAndReports() {
 
     for (let i = 0; i < 7; i++) {
         const ds = addDaysYMD(anchorDate, -i);
-        const doses = getScheduledDosesForDate(ds).filter(d => d.med.frequency !== 'as_needed');
+        const doses = getCountableDosesForDate(ds);
         const t = doses.filter(d => d.status === 'taken').length;
         const sn = doses.filter(d => d.status === 'snoozed').length;
         const sk = doses.filter(d => d.status === 'skipped').length;

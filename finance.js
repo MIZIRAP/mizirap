@@ -11,6 +11,10 @@ let currentUid = null;
 let financeCategories = [];
 let financePaymentMethods = [];
 let financeTransactions = [];
+// Son işlemler (hızlı liste) ve görüntülenen ayların eksiksiz kayıtları ayrı dinlenir, sonra birleştirilir
+let financeRecentTxs = [];
+let financeMonthTxs = [];
+let financeMonthWindowStart = null;
 let financeSubscriptions = [];
 let isGeneratingSubscriptions = false;
 let subDayManuallyChanged = false;
@@ -236,13 +240,10 @@ function startFinanceListeners(uid) {
     const q = query(txRef, orderBy("dateStr", "desc"), limit(100));
 
     registerFirestoreListener('fin_tx', onSnapshot(q, (snap) => {
-        financeTransactions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        setSharedState('finance', financeTransactions);
-        renderTransactions();
-        renderTxModalOptions();
-        if (typeof renderFinanceSettings !== "undefined") renderFinanceSettings();
-        if (typeof renderFinanceDetail !== "undefined") renderFinanceDetail();
+        financeRecentTxs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        applyFinanceTransactions();
     }));
+    listenFinanceMonths(uid, true);
 
     // 4. Load Monthly Subscriptions
     const subsRef = collection(db, "users", uid, "finance_subscriptions");
@@ -254,7 +255,45 @@ function startFinanceListeners(uid) {
     }));
 }
 
+function applyFinanceTransactions() {
+    const byId = new Map();
+    [...financeRecentTxs, ...financeMonthTxs].forEach(tx => byId.set(tx.id, tx));
+    financeTransactions = [...byId.values()].sort((a, b) => {
+        const byDate = String(b.dateStr || '').localeCompare(String(a.dateStr || ''));
+        if (byDate !== 0) return byDate;
+        return a.id < b.id ? 1 : -1; // Firestore'un azalan sıralamasıyla aynı
+    });
+    setSharedState('finance', financeTransactions);
+    renderTransactions();
+    renderTxModalOptions();
+    renderFinanceSettings();
+    renderFinanceDetail();
+}
+
+// Seçili aylar + bir önceki ay + içinde bulunulan ay için 100 kayıt sınırı olmadan dinler
+function listenFinanceMonths(uid, force = false) {
+    if (!uid) return;
+    const earliest = [new Date(), currentMainFinanceMonth, currentDetailDate]
+        .map(d => new Date(d.getFullYear(), d.getMonth() - 1, 1))
+        .reduce((min, d) => (d < min ? d : min));
+    const startStr = formatLocalDateYMD(earliest);
+    if (!force && financeMonthWindowStart && startStr >= financeMonthWindowStart) return;
+    financeMonthWindowStart = startStr;
+
+    const q = query(
+        collection(db, "users", uid, "finance_transactions"),
+        where("dateStr", ">=", startStr),
+        orderBy("dateStr", "desc")
+    );
+    registerFirestoreListener('fin_tx_months', onSnapshot(q, (snap) => {
+        financeMonthTxs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        applyFinanceTransactions();
+    }));
+}
+
 function stopFinanceListeners() {
+    unregisterFirestoreListener('fin_tx_months');
+    financeMonthWindowStart = null;
     unregisterFirestoreListener('fin_cat');
     unregisterFirestoreListener('fin_pm');
     unregisterFirestoreListener('fin_tx');
@@ -288,6 +327,8 @@ export function clearFinance() {
     financeCategories = [];
     financePaymentMethods = [];
     financeTransactions = [];
+    financeRecentTxs = [];
+    financeMonthTxs = [];
     financeSubscriptions = [];
     _defaultsSeededCheckDone = false;
 
@@ -753,6 +794,7 @@ function renderMonthCarousel() {
 
                     if (currentMainFinanceMonth.getFullYear() !== year || currentMainFinanceMonth.getMonth() !== month) {
                         currentMainFinanceMonth.setFullYear(year, month, 1);
+                        listenFinanceMonths(currentUid);
                         updateMonthStyles();
                         renderTransactions(true); // Re-render transactions on month change
                     }
@@ -1821,7 +1863,9 @@ export function renderFinanceDetail() {
     }
 }
 window.changeDetailMonth = function(dir) {
-    currentDetailDate.setMonth(currentDetailDate.getMonth() + dir);
+    // Ayın 1'ine sabitle: 29-31'inde setMonth kısa ayları atlıyor
+    currentDetailDate = new Date(currentDetailDate.getFullYear(), currentDetailDate.getMonth() + dir, 1);
+    listenFinanceMonths(currentUid);
     renderFinanceDetail();
 };
 

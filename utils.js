@@ -101,6 +101,14 @@ export async function handleFormSubmit(btn, inputs, submitAction) {
     return true;
 }
 
+// Firestore Timestamp, Date veya (eski yedeklerden gelen) ISO metnini güvenle milisaniyeye çevirir
+export function toMillisSafe(value) {
+    if (!value) return 0;
+    if (typeof value.toMillis === 'function') return value.toMillis();
+    const ms = new Date(value).getTime();
+    return Number.isNaN(ms) ? 0 : ms;
+}
+
 export function formatLocalDateYMD(date = new Date()) {
     const yyyy = date.getFullYear();
     const mm = String(date.getMonth() + 1).padStart(2, '0');

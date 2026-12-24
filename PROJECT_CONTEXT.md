@@ -18,7 +18,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
   - İlgili sekmeye veya özelliğe ilk girildiğinde dinamik `import()` ile yüklenen modüller: `water.js`, `profile.js`, `calories.js` (+ `photoCaloriesCore.js`), `finance.js`, `books.js`, `movies.js`, `shopping.js`, `history.js`, `tools.js`, `meds.js`, `workout.js` (+ `activeSession.js`), `challenges.js`, `exerciseDetail.js`, `ai-chat.js`, `tour.js` (+ `tourCore.js`).
   - Çıkış (logout) akışında tüm dinleyiciler temizlenir ve yüklenmiş modüllerin `_clearHooks` temizleyicileri çalıştırılır.
 - **Veri Akışı ve Önbellek:** Firebase Firestore v10.14.1 (`persistentLocalCache` + `persistentMultipleTabManager`) ile çevrimdışı destek aktiftir. Dashboard (`users/{uid}/summary/daily-{YYYY-MM-DD}`) gerçek zamanlı `onSnapshot` ile dinlenir. Ortak profil/durum `sharedState.js`, dinleyici iptalleri `listenerManager.js` ile yönetilir.
-- **PWA / Service Worker (`sw.js`):** `mizirap-static-v15` önbelleği ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
+- **PWA / Service Worker (`sw.js`):** `mizirap-static-v17` önbelleği ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
 - **Koyu Tema & iOS PWA Uyumluluğu:** `index.html` içinde `window.toggleDarkTheme` ile açık/koyu tema geçişi ve çift `theme-color` desteği bulunur. `app.js` iOS Safari/PWA için `--app-vh` viewport senkronizasyonu, ilk açılış sticky/navbar repaint düzeltmesi ve `?debug=1` ölçüm paneli içerir.
 
 ---
@@ -53,7 +53,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `tourCore.js` | 226 | Rehber tur adım tanımları, görünürlük filtresi, tooltip konum hesaplama ve durum makinesi (DOM-bağımsız çekirdek) |
 | `history.js` | 217 | Geçmiş özet görünümü (kalori, su, finans, kitap) |
 | `sharedState.js` | 95 | Paylaşımlı profil önbelleği (`fetchSharedProfile`/`updateSharedProfile`) ve modüller arası state |
-| `sw.js` | 84 | PWA Service Worker (`mizirap-static-v15`) |
+| `sw.js` | 84 | PWA Service Worker (`mizirap-static-v17`) |
 | `listenerManager.js` | 58 | `activeListeners` ve `firestoreListeners` (Map) merkezi dinleyici yönetimi |
 | `firebase-config.js` | 17 | Firebase başlatma ve çoklu sekme kalıcı önbellek |
 | `tailwind.config.js` / `input.css` / `tailwind-build.css` | — | Statik Tailwind v3 derlemesi (`build-css.bat` / `tailwind3-cli.exe` v3.4.1) |
@@ -76,7 +76,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
   - Riskli `innerHTML` ve nitelik değerlerinde `escapeHtml` uygulanır.
   - `firestore.rules`: Kullanıcı verileri yalnızca doğrulanmış e-posta veya anonim oturum sahibine açıktır (`isVerifiedUser()`); `app_config` istemciye tamamen kapalıdır.
   - `firebase.json`: CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` ve `Permissions-Policy` başlıkları tanımlıdır.
-  - Profil ayarlarında JSON yedekleme/geri yükleme (API anahtarları dışa aktarılmaz) ve yeniden doğrulamalı hesap/veri silme akışı bulunur.
+  - Profil ayarlarında JSON yedekleme/geri yükleme (`BACKUP_COLLECTIONS`: finans, kalori, su, antrenman, ilaç, kitap, film vb. tüm koleksiyonlar; `...At` alanları geri yüklemede Timestamp'e çevrilir, API anahtarları dışa aktarılmaz) ve yeniden doğrulamalı hesap/veri silme akışı bulunur.
 
 ---
 
@@ -100,7 +100,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 - `shoppingList`: `title`/`name`, `done`, `createdAt`.
 - `books`, `book_logs`: Kitap arşivi ve okuma geçmişi.
 - `movies`: Film/dizi arşivi (`type`, `status`, `season`, `episode` vb.).
-- `splits`, `workout_logs`, `exerciseProgress`: Antrenman programları, seans kayıtları ve hareket bazlı ilerleme.
+- `splits`, `workout_logs`, `exerciseProgress`: Antrenman programları, seans kayıtları ve hareket bazlı ilerleme. `workout_logs.exercises.{id}.completedCount` tamamlanan set sayısıdır; yarım kalan seans bununla devam eder.
 
 ---
 
@@ -165,7 +165,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 ## 11. Bilinen Sorunlar, Teknik Borç ve Açık TODO'lar
 - **Firestore Okuma Verimliliği (Sınırsız `getDocs` ve Tekrarlı Dinleyiciler):**
   - `dashboard.js` (`runDashboardMigration`: `waterLogs`, `books`, `movies`, `finance_transactions`), `ai-chat.js` (`finance_categories`, `finance_payment_methods`, `books`, `movies`, `calorieLogs`), `finance.js` (`resetFinanceData`, abonelik sorguları) ve `workout.js` (`openExerciseHistory`: `workout_logs`) `limit()` olmadan `getDocs` çağırmaktadır.
-  - `history.js`, `sharedState.js` kısmen kullansa da kendi `onSnapshot` dinleyicilerini açmaktadır; `calories.js` günlük ve haftalık loglar için iki ayrı `calorieLogs` dinleyicisi kullanır.
+  - `history.js` son 60 gün için kendi `onSnapshot` dinleyicilerini açar (`sharedState.js` kullanmaz); `calories.js` günlük ve haftalık loglar için iki ayrı `calorieLogs` dinleyicisi kullanır.
 - **Modül İçi Inline Handler Uyumsuzluğu:** `index.html`'de satır içi `onclick` ile çağrılan `applySplitSelection()`, `openNewFoodModal()` ve `renderFinanceDetail()` fonksiyonları ES modül kapsamında tanımlı olup `window.*` üzerine atanmamıştır (tıklandığında `ReferenceError` riski).
 - **Dosya Boyutu:** `index.html` 6927 satır (~570+ KB) boyutundadır.
 - **Eski / Ölü Kod Blokları:** `workout.js` içinde kullanılmayan eski esneme/core oynatıcı ve eski split modal fonksiyonları (`openEditTemplateView`, `openSplitSelectionModal`, `openExerciseHistory` vb.) ile HTML'de karşılığı olmayan 50+ `getElementById` çağrısı; `finance.js` içinde arayüzden kaldırılmış CollectAPI altın/gümüş yardımcı kodu temizlenmeyi bekliyor.
