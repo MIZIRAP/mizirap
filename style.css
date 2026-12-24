@@ -343,15 +343,55 @@ button {
 /* =========================================================
    AI CHAT PANEL — MOBİL KLAVYE & KAYDIRMA UYUMU (iOS/Android)
    ========================================================= */
+body.ai-chat-open #app-container {
+    overflow: hidden !important;
+}
+
+body.ai-chat-open #main-bottom-navbar {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
 #ai-chat-panel {
     overflow: hidden;
     overscroll-behavior: none;
+    touch-action: none;
+}
+
+#ai-chat-content {
+    margin-bottom: var(--ai-kb-offset, 0px);
+}
+
+#ai-chat-content.translate-y-full {
+    transform: translateY(calc(100% + var(--ai-kb-offset, 0px) + 24px)) !important;
+}
+
+#ai-chat-content::after {
+    content: '';
+    position: absolute;
+    top: calc(100% - 1px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100vw;
+    height: 100vh;
+    background-color: #F0F2F8;
+    pointer-events: none;
+}
+
+html.dark-theme #ai-chat-content::after {
+    background-color: #182032;
 }
 
 #ai-chat-messages {
     min-height: 0;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+}
+
+#ai-quick-chips {
+    touch-action: pan-x;
 }
 
 #ai-chat-input-area {

@@ -274,6 +274,8 @@ let _chatSyncRafId = 0;
 let _chatSyncTimers = [];
 let _chatCloseTimer = null;
 let _chatFocusTimer = null;
+let _savedAppScrollTop = 0;
+let _savedActiveViewId = null;
 
 function _safeFocusChatInput() {
     if (!chatInput || !chatPanel || chatPanel.classList.contains('hidden')) return;
@@ -313,11 +315,9 @@ function _resetChatPanelLayout() {
     _chatKeyboardOpen = false;
     if (chatPanel) {
         chatPanel.classList.remove('ai-keyboard-open');
-        chatPanel.style.top = '';
-        chatPanel.style.bottom = '';
-        chatPanel.style.height = '';
     }
     if (chatContent) {
+        chatContent.style.setProperty('--ai-kb-offset', '0px');
         chatContent.style.height = '600px';
         chatContent.style.maxHeight = '';
     }
@@ -327,43 +327,41 @@ function _syncAiChatViewport() {
     if (!chatPanel || !chatContent || chatPanel.classList.contains('hidden')) return;
 
     const vv = window.visualViewport;
-    const innerH = window.innerHeight || document.documentElement.clientHeight || 0;
-    const vvHeight = vv ? vv.height : innerH;
-    const vvOffsetTop = vv ? Math.max(0, vv.offsetTop) : 0;
+    const panelH = Math.round(chatPanel.getBoundingClientRect().height) || window.innerHeight || document.documentElement.clientHeight || 0;
+    const vvHeight = vv ? vv.height : panelH;
+    const vvTop = vv ? Math.max(0, vv.offsetTop) : 0;
 
     // Viewport genişlediyse (örn. tarayıcı çubuğu gizlendi veya klavye kapandı) baseline'ı güncelle
-    const fullCandidate = Math.max(innerH, vvHeight);
+    const fullCandidate = Math.max(panelH, vvHeight);
     if (!_chatBaselineHeight || fullCandidate > _chatBaselineHeight) {
         _chatBaselineHeight = fullCandidate;
     }
 
     // Klavye algılama:
-    // - iOS Safari / iOS PWA / Android Chrome 108+ (resizes-visual): innerH sabit, vvHeight daralır
-    // - Android Firefox / eski Android / resizes-content: hem innerH hem vvHeight baseline'dan daralır
+    // - iOS Safari / iOS PWA / Android Chrome 108+ (resizes-visual): panelH sabit, vvHeight daralır
+    // - Android Firefox / eski Android / resizes-content: hem panelH hem vvHeight baseline'dan daralır
     const dropFromBaseline = _chatBaselineHeight - vvHeight;
-    const dropFromInner = innerH - vvHeight;
-    const isKeyboardOpen = dropFromBaseline > 100 || dropFromInner > 100;
+    const dropFromPanel = panelH - vvHeight;
+    const isKeyboardOpen = dropFromBaseline > 100 || dropFromPanel > 100;
 
     const wasKeyboardOpen = _chatKeyboardOpen;
     _chatKeyboardOpen = isKeyboardOpen;
 
     if (isKeyboardOpen) {
-        const roundedHeight = Math.max(140, Math.round(vvHeight));
-        const roundedTop = Math.round(vvOffsetTop);
+        const vvBottom = vvTop + vvHeight;
+        const bottomOffset = Math.max(0, Math.round(panelH - vvBottom));
 
         chatPanel.classList.add('ai-keyboard-open');
-        chatPanel.style.top = `${roundedTop}px`;
-        chatPanel.style.bottom = 'auto';
-        chatPanel.style.height = `${roundedHeight}px`;
+        chatContent.style.setProperty('--ai-kb-offset', `${bottomOffset}px`);
 
-        // Çentik / Dynamic Island payını koru (PWA standalone'da safeTop > 0, tarayıcıda genelde 0)
+        // Çentik / Dynamic Island payını koru; başlık ve kapatma butonu görünür kalsın
         const safeTop = _readSafeAreaTop();
-        const remainingSafeTop = Math.max(0, Math.round(safeTop - roundedTop));
+        const remainingSafeTop = Math.max(0, Math.round(safeTop - vvTop));
         const topGap = remainingSafeTop + 8;
-        const maxContentH = Math.min(roundedHeight, Math.max(140, roundedHeight - topGap));
+        const maxCardH = Math.min(Math.round(vvHeight), Math.max(160, Math.round(vvHeight - topGap)));
 
-        chatContent.style.maxHeight = `${maxContentH}px`;
-        chatContent.style.height = `${Math.min(600, maxContentH)}px`;
+        chatContent.style.maxHeight = `${maxCardH}px`;
+        chatContent.style.height = `${Math.min(600, maxCardH)}px`;
 
         // Klavye yeni açıldığında en son mesaj görünür kalsın (kullanıcı kaydırırken zorlama yapma)
         if (!wasKeyboardOpen && chatMessages) {
@@ -561,11 +559,16 @@ export async function initAiChat(uid) {
 
 // Global UI toggle
 window.toggleAiChatPanel = function() {
+    const appContainer = document.getElementById('app-container');
     if (chatPanel.classList.contains('hidden')) {
         if (_chatCloseTimer) {
             clearTimeout(_chatCloseTimer);
             _chatCloseTimer = null;
         }
+        _savedAppScrollTop = appContainer ? appContainer.scrollTop : 0;
+        _savedActiveViewId = document.querySelector('#app-screen .view:not(.hidden)')?.id || null;
+        document.body.classList.add('ai-chat-open');
+
         _chatBaselineHeight = Math.max(
             window.innerHeight || 0,
             window.visualViewport ? window.visualViewport.height : 0
@@ -605,8 +608,8 @@ window.toggleAiChatPanel = function() {
             clearTimeout(_chatFocusTimer);
             _chatFocusTimer = null;
         }
-        if (chatInput) chatInput.blur();
         _detachChatViewportListeners();
+        if (chatInput) chatInput.blur();
         chatBackdrop.classList.remove('opacity-100');
         chatBackdrop.classList.add('opacity-0');
         chatContent.classList.add('translate-y-full');
@@ -616,6 +619,11 @@ window.toggleAiChatPanel = function() {
             _chatCloseTimer = null;
             chatPanel.classList.add('hidden');
             _resetChatPanelLayout();
+            document.body.classList.remove('ai-chat-open');
+            const curViewId = document.querySelector('#app-screen .view:not(.hidden)')?.id || null;
+            if (appContainer && (!_savedActiveViewId || curViewId === _savedActiveViewId)) {
+                appContainer.scrollTop = _savedAppScrollTop;
+            }
             if (window.scrollY !== 0) window.scrollTo(0, 0);
         }, 300);
     }
