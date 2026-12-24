@@ -253,7 +253,7 @@ window.fillAiPrompt = function(text) {
     if (!text || _isRequestInFlight) return;
     if (chatInput) {
         chatInput.value = text;
-        chatInput.focus();
+        _safeFocusChatInput();
     }
 };
 
@@ -263,9 +263,184 @@ window.sendAiQuickPrompt = function(text) {
     window.sendAiMessage();
 };
 
+// ==========================================
+// Mobil Klavye / Visual Viewport Uyumu (iOS & Android, Tarayıcı & PWA)
+// ==========================================
+let _chatViewportBound = false;
+let _chatBaselineHeight = 0;
+let _chatKeyboardOpen = false;
+let _chatSafeTop = null;
+let _chatSyncRafId = 0;
+let _chatSyncTimers = [];
+let _chatCloseTimer = null;
+let _chatFocusTimer = null;
+
+function _safeFocusChatInput() {
+    if (!chatInput || !chatPanel || chatPanel.classList.contains('hidden')) return;
+    try {
+        chatInput.focus({ preventScroll: true });
+    } catch {
+        chatInput.focus();
+    }
+}
+
+function _readSafeAreaTop() {
+    if (_chatSafeTop !== null) return _chatSafeTop;
+    try {
+        const probe = document.createElement('div');
+        probe.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);';
+        document.body.appendChild(probe);
+        const top = parseFloat(getComputedStyle(probe).paddingTop) || 0;
+        probe.remove();
+        _chatSafeTop = top;
+        return top;
+    } catch {
+        return 0;
+    }
+}
+
+function _clearChatSyncTimers() {
+    if (_chatSyncRafId) {
+        cancelAnimationFrame(_chatSyncRafId);
+        _chatSyncRafId = 0;
+    }
+    while (_chatSyncTimers.length) {
+        clearTimeout(_chatSyncTimers.pop());
+    }
+}
+
+function _resetChatPanelLayout() {
+    _chatKeyboardOpen = false;
+    if (chatPanel) {
+        chatPanel.classList.remove('ai-keyboard-open');
+        chatPanel.style.top = '';
+        chatPanel.style.bottom = '';
+        chatPanel.style.height = '';
+    }
+    if (chatContent) {
+        chatContent.style.height = '600px';
+        chatContent.style.maxHeight = '';
+    }
+}
+
+function _syncAiChatViewport() {
+    if (!chatPanel || !chatContent || chatPanel.classList.contains('hidden')) return;
+
+    const vv = window.visualViewport;
+    const innerH = window.innerHeight || document.documentElement.clientHeight || 0;
+    const vvHeight = vv ? vv.height : innerH;
+    const vvOffsetTop = vv ? Math.max(0, vv.offsetTop) : 0;
+
+    // Viewport genişlediyse (örn. tarayıcı çubuğu gizlendi veya klavye kapandı) baseline'ı güncelle
+    const fullCandidate = Math.max(innerH, vvHeight);
+    if (!_chatBaselineHeight || fullCandidate > _chatBaselineHeight) {
+        _chatBaselineHeight = fullCandidate;
+    }
+
+    // Klavye algılama:
+    // - iOS Safari / iOS PWA / Android Chrome 108+ (resizes-visual): innerH sabit, vvHeight daralır
+    // - Android Firefox / eski Android / resizes-content: hem innerH hem vvHeight baseline'dan daralır
+    const dropFromBaseline = _chatBaselineHeight - vvHeight;
+    const dropFromInner = innerH - vvHeight;
+    const isKeyboardOpen = dropFromBaseline > 100 || dropFromInner > 100;
+
+    const wasKeyboardOpen = _chatKeyboardOpen;
+    _chatKeyboardOpen = isKeyboardOpen;
+
+    if (isKeyboardOpen) {
+        const roundedHeight = Math.max(140, Math.round(vvHeight));
+        const roundedTop = Math.round(vvOffsetTop);
+
+        chatPanel.classList.add('ai-keyboard-open');
+        chatPanel.style.top = `${roundedTop}px`;
+        chatPanel.style.bottom = 'auto';
+        chatPanel.style.height = `${roundedHeight}px`;
+
+        // Çentik / Dynamic Island payını koru (PWA standalone'da safeTop > 0, tarayıcıda genelde 0)
+        const safeTop = _readSafeAreaTop();
+        const remainingSafeTop = Math.max(0, Math.round(safeTop - roundedTop));
+        const topGap = remainingSafeTop + 8;
+        const maxContentH = Math.min(roundedHeight, Math.max(140, roundedHeight - topGap));
+
+        chatContent.style.maxHeight = `${maxContentH}px`;
+        chatContent.style.height = `${Math.min(600, maxContentH)}px`;
+
+        // Klavye yeni açıldığında en son mesaj görünür kalsın (kullanıcı kaydırırken zorlama yapma)
+        if (!wasKeyboardOpen && chatMessages) {
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+    } else {
+        _resetChatPanelLayout();
+        if (wasKeyboardOpen && window.scrollY !== 0) {
+            window.scrollTo(0, 0);
+        }
+    }
+}
+
+function _requestAiChatViewportSync() {
+    if (_chatSyncRafId) return;
+    _chatSyncRafId = requestAnimationFrame(() => {
+        _chatSyncRafId = 0;
+        _syncAiChatViewport();
+    });
+}
+
+function _scheduleAiChatViewportSync(delays = [0]) {
+    _clearChatSyncTimers();
+    _requestAiChatViewportSync();
+    for (const ms of delays) {
+        if (ms > 0) {
+            _chatSyncTimers.push(setTimeout(_syncAiChatViewport, ms));
+        }
+    }
+}
+
+function _onChatViewportChange() {
+    _requestAiChatViewportSync();
+}
+
+function _onChatOrientationChange() {
+    _chatBaselineHeight = 0;
+    _chatSafeTop = null;
+    _scheduleAiChatViewportSync([120, 300]);
+}
+
+function _attachChatViewportListeners() {
+    if (_chatViewportBound) return;
+    _chatViewportBound = true;
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', _onChatViewportChange, { passive: true });
+        window.visualViewport.addEventListener('scroll', _onChatViewportChange, { passive: true });
+    }
+    window.addEventListener('resize', _onChatViewportChange, { passive: true });
+    window.addEventListener('orientationchange', _onChatOrientationChange, { passive: true });
+}
+
+function _detachChatViewportListeners() {
+    _clearChatSyncTimers();
+    if (!_chatViewportBound) return;
+    _chatViewportBound = false;
+    if (window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', _onChatViewportChange);
+        window.visualViewport.removeEventListener('scroll', _onChatViewportChange);
+    }
+    window.removeEventListener('resize', _onChatViewportChange);
+    window.removeEventListener('orientationchange', _onChatOrientationChange);
+}
+
 function setupChatInputEnhancements() {
     if (_uiListenersBound) return;
     _uiListenersBound = true;
+
+    // Mobil klavye açılma / kapanma senkronizasyonu (iOS Safari/PWA & Android)
+    if (chatInput) {
+        chatInput.addEventListener('focus', () => {
+            _scheduleAiChatViewportSync([0, 80, 220, 420]);
+        });
+        chatInput.addEventListener('blur', () => {
+            _scheduleAiChatViewportSync([50, 200, 400]);
+        });
+    }
 
     // Camera / Photo Upload (Gemini Vision)
     if (chatCameraBtn && chatImageInput) {
@@ -282,7 +457,7 @@ function setupChatInputEnhancements() {
                 pendingImagePreviewUrl = dataUrl;
                 if (chatImagePreviewThumb) chatImagePreviewThumb.src = dataUrl;
                 if (chatImagePreview) chatImagePreview.classList.remove('hidden');
-                if (chatInput) chatInput.focus();
+                _safeFocusChatInput();
             } catch (err) {
                 console.error("Image compress error:", err);
                 alert("Fotoğraf işlenemedi, lütfen başka bir görsel deneyin.");
@@ -318,7 +493,7 @@ function setupChatInputEnhancements() {
         speechRecognition.onerror = () => setMicVisual(false);
         speechRecognition.onend = () => {
             setMicVisual(false);
-            if (chatInput) chatInput.focus();
+            _safeFocusChatInput();
         };
 
         chatMicBtn.addEventListener('click', () => {
@@ -387,15 +562,32 @@ export async function initAiChat(uid) {
 // Global UI toggle
 window.toggleAiChatPanel = function() {
     if (chatPanel.classList.contains('hidden')) {
+        if (_chatCloseTimer) {
+            clearTimeout(_chatCloseTimer);
+            _chatCloseTimer = null;
+        }
+        _chatBaselineHeight = Math.max(
+            window.innerHeight || 0,
+            window.visualViewport ? window.visualViewport.height : 0
+        );
+        _resetChatPanelLayout();
+
         chatPanel.classList.remove('hidden');
         // trigger reflow
         void chatPanel.offsetWidth;
         chatBackdrop.classList.remove('opacity-0');
         chatBackdrop.classList.add('opacity-100');
         chatContent.classList.remove('translate-y-full');
+
+        _attachChatViewportListeners();
+        _scheduleAiChatViewportSync([0, 320]);
         
         // Auto-focus input
-        setTimeout(() => chatInput.focus(), 300);
+        if (_chatFocusTimer) clearTimeout(_chatFocusTimer);
+        _chatFocusTimer = setTimeout(() => {
+            _chatFocusTimer = null;
+            _safeFocusChatInput();
+        }, 300);
         
         // Check API Key only after Firestore settings load finishes
         (async () => {
@@ -409,12 +601,22 @@ window.toggleAiChatPanel = function() {
             syncAiQuickChipsVisibility();
         })();
     } else {
+        if (_chatFocusTimer) {
+            clearTimeout(_chatFocusTimer);
+            _chatFocusTimer = null;
+        }
+        if (chatInput) chatInput.blur();
+        _detachChatViewportListeners();
         chatBackdrop.classList.remove('opacity-100');
         chatBackdrop.classList.add('opacity-0');
         chatContent.classList.add('translate-y-full');
         
-        setTimeout(() => {
+        if (_chatCloseTimer) clearTimeout(_chatCloseTimer);
+        _chatCloseTimer = setTimeout(() => {
+            _chatCloseTimer = null;
             chatPanel.classList.add('hidden');
+            _resetChatPanelLayout();
+            if (window.scrollY !== 0) window.scrollTo(0, 0);
         }, 300);
     }
 };
@@ -1463,7 +1665,7 @@ window.sendAiMessage = async function(isSystemResponse = false) {
         if (!pendingFunctionCalls || pendingFunctionCalls.length === 0) {
             chatSendBtn.disabled = false;
             chatInput.disabled = false;
-            chatInput.focus();
+            _safeFocusChatInput();
         }
     }
 };
@@ -3015,7 +3217,7 @@ async function sendFunctionResponses(responsesPartArray) {
         _isRequestInFlight = false;
         chatInput.disabled = false;
         chatSendBtn.disabled = false;
-        chatInput.focus();
+        _safeFocusChatInput();
     }
 }
 

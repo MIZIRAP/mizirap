@@ -339,3 +339,25 @@ header h1.text-h1 {
 button {
     letter-spacing: 0.005em;
 }
+
+/* =========================================================
+   AI CHAT PANEL — MOBİL KLAVYE & KAYDIRMA UYUMU (iOS/Android)
+   ========================================================= */
+#ai-chat-panel {
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
+#ai-chat-messages {
+    min-height: 0;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+#ai-chat-input-area {
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+#ai-chat-panel.ai-keyboard-open #ai-chat-input-area {
+    padding-bottom: 0.75rem;
+}
