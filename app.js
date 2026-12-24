@@ -274,6 +274,22 @@ window.openChallenge = async function(type) {
     }
 };
 
+window.openProfileSection = async function(sectionId, options = {}) {
+    const uid = localStorage.getItem('uid');
+    if (!uid) return;
+    const profileView = document.getElementById('view-profile');
+    const alreadyOnProfile = profileView && !profileView.classList.contains('hidden');
+    if (!alreadyOnProfile) {
+        history.pushState({ view: 'view-profile' }, "", "?view=view-profile");
+        await window.showView('view-profile');
+    } else if (!loadedModules['profile']) {
+        await window.showView('view-profile');
+    }
+    if (typeof window.openProfileSectionImpl === 'function') {
+        window.openProfileSectionImpl(sectionId, { pushHistory: true, ...options });
+    }
+};
+
 let aiChatInitPromise = null;
 async function lazyToggleAiChatPanel() {
     const uid = localStorage.getItem('uid');
@@ -466,17 +482,82 @@ window.showView = async function(viewId) {
     }
 };
 
-window.addEventListener("popstate", (e) => {
-    if (e.state && e.state.view === 'view-challenge' && e.state.challengeType) {
+function applyPopstateState(state) {
+    if (state && state.view === 'view-challenge' && state.challengeType) {
         const uid = localStorage.getItem('uid');
         window.showView('view-challenge').then(() => {
-            if (uid) import('./challenges.js').then(m => m.initChallengeView(uid, e.state.challengeType));
+            if (uid) import('./challenges.js').then(m => m.initChallengeView(uid, state.challengeType));
         });
-    } else if (e.state && e.state.view) {
-        window.showView(e.state.view);
+    } else if (state && state.view === 'view-profile') {
+        const profileView = document.getElementById('view-profile');
+        const alreadyOnProfile = profileView && !profileView.classList.contains('hidden');
+        if (state.profileSection) {
+            if (alreadyOnProfile && typeof window.openProfileSectionImpl === 'function') {
+                window.openProfileSectionImpl(state.profileSection, { pushHistory: false });
+            } else {
+                window.showView('view-profile').then(() => {
+                    if (typeof window.openProfileSectionImpl === 'function') {
+                        window.openProfileSectionImpl(state.profileSection, { pushHistory: false });
+                    }
+                });
+            }
+        } else if (alreadyOnProfile && typeof window.closeProfileSectionToList === 'function') {
+            window.closeProfileSectionToList({ restoreScroll: true });
+        } else {
+            window.showView('view-profile').then(() => {
+                if (typeof window.closeProfileSectionToList === 'function') {
+                    window.closeProfileSectionToList({ restoreScroll: false });
+                }
+            });
+        }
+    } else if (state && state.view) {
+        if (typeof window.closeProfileSectionToList === 'function' && window.getActiveProfileSection && window.getActiveProfileSection()) {
+            window.closeProfileSectionToList({ restoreScroll: false });
+        }
+        window.showView(state.view);
     } else {
+        if (typeof window.closeProfileSectionToList === 'function' && window.getActiveProfileSection && window.getActiveProfileSection()) {
+            window.closeProfileSectionToList({ restoreScroll: false });
+        }
         window.showView("view-dashboard");
     }
+}
+
+window.addEventListener("popstate", (e) => {
+    if (window.__bypassProfilePopGuard) {
+        window.__bypassProfilePopGuard = false;
+        applyPopstateState(e.state);
+        return;
+    }
+
+    const profileView = document.getElementById('view-profile');
+    const onProfile = profileView && !profileView.classList.contains('hidden');
+    const activeSec = (onProfile && typeof window.getActiveProfileSection === 'function') ? window.getActiveProfileSection() : null;
+
+    if (activeSec) {
+        if (typeof window.hasProfileUnsavedChanges === 'function' && window.hasProfileUnsavedChanges()) {
+            history.pushState({ view: 'view-profile', profileSection: activeSec }, '', '?view=view-profile&section=' + encodeURIComponent(activeSec));
+            if (typeof window.confirmLeaveProfileSection === 'function') {
+                window.confirmLeaveProfileSection(() => {
+                    window.__bypassProfilePopGuard = true;
+                    history.back();
+                });
+            }
+            return;
+        }
+        if ((activeSec === 'personal' || activeSec === 'body') && typeof window.flushProfileAutoSave === 'function') {
+            window.flushProfileAutoSave().then((res) => {
+                if (res && res.invalid) {
+                    history.pushState({ view: 'view-profile', profileSection: activeSec }, '', '?view=view-profile&section=' + encodeURIComponent(activeSec));
+                    return;
+                }
+                applyPopstateState(e.state);
+            });
+            return;
+        }
+    }
+
+    applyPopstateState(e.state);
 });
 
 document.addEventListener("click", (e) => {
@@ -492,18 +573,60 @@ document.addEventListener("click", (e) => {
     if (!targetId) return;
 
     e.preventDefault();
-    
-    // Check if we are currently on a sub-page of the Workout tab, and the user clicked the Workout tab.
-    // If so, act as a "Back" button instead of pushing a duplicate state.
+
+    const navigateToTab = () => {
+        // Check if we are currently on a sub-page of the Workout tab, and the user clicked the Workout tab.
+        // If so, act as a "Back" button instead of pushing a duplicate state.
+        const currentView = document.querySelector('.view:not(.hidden)');
+        const isWorkoutSubPage = currentView && (currentView.id === 'view-exercise-library' || currentView.id === 'view-split-edit' || currentView.id === 'view-challenge');
+        if (targetId === 'view-workout' && isWorkoutSubPage) {
+            history.back();
+            return;
+        }
+
+        // Profil alt ekranındayken başka bir sekmeye geçiliyorsa liste durumunu sıfırla
+        if (targetId === 'view-profile' && typeof window.closeProfileSectionToList === 'function') {
+            window.closeProfileSectionToList({ restoreScroll: false });
+        }
+
+        // Revert replaceState back to pushState so that the back button functions properly for the history stack.
+        history.pushState({view: targetId}, "", "?view=" + targetId);
+        window.showView(targetId).then(() => {
+            if (targetId === 'view-profile' && typeof window.closeProfileSectionToList === 'function') {
+                window.closeProfileSectionToList({ restoreScroll: false });
+            }
+        });
+    };
+
     const currentView = document.querySelector('.view:not(.hidden)');
-    const isWorkoutSubPage = currentView && (currentView.id === 'view-exercise-library' || currentView.id === 'view-split-edit' || currentView.id === 'view-challenge');
-    if (targetId === 'view-workout' && isWorkoutSubPage) {
-        history.back();
-        return;
+    if (currentView && currentView.id === 'view-profile') {
+        const activeSec = typeof window.getActiveProfileSection === 'function' ? window.getActiveProfileSection() : null;
+        if (activeSec && typeof window.hasProfileUnsavedChanges === 'function' && window.hasProfileUnsavedChanges()) {
+            if (typeof window.confirmLeaveProfileSection === 'function') {
+                window.confirmLeaveProfileSection(() => {
+                    if (typeof window.closeProfileSectionToList === 'function') {
+                        window.closeProfileSectionToList({ restoreScroll: false });
+                    }
+                    navigateToTab();
+                });
+            }
+            return;
+        }
+        if ((activeSec === 'personal' || activeSec === 'body') && typeof window.flushProfileAutoSave === 'function') {
+            window.flushProfileAutoSave().then((res) => {
+                if (res && res.invalid) return;
+                if (typeof window.closeProfileSectionToList === 'function') {
+                    window.closeProfileSectionToList({ restoreScroll: false });
+                }
+                navigateToTab();
+            });
+            return;
+        }
+        if (activeSec && typeof window.closeProfileSectionToList === 'function') {
+            window.closeProfileSectionToList({ restoreScroll: false });
+        }
     }
 
-    // Revert replaceState back to pushState so that the back button functions properly for the history stack.
-    history.pushState({view: targetId}, "", "?view=" + targetId);
-    window.showView(targetId);
+    navigateToTab();
 });
 

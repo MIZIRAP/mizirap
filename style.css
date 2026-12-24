@@ -361,3 +361,23 @@ button {
 #ai-chat-panel.ai-keyboard-open #ai-chat-input-area {
     padding-bottom: 0.75rem;
 }
+
+/* =========================================================
+   PROFİL KATEGORİ LİSTESİ & KOYU TEMA UYUMU
+   ========================================================= */
+.profile-cat-row {
+    background-color: transparent;
+}
+.profile-cat-row:active {
+    background-color: rgba(209, 217, 230, 0.35);
+}
+html.dark-theme .profile-cat-row:active {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+html.dark-theme #profile-unsaved-content {
+    background-color: #182032 !important;
+}
+html.dark-theme #profile-home-screen .bg-background.shadow-neo,
+html.dark-theme .profile-sub-section .bg-background.shadow-neo {
+    background-color: #182032 !important;
+}

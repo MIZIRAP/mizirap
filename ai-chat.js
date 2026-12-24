@@ -645,7 +645,7 @@ function appendMessage(role, text, isWarning = false, imageUrl = null) {
             <div class="${bubbleClasses}" style="${bubbleStyle}">
                 <p class="mb-2">${escapeHtml(text)}</p>
                 <div class="flex flex-wrap gap-2">
-                    <button onclick="window.showView('view-profile'); setTimeout(() => { document.getElementById('profile-ai-content').classList.remove('hidden'); document.getElementById('profile-gemini-apikey').focus(); window.toggleAiChatPanel(); }, 300);" class="px-3 py-1 bg-background text-neon-blue rounded-full text-xs font-bold neo-surface-small">Ayarlar'a Git</button>
+                    <button onclick="window.toggleAiChatPanel(); if(typeof window.openProfileSection==='function'){ window.openProfileSection('ai', { focusField: 'profile-gemini-apikey' }); } else { window.showView('view-profile'); }" class="px-3 py-1 bg-background text-neon-blue rounded-full text-xs font-bold neo-surface-small">Ayarlar'a Git</button>
                     <button onclick="if(typeof window.openGeminiKeyHelp==='function') window.openGeminiKeyHelp();" class="px-3 py-1 bg-background text-neon-purple rounded-full text-xs font-bold neo-surface-small">Nasıl alırım?</button>
                 </div>
             </div>
@@ -3221,40 +3221,14 @@ async function sendFunctionResponses(responsesPartArray) {
     }
 }
 
-// Profile settings listener
-if (profileSaveAiBtn) {
-    profileSaveAiBtn.addEventListener('click', async () => {
-        const uid = localStorage.getItem('uid');
-        if (!uid) {
-            profileAiMsg.textContent = "Oturum açmadınız.";
-            profileAiMsg.className = "text-sm text-center mt-2 text-error";
-            return;
-        }
-        
-        const newKey = profileApiKeyInput.value.trim();
-        profileSaveAiBtn.disabled = true;
-        profileSaveAiBtn.innerHTML = "Kaydediliyor...";
-        profileAiMsg.textContent = "";
-
-        try {
-            await setDoc(doc(db, "users", uid, "settings", "aiAssistant"), {
-                geminiApiKey: newKey,
-                updatedAt: new Date()
-            }, { merge: true });
-            
-            geminiApiKey = newKey; // update local state
-            profileAiMsg.textContent = "API Anahtarı başarıyla kaydedildi.";
-            profileAiMsg.className = "text-sm text-center mt-2 text-neon-blue";
-        } catch (err) {
-            console.error("Error saving API Key:", err);
-            profileAiMsg.textContent = "Kaydedilirken hata oluştu: " + err.message;
-            profileAiMsg.className = "text-sm text-center mt-2 text-error";
-        } finally {
-            profileSaveAiBtn.disabled = false;
-            profileSaveAiBtn.innerHTML = `
-                <span class="material-symbols-rounded text-sm">save</span>
-                Anahtarı Kaydet
-            `;
-        }
-    });
-}
+// Profil ekranından Gemini API anahtarı güncellendiğinde yerel durumu senkronize et
+document.addEventListener('mizirap:geminiKeyUpdated', (e) => {
+    const newKey = e.detail && typeof e.detail.apiKey === 'string' ? e.detail.apiKey.trim() : '';
+    geminiApiKey = newKey || null;
+    apiKeyLoaded = true;
+    if (geminiApiKey && chatMessages) {
+        const oldWarn = chatMessages.querySelector('[data-apikey-warning]');
+        if (oldWarn) oldWarn.remove();
+    }
+    syncAiQuickChipsVisibility();
+});

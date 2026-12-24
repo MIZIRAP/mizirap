@@ -556,7 +556,7 @@ function renderOnboardingCard(slot, uid, progress) {
             <div class="flex flex-col gap-2">
                 ${progress.steps.map(s => `
                     <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-[#F0F2F8] ${s.done ? 'opacity-60' : ''}" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
-                        <button type="button" data-ob-target="${escapeHtml(s.targetView)}" data-ob-apikey="${s.focusApiKey ? '1' : '0'}" class="ob-step-btn flex-1 flex items-center gap-2.5 text-left min-w-0">
+                        <button type="button" data-ob-target="${escapeHtml(s.targetView)}" data-ob-section="${escapeHtml(s.profileSection || '')}" data-ob-apikey="${s.focusApiKey ? '1' : '0'}" class="ob-step-btn flex-1 flex items-center gap-2.5 text-left min-w-0">
                             <span class="material-symbols-rounded text-[18px] shrink-0 ${s.done ? 'text-[#22C55E]' : 'text-[#64748B]'}">${s.done ? 'check_circle' : 'radio_button_unchecked'}</span>
                             <span class="text-xs font-semibold ${s.done ? 'line-through text-[#64748B]' : 'text-[#1E293B]'} truncate">${escapeHtml(s.label)}</span>
                         </button>
@@ -582,17 +582,17 @@ function renderOnboardingCard(slot, uid, progress) {
     slot.querySelectorAll('.ob-step-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             const target = btn.dataset.obTarget;
+            const section = btn.dataset.obSection;
             const focusKey = btn.dataset.obApikey === '1';
+            if (target === 'view-profile' && section && typeof window.openProfileSection === 'function') {
+                window.openProfileSection(section, {
+                    focusField: focusKey ? 'profile-gemini-apikey' : null
+                });
+                return;
+            }
             if (typeof window.showView === 'function' && target) {
+                history.pushState({ view: target }, "", "?view=" + target);
                 window.showView(target);
-                if (focusKey) {
-                    setTimeout(() => {
-                        const content = document.getElementById('profile-ai-content');
-                        const input = document.getElementById('profile-gemini-apikey');
-                        if (content) content.classList.remove('hidden');
-                        if (input) input.focus();
-                    }, 320);
-                }
             }
         });
     });

@@ -1,7 +1,7 @@
 # MIZIRAP — Proje Hafızası (Project Context)
 
 - **Son Güncelleme:** 2026-12-24
-- **Referans Commit (`main`):** `776b0fa` (`Merge branch 'feat/guided-tour' into main`)
+- **Referans Commit (`main`):** `a3c6e21` + Profil kategorili yeniden düzenleme
 - **Doğrulama:** Bu belge doğrudan kaynak kod taranarak güncellenmiştir. Çalışma kuralları, derleme ve önbellek sürümleme adımları [AGENTS.md](./AGENTS.md) dosyasında tanımlıdır.
 
 ---
@@ -18,7 +18,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
   - İlgili sekmeye veya özelliğe ilk girildiğinde dinamik `import()` ile yüklenen modüller: `water.js`, `profile.js`, `calories.js` (+ `photoCaloriesCore.js`), `finance.js`, `books.js`, `movies.js`, `shopping.js`, `history.js`, `tools.js`, `meds.js`, `workout.js` (+ `activeSession.js`), `challenges.js`, `exerciseDetail.js`, `ai-chat.js`, `tour.js` (+ `tourCore.js`).
   - Çıkış (logout) akışında tüm dinleyiciler temizlenir ve yüklenmiş modüllerin `_clearHooks` temizleyicileri çalıştırılır.
 - **Veri Akışı ve Önbellek:** Firebase Firestore v10.14.1 (`persistentLocalCache` + `persistentMultipleTabManager`) ile çevrimdışı destek aktiftir. Dashboard (`users/{uid}/summary/daily-{YYYY-MM-DD}`) gerçek zamanlı `onSnapshot` ile dinlenir. Ortak profil/durum `sharedState.js`, dinleyici iptalleri `listenerManager.js` ile yönetilir.
-- **PWA / Service Worker (`sw.js`):** `mizirap-static-v13` önbelleği ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
+- **PWA / Service Worker (`sw.js`):** `mizirap-static-v15` önbelleği ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
 - **Koyu Tema & iOS PWA Uyumluluğu:** `index.html` içinde `window.toggleDarkTheme` ile açık/koyu tema geçişi ve çift `theme-color` desteği bulunur. `app.js` iOS Safari/PWA için `--app-vh` viewport senkronizasyonu, ilk açılış sticky/navbar repaint düzeltmesi ve `?debug=1` ölçüm paneli içerir.
 
 ---
@@ -27,23 +27,23 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 
 | Dosya | Satır | Sorumluluk |
 |---|---|---|
-| `index.html` | 6765 | Tüm görünümler, modallar, `importmap`, `modulepreload`, SRI script yükleyici, koyu tema geçişi ve kas haritası sheet betiği |
+| `index.html` | 6927 | Tüm görünümler, modallar, `importmap`, `modulepreload`, SRI script yükleyici, koyu tema geçişi ve kas haritası sheet betiği |
 | `workout.js` | 4101 | Antrenman programı (split) yönetimi, egzersiz kütüphanesi, AI program yardımcıları, challenge kart özetleri |
-| `ai-chat.js` | 3058 | Gemini sohbet paneli, bağlam toplama (`buildAiContext`), 46 araçlı Function Calling, yazma/silme onay kartı, Vision, sesli komut, Markdown ve kalıcı sohbet geçmişi |
+| `ai-chat.js` | 3234 | Gemini sohbet paneli, mobil `visualViewport` klavye uyumu, bağlam toplama (`buildAiContext`), 46 araçlı Function Calling, yazma/silme onay kartı, Vision, sesli komut, Markdown ve kalıcı sohbet geçmişi |
 | `finance.js` | 2699 | Gelir/gider, kategoriler, ödeme yöntemleri, para birimi/varsayılan ayarları, aylık sabit gider/abonelik motoru, Aylık Analiz arama/filtre/KPI ve CSV dışa aktarma |
 | `calories.js` | 1722 | Günlük kalori/makro takibi, besin kütüphanesi (`assets/foods-tr.json` + Firestore `foodLibrary`), fotoğraftan kalori akışı ve düzenlenebilir onay kartı |
+| `profile.js` | 1548 | Kategorili profil ana ekranı ve 7 alt ekran (`personal`, `body`, `ai`, `appearance`, `backup`, `security`, `danger`), anlık özetler, otomatik kaydetme durumu ve geri dönüşte flush, AI/Güvenlik kaydedilmemiş değişiklik uyarısı, seri rozetleri, JSON yedekleme/geri yükleme ve yeniden doğrulamalı hesap/veri silme akışı |
 | `meds.js` | 1115 | İlaç, takviye ve vitamin takibi (Plan / Ürünler / Raporlar), 3 günlük yatay şerit, yuvarlak uyum barı, stok/belirti kaydı, bildirim/gizlilik/büyük yazı ayarları ve ana sayfa widgetı |
 | `activeSession.js` | 1026 | Aktif antrenman oturumu sayacı, set/ağırlık/RPE kayıtları, e1RM hesabı |
-| `profile.js` | 941 | Profil bilgileri, koyu tema, günlük seri rozetleri (kalori/su/spor), JSON yedekleme/geri yükleme, Gemini API anahtarı ayarı ve yeniden doğrulamalı hesap/veri silme akışı |
 | `challenges.js` | 761 | 100 Şınav, 100 Mekik ve 50 Barfiks için 18 günlük 5 setlik progresif program ve tam ekran aktif seans yürütücüsü |
 | `tools.js` | 711 | 14 sağlık/performans hesaplayıcısı (anlık hesaplama, "Hesapla" düğmesi yok), sürükle-bırak sıralama |
 | `dashboard.js` | 667 | Günlük özet ekranı, migration/auto-heal, gece yarısı yenileme, SortableJS widget sıralama (ilaç widgetı dahil), başlangıç (onboarding) rehberi ve rehber tur tetikleyici |
+| `app.js` | 632 | Giriş noktası, `onAuthStateChanged`, History API yönlendirme (profil alt ekranları ve geri tuşu koruması dahil), merkezi lazy-load ve logout temizlik yöneticisi, iOS viewport senkronizasyonu |
 | `books.js` | 584 | Kitap okuma listesi, sayfa ilerlemesi ve okuma kayıtları |
 | `water.js` | 584 | Günlük su takibi, ilerleme halkası ve hedef modalı |
 | `movies.js` | 570 | Film/dizi izleme listesi, anlık Film/Dizi geçişi ve sezon/bölüm takibi |
-| `app.js` | 509 | Giriş noktası, `onAuthStateChanged`, History API yönlendirme, merkezi lazy-load ve logout temizlik yöneticisi, iOS viewport senkronizasyonu |
+| `style.css` | 383 | Özel CSS (koyu tema değişkenleri, mobil AI klavye uyumu, profil kategori satırları, scroll gizleme, su halkası, neon-card kenar şeridi, widget sürükle-bırak, ghost sınıfları) |
 | `utils.js` | 356 | `formatCurrency`, `formatDate`, `escapeHtml`, `validatePositiveNumber`, `formatLocalDateYMD`, abonelik tarih motoru, AI profil/hedef bağlam ve onboarding yardımcıları |
-| `style.css` | 341 | Özel CSS (koyu tema değişkenleri, scroll gizleme, su halkası, neon-card kenar şeridi, widget sürükle-bırak, ghost sınıfları) |
 | `photoCaloriesCore.js` | 331 | Fotoğraftan kalori tahmini (Gemini Vision) için DOM/Firebase bağımsız istek, şema doğrulama, retry/fallback ve ayrıştırma çekirdeği |
 | `assets/exercises/muscle-map.js` | 295 | Etkileşimli SVG kas haritası verisi ve `renderMuscleMap()` |
 | `exerciseDetail.js` | 272 | Egzersiz ilerleme detay modalı ve Chart.js grafiği |
@@ -53,7 +53,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `tourCore.js` | 226 | Rehber tur adım tanımları, görünürlük filtresi, tooltip konum hesaplama ve durum makinesi (DOM-bağımsız çekirdek) |
 | `history.js` | 217 | Geçmiş özet görünümü (kalori, su, finans, kitap) |
 | `sharedState.js` | 95 | Paylaşımlı profil önbelleği (`fetchSharedProfile`/`updateSharedProfile`) ve modüller arası state |
-| `sw.js` | 84 | PWA Service Worker (`mizirap-static-v13`) |
+| `sw.js` | 84 | PWA Service Worker (`mizirap-static-v15`) |
 | `listenerManager.js` | 58 | `activeListeners` ve `firestoreListeners` (Map) merkezi dinleyici yönetimi |
 | `firebase-config.js` | 17 | Firebase başlatma ve çoklu sekme kalıcı önbellek |
 | `tailwind.config.js` / `input.css` / `tailwind-build.css` | — | Statik Tailwind v3 derlemesi (`build-css.bat` / `tailwind3-cli.exe` v3.4.1) |
@@ -150,6 +150,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 - **Finans:** Altın/Gümüş ve Tasarruf Hedefleri ekranları kaldırılmıştır; Finans Ayarları para birimi, varsayılanlar ve tek satır ekleme ile yenilenmiştir. İşlem arama/filtreleme Aylık Analiz ekranındadır; ana finans ekranında son 5 işlem ve yaklaşan sabit giderler gösterilir. Sabit giderler 1–31 gün seçici, doğrudan işlem ekle popupından düzenleme ve 2 seçenekli silme sunar.
 - **İlaç & Takviye (`meds.js`):** Plan / Ürünler / Raporlar sekmeleri, 3 günlük yatay şerit, yuvarlak uyum barı, bottom-sheet ürün ekleme ve ana sayfada neon şeritli sürükle-bırak widget.
 - **Onboarding & Rehber Tur:** Yeni kullanıcılar için başlangıç rehberi (`dashboard.js`), Gemini anahtar yardımı, AI boş durum, alışveriş boş ipucu ve ekran üstü spotlight tur (`tour.js` / `tourCore.js`).
+- **Profil Ekranı (`profile.js`):** Ana ekranda kompakt profil başlığı, Günlük Seriler, 6 kategorilik liste (*Kişisel Bilgiler*, *Vücut Ölçüleri ve Hedefler* [Sağlık Özeti dahil], *AI Asistan (Gemini)*, *Görünüm ve Rehber*, *Veri Yedekleme*, *Güvenlik*) ve altta ayrı *Hesap ve Gizlilik* / *Çıkış Yap* bölümü bulunur. Alt ekranlar `window.openProfileSection(sectionId, opts)` ile açılır; `personal` ve `body` ekranlarında canlı durum göstergeli otomatik kaydetme + geri dönüşte bekleyen kaydı tamamlama, `ai` ve `security` ekranlarında ise "Çık" / "Düzenlemeye dön" kaydedilmemiş değişiklik uyarısı çalışır.
 
 ---
 
@@ -166,7 +167,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
   - `dashboard.js` (`runDashboardMigration`: `waterLogs`, `books`, `movies`, `finance_transactions`), `ai-chat.js` (`finance_categories`, `finance_payment_methods`, `books`, `movies`, `calorieLogs`), `finance.js` (`resetFinanceData`, abonelik sorguları) ve `workout.js` (`openExerciseHistory`: `workout_logs`) `limit()` olmadan `getDocs` çağırmaktadır.
   - `history.js`, `sharedState.js` kısmen kullansa da kendi `onSnapshot` dinleyicilerini açmaktadır; `calories.js` günlük ve haftalık loglar için iki ayrı `calorieLogs` dinleyicisi kullanır.
 - **Modül İçi Inline Handler Uyumsuzluğu:** `index.html`'de satır içi `onclick` ile çağrılan `applySplitSelection()`, `openNewFoodModal()` ve `renderFinanceDetail()` fonksiyonları ES modül kapsamında tanımlı olup `window.*` üzerine atanmamıştır (tıklandığında `ReferenceError` riski).
-- **Dosya Boyutu:** `index.html` 6765 satır (~560+ KB) boyutundadır.
+- **Dosya Boyutu:** `index.html` 6927 satır (~570+ KB) boyutundadır.
 - **Eski / Ölü Kod Blokları:** `workout.js` içinde kullanılmayan eski esneme/core oynatıcı ve eski split modal fonksiyonları (`openEditTemplateView`, `openSplitSelectionModal`, `openExerciseHistory` vb.) ile HTML'de karşılığı olmayan 50+ `getElementById` çağrısı; `finance.js` içinde arayüzden kaldırılmış CollectAPI altın/gümüş yardımcı kodu temizlenmeyi bekliyor.
 
 ---

@@ -338,8 +338,8 @@ export function evaluateOnboardingProgress(input = {}) {
     const profileDone = hasHeight && hasWeight && hasAge && hasGender && hasGoal;
 
     const steps = [
-        { id: 'profile', label: 'Profilini doldur', done: profileDone, targetView: 'view-profile' },
-        { id: 'apikey', label: 'AI anahtarını ekle', done: Boolean(safe.hasApiKey), targetView: 'view-profile', focusApiKey: true },
+        { id: 'profile', label: 'Profilini doldur', done: profileDone, targetView: 'view-profile', profileSection: 'body' },
+        { id: 'apikey', label: 'AI anahtarını ekle', done: Boolean(safe.hasApiKey), targetView: 'view-profile', profileSection: 'ai', focusApiKey: true },
         { id: 'water', label: 'İlk suyunu ekle', done: Boolean(safe.hasWater), targetView: 'view-water' },
         { id: 'calorie', label: 'İlk öğününü ekle', done: Boolean(safe.hasCalorie), targetView: 'view-calories' },
         { id: 'finance', label: 'İlk harcamanı ekle', done: Boolean(safe.hasFinance), targetView: 'view-finance' }

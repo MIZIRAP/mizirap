@@ -7,12 +7,351 @@ import { formatLocalDateYMD } from './utils.js';
 
 let currentUid = null;
 let currentPhotoUrl = null;
+let _activeProfileSection = null;
+let _profileListScrollTop = 0;
+let _savedGeminiApiKey = '';
+let _profileHasSavedGender = false;
+let _lastSavedProfile = {};
+let _pendingAutoSave = false;
+let _pendingAutoSaveSection = null;
+let _autoSaveTimeout = null;
+let _inFlightSavePromise = null;
+let _goalTouched = false;
+let _profileEventsBound = false;
+let _pendingLeaveConfirmCb = null;
+
+const PROFILE_SECTION_TITLES = {
+    personal: 'Kişisel Bilgiler',
+    body: 'Vücut Ölçüleri ve Hedefler',
+    ai: 'AI Asistan (Gemini)',
+    appearance: 'Görünüm ve Rehber',
+    backup: 'Veri Yedekleme',
+    security: 'Güvenlik',
+    danger: 'Hesap ve Gizlilik'
+};
+
+const FIELD_SECTION_MAP = {
+    'profile-name': 'personal',
+    'profile-dob': 'personal',
+    'profile-gender': 'personal',
+    'profile-height': 'body',
+    'profile-weight': 'body',
+    'profile-activity': 'body',
+    'profile-goal': 'body',
+    'profile-neck': 'body',
+    'profile-waist': 'body',
+    'profile-hip': 'body',
+    'profile-wrist': 'body',
+    'profile-resting-hr': 'body',
+    'profile-gemini-apikey': 'ai',
+    'profile-current-password': 'security',
+    'profile-new-password': 'security',
+    'profile-confirm-password': 'security'
+};
+
+const DETAILED_BODY_FIELDS = new Set([
+    'profile-neck', 'profile-waist', 'profile-hip', 'profile-wrist', 'profile-resting-hr'
+]);
 
 export function initProfile(uid) {
     currentUid = uid;
+    setupProfileEvents();
     loadProfile();
+    loadGeminiApiKeySetting(uid);
     setupBackupEvents();
     loadProfileStreaks(uid);
+    refreshProfileCategorySummaries();
+}
+
+function getAppScrollContainer() {
+    return document.getElementById('app-container');
+}
+
+function setSaveStatus(section, state) {
+    if (!section) return;
+    const el = document.querySelector(`[data-profile-save-status="${section}"]`);
+    if (!el) return;
+    el.onclick = null;
+    if (state === 'saving') {
+        el.textContent = 'Kaydediliyor';
+        el.className = 'flex text-xs font-semibold text-[#64748B] items-center gap-1';
+    } else if (state === 'saved') {
+        el.textContent = 'Kaydedildi';
+        el.className = 'flex text-xs font-semibold text-[#22C55E] items-center gap-1';
+    } else if (state === 'error') {
+        el.textContent = 'Kaydedilemedi, tekrar dene';
+        el.className = 'flex text-xs font-semibold text-[#F43F5E] underline cursor-pointer items-center gap-1';
+        el.onclick = () => { autoSaveProfile({ section }); };
+    } else {
+        el.textContent = '';
+        el.className = 'hidden text-xs font-semibold text-[#64748B] items-center gap-1';
+    }
+}
+
+export function refreshProfileCategorySummaries() {
+    const nameVal = (document.getElementById('profile-name')?.value || '').trim();
+    const dobVal = (document.getElementById('profile-dob')?.value || '').trim();
+    const genderVal = document.getElementById('profile-gender')?.value || '';
+    const heightVal = Number(document.getElementById('profile-height')?.value) || 0;
+    const weightVal = Number(document.getElementById('profile-weight')?.value) || 0;
+    const goalVal = document.getElementById('profile-goal')?.value || '';
+
+    const emailText = auth.currentUser
+        ? (auth.currentUser.email || 'Anonim (E-posta yok)')
+        : (document.getElementById('profile-email')?.textContent || '');
+
+    const homeNameEl = document.getElementById('profile-home-name');
+    const homeEmailEl = document.getElementById('profile-home-email');
+    if (homeNameEl) {
+        homeNameEl.textContent = nameVal || (auth.currentUser?.displayName) || (auth.currentUser?.email ? auth.currentUser.email.split('@')[0] : 'Kullanıcı');
+    }
+    if (homeEmailEl) {
+        homeEmailEl.textContent = emailText;
+    }
+
+    // 1. Kişisel Bilgiler
+    const personalEl = document.getElementById('profile-summary-personal');
+    if (personalEl) {
+        const parts = [];
+        if (nameVal) parts.push(nameVal);
+        if (dobVal) parts.push(dobVal);
+        if (_profileHasSavedGender && genderVal) {
+            parts.push(genderVal === 'f' ? 'Kadın' : 'Erkek');
+        }
+        personalEl.textContent = parts.length ? parts.join(' · ') : 'Henüz eklenmedi';
+    }
+
+    // 2. Vücut Ölçüleri ve Hedefler
+    const bodyEl = document.getElementById('profile-summary-body');
+    if (bodyEl) {
+        const hw = [];
+        if (heightVal > 0) hw.push(`${heightVal} cm`);
+        if (weightVal > 0) hw.push(`${weightVal} kg`);
+        const goalLabels = {
+            kilo_verme: 'Kilo Vermek',
+            koruma: 'Kilonu Korumak',
+            kilo_alma: 'Kilo Almak',
+            lose: 'Kilo Vermek',
+            maintain: 'Kilonu Korumak',
+            gain: 'Kilo Almak'
+        };
+        const parts = [];
+        if (hw.length) parts.push(hw.join(', '));
+        if (goalLabels[goalVal]) parts.push(goalLabels[goalVal]);
+        bodyEl.textContent = parts.length ? parts.join(' · ') : 'Henüz eklenmedi';
+    }
+
+    // 3. AI Asistan (Gemini) — anahtarın hiçbir bölümü özette görünmez
+    const aiEl = document.getElementById('profile-summary-ai');
+    if (aiEl) {
+        aiEl.textContent = _savedGeminiApiKey ? 'Anahtar kayıtlı' : 'Anahtar eklenmedi';
+    }
+
+    // 4. Görünüm ve Rehber
+    const appEl = document.getElementById('profile-summary-appearance');
+    if (appEl) {
+        const isDark = document.documentElement.classList.contains('dark-theme');
+        appEl.textContent = isDark ? 'Koyu Tema: Açık' : 'Koyu Tema: Kapalı';
+    }
+}
+
+async function loadGeminiApiKeySetting(uid) {
+    if (!uid) return;
+    try {
+        const snap = await getDoc(doc(db, 'users', uid, 'settings', 'aiAssistant'));
+        const key = (snap.exists() && typeof snap.data().geminiApiKey === 'string') ? snap.data().geminiApiKey.trim() : '';
+        _savedGeminiApiKey = key;
+        const input = document.getElementById('profile-gemini-apikey');
+        if (input) input.value = key;
+    } catch (err) {
+        console.warn('Gemini key load skipped:', err);
+    } finally {
+        refreshProfileCategorySummaries();
+    }
+}
+
+export function getActiveProfileSection() {
+    return _activeProfileSection;
+}
+
+export function hasProfileUnsavedChanges() {
+    if (_activeProfileSection === 'ai') {
+        const cur = (document.getElementById('profile-gemini-apikey')?.value || '').trim();
+        return cur !== _savedGeminiApiKey;
+    }
+    if (_activeProfileSection === 'security') {
+        const cur = document.getElementById('profile-current-password')?.value || '';
+        const nw = document.getElementById('profile-new-password')?.value || '';
+        const cf = document.getElementById('profile-confirm-password')?.value || '';
+        return Boolean(cur || nw || cf);
+    }
+    return false;
+}
+
+function discardProfileUnsavedChanges() {
+    if (_activeProfileSection === 'ai') {
+        const input = document.getElementById('profile-gemini-apikey');
+        const msg = document.getElementById('profile-ai-msg');
+        if (input) input.value = _savedGeminiApiKey;
+        if (msg) msg.textContent = '';
+    } else if (_activeProfileSection === 'security') {
+        const ids = ['profile-current-password', 'profile-new-password', 'profile-confirm-password'];
+        ids.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        const msg = document.getElementById('profile-password-msg');
+        if (msg) msg.textContent = '';
+    }
+}
+
+export function confirmLeaveProfileSection(onConfirmLeave) {
+    const modal = document.getElementById('profile-unsaved-modal');
+    if (!modal) {
+        discardProfileUnsavedChanges();
+        if (typeof onConfirmLeave === 'function') onConfirmLeave();
+        return;
+    }
+    _pendingLeaveConfirmCb = typeof onConfirmLeave === 'function' ? onConfirmLeave : null;
+    modal.classList.remove('hidden');
+}
+
+function hideProfileUnsavedModal() {
+    const modal = document.getElementById('profile-unsaved-modal');
+    if (modal) modal.classList.add('hidden');
+    _pendingLeaveConfirmCb = null;
+}
+
+function focusFieldElement(fieldId) {
+    if (!fieldId) return;
+    if (DETAILED_BODY_FIELDS.has(fieldId)) {
+        const det = document.getElementById('profile-detailed-content');
+        const icon = document.getElementById('profile-detailed-icon');
+        if (det) det.classList.remove('hidden');
+        if (icon) icon.innerText = 'expand_less';
+    }
+    setTimeout(() => {
+        const el = document.getElementById(fieldId);
+        if (!el) return;
+        try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {}
+        try { el.focus({ preventScroll: false }); } catch { el.focus(); }
+    }, 60);
+}
+
+export function openProfileSection(sectionId, options = {}) {
+    if (!PROFILE_SECTION_TITLES[sectionId]) return;
+    const { pushHistory = true, replaceHistory = false, focusField = null } = options;
+
+    const appContainer = getAppScrollContainer();
+    if (!_activeProfileSection) {
+        _profileListScrollTop = appContainer ? appContainer.scrollTop : (window.scrollY || 0);
+    }
+
+    const homeEl = document.getElementById('profile-home-screen');
+    if (homeEl) homeEl.classList.add('hidden');
+
+    document.querySelectorAll('.profile-sub-section').forEach(sec => sec.classList.add('hidden'));
+    const targetSec = document.getElementById(`profile-section-${sectionId}`);
+    if (targetSec) targetSec.classList.remove('hidden');
+
+    const titleEl = document.getElementById('profile-header-title');
+    if (titleEl) titleEl.textContent = PROFILE_SECTION_TITLES[sectionId];
+
+    const alreadySame = _activeProfileSection === sectionId;
+    _activeProfileSection = sectionId;
+
+    if (sectionId === 'personal' || sectionId === 'body') {
+        setSaveStatus(sectionId, 'idle');
+    }
+
+    if (replaceHistory) {
+        history.replaceState({ view: 'view-profile', profileSection: sectionId }, '', '?view=view-profile&section=' + encodeURIComponent(sectionId));
+    } else if (pushHistory && !alreadySame) {
+        history.pushState({ view: 'view-profile', profileSection: sectionId }, '', '?view=view-profile&section=' + encodeURIComponent(sectionId));
+    }
+
+    // Alt ekran her zaman en üstten açılır
+    if (appContainer) appContainer.scrollTop = 0;
+    window.scrollTo(0, 0);
+
+    if (focusField) {
+        focusFieldElement(focusField);
+    }
+}
+
+export function closeProfileSectionToList({ restoreScroll = true } = {}) {
+    document.querySelectorAll('.profile-sub-section').forEach(sec => sec.classList.add('hidden'));
+    const homeEl = document.getElementById('profile-home-screen');
+    if (homeEl) homeEl.classList.remove('hidden');
+
+    const titleEl = document.getElementById('profile-header-title');
+    if (titleEl) titleEl.textContent = 'Profil';
+
+    _activeProfileSection = null;
+    refreshProfileCategorySummaries();
+
+    if (restoreScroll) {
+        const savedTop = _profileListScrollTop;
+        requestAnimationFrame(() => {
+            const appContainer = getAppScrollContainer();
+            if (appContainer) appContainer.scrollTop = savedTop;
+            else window.scrollTo(0, savedTop);
+        });
+    }
+}
+
+function exitActiveSectionToList() {
+    if (history.state && history.state.view === 'view-profile' && history.state.profileSection) {
+        window.__bypassProfilePopGuard = true;
+        history.back();
+    } else {
+        closeProfileSectionToList({ restoreScroll: true });
+    }
+}
+
+export async function handleProfileBack() {
+    if (!_activeProfileSection) {
+        if (history.length > 1) {
+            history.back();
+        } else if (typeof window.showView === 'function') {
+            window.showView('view-dashboard');
+        }
+        return;
+    }
+
+    if ((_activeProfileSection === 'ai' || _activeProfileSection === 'security') && hasProfileUnsavedChanges()) {
+        confirmLeaveProfileSection(() => {
+            exitActiveSectionToList();
+        });
+        return;
+    }
+
+    if (_activeProfileSection === 'personal' || _activeProfileSection === 'body') {
+        const res = await flushProfileAutoSave();
+        if (res && res.invalid) {
+            return;
+        }
+    }
+
+    exitActiveSectionToList();
+}
+
+export async function focusProfileField(fieldId) {
+    if (!fieldId) return;
+    const targetSec = FIELD_SECTION_MAP[fieldId];
+    if (!targetSec) return;
+
+    if (_activeProfileSection && _activeProfileSection !== targetSec) {
+        if (_activeProfileSection === 'personal' || _activeProfileSection === 'body') {
+            const res = await flushProfileAutoSave();
+            if (res && res.invalid) return;
+        }
+        openProfileSection(targetSec, { replaceHistory: true, focusField: fieldId });
+    } else if (!_activeProfileSection) {
+        openProfileSection(targetSec, { pushHistory: true, focusField: fieldId });
+    } else {
+        focusFieldElement(fieldId);
+    }
 }
 
 async function loadProfile() {
@@ -23,7 +362,7 @@ async function loadProfile() {
     const dobEl = document.getElementById('profile-dob');
 
     // Set email from Auth
-    if (auth.currentUser) {
+    if (auth.currentUser && emailEl) {
         emailEl.textContent = auth.currentUser.email || "Anonim (E-posta yok)";
     }
 
@@ -31,19 +370,21 @@ async function loadProfile() {
         const data = await fetchSharedProfile(currentUid).catch(e => { console.error('DB Error:', e); alert('Veritabanı işlemi sırasında bir hata oluştu.'); throw e; });
 
         if (data && Object.keys(data).length > 0) {
-            if (nameEl) nameEl.value = data.name || (auth.currentUser ? auth.currentUser.displayName : "") || "";
+            const resolvedName = data.name || (auth.currentUser ? auth.currentUser.displayName : "") || "";
+            if (nameEl) nameEl.value = resolvedName;
             if (dobEl) dobEl.value = data.dob || "";
-            
+
             // Fiziksel Bilgiler
             if (document.getElementById('profile-height')) document.getElementById('profile-height').value = data.height || "";
             if (document.getElementById('profile-weight')) document.getElementById('profile-weight').value = data.weight || "";
+            _profileHasSavedGender = Boolean(data.gender);
             if (document.getElementById('profile-gender')) document.getElementById('profile-gender').value = data.gender || "m";
             if (document.getElementById('profile-activity')) document.getElementById('profile-activity').value = data.activity || "1.2";
+            let loadGoal = data.goal || "";
+            if (loadGoal === 'lose') loadGoal = 'kilo_verme';
+            if (loadGoal === 'maintain') loadGoal = 'koruma';
+            if (loadGoal === 'gain') loadGoal = 'kilo_alma';
             if (document.getElementById('profile-goal')) {
-                let loadGoal = data.goal || "";
-                if (loadGoal === 'lose') loadGoal = 'kilo_verme';
-                if (loadGoal === 'maintain') loadGoal = 'koruma';
-                if (loadGoal === 'gain') loadGoal = 'kilo_alma';
                 document.getElementById('profile-goal').value = loadGoal;
             }
             if (document.getElementById('profile-neck')) document.getElementById('profile-neck').value = data.neck || "";
@@ -51,8 +392,23 @@ async function loadProfile() {
             if (document.getElementById('profile-hip')) document.getElementById('profile-hip').value = data.hip || "";
             if (document.getElementById('profile-wrist')) document.getElementById('profile-wrist').value = data.wrist || "";
             if (document.getElementById('profile-resting-hr')) document.getElementById('profile-resting-hr').value = data.restingHr || "";
-            
-            generateHealthSummary(data);
+
+            _lastSavedProfile = {
+                name: resolvedName,
+                dob: data.dob || "",
+                gender: data.gender || "m",
+                height: Number(data.height) || 0,
+                weight: Number(data.weight) || 0,
+                activity: String(data.activity || "1.2"),
+                goal: loadGoal,
+                neck: Number(data.neck) || 0,
+                waist: Number(data.waist) || 0,
+                hip: Number(data.hip) || 0,
+                wrist: Number(data.wrist) || 0,
+                restingHr: Number(data.restingHr) || 0
+            };
+
+            generateHealthSummary({ ...data, goal: loadGoal });
 
             if (data.photoUrl) {
                 currentPhotoUrl = data.photoUrl;
@@ -63,12 +419,30 @@ async function loadProfile() {
             }
         } else {
             // Default to Auth display name if profile doc doesn't exist
-            if (nameEl) nameEl.value = (auth.currentUser ? auth.currentUser.displayName : "") || "";
+            const fallbackName = (auth.currentUser ? auth.currentUser.displayName : "") || "";
+            if (nameEl) nameEl.value = fallbackName;
+            _profileHasSavedGender = false;
+            _lastSavedProfile = {
+                name: fallbackName,
+                dob: "",
+                gender: "m",
+                height: 0,
+                weight: 0,
+                activity: "1.2",
+                goal: "",
+                neck: 0,
+                waist: 0,
+                hip: 0,
+                wrist: 0,
+                restingHr: 0
+            };
             if (auth.currentUser && auth.currentUser.photoURL) {
                 currentPhotoUrl = auth.currentUser.photoURL;
                 updateAllProfileImages(currentPhotoUrl);
             }
+            generateHealthSummary({});
         }
+        refreshProfileCategorySummaries();
     } catch (err) {
         console.error("Error loading profile:", err);
     }
@@ -82,7 +456,268 @@ function updateAllProfileImages(url) {
     });
 }
 
+function validateProfileField(id, val, min, max) {
+    const inputEl = document.getElementById(id);
+    const errorEl = document.getElementById(`${id}-error`);
+    const rawStr = inputEl ? String(inputEl.value).trim() : '';
+    if (rawStr === '') {
+        if (errorEl) errorEl.classList.add('hidden');
+        return true;
+    }
+    if (isNaN(val) || val < min || val > max) {
+        if (errorEl) errorEl.classList.remove('hidden');
+        return false;
+    }
+    if (errorEl) errorEl.classList.add('hidden');
+    return true;
+}
+
+function validateProfileGoal(val, showErrorIfEmpty = false) {
+    const errorEl = document.getElementById('profile-goal-error');
+    if (!val) {
+        if (errorEl) errorEl.classList.toggle('hidden', !showErrorIfEmpty);
+        return false;
+    }
+    if (errorEl) errorEl.classList.add('hidden');
+    return true;
+}
+
+function readCurrentProfileFormValues() {
+    return {
+        name: (document.getElementById('profile-name')?.value || '').trim(),
+        dob: (document.getElementById('profile-dob')?.value || '').trim(),
+        gender: document.getElementById('profile-gender')?.value || 'm',
+        height: Number(document.getElementById('profile-height')?.value) || 0,
+        weight: Number(document.getElementById('profile-weight')?.value) || 0,
+        activity: String(document.getElementById('profile-activity')?.value || '1.2'),
+        goal: document.getElementById('profile-goal')?.value || '',
+        neck: Number(document.getElementById('profile-neck')?.value) || 0,
+        waist: Number(document.getElementById('profile-waist')?.value) || 0,
+        hip: Number(document.getElementById('profile-hip')?.value) || 0,
+        wrist: Number(document.getElementById('profile-wrist')?.value) || 0,
+        restingHr: Number(document.getElementById('profile-resting-hr')?.value) || 0
+    };
+}
+
+function hasSectionPendingDiff(section) {
+    const cur = readCurrentProfileFormValues();
+    const prev = _lastSavedProfile || {};
+    if (section === 'personal') {
+        return cur.name !== (prev.name || '') || cur.dob !== (prev.dob || '') || cur.gender !== (prev.gender || 'm');
+    }
+    if (section === 'body') {
+        return (
+            cur.height !== (Number(prev.height) || 0) ||
+            cur.weight !== (Number(prev.weight) || 0) ||
+            cur.activity !== String(prev.activity || '1.2') ||
+            cur.goal !== (prev.goal || '') ||
+            cur.neck !== (Number(prev.neck) || 0) ||
+            cur.waist !== (Number(prev.waist) || 0) ||
+            cur.hip !== (Number(prev.hip) || 0) ||
+            cur.wrist !== (Number(prev.wrist) || 0) ||
+            cur.restingHr !== (Number(prev.restingHr) || 0)
+        );
+    }
+    return false;
+}
+
+function validateBodySection(cur) {
+    const checks = [
+        ['profile-height', cur.height, 100, 250],
+        ['profile-weight', cur.weight, 30, 300],
+        ['profile-neck', cur.neck, 20, 60],
+        ['profile-waist', cur.waist, 40, 200],
+        ['profile-hip', cur.hip, 40, 200],
+        ['profile-wrist', cur.wrist, 10, 25],
+        ['profile-resting-hr', cur.restingHr, 30, 200]
+    ];
+    let firstInvalidId = null;
+    const validMap = {};
+    for (const [id, val, min, max] of checks) {
+        const ok = validateProfileField(id, val, min, max);
+        validMap[id] = ok;
+        if (!ok && !firstInvalidId) firstInvalidId = id;
+    }
+    const vGoal = validateProfileGoal(cur.goal, _goalTouched);
+    return {
+        allNumericValid: !firstInvalidId,
+        firstInvalidId,
+        validMap,
+        vGoal
+    };
+}
+
+async function autoSaveProfile({ section = null } = {}) {
+    clearTimeout(_autoSaveTimeout);
+    _autoSaveTimeout = null;
+
+    if (!currentUid) return { ok: true };
+    const targetSection = section || _pendingAutoSaveSection || (_activeProfileSection === 'personal' || _activeProfileSection === 'body' ? _activeProfileSection : 'body');
+    const cur = readCurrentProfileFormValues();
+
+    let updates = null;
+
+    if (targetSection === 'personal') {
+        updates = {
+            name: cur.name,
+            dob: cur.dob,
+            gender: cur.gender,
+            photoUrl: currentPhotoUrl,
+            updatedAt: new Date()
+        };
+    } else {
+        const validation = validateBodySection(cur);
+        generateHealthSummary({
+            height: validation.validMap['profile-height'] ? cur.height : 0,
+            weight: validation.validMap['profile-weight'] ? cur.weight : 0,
+            gender: _profileHasSavedGender ? cur.gender : '',
+            activity: cur.activity,
+            goal: validation.vGoal ? cur.goal : '',
+            neck: validation.validMap['profile-neck'] ? cur.neck : 0,
+            waist: validation.validMap['profile-waist'] ? cur.waist : 0,
+            hip: validation.validMap['profile-hip'] ? cur.hip : 0,
+            wrist: validation.validMap['profile-wrist'] ? cur.wrist : 0,
+            restingHr: validation.validMap['profile-resting-hr'] ? cur.restingHr : 0,
+            dob: cur.dob
+        });
+
+        if (!validation.allNumericValid) {
+            _pendingAutoSave = false;
+            setSaveStatus('body', 'idle');
+            return { ok: false, invalid: true, firstInvalidId: validation.firstInvalidId };
+        }
+
+        updates = {
+            height: cur.height,
+            weight: cur.weight,
+            activity: cur.activity,
+            goal: cur.goal,
+            neck: cur.neck,
+            waist: cur.waist,
+            hip: cur.hip,
+            wrist: cur.wrist,
+            restingHr: cur.restingHr,
+            photoUrl: currentPhotoUrl,
+            updatedAt: new Date()
+        };
+    }
+
+    setSaveStatus(targetSection, 'saving');
+    _pendingAutoSave = false;
+    _pendingAutoSaveSection = null;
+
+    const savePromise = (async () => {
+        try {
+            await setDoc(doc(db, "users", currentUid, "profile", "data"), updates, { merge: true });
+            updateSharedProfile(updates);
+
+            if (targetSection === 'personal') {
+                _profileHasSavedGender = true;
+                _lastSavedProfile = { ..._lastSavedProfile, name: cur.name, dob: cur.dob, gender: cur.gender };
+                const dsName = document.getElementById('dashboard-user-name');
+                if (dsName && cur.name) dsName.textContent = cur.name;
+            } else {
+                _lastSavedProfile = {
+                    ..._lastSavedProfile,
+                    height: cur.height,
+                    weight: cur.weight,
+                    activity: cur.activity,
+                    goal: cur.goal,
+                    neck: cur.neck,
+                    waist: cur.waist,
+                    hip: cur.hip,
+                    wrist: cur.wrist,
+                    restingHr: cur.restingHr
+                };
+            }
+
+            generateHealthSummary({
+                ...cur,
+                gender: _profileHasSavedGender ? cur.gender : ''
+            });
+            refreshProfileCategorySummaries();
+            setSaveStatus(targetSection, 'saved');
+            return { ok: true };
+        } catch (err) {
+            console.error("Auto-save failed:", err);
+            setSaveStatus(targetSection, 'error');
+            return { ok: false, networkError: true };
+        } finally {
+            if (_inFlightSavePromise === savePromise) {
+                _inFlightSavePromise = null;
+            }
+        }
+    })();
+
+    _inFlightSavePromise = savePromise;
+    return savePromise;
+}
+
+export async function flushProfileAutoSave() {
+    clearTimeout(_autoSaveTimeout);
+    _autoSaveTimeout = null;
+
+    if (_activeProfileSection !== 'personal' && _activeProfileSection !== 'body') {
+        if (_inFlightSavePromise) {
+            await _inFlightSavePromise;
+        }
+        return { ok: true };
+    }
+
+    const sec = _activeProfileSection;
+    if (_inFlightSavePromise) {
+        await _inFlightSavePromise;
+    }
+
+    if (_pendingAutoSave || hasSectionPendingDiff(sec)) {
+        const res = await autoSaveProfile({ section: sec });
+        if (res && res.invalid && res.firstInvalidId) {
+            focusFieldElement(res.firstInvalidId);
+        }
+        return res;
+    }
+
+    return { ok: true };
+}
+
 function setupProfileEvents() {
+    if (_profileEventsBound) return;
+    _profileEventsBound = true;
+
+    // Geri düğmesi
+    const backBtn = document.getElementById('profile-back-btn');
+    if (backBtn) {
+        backBtn.addEventListener('click', () => { handleProfileBack(); });
+    }
+
+    // Kategori satırlarına tıklama
+    document.querySelectorAll('.profile-cat-row[data-profile-cat]').forEach(row => {
+        row.addEventListener('click', () => {
+            const cat = row.dataset.profileCat;
+            if (cat) openProfileSection(cat, { pushHistory: true });
+        });
+    });
+
+    // Kaydedilmemiş değişiklikler modal butonları
+    const stayBtn = document.getElementById('profile-unsaved-stay-btn');
+    const leaveBtn = document.getElementById('profile-unsaved-leave-btn');
+    const unsavedBackdrop = document.getElementById('profile-unsaved-backdrop');
+    if (stayBtn) stayBtn.addEventListener('click', hideProfileUnsavedModal);
+    if (unsavedBackdrop) unsavedBackdrop.addEventListener('click', hideProfileUnsavedModal);
+    if (leaveBtn) {
+        leaveBtn.addEventListener('click', () => {
+            const cb = _pendingLeaveConfirmCb;
+            hideProfileUnsavedModal();
+            discardProfileUnsavedChanges();
+            if (typeof cb === 'function') cb();
+        });
+    }
+
+    // Koyu tema değişince kategori özetini anlık güncelle
+    document.addEventListener('mizirap:themeChanged', () => {
+        refreshProfileCategorySummaries();
+    });
+
     const photoInput = document.getElementById('profile-photo-input');
     if (photoInput) {
         photoInput.addEventListener('change', async (e) => {
@@ -108,11 +743,10 @@ function setupProfileEvents() {
             const loadingOverlay = document.createElement('div');
             loadingOverlay.className = "absolute inset-0 bg-background shadow-neo/70 flex flex-col items-center justify-center z-10 backdrop-blur-sm rounded-full";
             loadingOverlay.innerHTML = `
-                <div class="animate-spin rounded-full h-6 w-6 border-2 border-primary border-t-transparent mb-1"></div>
-                <span class="text-label-sm font-medium text-neon-blue">Yükleniyor</span>
+                <div class="animate-spin rounded-full h-5 w-5 border-2 border-primary border-t-transparent"></div>
             `;
             const wrapper = photoInput.closest('.relative') || photoInput.parentElement;
-            if(wrapper) wrapper.appendChild(loadingOverlay);
+            if (wrapper) wrapper.appendChild(loadingOverlay);
 
             try {
                 // 3. Process Image and Convert to Base64
@@ -174,7 +808,7 @@ function setupProfileEvents() {
                 console.error('Fotoğraf yükleme hatası:', err);
                 alert('Fotoğraf yüklenirken bir hata oluştu: ' + err.message);
             } finally {
-                if(wrapper && loadingOverlay.parentNode === wrapper) {
+                if (wrapper && loadingOverlay.parentNode === wrapper) {
                     wrapper.removeChild(loadingOverlay);
                 }
                 // Reset input
@@ -183,180 +817,104 @@ function setupProfileEvents() {
         });
     }
 
-    const saveBtn = document.getElementById('profile-save-btn');
+    // Autosave Setup (Kişisel Bilgiler & Vücut Ölçüleri ve Hedefler)
+    const personalFields = ['profile-name', 'profile-dob', 'profile-gender'];
+    const bodyFields = ['profile-height', 'profile-weight', 'profile-activity', 'profile-goal', 'profile-neck', 'profile-waist', 'profile-hip', 'profile-wrist', 'profile-resting-hr'];
 
-    if (saveBtn) {
-        saveBtn.addEventListener('click', async () => {
-            if (!currentUid) return;
+    const bindAutoSaveField = (id, section) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const schedule = () => {
+            if (id === 'profile-goal') _goalTouched = true;
+            _pendingAutoSave = true;
+            _pendingAutoSaveSection = section;
 
-            const nameEl = document.getElementById('profile-name');
-            const bioEl = document.getElementById('profile-bio');
-            const dobEl = document.getElementById('profile-dob');
+            if (section === 'body') {
+                const cur = readCurrentProfileFormValues();
+                const valRes = validateBodySection(cur);
+                if (!valRes.allNumericValid) {
+                    setSaveStatus('body', 'idle');
+                    clearTimeout(_autoSaveTimeout);
+                    _autoSaveTimeout = null;
+                    return;
+                }
+            }
 
-            const originalText = saveBtn.innerHTML;
-            saveBtn.innerHTML = 'Kaydediliyor...';
-            saveBtn.disabled = true;
+            setSaveStatus(section, 'saving');
+            clearTimeout(_autoSaveTimeout);
+            _autoSaveTimeout = setTimeout(() => {
+                autoSaveProfile({ section });
+            }, 800);
+        };
+
+        el.addEventListener('change', () => {
+            if (id === 'profile-goal') _goalTouched = true;
+            _pendingAutoSave = true;
+            _pendingAutoSaveSection = section;
+            autoSaveProfile({ section });
+        });
+
+        if (el.tagName === 'INPUT') {
+            el.addEventListener('input', schedule);
+            el.addEventListener('blur', () => {
+                if (_pendingAutoSave || hasSectionPendingDiff(section)) {
+                    autoSaveProfile({ section });
+                }
+            });
+        }
+    };
+
+    personalFields.forEach(id => bindAutoSaveField(id, 'personal'));
+    bodyFields.forEach(id => bindAutoSaveField(id, 'body'));
+
+    // Gemini API Anahtarı Kaydetme (AI Asistan alt ekranı)
+    const saveAiBtn = document.getElementById('profile-save-ai-btn');
+    const apiKeyInput = document.getElementById('profile-gemini-apikey');
+    const aiMsg = document.getElementById('profile-ai-msg');
+    if (saveAiBtn && apiKeyInput) {
+        saveAiBtn.addEventListener('click', async () => {
+            const uid = currentUid || localStorage.getItem('uid');
+            if (!uid) {
+                if (aiMsg) {
+                    aiMsg.textContent = "Oturum açmadınız.";
+                    aiMsg.className = "text-sm text-center min-h-[20px] text-error";
+                }
+                return;
+            }
+
+            const newKey = apiKeyInput.value.trim();
+            saveAiBtn.disabled = true;
+            saveAiBtn.innerHTML = "Kaydediliyor...";
+            if (aiMsg) aiMsg.textContent = "";
 
             try {
-
-                const updates = {
-                    name: nameEl.value.trim(),
-                    bio: bioEl.value.trim(),
-                    dob: dobEl.value.trim(),
-                    height: Number(document.getElementById('profile-height').value) || 0,
-                    weight: Number(document.getElementById('profile-weight').value) || 0,
-                    gender: document.getElementById('profile-gender').value,
-                    activity: document.getElementById('profile-activity').value,
-                    neck: Number(document.getElementById('profile-neck').value) || 0,
-                    waist: Number(document.getElementById('profile-waist').value) || 0,
-                    hip: Number(document.getElementById('profile-hip').value) || 0,
-                    wrist: Number(document.getElementById('profile-wrist').value) || 0,
-                    restingHr: Number(document.getElementById('profile-resting-hr').value) || 0,
-                    photoUrl: currentPhotoUrl,
+                await setDoc(doc(db, "users", uid, "settings", "aiAssistant"), {
+                    geminiApiKey: newKey,
                     updatedAt: new Date()
-                };
-                await setDoc(doc(db, "users", currentUid, "profile", "data"), updates, { merge: true });
-                updateSharedProfile(updates);
+                }, { merge: true });
 
-                generateHealthSummary({
-                    height: Number(document.getElementById('profile-height').value) || 0,
-                    weight: Number(document.getElementById('profile-weight').value) || 0,
-                    gender: document.getElementById('profile-gender').value,
-                    activity: document.getElementById('profile-activity').value,
-                    neck: Number(document.getElementById('profile-neck').value) || 0,
-                    waist: Number(document.getElementById('profile-waist').value) || 0,
-                    hip: Number(document.getElementById('profile-hip').value) || 0,
-                    wrist: Number(document.getElementById('profile-wrist').value) || 0,
-                    restingHr: Number(document.getElementById('profile-resting-hr').value) || 0,
-                    dob: dobEl.value.trim()
-                });
+                _savedGeminiApiKey = newKey;
+                refreshProfileCategorySummaries();
+                document.dispatchEvent(new CustomEvent('mizirap:geminiKeyUpdated', { detail: { apiKey: newKey } }));
 
-                saveBtn.innerHTML = `<span class="material-symbols-rounded" style="font-variation-settings: 'FILL' 1;">check_circle</span> Kaydedildi!`;
-                saveBtn.classList.add("bg-gradient-to-r from-neon-purple to-neon-blue-container", "text-white-container");
-
-                setTimeout(() => {
-                    saveBtn.innerHTML = originalText;
-                    saveBtn.classList.remove("bg-gradient-to-r from-neon-purple to-neon-blue-container", "text-white-container");
-                    saveBtn.disabled = false;
-                }, 2000);
+                if (aiMsg) {
+                    aiMsg.textContent = newKey ? "API Anahtarı başarıyla kaydedildi." : "API Anahtarı kaldırıldı.";
+                    aiMsg.className = "text-sm text-center min-h-[20px] text-neon-blue";
+                }
             } catch (err) {
-                console.error("Error saving profile:", err);
-                alert("Kaydedilirken hata oluştu.");
-                saveBtn.innerHTML = originalText;
-                saveBtn.disabled = false;
+                console.error("Error saving API Key:", err);
+                if (aiMsg) {
+                    aiMsg.textContent = "Kaydedilirken hata oluştu: " + err.message;
+                    aiMsg.className = "text-sm text-center min-h-[20px] text-error";
+                }
+            } finally {
+                saveAiBtn.disabled = false;
+                saveAiBtn.innerHTML = `
+                    <span class="material-symbols-rounded text-sm">save</span>
+                    Anahtarı Kaydet
+                `;
             }
         });
-    }
-
-    // Autosave Setup
-    const fields = ['profile-name', 'profile-dob', 'profile-height', 'profile-weight', 'profile-gender', 'profile-activity', 'profile-goal', 'profile-neck', 'profile-waist', 'profile-hip', 'profile-wrist', 'profile-resting-hr'];
-    
-    let autoSaveTimeout = null;
-
-    fields.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) {
-            el.addEventListener('change', autoSaveProfile);
-            if(el.tagName === 'INPUT') {
-                el.addEventListener('blur', autoSaveProfile);
-                el.addEventListener('input', () => {
-                    clearTimeout(autoSaveTimeout);
-                    autoSaveTimeout = setTimeout(() => {
-                        autoSaveProfile();
-                    }, 1000); // 1 saniye bekle ve kaydet
-                });
-            }
-        }
-    });
-
-    function validateProfileField(id, val, min, max) {
-        const errorEl = document.getElementById(`${id}-error`);
-        if (val === 0) { 
-            if (errorEl) errorEl.classList.add('hidden');
-            return true;
-        }
-        if (isNaN(val) || val < min || val > max) {
-            if (errorEl) errorEl.classList.remove('hidden');
-            return false;
-        }
-        if (errorEl) errorEl.classList.add('hidden');
-        return true;
-    }
-
-    function validateProfileGoal(val) {
-        const errorEl = document.getElementById('profile-goal-error');
-        if (!val) { // Boş bırakıldı veya geçersiz
-            if (errorEl) errorEl.classList.remove('hidden');
-            return false;
-        }
-        if (errorEl) errorEl.classList.add('hidden');
-        return true;
-    }
-
-    async function autoSaveProfile() {
-        if (!currentUid) return;
-        const nameEl = document.getElementById('profile-name');
-        const dobEl = document.getElementById('profile-dob');
-        
-        const h = Number(document.getElementById('profile-height')?.value) || 0;
-        const w = Number(document.getElementById('profile-weight')?.value) || 0;
-        const n = Number(document.getElementById('profile-neck')?.value) || 0;
-        const wa = Number(document.getElementById('profile-waist')?.value) || 0;
-        const hi = Number(document.getElementById('profile-hip')?.value) || 0;
-        const wr = Number(document.getElementById('profile-wrist')?.value) || 0;
-        const rhr = Number(document.getElementById('profile-resting-hr')?.value) || 0;
-
-        const vH = validateProfileField('profile-height', h, 100, 250);
-        const vW = validateProfileField('profile-weight', w, 30, 300);
-        const vN = validateProfileField('profile-neck', n, 20, 60);
-        const vWa = validateProfileField('profile-waist', wa, 40, 200);
-        const vHi = validateProfileField('profile-hip', hi, 40, 200);
-        const vWr = validateProfileField('profile-wrist', wr, 10, 25);
-        const vRhr = validateProfileField('profile-resting-hr', rhr, 30, 200);
-
-        const goalVal = document.getElementById('profile-goal')?.value || '';
-        const vGoal = validateProfileGoal(goalVal);
-
-        const allValid = vH && vW && vN && vWa && vHi && vWr && vRhr && vGoal;
-
-        try {
-            if (allValid) {
-                const updates = {
-                    name: nameEl ? nameEl.value.trim() : '',
-                    dob: dobEl ? dobEl.value.trim() : '',
-                    height: h,
-                    weight: w,
-                    gender: document.getElementById('profile-gender')?.value || 'm',
-                    activity: document.getElementById('profile-activity')?.value || '1.2',
-                    goal: goalVal,
-                    neck: n,
-                    waist: wa,
-                    hip: hi,
-                    wrist: wr,
-                    restingHr: rhr,
-                    photoUrl: currentPhotoUrl,
-                    updatedAt: new Date()
-                };
-                await setDoc(doc(db, "users", currentUid, "profile", "data"), updates, { merge: true });
-                updateSharedProfile(updates);
-            }
-
-            generateHealthSummary({
-                height: vH ? h : 0,
-                weight: vW ? w : 0,
-                gender: document.getElementById('profile-gender')?.value || 'm',
-                activity: document.getElementById('profile-activity')?.value || '1.2',
-                goal: vGoal ? goalVal : '',
-                neck: vN ? n : 0,
-                waist: vWa ? wa : 0,
-                hip: vHi ? hi : 0,
-                wrist: vWr ? wr : 0,
-                restingHr: vRhr ? rhr : 0,
-                dob: dobEl ? dobEl.value.trim() : ''
-            });
-        } catch (err) {
-            console.error("Auto-save failed:", err);
-        }
     }
 
     const updatePasswordBtn = document.getElementById('profile-update-password-btn');
@@ -440,31 +998,46 @@ if (document.readyState === 'loading') {
 export function clearProfile() {
     currentUid = null;
     currentPhotoUrl = null;
+    _activeProfileSection = null;
+    _profileListScrollTop = 0;
+    _savedGeminiApiKey = '';
+    _profileHasSavedGender = false;
+    _lastSavedProfile = {};
+    _pendingAutoSave = false;
+    _pendingAutoSaveSection = null;
+    _goalTouched = false;
+    clearTimeout(_autoSaveTimeout);
+    _autoSaveTimeout = null;
+    hideProfileUnsavedModal();
+    closeProfileSectionToList({ restoreScroll: false });
     
     updateAllProfileImages(null);
     
     const nameEl = document.getElementById('profile-name');
     const emailEl = document.getElementById('profile-email');
-    const bioEl = document.getElementById('profile-bio');
     const dobEl = document.getElementById('profile-dob');
+    const apiKeyEl = document.getElementById('profile-gemini-apikey');
     
     if (nameEl) nameEl.value = "";
     if (emailEl) emailEl.textContent = "";
-    if (bioEl) bioEl.value = "";
     if (dobEl) dobEl.value = "";
+    if (apiKeyEl) apiKeyEl.value = "";
     
     if (document.getElementById('profile-height')) document.getElementById('profile-height').value = "";
     if (document.getElementById('profile-weight')) document.getElementById('profile-weight').value = "";
     if (document.getElementById('profile-gender')) document.getElementById('profile-gender').value = "m";
     if (document.getElementById('profile-activity')) document.getElementById('profile-activity').value = "1.2";
-    if (document.getElementById('profile-goal')) document.getElementById('profile-goal').value = "kilo_verme";
+    if (document.getElementById('profile-goal')) document.getElementById('profile-goal').value = "";
     if (document.getElementById('profile-neck')) document.getElementById('profile-neck').value = "";
     if (document.getElementById('profile-waist')) document.getElementById('profile-waist').value = "";
     if (document.getElementById('profile-hip')) document.getElementById('profile-hip').value = "";
     if (document.getElementById('profile-wrist')) document.getElementById('profile-wrist').value = "";
     if (document.getElementById('profile-resting-hr')) document.getElementById('profile-resting-hr').value = "";
 
+    setSaveStatus('personal', 'idle');
+    setSaveStatus('body', 'idle');
     generateHealthSummary({});
+    refreshProfileCategorySummaries();
     
     const dsName = document.getElementById("dashboard-user-name");
     if(dsName) dsName.textContent = "";
@@ -475,12 +1048,13 @@ export function generateHealthSummary(data) {
     
     if (!data.weight || !data.height || !data.goal) {
         if (gridEl) {
-            gridEl.innerHTML = `<div class="col-span-2 text-center p-4 bg-surface-variant/20 shadow-neo-inset rounded-2xl cursor-pointer hover:bg-surface-variant/30 transition-colors" onclick="document.getElementById('profile-height').scrollIntoView({behavior: 'smooth', block: 'center'}); setTimeout(() => { const h = document.getElementById('profile-height'); const w = document.getElementById('profile-weight'); const g = document.getElementById('profile-goal'); if (!h.value) h.focus(); else if (!w.value) w.focus(); else if (!g.value) g.focus(); }, 300);"><span class="text-sm font-semibold text-neon-blue">Sağlık özetini görmek için Boy, Kilo ve Hedefini gir →</span></div>`;
+            const firstMissing = !data.height ? 'profile-height' : (!data.weight ? 'profile-weight' : 'profile-goal');
+            gridEl.innerHTML = `<div class="col-span-2 text-center p-4 bg-surface-variant/20 shadow-neo-inset rounded-2xl cursor-pointer hover:bg-surface-variant/30 transition-colors" onclick="window.focusProfileField && window.focusProfileField('${firstMissing}')"><span class="text-sm font-semibold text-neon-blue">Sağlık özetini görmek için Boy, Kilo ve Hedefini gir →</span></div>`;
         }
         return;
     }
 
-    if (gridEl && gridEl.children.length === 1) {
+    if (gridEl && !document.getElementById('summary-calorie')) {
         gridEl.innerHTML = `
             <div class="grid grid-cols-2 gap-4">
                 <div class="flex flex-col gap-1 p-3 rounded-2xl bg-surface-variant/20 shadow-neo-inset">
@@ -498,7 +1072,7 @@ export function generateHealthSummary(data) {
                 </div>
                 <div class="flex flex-col gap-1 p-3 rounded-2xl bg-surface-variant/20 shadow-neo-inset">
                     <span class="text-xs text-on-surface-variant uppercase tracking-wider font-semibold">Vücut Tipi</span>
-                    <span id="summary-bodytype" class="text-lg font-bold text-neon-purple cursor-pointer transition-colors hover:text-neon-blue" onclick="document.getElementById('profile-detailed-content').classList.remove('hidden'); document.getElementById('profile-detailed-icon').innerText='expand_less'; document.getElementById('profile-wrist').focus();">--</span>
+                    <span id="summary-bodytype" class="text-lg font-bold text-neon-purple cursor-pointer transition-colors hover:text-neon-blue" onclick="window.focusProfileField && window.focusProfileField('profile-wrist')">--</span>
                 </div>
             </div>
             <div class="flex flex-col gap-2 p-3 rounded-2xl bg-surface-variant/20 shadow-neo-inset">
@@ -539,7 +1113,7 @@ export function generateHealthSummary(data) {
     }
     
     // TDEE & Hedef Kalori
-    const tdeeResult = CalculatorEngine.calculateTDEE(data.weight, data.height, age, data.gender, parseFloat(data.activity || "1.2"));
+    const tdeeResult = CalculatorEngine.calculateTDEE(data.weight, data.height, age, data.gender || 'm', parseFloat(data.activity || "1.2"));
     const calResult = CalculatorEngine.calculateCalorie(tdeeResult.value, data.goal);
     
     if (document.getElementById('summary-calorie')) document.getElementById('summary-calorie').textContent = `${calResult.value} kcal`;
@@ -557,10 +1131,10 @@ export function generateHealthSummary(data) {
 
     if (!data.wrist) {
         if (document.getElementById('summary-bodytype')) {
-            document.getElementById('summary-bodytype').innerHTML = `<span class="text-sm text-outline cursor-pointer hover:text-neon-blue transition-colors" onclick="document.getElementById('profile-detailed-content').classList.remove('hidden'); document.getElementById('profile-detailed-icon').innerText='expand_less'; document.getElementById('profile-wrist').focus();">Bilek ölçünü gir →</span>`;
+            document.getElementById('summary-bodytype').innerHTML = `<span class="text-sm text-outline cursor-pointer hover:text-neon-blue transition-colors" onclick="window.focusProfileField && window.focusProfileField('profile-wrist')">Bilek ölçünü gir →</span>`;
         }
     } else {
-        const bodyTypeResult = CalculatorEngine.calculateBodyType(data.wrist, data.height, data.gender);
+        const bodyTypeResult = CalculatorEngine.calculateBodyType(data.wrist, data.height, data.gender || 'm');
         if (document.getElementById('summary-bodytype')) document.getElementById('summary-bodytype').textContent = bodyTypeResult.value;
     }
 
@@ -573,7 +1147,39 @@ export function generateHealthSummary(data) {
         if (document.getElementById('summary-protein')) document.getElementById('summary-protein').textContent = `${macroResult.raw.p}g`;
         if (document.getElementById('summary-fat')) document.getElementById('summary-fat').textContent = `${macroResult.raw.f}g`;
     }
+
+    // Başka kategorideki (Kişisel Bilgiler) eksik doğum tarihi / cinsiyet için doğrudan yönlendirme
+    if (gridEl) {
+        const oldHint = document.getElementById('summary-missing-personal-hint');
+        if (oldHint) oldHint.remove();
+        const missingDob = !data.dob || !String(data.dob).trim();
+        const missingGender = !data.gender;
+        if (missingDob || missingGender) {
+            const targetField = missingDob ? 'profile-dob' : 'profile-gender';
+            const label = missingDob
+                ? 'Daha doğru hesaplama için Doğum Tarihini gir →'
+                : 'Daha doğru hesaplama için Cinsiyetini seç →';
+            const hintBtn = document.createElement('button');
+            hintBtn.type = 'button';
+            hintBtn.id = 'summary-missing-personal-hint';
+            hintBtn.className = 'w-full text-center px-3 py-2.5 rounded-2xl bg-surface-variant/20 shadow-neo-inset text-xs font-semibold text-neon-blue active:scale-[0.99] transition-transform';
+            hintBtn.textContent = label;
+            hintBtn.addEventListener('click', () => { focusProfileField(targetField); });
+            gridEl.appendChild(hintBtn);
+        }
+    }
 }
+
+// Global köprüler (app.js, ai-chat.js, dashboard.js ve inline bağlantılar için)
+window.getActiveProfileSection = getActiveProfileSection;
+window.hasProfileUnsavedChanges = hasProfileUnsavedChanges;
+window.confirmLeaveProfileSection = confirmLeaveProfileSection;
+window.flushProfileAutoSave = flushProfileAutoSave;
+window.openProfileSectionImpl = openProfileSection;
+window.closeProfileSectionToList = closeProfileSectionToList;
+window.focusProfileField = focusProfileField;
+window.handleProfileBack = handleProfileBack;
+window.refreshProfileCategorySummaries = refreshProfileCategorySummaries;
 
 // ==========================================
 // GÜNLÜK SERİ (STREAK) ROZETLERİ
@@ -670,6 +1276,7 @@ async function loadProfileStreaks(uid, force = false) {
 document.addEventListener('viewChanged', (e) => {
     if (e.detail && e.detail.viewId === 'view-profile' && currentUid) {
         loadProfileStreaks(currentUid, true);
+        refreshProfileCategorySummaries();
     }
 });
 
