@@ -562,23 +562,23 @@ export async function refreshOnboardingChecklist(uid = currentUid) {
 
 function renderOnboardingCard(slot, uid, progress) {
     slot.innerHTML = `
-        <div class="w-full rounded-[24px] p-4 bg-[#F0F2F8] flex flex-col gap-3" style="box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px #FFFFFF;">
+        <div class="w-full rounded-[24px] p-4 bg-[#F0F2F8] flex flex-col gap-3" style="box-shadow: var(--raised);">
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                     <span class="material-symbols-rounded text-[#3B82F6] text-[20px]">checklist</span>
                     <h3 class="text-sm font-bold text-[#1E293B]">Başlangıç</h3>
                     <span class="px-2 py-0.5 rounded-full text-[11px] font-bold text-[#3B82F6]" style="background-color:#3B82F61A;">${progress.doneCount}/${progress.total}</span>
                 </div>
-                <button type="button" id="onboarding-dismiss-btn" class="px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8] active:scale-95" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Gizle</button>
+                <button type="button" id="onboarding-dismiss-btn" class="px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8] active:scale-95" style="box-shadow: var(--raised-sm);">Gizle</button>
             </div>
             <div class="flex flex-col gap-2">
                 ${progress.steps.map(s => `
-                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-[#F0F2F8] ${s.done ? 'opacity-60' : ''}" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-[#F0F2F8] ${s.done ? 'opacity-60' : ''}" style="box-shadow: var(--inset);">
                         <button type="button" data-ob-target="${escapeHtml(s.targetView)}" data-ob-section="${escapeHtml(s.profileSection || '')}" data-ob-apikey="${s.focusApiKey ? '1' : '0'}" class="ob-step-btn flex-1 flex items-center gap-2.5 text-left min-w-0">
                             <span class="material-symbols-rounded text-[18px] shrink-0 ${s.done ? 'text-[#22C55E]' : 'text-[#64748B]'}">${s.done ? 'check_circle' : 'radio_button_unchecked'}</span>
                             <span class="text-xs font-semibold ${s.done ? 'line-through text-[#64748B]' : 'text-[#1E293B]'} truncate">${escapeHtml(s.label)}</span>
                         </button>
-                        ${s.focusApiKey && !s.done ? `<button type="button" class="ob-apikey-help-btn shrink-0 px-2 py-1 rounded-full text-[10px] font-bold text-[#A855F7] bg-[#F0F2F8] active:scale-95" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">Nasıl alırım?</button>` : ''}
+                        ${s.focusApiKey && !s.done ? `<button type="button" class="ob-apikey-help-btn shrink-0 px-2 py-1 rounded-full text-[10px] font-bold text-[#A855F7] bg-[#F0F2F8] active:scale-95" style="box-shadow: var(--raised-sm);">Nasıl alırım?</button>` : ''}
                     </div>
                 `).join('')}
             </div>

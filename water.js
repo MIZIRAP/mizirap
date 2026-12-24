@@ -449,14 +449,14 @@ function updateWaterUI() {
                 const card = document.createElement("div");
                 card.className = "relative z-10 flex items-center justify-between p-4 rounded-2xl bg-[#F7F9FF] w-full touch-pan-y";
                 card.dataset.waterSwipeCard = "1";
-                card.style.boxShadow = "4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF";
+                card.style.boxShadow = "var(--raised)";
 
                 let iconClass = "text-[#3B82F6]";
                 if(log.icon === "water_bottle") iconClass = "text-[#A855F7]";
 
                 card.innerHTML = `
                     <div class="flex items-center gap-4 pointer-events-none">
-                        <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                        <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center" style="box-shadow: var(--inset);">
                             <span class="material-symbols-rounded ${iconClass}">${escapeHtml(log.icon || 'local_drink')}</span>
                         </div>
                         <div>
@@ -518,7 +518,7 @@ function updateWaterUI() {
 
         let total7Days = 0;
         const days = [];
-        const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]; // Changed to english based on user's HTML
+        const dayNames = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
 
         const currentDayOfWeek = today.getDay();
         const diffToMonday = currentDayOfWeek === 0 ? 6 : currentDayOfWeek - 1;
@@ -556,7 +556,7 @@ function updateWaterUI() {
             }
         });
 
-        avgText.textContent = `Avg: ${Math.round(total7Days / 7)}ml`;
+        avgText.textContent = `Ort. ${Math.round(total7Days / 7)}ml`;
 
         days.forEach(day => {
             let percent = day.amount / dailyGoal * 100;

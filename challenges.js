@@ -193,8 +193,8 @@ function renderOnboarding(container, cfg) {
     const levelText = getLevelLabel(activeType, onboardingMaxInput);
 
     container.innerHTML = `
-        <div class="rounded-[24px] p-6 bg-[#F0F2F8] flex flex-col items-center text-center gap-5" style="box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);">
-            <div class="w-14 h-14 rounded-full bg-[#F0F2F8] flex items-center justify-center" style="box-shadow: inset 4px 4px 8px #D1D9E6, inset -4px -4px 8px rgba(255, 255, 255, 0.7);">
+        <div class="rounded-[24px] p-6 bg-[#F0F2F8] flex flex-col items-center text-center gap-5" style="box-shadow: var(--raised);">
+            <div class="w-14 h-14 rounded-full bg-[#F0F2F8] flex items-center justify-center" style="box-shadow: var(--inset);">
                 <span class="material-symbols-rounded text-2xl" style="color: ${cfg.accentColor};">${cfg.icon}</span>
             </div>
 
@@ -208,7 +208,7 @@ function renderOnboarding(container, cfg) {
                 <button type="button" onclick="window.adjustChallengeOnboarding(-1)" class="neo-button w-14 h-14 rounded-full flex items-center justify-center bg-[#F0F2F8] text-[#3B82F6]" aria-label="Azalt">
                     <span class="material-symbols-rounded text-2xl">remove</span>
                 </button>
-                <div class="flex flex-col items-center justify-center w-32 h-32 rounded-full bg-[#F0F2F8]" style="box-shadow: inset 4px 4px 8px #D1D9E6, inset -4px -4px 8px rgba(255, 255, 255, 0.7);">
+                <div class="flex flex-col items-center justify-center w-32 h-32 rounded-full bg-[#F0F2F8]" style="box-shadow: var(--inset);">
                     <input type="number" id="challenge-max-input" min="1" max="200" value="${onboardingMaxInput}" onchange="window.setChallengeOnboarding(this.value)" class="w-20 text-center bg-transparent border-none focus:ring-0 text-3xl font-extrabold text-[#1E293B] p-0">
                     <span class="text-xs font-semibold text-[#64748B]">${cfg.unit}</span>
                 </div>
@@ -217,7 +217,7 @@ function renderOnboarding(container, cfg) {
                 </button>
             </div>
 
-            <div class="w-full rounded-2xl p-4 bg-[#F0F2F8] flex flex-col gap-2" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255, 255, 255, 0.8);">
+            <div class="w-full rounded-2xl p-4 bg-[#F0F2F8] flex flex-col gap-2" style="box-shadow: var(--inset);">
                 <div class="flex items-center justify-between text-xs">
                     <span class="font-semibold text-[#64748B]">Başlangıç Seviyesi</span>
                     <span class="font-bold text-[#1E293B]">${levelText}</span>
@@ -246,7 +246,7 @@ function renderDashboard(container, cfg, data) {
     const pct = Math.min(100, Math.round((completedDays / cfg.totalDays) * 100));
 
     const setsHtml = sets.map((reps, i) => `
-        <div class="flex flex-col items-center justify-center py-3 px-2 rounded-xl bg-[#F0F2F8]" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255, 255, 255, 0.8);">
+        <div class="flex flex-col items-center justify-center py-3 px-2 rounded-xl bg-[#F0F2F8]" style="box-shadow: var(--inset);">
             <span class="text-[10px] font-bold text-[#64748B] uppercase">Set ${i + 1}</span>
             <span class="text-lg font-extrabold text-[#1E293B] mt-0.5">${reps}${i === 4 ? '+' : ''}</span>
         </div>
@@ -255,7 +255,7 @@ function renderDashboard(container, cfg, data) {
     const historyHtml = history.length === 0
         ? `<div class="text-xs text-[#64748B] italic px-2 py-3 text-center">Henüz tamamlanmış gün yok. İlk antrenmanına başla!</div>`
         : history.slice().reverse().slice(0, 15).map(h => `
-            <div class="flex items-center justify-between py-2.5 px-3 rounded-xl bg-[#F0F2F8]" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255, 255, 255, 0.8);">
+            <div class="flex items-center justify-between py-2.5 px-3 rounded-xl bg-[#F0F2F8]" style="box-shadow: var(--raised-sm);">
                 <div class="flex items-center gap-2.5 min-w-0">
                     <div class="rounded-lg flex items-center justify-center shrink-0" style="width: 30px; height: 30px; background-color: #22C55E1A;">
                         <span class="material-symbols-rounded text-[18px] text-[#22C55E]">check_circle</span>
@@ -271,10 +271,10 @@ function renderDashboard(container, cfg, data) {
 
     container.innerHTML = `
         <!-- Özet Kartı -->
-        <div class="rounded-[24px] p-5 bg-[#F0F2F8] flex flex-col gap-4" style="box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);">
+        <div class="rounded-[24px] p-5 bg-[#F0F2F8] flex flex-col gap-4" style="box-shadow: var(--raised);">
             <div class="flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                    <div class="w-11 h-11 rounded-full bg-[#F0F2F8] flex items-center justify-center shrink-0" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px rgba(255, 255, 255, 0.7);">
+                    <div class="w-11 h-11 rounded-full bg-[#F0F2F8] flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
                         <span class="material-symbols-rounded text-xl" style="color: ${cfg.accentColor};">${cfg.icon}</span>
                     </div>
                     <div>
@@ -299,11 +299,11 @@ function renderDashboard(container, cfg, data) {
             </div>
 
             <div class="grid grid-cols-2 gap-3 pt-1">
-                <div class="rounded-xl p-3 bg-[#F0F2F8] flex flex-col" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255, 255, 255, 0.8);">
+                <div class="rounded-xl p-3 bg-[#F0F2F8] flex flex-col" style="box-shadow: var(--inset);">
                     <span class="text-[10px] font-bold text-[#64748B] uppercase">Toplam Yapılan</span>
                     <span class="text-base font-extrabold text-[#1E293B]">${data.totalReps || 0}</span>
                 </div>
-                <div class="rounded-xl p-3 bg-[#F0F2F8] flex flex-col" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255, 255, 255, 0.8);">
+                <div class="rounded-xl p-3 bg-[#F0F2F8] flex flex-col" style="box-shadow: var(--inset);">
                     <span class="text-[10px] font-bold text-[#64748B] uppercase">Bugünkü Hedef</span>
                     <span class="text-base font-extrabold" style="color: ${cfg.accentColor};">${totalDayReps} ${cfg.unit}</span>
                 </div>
@@ -311,7 +311,7 @@ function renderDashboard(container, cfg, data) {
         </div>
 
         <!-- Bugünün 5 Setlik Planı -->
-        <div class="rounded-[24px] p-5 bg-[#F0F2F8] flex flex-col gap-4" style="box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);">
+        <div class="rounded-[24px] p-5 bg-[#F0F2F8] flex flex-col gap-4" style="box-shadow: var(--raised);">
             <div class="flex items-center justify-between">
                 <h3 class="text-sm font-bold text-[#1E293B]">Bugünün 5 Seti</h3>
                 <span class="text-xs font-semibold text-[#64748B]">Dinlenme: ${cfg.defaultRestSec} sn</span>
@@ -368,7 +368,7 @@ function renderActiveSession(container, cfg, data) {
         const totalDone = s.completedReps.reduce((a, b) => a + b, 0);
         container.innerHTML = `
             <div class="challenge-active-overlay bg-[#F0F2F8] flex flex-col" style="${overlayStyle}">
-                <div class="w-full flex-1 rounded-[28px] p-5 bg-[#F0F2F8] flex flex-col items-center justify-between text-center overflow-hidden" style="box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);">
+                <div class="w-full flex-1 rounded-[28px] p-5 bg-[#F0F2F8] flex flex-col items-center justify-between text-center overflow-hidden" style="box-shadow: var(--raised);">
                     <div class="w-full flex flex-col items-center gap-2.5">
                         <span class="text-xs font-extrabold tracking-wide text-[#1E293B]">${cfg.title}</span>
                         <div class="w-full flex items-center gap-2">${stepDots}</div>
@@ -381,7 +381,7 @@ function renderActiveSession(container, cfg, data) {
                             <h2 class="text-xl font-extrabold text-[#1E293B]">Tebrikler!</h2>
                             <p class="text-xs text-[#64748B] mt-0.5">5 setlik ${cfg.title} antrenmanını tamamladın.</p>
                         </div>
-                        <div class="w-full rounded-2xl p-4 bg-[#F0F2F8] flex flex-col gap-1" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255, 255, 255, 0.8);">
+                        <div class="w-full rounded-2xl p-4 bg-[#F0F2F8] flex flex-col gap-1" style="box-shadow: var(--inset);">
                             <span class="text-xs font-semibold text-[#64748B]">Toplam Tekrar</span>
                             <span class="text-3xl font-extrabold" style="color: ${cfg.accentColor};">${totalDone} ${cfg.unit}</span>
                             <span class="text-[11px] text-[#64748B] mt-0.5">Setler: ${s.completedReps.join(' · ')}</span>
@@ -404,7 +404,7 @@ function renderActiveSession(container, cfg, data) {
 
         container.innerHTML = `
             <div class="challenge-active-overlay bg-[#F0F2F8] flex flex-col" style="${overlayStyle}">
-                <div class="w-full flex-1 rounded-[28px] p-5 bg-[#F0F2F8] flex flex-col items-center justify-between text-center overflow-hidden" style="box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);">
+                <div class="w-full flex-1 rounded-[28px] p-5 bg-[#F0F2F8] flex flex-col items-center justify-between text-center overflow-hidden" style="box-shadow: var(--raised);">
                     <div class="w-full flex flex-col items-center gap-2.5">
                         <span class="text-xs font-extrabold tracking-wide text-[#1E293B]">${cfg.title}</span>
                         <div class="w-full flex items-center gap-2">${stepDots}</div>
@@ -416,18 +416,18 @@ function renderActiveSession(container, cfg, data) {
 
                     <!-- Dinlenme Sayacı Dairesi -->
                     <div class="flex flex-col items-center gap-4" style="margin-top: auto; margin-bottom: auto;">
-                        <div class="rounded-full bg-[#F0F2F8] flex flex-col items-center justify-center" style="width: 164px; height: 164px; box-shadow: inset 6px 6px 12px #D1D9E6, inset -6px -6px 12px rgba(255, 255, 255, 0.8);">
+                        <div class="rounded-full bg-[#F0F2F8] flex flex-col items-center justify-center" style="width: 164px; height: 164px; box-shadow: var(--inset);">
                             <span id="challenge-rest-display" class="text-4xl font-extrabold text-[#1E293B]">${timeStr}</span>
                             <span class="text-xs font-semibold text-[#64748B] mt-1">${s.restPaused ? 'Duraklatıldı' : 'Dinleniliyor'}</span>
                         </div>
 
                         <!-- Sayaç Kontrolleri: Durdur / +15sn -->
                         <div class="flex items-center justify-center gap-3">
-                            <button type="button" onclick="window.toggleChallengeRestPause()" class="py-2.5 px-5 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] flex items-center justify-center gap-1.5 active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
+                            <button type="button" onclick="window.toggleChallengeRestPause()" class="py-2.5 px-5 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] flex items-center justify-center gap-1.5 active:scale-95 transition-transform" style="box-shadow: var(--raised);">
                                 <span class="material-symbols-rounded text-[18px]" style="color: ${cfg.accentColor};">${s.restPaused ? 'play_arrow' : 'pause'}</span>
                                 <span>${s.restPaused ? 'Devam Et' : 'Durdur'}</span>
                             </button>
-                            <button type="button" onclick="window.addChallengeRestSeconds(15)" class="py-2.5 px-5 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#64748B] active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
+                            <button type="button" onclick="window.addChallengeRestSeconds(15)" class="py-2.5 px-5 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#64748B] active:scale-95 transition-transform" style="box-shadow: var(--raised);">
                                 +15 sn
                             </button>
                         </div>
@@ -454,7 +454,7 @@ function renderActiveSession(container, cfg, data) {
 
     container.innerHTML = `
         <div class="challenge-active-overlay bg-[#F0F2F8] flex flex-col" style="${overlayStyle}">
-            <div class="w-full flex-1 rounded-[28px] p-5 bg-[#F0F2F8] flex flex-col items-center justify-between text-center overflow-hidden" style="box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);">
+            <div class="w-full flex-1 rounded-[28px] p-5 bg-[#F0F2F8] flex flex-col items-center justify-between text-center overflow-hidden" style="box-shadow: var(--raised);">
                 <div class="w-full flex flex-col items-center gap-2.5">
                     <span class="text-xs font-extrabold tracking-wide text-[#1E293B]">${cfg.title}</span>
                     <div class="w-full flex items-center gap-2">${stepDots}</div>
@@ -466,7 +466,7 @@ function renderActiveSession(container, cfg, data) {
 
                 <!-- Dokunulabilir Büyük Kalan Tekrar Sayacı -->
                 <div class="flex flex-col items-center gap-4" style="margin-top: auto; margin-bottom: auto;">
-                    <button type="button" onclick="window.decrementChallengeRep()" class="rounded-full bg-[#F0F2F8] flex flex-col items-center justify-center active:scale-95 transition-transform select-none" style="width: 164px; height: 164px; box-shadow: 8px 8px 16px #D1D9E6, -8px -8px 16px rgba(255, 255, 255, 0.8);">
+                    <button type="button" onclick="window.decrementChallengeRep()" class="rounded-full bg-[#F0F2F8] flex flex-col items-center justify-center active:scale-95 transition-transform select-none" style="width: 164px; height: 164px; box-shadow: var(--raised);">
                         <span class="text-5xl font-extrabold leading-none" style="color: ${cfg.accentColor};">${s.remainingReps}</span>
                         <span class="text-xs font-bold text-[#64748B] mt-2">kalan (${doneInSet}/${targetReps})</span>
                         <span class="text-[10px] font-semibold text-[#64748B] mt-0.5">Her tekrarda dokun</span>
@@ -490,11 +490,11 @@ function renderActiveSession(container, cfg, data) {
                         <span>Seti Tamamla</span>
                     </button>
                     <div class="flex items-center justify-between gap-2.5">
-                        <button type="button" onclick="window.skipChallengeSet()" class="flex-1 py-2.5 px-4 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#64748B] flex items-center justify-center gap-1 active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
+                        <button type="button" onclick="window.skipChallengeSet()" class="flex-1 py-2.5 px-4 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-[#64748B] flex items-center justify-center gap-1 active:scale-95 transition-transform" style="box-shadow: var(--raised);">
                             <span class="material-symbols-rounded text-[18px]">skip_next</span>
                             <span>Seti Geç</span>
                         </button>
-                        <button type="button" onclick="window.exitChallengeSession()" class="py-2.5 px-5 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-red-500 active:scale-95 transition-transform" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
+                        <button type="button" onclick="window.exitChallengeSession()" class="py-2.5 px-5 rounded-2xl bg-[#F0F2F8] text-xs font-bold text-red-500 active:scale-95 transition-transform" style="box-shadow: var(--raised);">
                             Çık
                         </button>
                     </div>

@@ -363,7 +363,7 @@ function updateActiveBookUI() {
 
     if(!activeBook) {
         activePagesEl.textContent = "0";
-        activeTotalEl.textContent = "of 0 sayfa";
+        activeTotalEl.textContent = "/ 0 sayfa";
         activeTitleEl.textContent = "Aktif Kitap Yok";
         progressCircle.style.strokeDashoffset = "314.159"; // Empty
         activeMinusBtn.style.opacity = "0.5";
@@ -374,7 +374,7 @@ function updateActiveBookUI() {
     const read = activeBook.readPages || 0;
     const total = activeBook.totalPages || 1;
     activePagesEl.textContent = read;
-    activeTotalEl.textContent = `of ${total} sayfa`;
+    activeTotalEl.textContent = `/ ${total} sayfa`;
     activeTitleEl.textContent = activeBook.title || "İsimsiz";
 
     // Calculate stroke dashoffset for circumference 314.159 (radius 50)
@@ -429,7 +429,7 @@ function renderAllBooksList() {
 
         // Foreground Card
         const cardHtml = `
-            <div class="card-content relative z-10 bg-[#F7F9FF] rounded-2xl p-4 flex gap-4 items-center cursor-pointer transition-transform" style="touch-action: pan-y; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;" data-swiped="false">
+            <div class="card-content relative z-10 bg-[#F7F9FF] rounded-2xl p-4 flex gap-4 items-center cursor-pointer transition-transform" style="touch-action: pan-y; box-shadow: var(--raised);" data-swiped="false">
                 <div class="w-12 h-12 shrink-0 rounded-xl bg-white flex items-center justify-center shadow-sm">
                     <span class="material-symbols-rounded text-[#3B82F6] text-2xl">menu_book</span>
                 </div>

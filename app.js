@@ -4,6 +4,7 @@ import { setupAuthUI } from "./auth.js";
 import { initDashboard, clearDashboard } from "./dashboard.js";
 import { clearAllListeners, clearAllFirestoreListeners } from "./listenerManager.js";
 import { clearSharedState, fetchSharedProfile } from "./sharedState.js";
+import { initFluid } from "./fluid.js";
 // ---------- DOM referansları ----------
 const authScreen = document.getElementById("auth-screen");
 const appScreen = document.getElementById("app-screen");
@@ -117,6 +118,7 @@ if (new URLSearchParams(window.location.search).get('debug') === '1') {
 }
 
 // ---------- Başlangıç ----------
+initFluid();
 setupAuthUI();
 
 // ---------- Oturum durumu ----------
@@ -442,16 +444,10 @@ window.showView = async function(viewId) {
         
         // Update Bottom Navbar Active States
         document.querySelectorAll('#main-bottom-navbar .nav-tab').forEach(tab => {
-            const span = tab.querySelector('span');
-            if (tab.dataset.target === viewId) {
-                tab.style.boxShadow = 'inset 4px 4px 8px #D1D9E6, inset -4px -4px 8px #FFFFFF';
-                tab.classList.remove('text-[#64748B]');
-                if (span) span.style.color = '#3B82F6';
-            } else {
-                tab.style.boxShadow = '';
-                tab.classList.add('text-[#64748B]');
-                if (span) span.style.color = '';
-            }
+            const isActive = tab.dataset.target === viewId;
+            tab.classList.toggle('is-active', isActive);
+            if (isActive) tab.setAttribute('aria-current', 'page');
+            else tab.removeAttribute('aria-current');
         });
 
         const appContainer = document.getElementById('app-container');

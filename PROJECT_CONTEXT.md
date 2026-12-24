@@ -18,7 +18,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
   - İlgili sekmeye veya özelliğe ilk girildiğinde dinamik `import()` ile yüklenen modüller: `water.js`, `profile.js`, `calories.js` (+ `photoCaloriesCore.js`), `finance.js`, `books.js`, `movies.js`, `shopping.js`, `history.js`, `tools.js`, `meds.js`, `workout.js` (+ `activeSession.js`), `challenges.js`, `exerciseDetail.js`, `ai-chat.js`, `tour.js` (+ `tourCore.js`).
   - Çıkış (logout) akışında tüm dinleyiciler temizlenir ve yüklenmiş modüllerin `_clearHooks` temizleyicileri çalıştırılır.
 - **Veri Akışı ve Önbellek:** Firebase Firestore v10.14.1 (`persistentLocalCache` + `persistentMultipleTabManager`) ile çevrimdışı destek aktiftir. Dashboard (`users/{uid}/summary/daily-{YYYY-MM-DD}`) gerçek zamanlı `onSnapshot` ile dinlenir. Ortak profil/durum `sharedState.js`, dinleyici iptalleri `listenerManager.js` ile yönetilir.
-- **PWA / Service Worker (`sw.js`):** `mizirap-static-v17` önbelleği ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
+- **PWA / Service Worker (`sw.js`):** `mizirap-static-v18` önbelleği ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
 - **Koyu Tema & iOS PWA Uyumluluğu:** `index.html` içinde `window.toggleDarkTheme` ile açık/koyu tema geçişi ve çift `theme-color` desteği bulunur. `app.js` iOS Safari/PWA için `--app-vh` viewport senkronizasyonu, ilk açılış sticky/navbar repaint düzeltmesi ve `?debug=1` ölçüm paneli içerir.
 
 ---
@@ -42,7 +42,8 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `books.js` | 584 | Kitap okuma listesi, sayfa ilerlemesi ve okuma kayıtları |
 | `water.js` | 584 | Günlük su takibi, ilerleme halkası ve hedef modalı |
 | `movies.js` | 570 | Film/dizi izleme listesi, anlık Film/Dizi geçişi ve sezon/bölüm takibi |
-| `style.css` | 383 | Özel CSS (koyu tema değişkenleri, mobil AI klavye uyumu, profil kategori satırları, scroll gizleme, su halkası, neon-card kenar şeridi, widget sürükle-bırak, ghost sınıfları) |
+| `style.css` | 587 | Tasarım katmanı: renk/gölge değişkenleri (açık ve koyu), yazı ölçeği, kart/kontrol yüzeyleri, üst-alt çubuk, pencereler, erişilebilirlik tercihleri |
+| `fluid.js` | 286 | Akıcı etkileşim: yaylı ve elle sürüklenebilen pencereler, basma tepkisi, kaydırınca küçülen başlık, alt çubuk göstergesi, ekran geçişleri |
 | `utils.js` | 356 | `formatCurrency`, `formatDate`, `escapeHtml`, `validatePositiveNumber`, `formatLocalDateYMD`, abonelik tarih motoru, AI profil/hedef bağlam ve onboarding yardımcıları |
 | `photoCaloriesCore.js` | 331 | Fotoğraftan kalori tahmini (Gemini Vision) için DOM/Firebase bağımsız istek, şema doğrulama, retry/fallback ve ayrıştırma çekirdeği |
 | `assets/exercises/muscle-map.js` | 295 | Etkileşimli SVG kas haritası verisi ve `renderMuscleMap()` |
@@ -53,7 +54,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `tourCore.js` | 226 | Rehber tur adım tanımları, görünürlük filtresi, tooltip konum hesaplama ve durum makinesi (DOM-bağımsız çekirdek) |
 | `history.js` | 217 | Geçmiş özet görünümü (kalori, su, finans, kitap) |
 | `sharedState.js` | 95 | Paylaşımlı profil önbelleği (`fetchSharedProfile`/`updateSharedProfile`) ve modüller arası state |
-| `sw.js` | 84 | PWA Service Worker (`mizirap-static-v17`) |
+| `sw.js` | 84 | PWA Service Worker (`mizirap-static-v18`) |
 | `listenerManager.js` | 58 | `activeListeners` ve `firestoreListeners` (Map) merkezi dinleyici yönetimi |
 | `firebase-config.js` | 17 | Firebase başlatma ve çoklu sekme kalıcı önbellek |
 | `tailwind.config.js` / `input.css` / `tailwind-build.css` | — | Statik Tailwind v3 derlemesi (`build-css.bat` / `tailwind3-cli.exe` v3.4.1) |
@@ -129,7 +130,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 ---
 
 ## 7. `importmap` ve Sürümleme Kuralı
-`index.html` içindeki `<script type="importmap">`, tüm yerel ES modüllerini (`./app.js` dahil 25 modül) `?v=YYYYMMDD-N` sürüm parametresine eşler.
+`index.html` içindeki `<script type="importmap">`, tüm yerel ES modüllerini (`./app.js` dahil 26 modül) `?v=YYYYMMDD-N` sürüm parametresine eşler.
 - **Kural:** Yeni bir `.js` dosyası veya yerel `import` eklendiğinde, mutlaka `index.html` içindeki `importmap`'e `./dosya.js` anahtarı eklenmelidir (eksik anahtar aynı modülün hem sürümlü hem sürümsüz çift yüklenmesine yol açabilir).
 - **Önbellek Kırma:** `sw.js` sürümlü (`?v=...`) JS/CSS dosyalarını cache-first tuttuğu için, değişen her dosya için `index.html`'deki `?v=` değeri (`importmap`, `modulepreload`, `<script type="module">`, `tailwind-build.css?v=...`, `style.css?v=...`) ve `sw.js` içindeki `CACHE_NAME` tutarlı biçimde artırılmalıdır.
 
@@ -143,7 +144,8 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 
 ## 9. Stil Sistemi ve UI Notları
 - **Mobil Odaklılık:** Masaüstü sürümü yoktur; arayüz mobil çerçeve (`max-w-[420px]`) içinde çalışır. Uygulama içi "Geri" düğmesi yerine History API + cihaz geri hareketi kullanılır.
-- **Tema:** Açık (`#F0F2F8`) ve Koyu (`#121826`) neumorphic tema desteği mevcuttur.
+- **Tema:** Açık (`#F2F2F7` zemin, beyaz kart) ve koyu (siyah zemin, `#1C1C1E` kart). Renk ve gölgeler `style.css` içindeki değişkenlerden gelir; satır içi stilde sabit renk/gölge yerine `var(--bg)`, `var(--card)`, `var(--raised)`, `var(--inset)` vb. kullan. `var(--raised)` kart/düğme, `var(--inset)` giriş alanı veya (düğmede) seçili durum demektir. Ana eylem düğmesi: `gradient-border` ya da `mzr-primary`.
+- **Pencereler:** Alttan açılan pencere `mzr-sheet-content` sınıfını ve kardeş bir `...-backdrop` öğesini kullanırsa sürükleyerek kapatma (`fluid.js`) kendiliğinden çalışır; kapanışı backdrop tıklaması yapar.
 - **Günlük Hedef (Daily Goal) Popup Referansı:** Su (`#water-goal-modal`) ve Kalori (`#calories-goal-modal`) hedef modalları bottom-sheet (`fixed inset-0 z-50 flex items-end justify-center`, 300ms `translate-y` + backdrop geçişi, üstte drag handle, ortada `-` / `+` kontrollü sayaç, altta tek birincil Kaydet düğmesi) yapısındadır. Yeni bir modal türetilecekse `#calories-goal-modal` temel alınmalıdır.
 - **Kalori Ekranı:** "Hızlı Ekle" kaldırılmış; "Öğün Ekle" ve "Fotoğraftan Ekle" 2 sütunlu olarak konumlandırılmıştır.
 - **Araçlar (`tools.js`):** 14 hesaplayıcı girdi değişiminde ve açılışta anlık hesaplar ("Hesapla" düğmesi kaldırılmıştır); `#tool-sheet` alt navbar üstünde açılır.

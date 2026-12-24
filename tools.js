@@ -517,13 +517,13 @@ export function initTools(uid) {
         
         if (gender === 'm') {
             btnM.className = "flex-1 h-full rounded-full flex items-center justify-center active:scale-95 transition-all text-[#22C55E]";
-            btnM.style.boxShadow = "6px 6px 12px #E3E6EE, -6px -6px 12px #FFFFFF";
+            btnM.style.boxShadow = "var(--raised)";
             
             btnF.className = "flex-1 h-full rounded-full flex items-center justify-center active:scale-95 transition-all text-[#585A68]";
             btnF.style.boxShadow = "none";
         } else {
             btnF.className = "flex-1 h-full rounded-full flex items-center justify-center active:scale-95 transition-all text-[#F43F5E]";
-            btnF.style.boxShadow = "6px 6px 12px #E3E6EE, -6px -6px 12px #FFFFFF";
+            btnF.style.boxShadow = "var(--raised)";
             
             btnM.className = "flex-1 h-full rounded-full flex items-center justify-center active:scale-95 transition-all text-[#585A68]";
             btnM.style.boxShadow = "none";

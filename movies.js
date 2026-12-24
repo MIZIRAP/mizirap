@@ -218,7 +218,7 @@ function renderMoviesView() {
 
         // Foreground Card
         const cardHtml = `
-            <div class="card-content relative z-10 bg-[#F7F9FF] rounded-2xl p-4 flex gap-4 items-center cursor-pointer transition-transform" style="touch-action: pan-y; box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;" data-swiped="false">
+            <div class="card-content relative z-10 bg-[#F7F9FF] rounded-2xl p-4 flex gap-4 items-center cursor-pointer transition-transform" style="touch-action: pan-y; box-shadow: var(--raised);" data-swiped="false">
                 <div class="w-12 h-12 shrink-0 rounded-xl bg-white flex items-center justify-center shadow-sm">
                     <span class="material-symbols-rounded text-[#3B82F6] text-2xl">${iconStr}</span>
                 </div>

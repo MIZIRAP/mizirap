@@ -960,33 +960,33 @@ function renderPhotoCalItemsUI() {
     }
 
     listEl.innerHTML = photoCalItems.map((item, idx) => `
-        <div class="p-3 rounded-2xl bg-[#F0F2F8] flex flex-col gap-2" data-photo-idx="${idx}" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">
+        <div class="p-3 rounded-2xl bg-[#F0F2F8] flex flex-col gap-2" data-photo-idx="${idx}" style="box-shadow: var(--raised-sm);">
             <div class="flex items-center gap-2">
-                <input type="text" data-field="name" value="${escapeHtml(item.name)}" class="photo-item-input flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] border-none outline-none" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
-                <button type="button" data-remove-idx="${idx}" class="photo-item-remove w-8 h-8 rounded-full flex items-center justify-center text-red-500 shrink-0 active:scale-95" style="background-color:#F0F2F8; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;" aria-label="Kalemi kaldır">
+                <input type="text" data-field="name" value="${escapeHtml(item.name)}" class="photo-item-input flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] border-none outline-none" style="box-shadow: var(--inset);">
+                <button type="button" data-remove-idx="${idx}" class="photo-item-remove w-8 h-8 rounded-full flex items-center justify-center text-red-500 shrink-0 active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" aria-label="Kalemi kaldır">
                     <span class="material-symbols-rounded text-[18px]">delete</span>
                 </button>
             </div>
             <div class="grid grid-cols-2 gap-2">
-                <label class="flex items-center justify-between gap-1 px-2.5 py-1 rounded-xl bg-[#F0F2F8] text-[11px] font-bold text-[#64748B]" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+                <label class="flex items-center justify-between gap-1 px-2.5 py-1 rounded-xl bg-[#F0F2F8] text-[11px] font-bold text-[#64748B]" style="box-shadow: var(--inset);">
                     <span>Gram</span>
                     <input type="number" min="1" max="2000" data-field="grams" value="${Number(item.grams) || 100}" class="photo-item-input w-16 text-right bg-transparent border-none outline-none text-xs font-bold text-[#1E293B] p-0">
                 </label>
-                <label class="flex items-center justify-between gap-1 px-2.5 py-1 rounded-xl bg-[#F0F2F8] text-[11px] font-bold text-[#64748B]" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+                <label class="flex items-center justify-between gap-1 px-2.5 py-1 rounded-xl bg-[#F0F2F8] text-[11px] font-bold text-[#64748B]" style="box-shadow: var(--inset);">
                     <span>kcal</span>
                     <input type="number" min="0" max="3000" data-field="kcal" value="${Number(item.kcal) || 0}" class="photo-item-input w-16 text-right bg-transparent border-none outline-none text-xs font-bold text-[#1E293B] p-0">
                 </label>
             </div>
             <div class="grid grid-cols-3 gap-2">
-                <label class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-[#F0F2F8] text-[10px] font-bold text-[#A855F7]" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+                <label class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-[#F0F2F8] text-[10px] font-bold text-[#A855F7]" style="box-shadow: var(--inset);">
                     <span>P</span>
                     <input type="number" min="0" max="500" data-field="protein" value="${Number(item.protein) || 0}" class="photo-item-input w-10 text-right bg-transparent border-none outline-none text-[11px] font-bold text-[#1E293B] p-0">
                 </label>
-                <label class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-[#F0F2F8] text-[10px] font-bold text-[#3B82F6]" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+                <label class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-[#F0F2F8] text-[10px] font-bold text-[#3B82F6]" style="box-shadow: var(--inset);">
                     <span>K</span>
                     <input type="number" min="0" max="500" data-field="karb" value="${Number(item.karb) || 0}" class="photo-item-input w-10 text-right bg-transparent border-none outline-none text-[11px] font-bold text-[#1E293B] p-0">
                 </label>
-                <label class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-[#F0F2F8] text-[10px] font-bold text-[#22C55E]" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+                <label class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-[#F0F2F8] text-[10px] font-bold text-[#22C55E]" style="box-shadow: var(--inset);">
                     <span>Y</span>
                     <input type="number" min="0" max="500" data-field="yag" value="${Number(item.yag) || 0}" class="photo-item-input w-10 text-right bg-transparent border-none outline-none text-[11px] font-bold text-[#1E293B] p-0">
                 </label>
@@ -1278,7 +1278,7 @@ function renderLogs() {
 
     dailyLogs.forEach(log => {
         let dateObj = log.createdAt ? (log.createdAt.toDate ? log.createdAt.toDate() : new Date(log.createdAt)) : new Date();
-        let timeStr = dateObj.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) + ' ' + (dateObj.getHours() >= 12 ? 'PM' : 'AM');
+        let timeStr = dateObj.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 
         const wrapper = document.createElement('div');
         wrapper.className = "relative w-full shrink-0";
@@ -1328,7 +1328,7 @@ function renderLogs() {
 
         const item = document.createElement('div');
         item.className = "relative flex items-center justify-between p-4 rounded-2xl bg-[#F7F9FF] z-10 transition-transform cursor-grab active:cursor-grabbing";
-        item.style.boxShadow = "4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF";
+        item.style.boxShadow = "var(--raised)";
 
         let iconHtml = '';
         let colorClass = '';
@@ -1342,7 +1342,7 @@ function renderLogs() {
 
         item.innerHTML = `
             <div class="flex items-center gap-4 pointer-events-none">
-                <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center" style="box-shadow: var(--inset);">
                     ${iconHtml}
                 </div>
                 <div>
@@ -1499,7 +1499,7 @@ function renderLibraryFoods() {
 
         const item = document.createElement('div');
         item.className = "flex items-center justify-between p-4 rounded-2xl bg-[#F7F9FF] relative z-10 transition-transform cursor-pointer";
-        item.style.boxShadow = "4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF";
+        item.style.boxShadow = "var(--raised)";
 
         let p = food.protein || 0;
         let k = food.karb || 0;
@@ -1507,7 +1507,7 @@ function renderLibraryFoods() {
 
         item.innerHTML = `
             <div class="flex items-center gap-4 pointer-events-none">
-                <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center shrink-0" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
                     <span class="material-symbols-rounded text-[#3B82F6]">restaurant</span>
                 </div>
                 <div class="flex-1 min-w-0 pr-2">
@@ -1695,7 +1695,7 @@ function renderWeeklyChart() {
 
     let totalWeek = chartData.reduce((acc, c) => acc + c.total, 0);
     let avg = Math.round(totalWeek / dayNumber);
-    avgText.textContent = `Avg: ${avg} kcal`;
+    avgText.textContent = `Ort. ${avg} kcal`;
 
     let maxVal = Math.max(...chartData.map(c => c.total), dailyCalorieGoal, 1);
 

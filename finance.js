@@ -74,8 +74,8 @@ function syncCurrencyUI() {
         btn.classList.toggle('text-[#3B82F6]', isSel);
         btn.classList.toggle('text-[#64748B]', !isSel);
         btn.style.boxShadow = isSel
-            ? 'inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF'
-            : '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF';
+            ? 'var(--inset)'
+            : 'var(--raised-sm)';
     });
 }
 
@@ -381,12 +381,12 @@ function setupFinanceModals() {
                 el.classList.remove('selected');
                 el.classList.remove('text-[#3B82F6]');
                 el.classList.add('text-[#64748B]');
-                el.style.boxShadow = 'inset 4px 4px 8px #e3e6ee, inset -4px -4px 8px #ffffff';
+                el.style.boxShadow = 'var(--inset)';
             });
             iconEl.classList.add('selected');
             iconEl.classList.remove('text-[#64748B]');
             iconEl.classList.add('text-[#3B82F6]');
-            iconEl.style.boxShadow = '6px 6px 12px #e3e6ee, -6px -6px 12px #ffffff';
+            iconEl.style.boxShadow = 'var(--raised)';
         });
     });
 
@@ -404,14 +404,14 @@ function setupFinanceModals() {
                 el.classList.remove('selected');
                 el.classList.remove('text-[#3B82F6]');
                 el.classList.add('text-[#64748B]');
-                el.style.boxShadow = 'inset 4px 4px 8px #e3e6ee, inset -4px -4px 8px #ffffff';
+                el.style.boxShadow = 'var(--inset)';
                 const span = el.querySelector('.material-symbols-rounded');
                 if(span) span.style.fontVariationSettings = "'FILL' 0";
             });
             iconEl.classList.add('selected');
             iconEl.classList.remove('text-[#64748B]');
             iconEl.classList.add('text-[#3B82F6]');
-            iconEl.style.boxShadow = '6px 6px 12px #e3e6ee, -6px -6px 12px #ffffff';
+            iconEl.style.boxShadow = 'var(--raised)';
             const span = iconEl.querySelector('.material-symbols-rounded');
             if(span) span.style.fontVariationSettings = "'FILL' 1";
         });
@@ -542,7 +542,7 @@ function updateSubscriptionToggleVisibility() {
     }
 
     const isChecked = Boolean(isNewFinanceTx && isExpense && check && check.checked === true);
-    if (track) track.style.backgroundColor = isChecked ? '#3B82F6' : '#CBD5E1';
+    if (track) track.style.backgroundColor = isChecked ? '#3B82F6' : 'var(--track)';
     if (knob) knob.style.transform = isChecked ? 'translateX(16px)' : 'translateX(0px)';
 
     if (dayRow) {
@@ -741,7 +741,7 @@ function renderMonthCarousel() {
                 // Change min-w-full to min-w-[120px] to allow swiping to see parts of adjacent months
                 html += `
                 <div class="min-w-[120px] shrink-0 flex justify-center items-center py-3 snap-center month-snap-item cursor-pointer" data-year="${y}" data-month="${m}">
-                    <button class="month-btn whitespace-nowrap px-6 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold text-[#64748B] transition-all" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">
+                    <button class="month-btn whitespace-nowrap px-6 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold text-[#64748B] transition-all" style="box-shadow: var(--raised);">
                         ${monthNames[m]}${y !== currentYear ? ' ' + y : ''}
                     </button>
                 </div>
@@ -836,11 +836,11 @@ function updateMonthStyles() {
         if (y === targetY && m === targetM) {
             btn.classList.remove('text-[#64748B]');
             btn.classList.add('text-[#3B82F6]');
-            btn.style.boxShadow = "inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF";
+            btn.style.boxShadow = "var(--inset)";
         } else {
             btn.classList.add('text-[#64748B]');
             btn.classList.remove('text-[#3B82F6]');
-            btn.style.boxShadow = "4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF";
+            btn.style.boxShadow = "var(--raised)";
         }
     });
 }
@@ -911,7 +911,7 @@ function renderTransactions(isFromScroll = false) {
                         <span class="text-sm font-bold text-[#1E293B]">${catObj.name}</span>
                         <span class="text-sm font-bold ${txtCol}">${percentage}%</span>
                     </div>
-                    <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+                    <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: var(--inset);">
                         <div class="absolute inset-y-0 left-0 rounded-full" style="width: ${percentage}%; background: ${bg};"></div>
                     </div>
                 </div>
@@ -1032,10 +1032,10 @@ function renderTransactions(isFromScroll = false) {
 
         const item = document.createElement('div');
         item.className = "relative flex items-center justify-between p-4 rounded-2xl bg-[#F7F9FF] z-10 transition-transform cursor-grab active:cursor-grabbing";
-        item.style.boxShadow = "4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF";
+        item.style.boxShadow = "var(--raised)";
         item.innerHTML = `
             <div class="flex items-center gap-3 min-w-0 pointer-events-none">
-                <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center shrink-0" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
                     <span class="material-symbols-rounded ${iconColor}">${escapeHtml(cat.icon || 'category')}</span>
                 </div>
                 <div class="flex flex-col min-w-0">
@@ -1176,8 +1176,8 @@ export function renderTxModalOptions() {
     const catContainer = document.getElementById('tx-category-container');
     const pmContainer = document.getElementById('tx-payment-container');
 
-    const unselectedShadow = '6px 6px 12px #e3e6ee, -6px -6px 12px #ffffff';
-    const selectedShadow = 'inset 4px 4px 8px #e3e6ee, inset -4px -4px 8px #ffffff';
+    const unselectedShadow = 'var(--raised)';
+    const selectedShadow = 'var(--inset)';
 
     if (catContainer) {
         if (financeCategories.length === 0) {
@@ -1185,7 +1185,7 @@ export function renderTxModalOptions() {
         } else {
             catContainer.innerHTML = financeCategories.map((c, idx) => `
                 <button type="button" class="tx-cat-btn px-4 py-2 rounded-full transition-all min-w-max snap-center bg-[#F7F9FF] text-xs font-bold whitespace-nowrap ${idx === 0 ? 'selected text-[#22c55e]' : 'text-[#64748B]'}"
-                        style="padding: 8px 14px; box-shadow: ${idx === 0 ? 'inset 3px 3px 6px #e3e6ee, inset -3px -3px 6px #ffffff' : '4px 4px 8px #e3e6ee, -4px -4px 8px #ffffff'};"
+                        style="padding: 8px 14px; box-shadow: ${idx === 0 ? 'var(--inset)' : 'var(--raised)'};"
                         data-id="${escapeHtml(c.id)}">
                     ${escapeHtml(c.name)}
                 </button>
@@ -1203,7 +1203,7 @@ export function renderTxModalOptions() {
         } else {
             pmContainer.innerHTML = financePaymentMethods.map((p, idx) => `
                 <button type="button" class="tx-pm-btn px-4 py-2 rounded-full transition-all min-w-max snap-center bg-[#F7F9FF] text-xs font-bold whitespace-nowrap ${idx === 0 ? 'selected text-[#22c55e]' : 'text-[#64748B]'}"
-                        style="padding: 8px 14px; box-shadow: ${idx === 0 ? 'inset 3px 3px 6px #e3e6ee, inset -3px -3px 6px #ffffff' : '4px 4px 8px #e3e6ee, -4px -4px 8px #ffffff'};"
+                        style="padding: 8px 14px; box-shadow: ${idx === 0 ? 'var(--inset)' : 'var(--raised)'};"
                         data-id="${escapeHtml(p.id)}">
                     ${escapeHtml(p.name)}
                 </button>
@@ -1510,11 +1510,11 @@ export function renderFinanceDetail() {
 
         if(i === 0) {
             selectorHtml += `<div class="px-2 flex justify-center items-center py-3 snap-center">
-                <button class="whitespace-nowrap px-6 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold text-[#3B82F6]" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">${mLabel}</button>
+                <button class="whitespace-nowrap px-6 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold text-[#3B82F6]" style="box-shadow: var(--inset);">${mLabel}</button>
             </div>`;
         } else {
             selectorHtml += `<div class="px-2 flex justify-center items-center py-3 snap-center cursor-pointer" onclick="window.changeDetailMonth(${dir})">
-                <button class="whitespace-nowrap px-6 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold text-[#64748B]" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">${mLabel}</button>
+                <button class="whitespace-nowrap px-6 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold text-[#64748B]" style="box-shadow: var(--raised);">${mLabel}</button>
             </div>`;
         }
     }
@@ -1599,7 +1599,7 @@ export function renderFinanceDetail() {
             }
         }
 
-        const kpiCardStyle = 'background-color: #F0F2F8; box-shadow: 6px 6px 12px #D1D9E6, -6px -6px 12px rgba(255, 255, 255, 0.7);';
+        const kpiCardStyle = 'background-color: var(--bg); box-shadow: var(--raised);';
         kpiGridEl.innerHTML = `
             <div class="rounded-2xl p-4 flex flex-col gap-1 bg-[#F0F2F8] min-w-0" style="${kpiCardStyle}">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] truncate">Tasarruf Oranı</span>
@@ -1636,7 +1636,7 @@ export function renderFinanceDetail() {
                 const d = new Date(tx.dateStr);
                 const dLabel = !isNaN(d.getTime()) ? `${d.getDate()} ${monthNames[d.getMonth()]}` : (tx.dateStr || '');
                 return `
-                <div class="flex items-center justify-between p-3 rounded-2xl bg-[#F7F9FF]" style="box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;">
+                <div class="flex items-center justify-between p-3 rounded-2xl bg-[#F7F9FF]" style="box-shadow: var(--raised-sm);">
                     <div class="flex items-center gap-3 min-w-0">
                         <span class="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold text-[#A855F7] shrink-0" style="background-color: #A855F71A;">${idx + 1}</span>
                         <div class="min-w-0">
@@ -1682,7 +1682,7 @@ export function renderFinanceDetail() {
                     <span class="text-sm font-bold text-[#1E293B]">${escapeHtml(cat.name)}</span>
                     <span class="text-sm font-bold ${tc}">${formatTL(amount)}</span>
                 </div>
-                <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+                <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: var(--inset);">
                     <div class="absolute inset-y-0 left-0 rounded-full" style="width: ${percentage}%; background: ${bg};"></div>
                 </div>
             </div>`;
@@ -1701,7 +1701,7 @@ export function renderFinanceDetail() {
                 <span class="text-sm font-bold text-[#1E293B]">Gelir</span>
                 <span class="text-sm font-bold text-[#22C55E]">${formatTL(totalIncome)}</span>
             </div>
-            <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+            <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: var(--inset);">
                 <div class="absolute inset-y-0 left-0 rounded-full" style="width: ${incomePct}%; background: linear-gradient(to right, #22C55E, #3B82F6);"></div>
             </div>
         </div>
@@ -1710,7 +1710,7 @@ export function renderFinanceDetail() {
                 <span class="text-sm font-bold text-[#1E293B]">Gider</span>
                 <span class="text-sm font-bold text-[#A855F7]">${formatTL(totalExpense)}</span>
             </div>
-            <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+            <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: var(--inset);">
                 <div class="absolute inset-y-0 left-0 rounded-full" style="width: ${expensePct}%; background: linear-gradient(to right, #A855F7, #3B82F6);"></div>
             </div>
         </div>
@@ -1719,7 +1719,7 @@ export function renderFinanceDetail() {
                 <span class="text-sm font-bold text-[#1E293B]">Net</span>
                 <span class="text-sm font-bold ${netTotal >= 0 ? 'text-[#3B82F6]' : 'text-red-500'}">${formatTL(netTotal)}</span>
             </div>
-            <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+            <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: var(--inset);">
                 <div class="absolute inset-y-0 left-0 rounded-full" style="width: ${netPct}%; background: linear-gradient(to right, #3B82F6, #A855F7);"></div>
             </div>
         </div>
@@ -1748,7 +1748,7 @@ export function renderFinanceDetail() {
                     <span class="text-sm font-bold text-[#1E293B]">${escapeHtml(pm.name)}</span>
                     <span class="text-sm font-bold ${tc}">${formatTL(amount)}</span>
                 </div>
-                <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF;">
+                <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: var(--inset);">
                     <div class="absolute inset-y-0 left-0 rounded-full" style="width: ${percentage}%; background: ${bg};"></div>
                 </div>
             </div>`;
@@ -1812,9 +1812,9 @@ export function renderFinanceDetail() {
             const dateStr = d.getDate() + ' ' + monthNames[d.getMonth()] + ' ' + d.getFullYear();
 
             return `
-            <div class="flex items-center justify-between p-4 rounded-2xl bg-[#F7F9FF]" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">
+            <div class="flex items-center justify-between p-4 rounded-2xl bg-[#F7F9FF]" style="box-shadow: var(--raised);">
                 <div class="flex items-center gap-4 min-w-0">
-                    <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center shrink-0" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                    <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
                         <span class="material-symbols-rounded text-[#22C55E]">trending_up</span>
                     </div>
                     <div class="min-w-0">
@@ -1844,9 +1844,9 @@ export function renderFinanceDetail() {
             const color = expenseColors[idx % expenseColors.length];
 
             return `
-            <div class="flex items-center justify-between p-4 rounded-2xl bg-[#F7F9FF]" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF;">
+            <div class="flex items-center justify-between p-4 rounded-2xl bg-[#F7F9FF]" style="box-shadow: var(--raised);">
                 <div class="flex items-center gap-4">
-                    <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                    <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center" style="box-shadow: var(--inset);">
                         <span class="material-symbols-rounded ${color}">${cat.icon}</span>
                     </div>
                     <div>
@@ -2079,7 +2079,7 @@ export function renderFinanceSettings() {
     const buildChip = ({ name, confirmMsg, errorMsg, onDelete }) => {
         const chip = document.createElement('div');
         chip.className = 'inline-flex items-center gap-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B]';
-        chip.style.cssText = 'padding: 6px 12px; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;';
+        chip.style.cssText = 'padding: 6px 12px; box-shadow: var(--raised-sm);';
         chip.innerHTML = `
             <span class="truncate" style="max-width: 140px;">${escapeHtml(name)}</span>
             <button type="button" class="chip-del-btn w-4 h-4 rounded-full flex items-center justify-center text-[#64748B] active:scale-90 transition-transform" aria-label="Sil">
@@ -2251,11 +2251,11 @@ function renderSubscriptions() {
 
         const card = document.createElement('div');
         card.className = `flex items-center justify-between gap-3 p-4 rounded-2xl bg-[#F0F2F8] ${isActive ? '' : 'opacity-60'}`;
-        card.style.boxShadow = '4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF';
+        card.style.boxShadow = 'var(--raised)';
 
         card.innerHTML = `
             <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-full bg-[#F0F2F8] flex items-center justify-center shrink-0" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                <div class="w-10 h-10 rounded-full bg-[#F0F2F8] flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
                     <span class="material-symbols-rounded text-[18px] ${isActive ? 'text-[#3B82F6]' : 'text-[#64748B]'}">${escapeHtml(cat.icon || 'receipt_long')}</span>
                 </div>
                 <div class="flex flex-col min-w-0">
@@ -2265,10 +2265,10 @@ function renderSubscriptions() {
             </div>
             <div class="flex items-center gap-2 shrink-0">
                 <span class="text-sm font-bold text-red-500">${formatFinMoney(Number(sub.amount) || 0)}</span>
-                <button type="button" class="sub-edit-btn w-8 h-8 rounded-full flex items-center justify-center text-[#3B82F6] active:scale-95 transition-transform" style="background-color:#F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;" title="Düzenle">
+                <button type="button" class="sub-edit-btn w-8 h-8 rounded-full flex items-center justify-center text-[#3B82F6] active:scale-95 transition-transform" style="background-color:var(--bg); box-shadow: var(--raised-sm);" title="Düzenle">
                     <span class="material-symbols-rounded text-[18px]">edit</span>
                 </button>
-                <button type="button" class="sub-delete-btn w-8 h-8 rounded-full flex items-center justify-center text-red-500 active:scale-95 transition-transform" style="background-color:#F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;" title="Sil">
+                <button type="button" class="sub-delete-btn w-8 h-8 rounded-full flex items-center justify-center text-red-500 active:scale-95 transition-transform" style="background-color:var(--bg); box-shadow: var(--raised-sm);" title="Sil">
                     <span class="material-symbols-rounded text-[18px]">delete</span>
                 </button>
             </div>
@@ -2441,8 +2441,8 @@ function selectCategoryBtnById(catId) {
         o.classList.toggle('text-[#22c55e]', isSel);
         o.classList.toggle('text-[#64748B]', !isSel);
         o.style.boxShadow = isSel
-            ? 'inset 3px 3px 6px #e3e6ee, inset -3px -3px 6px #ffffff'
-            : '4px 4px 8px #e3e6ee, -4px -4px 8px #ffffff';
+            ? 'var(--inset)'
+            : 'var(--raised)';
     });
     return matched;
 }
@@ -2457,8 +2457,8 @@ function selectPaymentBtnById(pmId) {
         o.classList.toggle('text-[#22c55e]', isSel);
         o.classList.toggle('text-[#64748B]', !isSel);
         o.style.boxShadow = isSel
-            ? 'inset 3px 3px 6px #e3e6ee, inset -3px -3px 6px #ffffff'
-            : '4px 4px 8px #e3e6ee, -4px -4px 8px #ffffff';
+            ? 'var(--inset)'
+            : 'var(--raised)';
     });
     return matched;
 }
@@ -2547,8 +2547,8 @@ function setupFinanceUpgradeEvents() {
                 b.classList.toggle('text-[#3B82F6]', isSel);
                 b.classList.toggle('text-[#64748B]', !isSel);
                 b.style.boxShadow = isSel
-                    ? 'inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF'
-                    : '2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF';
+                    ? 'var(--inset)'
+                    : 'var(--raised-sm)';
             });
             if (typeof renderFinanceDetail === 'function') renderFinanceDetail();
         });
@@ -2689,8 +2689,8 @@ function setupFinanceUpgradeEvents() {
                 b.classList.toggle('text-[#22C55E]', isSel);
                 b.classList.toggle('text-[#64748B]', !isSel);
                 b.style.boxShadow = isSel
-                    ? 'inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF'
-                    : '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF';
+                    ? 'var(--inset)'
+                    : 'var(--raised-sm)';
             });
         });
     }

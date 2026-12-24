@@ -110,7 +110,7 @@ window.updateExChartFilter = function(filterVal, skipRender = false) {
     const activeEl = document.getElementById(activeId);
     if (activeEl) {
         activeEl.className = "px-3 py-1 rounded-lg text-xs font-semibold text-[#1E293B] bg-[#F0F2F8] transition-all";
-        activeEl.style.boxShadow = "2px 2px 5px #D1D9E6, -2px -2px 5px rgba(255, 255, 255, 0.7)";
+        activeEl.style.boxShadow = "var(--raised-sm)";
     }
     
     if (!skipRender) {
@@ -227,7 +227,7 @@ function renderHistoryList() {
         if (entry.sets && entry.sets.length > 0) {
             setsHtml = `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-200">`;
             entry.sets.forEach((set, idx) => {
-                setsHtml += `<div class="bg-[#F8FAFC] px-2 py-1.5 rounded-lg flex justify-between items-center text-xs" style="box-shadow: inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px rgba(255,255,255,0.7);">
+                setsHtml += `<div class="bg-[#F8FAFC] px-2 py-1.5 rounded-lg flex justify-between items-center text-xs" style="box-shadow: var(--inset);">
                     <span class="font-semibold text-slate-500">${idx+1}. Set</span>
                     <span class="font-bold text-slate-700">${set.reps} <span class="text-[10px] font-normal">x</span> ${set.weight}kg</span>
                 </div>`;
@@ -236,7 +236,7 @@ function renderHistoryList() {
         }
         
         html += `
-        <div class="bg-[#F0F2F8] p-4 rounded-2xl flex flex-col gap-2" style="box-shadow: 4px 4px 8px #D1D9E6, -4px -4px 8px rgba(255, 255, 255, 0.7);">
+        <div class="bg-[#F0F2F8] p-4 rounded-2xl flex flex-col gap-2" style="box-shadow: var(--raised);">
             <div class="flex justify-between items-start">
                 <div class="flex flex-col gap-1">
                     <span class="text-sm font-bold text-slate-800">${escapeHtml(dateStr)}</span>

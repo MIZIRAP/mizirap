@@ -477,8 +477,8 @@ function setupChatInputEnhancements() {
             isListeningVoice = active;
             chatMicBtn.style.color = active ? '#EF4444' : '';
             chatMicBtn.style.boxShadow = active
-                ? 'inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px rgba(255,255,255,0.8)'
-                : '3px 3px 6px #D1D9E6, -3px -3px 6px rgba(255,255,255,0.8)';
+                ? 'var(--inset)'
+                : 'var(--raised-sm)';
         };
 
         speechRecognition.onresult = (event) => {
@@ -637,14 +637,14 @@ function appendMessage(role, text, isWarning = false, imageUrl = null) {
     let avatar = '';
     if (role === 'model') {
         avatar = `
-            <div class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center neo-surface-small mt-1" style="background-color: #F0F2F8; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px rgba(255,255,255,0.7);">
+            <div class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center neo-surface-small mt-1" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
                 <span class="material-symbols-rounded text-neon-purple text-sm">smart_toy</span>
             </div>
         `;
     }
 
     let bubbleClasses = `p-3 rounded-2xl text-sm ${role === 'user' ? 'bg-gradient-to-r from-neon-purple to-neon-blue text-white rounded-tr-sm shadow-sm font-medium' : 'bg-[#F0F2F8] text-on-surface rounded-tl-sm'}`;
-    let bubbleStyle = role === 'model' ? `box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255,255,255,0.7);` : '';
+    let bubbleStyle = role === 'model' ? `box-shadow: var(--inset);` : '';
 
     if (isWarning) {
         msgDiv.setAttribute('data-apikey-warning', 'true');
@@ -687,10 +687,10 @@ function appendLoading() {
     msgDiv.id = 'ai-chat-loading';
     msgDiv.className = `flex items-start gap-2 max-w-[85%]`;
     msgDiv.innerHTML = `
-        <div class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center neo-surface-small mt-1" style="background-color: #F0F2F8; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px rgba(255,255,255,0.7);">
+        <div class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center neo-surface-small mt-1" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
             <span class="material-symbols-rounded text-neon-purple text-sm">smart_toy</span>
         </div>
-        <div class="bg-[#F0F2F8] p-3 rounded-2xl rounded-tl-sm text-sm text-on-surface flex items-center gap-1 h-[44px]" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255,255,255,0.7);">
+        <div class="bg-[#F0F2F8] p-3 rounded-2xl rounded-tl-sm text-sm text-on-surface flex items-center gap-1 h-[44px]" style="box-shadow: var(--inset);">
             <div class="w-2 h-2 bg-neon-purple rounded-full animate-bounce"></div>
             <div class="w-2 h-2 bg-neon-purple rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
             <div class="w-2 h-2 bg-neon-purple rounded-full animate-bounce" style="animation-delay: 0.4s"></div>
@@ -1442,10 +1442,10 @@ function _appendErrorWithRetry(onRetry) {
     const msgDiv = document.createElement('div');
     msgDiv.className = 'flex items-start gap-2 max-w-[85%]';
     msgDiv.innerHTML = `
-        <div class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center neo-surface-small mt-1" style="background-color: #F0F2F8; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px rgba(255,255,255,0.7);">
+        <div class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center neo-surface-small mt-1" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
             <span class="material-symbols-rounded text-neon-purple text-sm">smart_toy</span>
         </div>
-        <div class="bg-[#F0F2F8] p-3 rounded-2xl rounded-tl-sm text-sm text-on-surface" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px rgba(255,255,255,0.7);">
+        <div class="bg-[#F0F2F8] p-3 rounded-2xl rounded-tl-sm text-sm text-on-surface" style="box-shadow: var(--inset);">
             <p class="mb-2">Asistan şu an yanıt veremiyor, biraz sonra tekrar dene.</p>
             <button id="ai-retry-btn" class="px-3 py-1 bg-background text-neon-purple rounded-full text-xs font-bold neo-surface-small">Tekrar dene</button>
         </div>
@@ -1787,7 +1787,7 @@ window.showFunctionConfirmation = function(funcCalls) {
     const msgDiv = document.createElement('div');
     msgDiv.id = "pending-func-card";
     msgDiv.className = `flex flex-col gap-2 p-4 rounded-2xl bg-[#F7F9FF] border border-outline-variant/30 w-[85%] mx-auto my-2`;
-    msgDiv.style.boxShadow = "4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF";
+    msgDiv.style.boxShadow = "var(--raised)";
     
     msgDiv.innerHTML = `
         <div class="flex items-center gap-2 mb-1">
@@ -1796,8 +1796,8 @@ window.showFunctionConfirmation = function(funcCalls) {
         </div>
         <p class="text-sm text-[#64748B] mb-2 whitespace-pre-wrap">Şunlar eklensin mi?\n${escapeHtml(descriptions.join('\n'))}</p>
         <div class="flex gap-3">
-            <button onclick="window.confirmFunctionCall()" class="flex-1 py-2 rounded-xl bg-neon-purple text-white text-xs font-bold transition-transform active:scale-95" style="box-shadow: 2px 2px 5px #D1D9E6, -2px -2px 5px #FFFFFF;">Evet</button>
-            <button onclick="window.rejectFunctionCall()" class="flex-1 py-2 rounded-xl bg-background text-[#64748B] text-xs font-bold transition-transform active:scale-95" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">Hayır</button>
+            <button onclick="window.confirmFunctionCall()" class="flex-1 py-2 rounded-xl bg-neon-purple text-white text-xs font-bold transition-transform active:scale-95" style="box-shadow: var(--raised-sm);">Evet</button>
+            <button onclick="window.rejectFunctionCall()" class="flex-1 py-2 rounded-xl bg-background text-[#64748B] text-xs font-bold transition-transform active:scale-95" style="box-shadow: var(--inset);">Hayır</button>
         </div>
     `;
 

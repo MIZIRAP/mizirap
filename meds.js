@@ -88,7 +88,7 @@ function applyPrefsUI() {
         const icon = privBtn.querySelector('span');
         if (icon) icon.textContent = medsPrefs.privacyMode ? 'visibility_off' : 'visibility';
         privBtn.setAttribute('aria-pressed', String(medsPrefs.privacyMode));
-        privBtn.style.color = medsPrefs.privacyMode ? '#3B82F6' : '#1E293B';
+        privBtn.style.color = medsPrefs.privacyMode ? 'var(--blue)' : 'var(--label)';
     }
     const privToggle = document.getElementById('meds-pref-privacy');
     if (privToggle) privToggle.checked = medsPrefs.privacyMode;
@@ -406,8 +406,8 @@ function setSubTab(tab) {
         btn.classList.toggle('text-[#3B82F6]', isSel);
         btn.classList.toggle('text-[#64748B]', !isSel);
         btn.style.boxShadow = isSel
-            ? 'inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF'
-            : '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF';
+            ? 'var(--inset)'
+            : 'var(--raised-sm)';
     });
     ['plan', 'items', 'reports'].forEach(t => {
         const sec = document.getElementById(`meds-panel-${t}`);
@@ -460,7 +460,7 @@ function renderCalendarStrip() {
 
         return `
             <button type="button" data-date="${ds}" class="meds-cal-day whitespace-nowrap px-5 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 ${isSel ? 'text-[#3B82F6]' : 'text-[#64748B]'}"
-                style="box-shadow:${isSel ? 'inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF' : '4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF'};">
+                style="box-shadow:${isSel ? 'var(--inset)' : 'var(--raised)'};">
                 <span>${escapeHtml(label)}</span>
                 ${dotColor ? `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:${dotColor};"></span>` : ''}
             </button>
@@ -511,12 +511,12 @@ function renderPlanTab() {
         } else {
             lowStockBox.classList.remove('hidden');
             lowStockBox.innerHTML = lowItems.map(m => `
-                <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#F0F2F8]" style="box-shadow: inset 2px 2px 5px #D1D9E6, inset -2px -2px 5px #FFFFFF;">
+                <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#F0F2F8]" style="box-shadow: var(--inset);">
                     <div class="flex items-center gap-2 min-w-0">
                         <span class="material-symbols-rounded text-[18px] text-[#F59E0B] shrink-0">inventory_2</span>
                         <span class="text-xs font-bold text-[#1E293B] truncate">${escapeHtml(maskName(m.name))}: <span class="text-red-500">${Number(m.stockCount)} kaldı</span></span>
                     </div>
-                    <button type="button" data-restock-id="${escapeHtml(m.id)}" class="meds-restock-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#3B82F6] bg-[#F0F2F8] active:scale-95" style="box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;">+10 Stok</button>
+                    <button type="button" data-restock-id="${escapeHtml(m.id)}" class="meds-restock-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#3B82F6] bg-[#F0F2F8] active:scale-95" style="box-shadow: var(--raised-sm);">+10 Stok</button>
                 </div>
             `).join('');
             lowStockBox.querySelectorAll('.meds-restock-btn').forEach(btn => {
@@ -530,7 +530,7 @@ function renderPlanTab() {
 
     if (doses.length === 0) {
         listEl.innerHTML = `
-            <div class="p-6 rounded-2xl bg-[#F0F2F8] text-center flex flex-col items-center gap-2" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">
+            <div class="p-6 rounded-2xl bg-[#F0F2F8] text-center flex flex-col items-center gap-2" style="box-shadow: var(--inset);">
                 <span class="material-symbols-rounded text-3xl text-[#64748B]">medication</span>
                 <p class="text-sm font-bold text-[#1E293B]">Bu gün için planlı doz yok</p>
                 <p class="text-xs text-[#64748B]">Yeni ilaç, takviye veya vitamin ekleyerek takibe başlayabilirsin.</p>
@@ -548,7 +548,7 @@ function renderPlanTab() {
         const hasStock = m.stockCount !== null && m.stockCount !== undefined && m.stockCount !== '';
         const isLow = hasStock && Number(m.stockCount) <= Number(m.lowStockThreshold || 5);
         const stockBadge = hasStock
-            ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isLow ? 'text-red-500' : 'text-[#64748B]'}" style="background-color:${isLow ? '#EF44441A' : '#E0E5EC'};">Stok: ${Number(m.stockCount)}</span>`
+            ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isLow ? 'text-red-500' : 'text-[#64748B]'}" style="background-color:${isLow ? '#EF44441A' : 'var(--track)'};">Stok: ${Number(m.stockCount)}</span>`
             : '';
 
         const statusBadge = d.status === 'taken'
@@ -557,11 +557,11 @@ function renderPlanTab() {
                 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full text-[#F59E0B]" style="background-color:#F59E0B1A;">Ertelendi ${escapeHtml(d.snoozedUntil || '')}</span>`
                 : d.status === 'skipped'
                     ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full text-red-500" style="background-color:#EF44441A;">Atlandı</span>`
-                    : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full text-[#64748B]" style="background-color:#E0E5EC;">Bekliyor</span>`;
+                    : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full text-[#64748B]" style="background-color:var(--track);">Bekliyor</span>`;
 
         const card = document.createElement('div');
         card.className = 'p-4 rounded-2xl bg-[#F0F2F8] flex flex-col gap-3';
-        card.style.boxShadow = '4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF';
+        card.style.boxShadow = 'var(--raised)';
         card.innerHTML = `
             <div class="flex items-start justify-between gap-2">
                 <div class="flex flex-col gap-1 min-w-0">
@@ -574,23 +574,23 @@ function renderPlanTab() {
                     <h4 class="text-sm font-bold text-[#1E293B] truncate">${escapeHtml(maskName(m.name))}</h4>
                     <p class="text-xs font-medium text-[#64748B] truncate">${escapeHtml([doseStr, m.form, m.timing].filter(Boolean).join(' • '))}</p>
                 </div>
-                <button type="button" class="meds-edit-inline w-8 h-8 rounded-full flex items-center justify-center text-[#64748B] shrink-0 active:scale-95" style="background-color:#F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;" aria-label="Düzenle" title="Düzenle">
+                <button type="button" class="meds-edit-inline w-8 h-8 rounded-full flex items-center justify-center text-[#64748B] shrink-0 active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" aria-label="Düzenle" title="Düzenle">
                     <span class="material-symbols-rounded text-[18px]">edit</span>
                 </button>
             </div>
             <div class="grid grid-cols-3 gap-2">
                 <button type="button" data-action-status="taken" class="meds-dose-action py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform ${d.status === 'taken' ? 'text-[#22C55E]' : 'text-[#1E293B]'}"
-                    style="background-color:#F0F2F8; box-shadow:${d.status === 'taken' ? 'inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF' : '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF'};"
+                    style="background-color:var(--bg); box-shadow:${d.status === 'taken' ? 'var(--inset)' : 'var(--raised-sm)'};"
                     aria-label="Alındı olarak işaretle">
                     <span class="material-symbols-rounded text-[16px]">check_circle</span>Alındı
                 </button>
                 <button type="button" data-action-status="snoozed" class="meds-dose-action py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform ${d.status === 'snoozed' ? 'text-[#F59E0B]' : 'text-[#64748B]'}"
-                    style="background-color:#F0F2F8; box-shadow:${d.status === 'snoozed' ? 'inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF' : '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF'};"
+                    style="background-color:var(--bg); box-shadow:${d.status === 'snoozed' ? 'var(--inset)' : 'var(--raised-sm)'};"
                     aria-label="15 dakika ertele">
                     <span class="material-symbols-rounded text-[16px]">snooze</span>+15 dk
                 </button>
                 <button type="button" data-action-status="skipped" class="meds-dose-action py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform ${d.status === 'skipped' ? 'text-red-500' : 'text-[#64748B]'}"
-                    style="background-color:#F0F2F8; box-shadow:${d.status === 'skipped' ? 'inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF' : '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF'};"
+                    style="background-color:var(--bg); box-shadow:${d.status === 'skipped' ? 'var(--inset)' : 'var(--raised-sm)'};"
                     aria-label="Dozu atla">
                     <span class="material-symbols-rounded text-[16px]">cancel</span>Atla
                 </button>
@@ -687,7 +687,7 @@ function renderItemsTab() {
         : medsItems.filter(m => m.category === itemsFilter);
 
     if (filtered.length === 0) {
-        listEl.innerHTML = `<div class="p-5 rounded-2xl bg-[#F0F2F8] text-center text-xs font-medium text-[#64748B]" style="box-shadow: inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF;">Bu kategoride kayıtlı ürün yok.</div>`;
+        listEl.innerHTML = `<div class="p-5 rounded-2xl bg-[#F0F2F8] text-center text-xs font-medium text-[#64748B]" style="box-shadow: var(--inset);">Bu kategoride kayıtlı ürün yok.</div>`;
         return;
     }
 
@@ -708,13 +708,13 @@ function renderItemsTab() {
         const subDetails = [`${m.doseAmount || ''} ${m.doseUnit || ''}`.trim(), m.form, m.timing].filter(Boolean).join(' • ');
         const card = document.createElement('div');
         card.className = 'p-4 rounded-2xl bg-[#F0F2F8] flex flex-col gap-2.5';
-        card.style.boxShadow = '4px 4px 8px #D1D9E6, -4px -4px 8px #FFFFFF';
+        card.style.boxShadow = 'var(--raised)';
         card.innerHTML = `
             <div class="flex items-start justify-between gap-2">
                 <div class="flex flex-col gap-1 min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
                         <span class="text-[10px] font-bold px-2 py-0.5 rounded-full" style="color:${catMeta.text}; background-color:${catMeta.bg};">${escapeHtml(catLabel)}</span>
-                        ${hasStock ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isLow ? 'text-red-500' : 'text-[#64748B]'}" style="background-color:${isLow ? '#EF44441A' : '#E0E5EC'};">Stok: ${Number(m.stockCount)}</span>` : ''}
+                        ${hasStock ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isLow ? 'text-red-500' : 'text-[#64748B]'}" style="background-color:${isLow ? '#EF44441A' : 'var(--track)'};">Stok: ${Number(m.stockCount)}</span>` : ''}
                     </div>
                     <h4 class="text-sm font-bold text-[#1E293B] truncate">${escapeHtml(maskName(m.name))}</h4>
                     ${subDetails ? `<p class="text-xs font-medium text-[#64748B]">${escapeHtml(subDetails)}</p>` : ''}
@@ -722,9 +722,9 @@ function renderItemsTab() {
                     ${m.note ? `<p class="text-[11px] text-[#64748B] truncate">${escapeHtml(m.note)}</p>` : ''}
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                    ${hasStock ? `<button type="button" class="meds-item-restock w-8 h-8 rounded-full flex items-center justify-center text-[#22C55E] active:scale-95" style="background-color:#F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;" title="+10 Stok Ekle" aria-label="10 stok ekle"><span class="material-symbols-rounded text-[18px]">add_box</span></button>` : ''}
-                    <button type="button" class="meds-item-edit w-8 h-8 rounded-full flex items-center justify-center text-[#3B82F6] active:scale-95" style="background-color:#F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;" title="Düzenle" aria-label="Düzenle"><span class="material-symbols-rounded text-[18px]">edit</span></button>
-                    <button type="button" class="meds-item-del w-8 h-8 rounded-full flex items-center justify-center text-red-500 active:scale-95" style="background-color:#F0F2F8; box-shadow: 3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF;" title="Sil" aria-label="Sil"><span class="material-symbols-rounded text-[18px]">delete</span></button>
+                    ${hasStock ? `<button type="button" class="meds-item-restock w-8 h-8 rounded-full flex items-center justify-center text-[#22C55E] active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" title="+10 Stok Ekle" aria-label="10 stok ekle"><span class="material-symbols-rounded text-[18px]">add_box</span></button>` : ''}
+                    <button type="button" class="meds-item-edit w-8 h-8 rounded-full flex items-center justify-center text-[#3B82F6] active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" title="Düzenle" aria-label="Düzenle"><span class="material-symbols-rounded text-[18px]">edit</span></button>
+                    <button type="button" class="meds-item-del w-8 h-8 rounded-full flex items-center justify-center text-red-500 active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" title="Sil" aria-label="Sil"><span class="material-symbols-rounded text-[18px]">delete</span></button>
                 </div>
             </div>
         `;
@@ -783,7 +783,7 @@ function renderSymptomsAndReports() {
             return `
                 <div class="flex items-center justify-between gap-3 py-1.5">
                     <span class="text-xs font-bold text-[#64748B] w-14 shrink-0">${escapeHtml(label)}</span>
-                    <div class="flex-1 h-2 rounded-full bg-[#E0E5EC] overflow-hidden" style="box-shadow: inset 1px 1px 3px #D1D9E6, inset -1px -1px 3px #FFFFFF;">
+                    <div class="flex-1 h-2 rounded-full bg-[#E0E5EC] overflow-hidden" style="box-shadow: var(--inset);">
                         <div class="h-full rounded-full" style="width:${pct}%; background: linear-gradient(90deg, #3B82F6, #22C55E);"></div>
                     </div>
                     <span class="text-xs font-bold text-[#1E293B] w-12 text-right shrink-0">${r.taken}/${r.total}</span>
@@ -810,7 +810,7 @@ function renderSymptomsAndReports() {
         const sevColor = sev >= 4 ? '#EF4444' : (sev === 3 ? '#F59E0B' : '#3B82F6');
         const card = document.createElement('div');
         card.className = 'flex items-start justify-between gap-2 p-3.5 rounded-2xl bg-[#F0F2F8]';
-        card.style.boxShadow = '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF';
+        card.style.boxShadow = 'var(--raised-sm)';
         card.innerHTML = `
             <div class="flex flex-col gap-0.5 min-w-0">
                 <div class="flex items-center gap-2">
@@ -820,7 +820,7 @@ function renderSymptomsAndReports() {
                 <span class="text-[11px] text-[#64748B]">${escapeHtml(s.dateStr || '')} • ${escapeHtml(s.timeStr || '')}</span>
                 ${s.note ? `<p class="text-xs text-[#1E293B] mt-0.5">${escapeHtml(s.note)}</p>` : ''}
             </div>
-            <button type="button" class="w-7 h-7 rounded-full flex items-center justify-center text-red-500 shrink-0" style="background-color:#F0F2F8; box-shadow: 2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF;" aria-label="Sil">
+            <button type="button" class="w-7 h-7 rounded-full flex items-center justify-center text-red-500 shrink-0" style="background-color:var(--bg); box-shadow: var(--raised-sm);" aria-label="Sil">
                 <span class="material-symbols-rounded text-[16px]">delete</span>
             </button>
         `;
@@ -837,8 +837,8 @@ function selectMedCategoryPill(cat) {
         btn.classList.toggle('text-[#3B82F6]', isSel);
         btn.classList.toggle('text-[#64748B]', !isSel);
         btn.style.boxShadow = isSel
-            ? 'inset 3px 3px 6px #D1D9E6, inset -3px -3px 6px #FFFFFF'
-            : '3px 3px 6px #D1D9E6, -3px -3px 6px #FFFFFF';
+            ? 'var(--inset)'
+            : 'var(--raised-sm)';
     });
 }
 
@@ -1060,8 +1060,8 @@ function setupMedsEvents() {
                 b.classList.toggle('text-[#3B82F6]', isSel);
                 b.classList.toggle('text-[#64748B]', !isSel);
                 b.style.boxShadow = isSel
-                    ? 'inset 2px 2px 4px #D1D9E6, inset -2px -2px 4px #FFFFFF'
-                    : '2px 2px 4px #D1D9E6, -2px -2px 4px #FFFFFF';
+                    ? 'var(--inset)'
+                    : 'var(--raised-sm)';
             });
             renderItemsTab();
         });
