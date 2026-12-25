@@ -41,6 +41,7 @@ yükselir ya da zemine gömülür. Bunu renk farkı değil, **ışık ve gölge*
 - Yeni renk yazma. Bütün değerler `style.css` 1. bölümdeki değişkenlerdedir; HTML/JS'te
   palet sınıflarını (`text-ink-2`, `bg-card`, `text-blue` …) kullan.
 - Neon çerçeve (`neon-box`) yalnızca ana ekran kutularındadır; başka yere taşıma.
+  Aynı anda yalnızca biri (antrenman) hareket eder; ötekiler sabit ve soluk kalır.
 
 ## 4. Biçim
 

@@ -256,20 +256,20 @@ html.dark-theme :is(.filter-chip, .movie-filter-chip).active.neo-inset {
 .mzr-card { position: relative; border-radius: 28px; overflow: hidden; }
 .tool-card-item > :is(.bg-page):not(#_) { background-color: transparent; box-shadow: none !important; }
 
-/* Ana ekran kutuları: çevresinde dönen neon. Işık, kutunun altında dönen
+/* Ana ekran kutuları: çevresinde neon. Işık, kutunun altında dönen
    renk çarkının 2 px'lik kenar boşluğundan görünür. */
 .neon-box { position: relative; isolation: isolate; padding: 2px; border-radius: 24px; overflow: hidden; box-shadow: var(--raised); }
 .neon-box::before {
     content: ''; position: absolute; z-index: -1;
     top: 50%; left: 50%; width: 200%; min-width: 0; aspect-ratio: 1; translate: -50% -50%;
     background: conic-gradient(transparent 0 6%, var(--neon-purple) 33%, var(--neon-green) 66%, var(--neon-blue) 94%, transparent);
-    animation: neon-spin 4s linear infinite;
+    animation: neon-spin 9s linear infinite;
 }
 .neon-box > div { border-radius: 22px; background: var(--card) var(--sheen); }
 @keyframes neon-spin { to { rotate: 360deg; } }
-/* Kutular farklı yerden başlar; hepsi aynı anda aynı köşede parlamaz */
-.neon-box:nth-child(even)::before { animation-delay: -2s; }
-.neon-box:nth-child(3n)::before { animation-delay: -1.1s; }
+/* Göz yormasın: yalnızca antrenman kutusu döner, ötekiler sabit ve soluk */
+.neon-box[data-widget-id]::before { animation: none; opacity: 0.55; }
+.neon-box[data-widget-id]:nth-child(even)::before { rotate: 180deg; }
 
 /* ---------- 5. Kontroller ---------- */
 /* Ana eylem: ekranda tek ve dolu renk */

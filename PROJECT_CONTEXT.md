@@ -17,7 +17,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
   - İlgili sekmeye veya özelliğe ilk girildiğinde dinamik `import()` ile yüklenen modüller: `water.js`, `profile.js`, `calories.js` (+ `photoCaloriesCore.js`), `finance.js`, `books.js`, `movies.js`, `shopping.js`, `history.js`, `tools.js`, `meds.js`, `workout.js` (+ `activeSession.js`), `challenges.js`, `exerciseDetail.js`, `ai-chat.js`, `tour.js` (+ `tourCore.js`).
   - Çıkış (logout) akışında tüm dinleyiciler temizlenir ve yüklenmiş modüllerin `_clearHooks` temizleyicileri çalıştırılır.
 - **Veri Akışı ve Önbellek:** Firebase Firestore v10.14.1 (`persistentLocalCache` + `persistentMultipleTabManager`) ile çevrimdışı destek aktiftir. Dashboard (`users/{uid}/summary/daily-{YYYY-MM-DD}`) gerçek zamanlı `onSnapshot` ile dinlenir. Ortak profil/durum `sharedState.js`, dinleyici iptalleri `listenerManager.js` ile yönetilir.
-- **PWA / Service Worker (`sw.js`):** `mizirap-static-v21` önbelleği ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
+- **PWA / Service Worker (`sw.js`):** `mizirap-static-v22` önbelleği ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
 - **Koyu Tema & iOS PWA Uyumluluğu:** `index.html` içinde `window.toggleDarkTheme` ile açık/koyu tema geçişi ve çift `theme-color` desteği bulunur. `app.js` iOS Safari/PWA için `--app-vh` viewport senkronizasyonu, ilk açılış sticky/navbar repaint düzeltmesi ve `?debug=1` ölçüm paneli içerir.
 
 ---
@@ -58,7 +58,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `tourCore.js` | 226 | Rehber tur adım tanımları, görünürlük filtresi, tooltip konum hesaplama ve durum makinesi (DOM-bağımsız çekirdek) |
 | `history.js` | 137 | Geçmiş özet görünümü (kalori, su, finans, kitap) |
 | `sharedState.js` | 40 | Paylaşımlı profil önbelleği (`fetchSharedProfile`/`updateSharedProfile`) ve modüller arası state |
-| `sw.js` | 94 | PWA Service Worker (`mizirap-static-v21`) |
+| `sw.js` | 94 | PWA Service Worker (`mizirap-static-v22`) |
 | `listenerManager.js` | 58 | `activeListeners` ve `firestoreListeners` (Map) merkezi dinleyici yönetimi |
 | `firebase-config.js` | 17 | Firebase başlatma ve çoklu sekme kalıcı önbellek |
 | `tailwind.config.js` / `input.css` / `tailwind-build.css` | — | Statik Tailwind v3 derlemesi (`build-css.bat` / `tailwind3-cli.exe` v3.4.1) |
@@ -154,7 +154,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
   - Anlamlı renkler: mavi = ana eylem/seçim, yeşil = olumlu/gelir, kırmızı = silme/gider, amber = uyarı/favori, mor = asistan ve ikincil vurgu. Yazı `text-<renk>`, dolu zemin `bg-<renk>`, açık ton `bg-<renk>-soft`. Simge yuvası: `mzr-icon text-<renk>`.
   - `--neon-purple/blue/green` yalnızca süs içindir (ana ekran çerçevesi, ilerleme halkaları, asistan düğmesi). Grafik renkleri `--c1`..`--c8`.
   - Aynı palet `tailwind.config.js` içinde de tanımlıdır; Tailwind yeniden derlenirse sınıflar değişmez.
-- **Neon Çerçeve:** Ana ekran kutuları `neon-box` sınıfını kullanır; `::before` içindeki renk çarkı 4 saniyede bir döner, "hareketi azalt" ayarında durur.
+- **Neon Çerçeve:** Ana ekran kutuları `neon-box` sınıfını kullanır; yalnızca antrenman kutusununki döner (9 saniyede bir tur), ötekiler sabit ve soluktur (göz yormasın diye). "Hareketi azalt" ayarında o da durur.
 - **Pencereler (tek kabuk):** Bütün pencereler `index.html` sonundaki "PENCERELER" bloğundadır ve aynı yapıyı kullanır: `.mzr-modal.hidden > .mzr-scrim + .mzr-sheet > .mzr-grab, .mzr-head, .mzr-body, .mzr-foot`. Açma/kapama yalnızca `sheet.js` `openSheet(id)` / `closeSheet(id)` ile yapılır. Kapatma her pencerede aynıdır: `[data-sheet-close]` ✕ düğmesi, karartma, Escape veya aşağı sürükleme; dördü de karartma tıklamasına gider, pencereye özel temizlik oraya yazılır. Tarayıcının `confirm`/`prompt` pencereleri yerine `await showConfirm()` / `await showPrompt()` kullan; `alert()` aynı görünüme yönlendirilir. İç öğeler: `.mzr-field`, `.mzr-group > .mzr-row`, `.mzr-seg`, `.mzr-chip`, `.mzr-step`, `.mzr-btn` (`mzr-primary`, `mzr-secondary`, `mzr-danger`); seçili durum `is-on`.
 - **Günlük Hedef Pencereleri:** Su (`#water-goal-modal`) ve Kalori (`#calories-goal-modal`) ortak kabuğu kullanır. Yeni pencere için bu ikisinden biri kopyalanabilir.
 - **Kalori Ekranı:** "Hızlı Ekle" kaldırılmış; "Öğün Ekle" ve "Fotoğraftan Ekle" 2 sütunlu olarak konumlandırılmıştır.
