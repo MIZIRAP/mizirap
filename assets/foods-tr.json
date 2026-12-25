@@ -165,21 +165,6 @@
     "status": "verified"
   },
   {
-    "id": "zuber-100-fistik-ezmesi-315-g",
-    "brand": "Züber",
-    "productName": "Züber %100 Fıstık Ezmesi 315 G",
-    "category": "Protein Kaynakları",
-    "basisUnit": "g",
-    "caloriesPer100": 615,
-    "proteinPer100": 25.0,
-    "carbsPer100": 14.0,
-    "fatPer100": 56.0,
-    "sourceType": "migros_product_page",
-    "sourceUrl": "https://www.migros.com.tr/zuber-100-fistik-ezmesi-315-g-p-6d30eb",
-    "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
-  },
-  {
     "id": "banvit-citir-tavuk-parcalari-300-g",
     "brand": "Banvit",
     "productName": "Banvit Çıtır Tavuk Parçaları 300 G",
@@ -257,7 +242,7 @@
   {
     "id": "sutas-200-ml-ayran",
     "brand": "Sütaş",
-    "productName": "Sütaş 200 Ml Ayran",
+    "productName": "Sütaş Ayran 200 Ml",
     "category": "İçecek",
     "basisUnit": "ml",
     "caloriesPer100": 32,
@@ -371,36 +356,6 @@
     "fatPer100": 34.8,
     "sourceType": "migros_product_page",
     "sourceUrl": "https://www.migros.com.tr/tadim-karisik-kuruyemis-sportif-40-g-p-7b70f8",
-    "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
-  },
-  {
-    "id": "gesas-geleneksel-visne-receli-1000-g",
-    "brand": "Gesaş",
-    "productName": "Gesaş Geleneksel Vişne Reçeli 1000 G",
-    "category": "Atıştırmalık",
-    "basisUnit": "g",
-    "caloriesPer100": 54,
-    "proteinPer100": 0.0,
-    "carbsPer100": 10.0,
-    "fatPer100": 0.0,
-    "sourceType": "migros_product_page",
-    "sourceUrl": "https://www.migros.com.tr/gesas-geleneksel-visne-receli-1000-g-p-6c09eb",
-    "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
-  },
-  {
-    "id": "bingol-bali-460-g",
-    "brand": "Bingöl",
-    "productName": "Bingöl Balı 460 G",
-    "category": "Atıştırmalık",
-    "basisUnit": "g",
-    "caloriesPer100": 304,
-    "proteinPer100": 0.3,
-    "carbsPer100": 82.4,
-    "fatPer100": 0.0,
-    "sourceType": "migros_product_page",
-    "sourceUrl": "https://www.migros.com.tr/hemen/bingol-bali-460-g-p-6c006e",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
     "status": "verified"
   },
@@ -748,8 +703,7 @@
     "sourceUrl": "https://www.migros.com.tr/uludag-dogal-maden-suyu-6x200-ml-p-830026",
     "sourceNote": "Doğrudan 100 ml değerleri girildi.",
     "status": "verified"
-  }
-,
+  },
   {
     "id": "coca-cola-orijinal-tat-kutu-330-ml",
     "brand": "Coca-Cola",
@@ -824,8 +778,7 @@
     "sourceUrl": "https://www.migros.com.tr/arama?q=sutas+taze+kasar+peyniri+400+g",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
     "status": "verified"
-  }
-,
+  },
   {
     "id": "torku-banada-kakaolu-findik-kremasi-400-g",
     "brand": "Torku",
@@ -900,8 +853,7 @@
     "sourceUrl": "https://www.migros.com.tr/arama?q=uno+premium+tam+bugday+ekmegi+350+g",
     "sourceNote": "Farklılık Var: Standart tam buğday tava ekmeğinde kalori 229 kcal'dir. 251 kcal değeri Uno'nun farklı bir gurme serisine ait olabilir.",
     "status": "verified"
-  }
-,
+  },
   {
     "id": "kizilay-dogal-maden-suyu-6x200-ml",
     "brand": "Kızılay",
@@ -976,8 +928,7 @@
     "sourceUrl": "https://www.migros.com.tr/arama?q=seyidoglu+tahin+300+g",
     "sourceNote": "Hatalı: Saf tahinin 100 gramındaki yağ oranı çok daha yoğundur. Seyidoğlu ambalajında kalori 682 kcal, yağ ise 60.1 gramdır.",
     "status": "verified"
-  }
-,
+  },
   {
     "id": "eti-cin-portakalli-biskuvi-114-g",
     "brand": "Eti",
@@ -1052,8 +1003,7 @@
     "sourceUrl": "https://www.migros.com.tr/arama?q=calve+ketcap+400+g",
     "sourceNote": "Hatalı: Calve orijinal ketçap ambalajında 100 gram için kalori 85 kcal, karbonhidrat ise 20 gramdır.",
     "status": "verified"
-  }
-,
+  },
   {
     "id": "ulker-albeni-40-g",
     "brand": "Ülker",
@@ -1173,8 +1123,7 @@
     "carbsPer100": 100.0,
     "fatPer100": 0.0,
     "status": "verified"
-  }
-,
+  },
   {
     "id": "balparmak-suzme-cicek-bali-850-g",
     "brand": "Balparmak",
@@ -1294,8 +1243,7 @@
     "carbsPer100": 18.9,
     "fatPer100": 0.1,
     "status": "verified"
-  }
-,
+  },
   {
     "id": "eti-puf-kakaolu-18-g",
     "brand": "Eti",
@@ -1372,7 +1320,7 @@
     "id": "yayla-osmancik-pirinc-1-kg",
     "brand": "Yayla",
     "productName": "Yayla Osmancık Pirinç 1 Kg",
-    "category": "Tahıl and Karbonhidrat",
+    "category": "Tahıl ve Karbonhidrat",
     "basisUnit": "g",
     "caloriesPer100": 353,
     "proteinPer100": 7.0,
@@ -1415,8 +1363,7 @@
     "carbsPer100": 0.2,
     "fatPer100": 70.0,
     "status": "verified"
-  }
-,
+  },
   {
     "id": "dost-tam-yagli-sut-1-l",
     "brand": "Dost",
@@ -1536,8 +1483,7 @@
     "carbsPer100": 0.0,
     "fatPer100": 0.0,
     "status": "verified"
-  }
-,
+  },
   {
     "id": "efsane-bugday-unu-2-kg",
     "brand": "Efsane",
@@ -1657,8 +1603,7 @@
     "carbsPer100": 21.0,
     "fatPer100": 3.1,
     "status": "verified"
-  }
-,
+  },
   {
     "id": "binevler-kasar-peyniri-500-g",
     "brand": "Binvezir",
@@ -1705,18 +1650,6 @@
     "proteinPer100": 2.0,
     "carbsPer100": 2.2,
     "fatPer100": 1.8,
-    "status": "verified"
-  },
-  {
-    "id": "destan-karabiber-50-g",
-    "brand": "Destan",
-    "productName": "Destan Toz Karabiber 50 G",
-    "category": "Baharat",
-    "basisUnit": "g",
-    "caloriesPer100": 251,
-    "proteinPer100": 10.4,
-    "carbsPer100": 64.0,
-    "fatPer100": 3.3,
     "status": "verified"
   },
   {
@@ -1874,8 +1807,7 @@
     "carbsPer100": 78.0,
     "fatPer100": 3.0,
     "status": "verified"
-  }
-,
+  },
   {
     "id": "koska-tahin-pekmez-paketi-380-g",
     "brand": "Koska",
@@ -1888,19 +1820,6 @@
     "fatPer100": 26.5,
     "status": "verified"
   },
-  {
-    "id": "destan-toz-tarcin-100-g",
-    "brand": "Destan",
-    "productName": "Destan Toz Tarçın 100 G",
-    "category": "Baharat",
-    "basisUnit": "g",
-    "caloriesPer100": 247,
-    "proteinPer100": 4.0,
-    "carbsPer100": 80.6,
-    "fatPer100": 1.2,
-    "status": "verified"
-  }
-,
   {
     "id": "birlik-kuru-fasulye-1-kg",
     "brand": "Birlik",
@@ -2020,8 +1939,7 @@
     "carbsPer100": 0.0,
     "fatPer100": 0.0,
     "status": "verified"
-  }
-,
+  },
   {
     "id": "mis-tam-yagli-sut-1-l",
     "brand": "Mis",
@@ -2141,8 +2059,7 @@
     "carbsPer100": 4.0,
     "fatPer100": 17.0,
     "status": "verified"
-  }
-,
+  },
   {
     "id": "ocean-whey-protein-cikolata-aromali-750-g",
     "brand": "ProteinOcean",
@@ -2180,18 +2097,6 @@
     "status": "verified"
   },
   {
-    "id": "ocean-pea-protein-sade-500-g",
-    "brand": "ProteinOcean",
-    "productName": "ProteinOcean Pea Protein Bezelye Proteini Sade 500 G",
-    "category": "Sporcu Ürünleri",
-    "basisUnit": "g",
-    "caloriesPer100": 374,
-    "proteinPer100": 81.3,
-    "carbsPer100": 1.3,
-    "fatPer100": 7.5,
-    "status": "verified"
-  },
-  {
     "id": "ocean-pea-protein-cikolata-aromali-500-g",
     "brand": "ProteinOcean",
     "productName": "ProteinOcean Pea Protein Bezelye Proteini Çikolata Aromalı 500 G",
@@ -2225,42 +2130,6 @@
     "proteinPer100": 17.3,
     "carbsPer100": 75.5,
     "fatPer100": 1.1,
-    "status": "verified"
-  },
-  {
-    "id": "ocean-100-fistik-ezmesi-crispy-350-g",
-    "brand": "ProteinOcean",
-    "productName": "ProteinOcean %100 Yer Fıstığı Ezmesi Parçacıklı 350 G",
-    "category": "Protein Kaynakları",
-    "basisUnit": "g",
-    "caloriesPer100": 554,
-    "proteinPer100": 27.8,
-    "carbsPer100": 28.7,
-    "fatPer100": 39.6,
-    "status": "verified"
-  },
-  {
-    "id": "ocean-findikli-cikolatali-fistik-ezmesi-350-g",
-    "brand": "ProteinOcean",
-    "productName": "ProteinOcean Fındıklı ve Çikolatalı Protein Kreması 350 G",
-    "category": "Atıştırmalık",
-    "basisUnit": "g",
-    "caloriesPer100": 480,
-    "proteinPer100": 15.0,
-    "carbsPer100": 49.0,
-    "fatPer100": 29.5,
-    "status": "verified"
-  },
-  {
-    "id": "ocean-karamel-aromali-fistik-ezmesi-350-g",
-    "brand": "ProteinOcean",
-    "productName": "ProteinOcean Karamel Aromalı Fıstık Ezmesi 350 G",
-    "category": "Atıştırmalık",
-    "basisUnit": "g",
-    "caloriesPer100": 554,
-    "proteinPer100": 27.8,
-    "carbsPer100": 28.7,
-    "fatPer100": 39.6,
     "status": "verified"
   }
 ]

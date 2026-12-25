@@ -737,7 +737,7 @@ input.mzr-num:focus { outline: none; box-shadow: none; }
 /* Kayan alanlar gölge payı bırakır; hizayı eksi dış boşluk korur */
 #app-screen .view .overflow-x-auto:not(#_) { width: auto; margin: -12px -14px; padding: 12px 14px; scroll-padding-inline: 14px; }
 #exercise-list-container:not(#_) { margin-inline: -14px; padding-inline: 14px; }
-#library-food-list:not(#_) { margin-block: -16px; padding-block: 24px; }
+:is(#library-food-list, #catalog-food-list):not(#_) { margin-block: -16px; padding-block: 24px; }
 
 /* Ana ekranın halkalı kartları: içerik nefes alsın */
 #dashboard-widgets-grid :is([data-widget-id="water"], [data-widget-id="calories"]) > div { aspect-ratio: auto; padding: 16px 12px; gap: 6px; }

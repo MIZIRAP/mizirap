@@ -19,7 +19,7 @@
       "imports": {
         "./app.js": "./app.js?v=20261225-7",
         "./dashboard.js": "./dashboard.js?v=20261225-7",
-        "./calories.js": "./calories.js?v=20261225-3",
+        "./calories.js": "./calories.js?v=20261225-12",
         "./water.js": "./water.js?v=20261225-3",
         "./workout.js": "./workout.js?v=20261225-3",
         "./sharedState.js": "./sharedState.js?v=20261225-3",
@@ -47,7 +47,7 @@
         "./finance-charts.js": "./finance-charts.js?v=20261225-2",
         "./swipe.js": "./swipe.js?v=20261225-3",
         "./exercises.js": "./exercises.js?v=20261225-8",
-        "./daily-ui.js": "./daily-ui.js?v=20261225-3"
+        "./daily-ui.js": "./daily-ui.js?v=20261225-12"
       }
     }
     </script>
@@ -110,7 +110,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261225-11" rel="stylesheet" />
+    <link href="style.css?v=20261225-12" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -3838,7 +3838,7 @@
 
 <!-- Search Section -->
 <section class="flex flex-col gap-4">
-  <div class="flex items-center gap-3 p-4 rounded-2xl bg-page w-full" style="background-color: var(--bg); box-shadow: var(--inset);"><span class="material-symbols-rounded text-ink-2">search</span><input type="text" id="food-search-input" placeholder="Besin ara..." class="bg-transparent border-none outline-none focus:ring-0 text-sm text-ink w-full"></div>
+  <div class="flex items-center gap-3 p-4 rounded-2xl bg-page w-full" style="background-color: var(--bg); box-shadow: var(--inset);"><span class="material-symbols-rounded text-ink-2">search</span><input type="text" id="food-search-input" placeholder="Besin ya da marka ara..." class="bg-transparent border-none outline-none focus:ring-0 text-sm text-ink w-full"></div>
 </section>
 
 <!-- History Log -->
@@ -3846,6 +3846,12 @@
 <div class="flex flex-col gap-4 overflow-hidden -mx-4 px-4 py-2" id="library-food-list">
 <!-- Foods injected here by calories.js -->
 </div>
+</section>
+
+<!-- Hazır ürünler: yalnızca arama sırasında -->
+<section id="catalog-section" class="hidden flex flex-col gap-4">
+<div><h3 class="text-h2 font-bold text-ink">Hazır Ürünler</h3><p class="text-xs text-ink-2">100 gr ya da 100 ml değerleri. Paketteki etiket farklıysa etiketi esas al.</p></div>
+<div class="flex flex-col gap-4 overflow-hidden -mx-4 px-4 py-2" id="catalog-food-list"></div>
 </section>
 </main>
 </section>
@@ -4453,8 +4459,8 @@
                 <div class="mzr-dial">
                     <button type="button" id="portion-minus-btn" class="mzr-round" aria-label="Azalt"><span class="material-symbols-rounded">remove</span></button>
                     <div class="mzr-dial-value">
-                        <input type="number" inputmode="numeric" id="portion-gram-display" class="mzr-num" value="100" aria-label="Gram">
-                        <span class="mzr-unit">gr</span>
+                        <input type="number" inputmode="numeric" id="portion-gram-display" class="mzr-num" value="100" aria-label="Miktar">
+                        <span id="portion-unit" class="mzr-unit">gr</span>
                         <span id="portion-kcal-display" class="mzr-note">150 kcal</span>
                     </div>
                     <button type="button" id="portion-plus-btn" class="mzr-round" aria-label="Artır"><span class="material-symbols-rounded">add</span></button>

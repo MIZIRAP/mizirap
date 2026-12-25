@@ -83,27 +83,83 @@ async function saveNewFood() {
     }
 }
 
-function renderLibrary() {
-    const list = $('library-food-list');
-    if (!list) return;
-    setText('library-food-count', libraryFoods.length);
-    const search = foldText($('food-search-input')?.value);
-    const foods = libraryFoods.filter(f => !search || foldText(f.name).includes(search));
-    if (foods.length === 0) {
-        list.innerHTML = `<p class="text-ink-2 text-sm text-center py-4">${libraryFoods.length ? 'Aramana uyan besin yok.' : 'Kayıtlı besin bulunamadı.'}</p>`;
-        return;
+// Hazır ürünler (assets/foods-tr.json): yalnızca aranınca görünür, seçilince kütüphaneye kopyalanmaz
+const CATALOG_URL = 'assets/foods-tr.json';
+const CATALOG_LIMIT = 30;
+let catalog = [];
+let catalogPromise = null;
+
+// Porsiyon elle seçildiği için addaki paket boyu ("6X180 Ml", "8'li 240 G") atılır
+const PACK_SIZE_RE = /\s+(?:\d+'?l[iıuü]\s+)?(?:\d+\s*[x*]\s*)?\d+(?:[.,]\d+)?\s*(?:g|kg|ml|l)$/i;
+
+function loadCatalog() {
+    if (!catalogPromise) {
+        catalogPromise = fetch(CATALOG_URL)
+            .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+            .then(list => {
+                catalog = list.map(f => ({
+                    name: f.productName.replace(PACK_SIZE_RE, ''),
+                    unit: f.basisUnit === 'ml' ? 'ml' : 'gr',
+                    kcal: f.caloriesPer100, protein: f.proteinPer100, karb: f.carbsPer100, yag: f.fatPer100
+                }));
+                renderLibrary();
+            })
+            .catch(err => {
+                catalogPromise = null;      // bir sonraki aramada yeniden denenir
+                console.warn('Hazır ürünler yüklenemedi:', err);
+            });
     }
-    list.replaceChildren(...foods.map(food => swipeLogRow({
+    return catalogPromise;
+}
+
+const decimal = (n) => String(num(n)).replace('.', ',');
+const macroLine = (food) => `P: ${decimal(food.protein)} g • K: ${decimal(food.karb)} g • Y: ${decimal(food.yag)} g`;
+
+function libraryRow(food) {
+    return swipeLogRow({
         icon: 'restaurant', color: 'blue',
         title: food.name || 'İsimsiz',
-        sub: `P: ${num(food.protein)} g • K: ${num(food.karb)} g • Y: ${num(food.yag)} g`,
-        value: `${num(food.kcal)} kcal`,
+        sub: macroLine(food),
+        value: `${decimal(food.kcal)} kcal`,
         onClick: () => openPortion(food),
         onDelete: () => deleteDoc(doc(db, "users", currentUid, "foodLibrary", food.id)).catch(err => {
             console.error("Besin silinemedi:", err);
             alert("Besin silinemedi.");
         })
-    })));
+    });
+}
+
+function note(text) {
+    const p = document.createElement('p');
+    p.className = 'text-ink-2 text-sm text-center py-4';
+    p.textContent = text;
+    return p;
+}
+
+function renderLibrary() {
+    const list = $('library-food-list');
+    if (!list) return;
+    setText('library-food-count', libraryFoods.length);
+    const words = foldText($('food-search-input')?.value).split(/\s+/).filter(Boolean);
+    const matches = (food) => { const name = foldText(food.name); return words.every(w => name.includes(w)); };
+
+    const own = libraryFoods.filter(matches);
+    const ready = words.join('').length >= 2 ? catalog.filter(matches) : [];
+    list.replaceChildren(...(own.length ? own.map(libraryRow)
+        : [note(libraryFoods.length ? 'Kayıtlı besinlerinde yok.' : 'Kayıtlı besin bulunamadı.')]));
+
+    $('catalog-section').classList.toggle('hidden', words.length === 0);
+    if (words.length === 0) return;
+    const rows = ready.slice(0, CATALOG_LIMIT).map(food => swipeLogRow({
+        icon: food.unit === 'ml' ? 'local_drink' : 'nutrition', color: 'blue',
+        title: food.name,
+        sub: macroLine(food),
+        value: `${decimal(food.kcal)} kcal`,
+        onClick: () => openPortion(food)
+    }));
+    if (rows.length === 0) rows.push(note(words.join('').length < 2 ? 'Aramak için en az 2 harf yaz.' : 'Hazır ürünlerde yok.'));
+    if (ready.length > CATALOG_LIMIT) rows.push(note(`${ready.length - CATALOG_LIMIT} ürün daha var. Aramayı daralt.`));
+    $('catalog-food-list').replaceChildren(...rows);
 }
 
 // ---------- Porsiyon ekleme ----------
@@ -112,6 +168,7 @@ const portionKcal = () => Math.round(num(portionFood?.kcal) * steppers.portion.g
 function openPortion(food) {
     portionFood = food;
     setText('portion-modal-title', food.name || 'İsimsiz');
+    setText('portion-unit', food.unit || 'gr');
     steppers.portion.set(100);
     openSheet('addPortionModal');
 }
@@ -120,7 +177,7 @@ async function addPortionToLog() {
     const grams = steppers.portion.get();
     if (!currentUid || !portionFood) return;
     if (grams <= 0) {
-        alert('Lütfen sıfırdan büyük bir gram değeri gir.');
+        alert('Lütfen sıfırdan büyük bir miktar gir.');
         return;
     }
     const btn = $('add-food-to-log-btn');
@@ -557,8 +614,10 @@ document.addEventListener('viewChanged', (e) => {
     const { viewId } = e.detail;
     if (viewId === 'view-calories') startDailyListeners(currentUid);
     else stopDailyListeners();
-    if (viewId === 'view-foods') startLibraryListener(currentUid);
-    else unregisterFirestoreListener('cal_library');
+    if (viewId === 'view-foods') {
+        startLibraryListener(currentUid);
+        loadCatalog();
+    } else unregisterFirestoreListener('cal_library');
 });
 document.addEventListener('visibilitychange', () => {
     // Uygulama gece açık kaldıysa yeni gün ve hafta baştan hesaplanır
@@ -588,7 +647,10 @@ function bindEvents() {
     $('save-new-food-btn').onclick = saveNewFood;
     $('add-portion-backdrop').onclick = () => closeSheet('addPortionModal');
     $('add-food-to-log-btn').onclick = addPortionToLog;
-    $('food-search-input').addEventListener('input', renderLibrary);
+    $('food-search-input').addEventListener('input', () => {
+        loadCatalog();
+        renderLibrary();
+    });
     setupPhotoCaloriesUI();
 }
 
