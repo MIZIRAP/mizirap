@@ -5,6 +5,7 @@ import { registerFirestoreListener, unregisterFirestoreListener } from "./listen
 import { setSharedState } from "./sharedState.js";
 import { getDailySummaryRef } from "./dashboard.js";
 import { analyzeFoodPhotoWithGemini, computePhotoTotals, createSaveGuard, estimateBase64Bytes, PHOTO_MAX_BASE64_BYTES } from "./photoCaloriesCore.js";
+import { openSheet, closeSheet } from "./sheet.js";
 
 let dailyCalorieGoal = 2000;
 let proteinGoal = 110;
@@ -140,19 +141,6 @@ export function initCalories(uid) {
     if (!uid) return;
     currentUid = uid;
     
-    // Fix: Move modals outside of #app-container so fixed positioning works relative to viewport
-    const modalsToTeleport = [
-        document.getElementById('addFoodModal'),
-        document.getElementById('quickAddModal'),
-        document.getElementById('addPortionModal'),
-        document.getElementById('newFoodModal')
-    ];
-    modalsToTeleport.forEach(modal => {
-        if (modal && modal.parentElement) {
-            document.body.appendChild(modal);
-        }
-    });
-
     // Listen to Settings
     startCaloriesListeners(uid);
 
@@ -247,16 +235,7 @@ function bindEvents() {
                 foodSearchInput.value = '';
                 renderLibraryFoods(); // refresh list to show all
             }
-            addFoodModal.classList.remove('hidden');
-            setTimeout(() => {
-                if (addFoodBackdrop) addFoodBackdrop.classList.remove('opacity-0');
-                if (addFoodModalContent) {
-                    addFoodModalContent.classList.remove('translate-y-full');
-                    addFoodModalContent.classList.add('translate-y-0');
-                }
-            }, 10);
-            const appContainer = document.getElementById('app-container');
-            if(appContainer) appContainer.style.overflow = 'hidden';
+            openSheet(addFoodModal);
         };
     });
 
@@ -605,16 +584,7 @@ if (caloriesGoalBackdrop) {
     // Quick Add Modal Events
     if (quickAddBtn) {
         quickAddBtn.onclick = async () => {
-            quickAddModal.classList.remove('hidden');
-            setTimeout(() => {
-                if(quickAddBackdrop) quickAddBackdrop.classList.remove('opacity-0');
-                if(quickAddModalContent) {
-                    quickAddModalContent.classList.remove('translate-y-full');
-                    quickAddModalContent.classList.add('translate-y-0');
-                }
-            }, 10);
-            const appContainer = document.getElementById('app-container');
-            if(appContainer) appContainer.style.overflow = 'hidden';
+            openSheet(quickAddModal);
             resetQuickAddModal();
 
             if (!trFoodLibrary) {
@@ -630,18 +600,7 @@ if (caloriesGoalBackdrop) {
         };
     }
 
-    const closeQuickAddModal = () => {
-        if(quickAddBackdrop) quickAddBackdrop.classList.add('opacity-0');
-        if(quickAddModalContent) {
-            quickAddModalContent.classList.remove('translate-y-0');
-            quickAddModalContent.classList.add('translate-y-full');
-        }
-        setTimeout(() => {
-            quickAddModal.classList.add('hidden');
-            const appContainer = document.getElementById('app-container');
-            if(appContainer) appContainer.style.overflow = '';
-        }, 300);
-    };
+    const closeQuickAddModal = () => closeSheet(quickAddModal);
 
     if (quickAddBackdrop) quickAddBackdrop.onclick = closeQuickAddModal;
     if (quickAddCloseHandle) quickAddCloseHandle.onclick = closeQuickAddModal;
@@ -667,7 +626,7 @@ if (caloriesGoalBackdrop) {
             setTimeout(() => {
                 try {
                     if (!trFoodLibrary || trFoodLibrary.length === 0) {
-                        quickAddSearchResults.innerHTML = `<div class="text-sm text-center p-2 text-on-surface/50">Kütüphanede ürün bulunamadı. Manuel ekleyebilirsiniz.</div>`;
+                        quickAddSearchResults.innerHTML = `<div class="mzr-note">Kütüphanede ürün bulunamadı. Manuel ekleyebilirsiniz.</div>`;
                         return;
                     }
 
@@ -679,7 +638,7 @@ if (caloriesGoalBackdrop) {
                     }).slice(0, 10);
                     
                     if (results.length === 0) {
-                        quickAddSearchResults.innerHTML = `<div class="text-sm text-center p-2 text-on-surface/50">Kütüphanede ürün bulunamadı. Manuel ekleyebilirsiniz.</div>`;
+                        quickAddSearchResults.innerHTML = `<div class="mzr-note">Kütüphanede ürün bulunamadı. Manuel ekleyebilirsiniz.</div>`;
                         return;
                     }
                     
@@ -692,11 +651,12 @@ if (caloriesGoalBackdrop) {
                         const yag = p.fatPer100 || 0;
                         const basis = p.basisUnit || "g";
                         
-                        const div = document.createElement("div");
-                        div.className = "p-3 bg-white rounded-xl shadow-sm border border-outline/10 cursor-pointer hover:bg-surface-container transition-colors";
+                        const div = document.createElement("button");
+                        div.type = "button";
+                        div.className = "mzr-row mzr-pick";
                         div.innerHTML = `
-                            <div class="font-semibold text-sm text-on-surface">${escapeHtml(name)} <span class="text-xs font-normal text-on-surface/60">${escapeHtml(brand)}</span></div>
-                            <div class="text-xs text-on-surface/70 mt-1">${kcal} kcal | P: ${protein}g | K: ${karb}g | Y: ${yag}g (100${basis} için)</div>
+                            <span class="mzr-row-label">${escapeHtml(name)} ${escapeHtml(brand)}<small>${kcal} kcal • P: ${protein}g • K: ${karb}g • Y: ${yag}g (100${basis} için)</small></span>
+                            <span class="material-symbols-rounded">add_circle</span>
                         `;
                         div.onclick = () => {
                             quickAddName.value = name;
@@ -712,9 +672,9 @@ if (caloriesGoalBackdrop) {
                         quickAddSearchResults.appendChild(div);
                     });
                 } catch (err) {
-                    quickAddSearchResults.innerHTML = `<div class="text-sm text-center p-2 text-red-500">Arama başarısız. Manuel ekleyebilirsiniz.</div>`;
+                    quickAddSearchResults.innerHTML = `<div class="mzr-note">Arama başarısız. Manuel ekleyebilirsiniz.</div>`;
                 } finally {
-                    quickAddSearchBtn.innerHTML = `<span class="material-symbols-rounded text-primary">search</span>`;
+                    quickAddSearchBtn.innerHTML = `<span class="material-symbols-rounded">search</span>`;
                 }
             }, 50);
         };
@@ -896,8 +856,6 @@ async function compressFoodPhotoToJpeg(file) {
 
 function openPhotoCalModal(state) {
     const modal = document.getElementById('photo-calories-modal');
-    const backdrop = document.getElementById('photo-cal-backdrop');
-    const content = document.getElementById('photo-cal-content');
     const loadingEl = document.getElementById('photo-cal-loading');
     const errorEl = document.getElementById('photo-cal-error');
     const confirmEl = document.getElementById('photo-cal-confirm');
@@ -907,36 +865,15 @@ function openPhotoCalModal(state) {
     if (errorEl) errorEl.classList.toggle('hidden', state !== 'error');
     if (confirmEl) confirmEl.classList.toggle('hidden', state !== 'confirm');
 
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-    const appContainer = document.getElementById('app-container');
-    if (appContainer) appContainer.style.overflow = 'hidden';
-
-    requestAnimationFrame(() => {
-        if (backdrop) backdrop.classList.remove('opacity-0');
-        if (content) content.classList.remove('translate-y-full');
-    });
+    openSheet(modal);
 }
 
 function closePhotoCalModal() {
-    const modal = document.getElementById('photo-calories-modal');
-    const backdrop = document.getElementById('photo-cal-backdrop');
-    const content = document.getElementById('photo-cal-content');
     const input = document.getElementById('calories-photo-input');
     if (input) input.value = '';
     photoCalItems = [];
     photoCalSaveRunner = null;
-
-    if (backdrop) backdrop.classList.add('opacity-0');
-    if (content) content.classList.add('translate-y-full');
-    const appContainer = document.getElementById('app-container');
-    if (appContainer) appContainer.style.overflow = '';
-    setTimeout(() => {
-        if (modal) {
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-    }, 260);
+    closeSheet('photo-calories-modal');
 }
 
 function updatePhotoCalTotalsUI() {
@@ -954,42 +891,20 @@ function renderPhotoCalItemsUI() {
     if (!listEl) return;
 
     if (photoCalItems.length === 0) {
-        listEl.innerHTML = `<div class="text-xs text-[#64748B] text-center py-4">Tüm kalemler kaldırıldı.</div>`;
+        listEl.innerHTML = `<p class="mzr-note">Tüm kalemler kaldırıldı.</p>`;
         updatePhotoCalTotalsUI();
         return;
     }
 
     listEl.innerHTML = photoCalItems.map((item, idx) => `
-        <div class="p-3 rounded-2xl bg-[#F0F2F8] flex flex-col gap-2" data-photo-idx="${idx}" style="box-shadow: var(--raised-sm);">
-            <div class="flex items-center gap-2">
-                <input type="text" data-field="name" value="${escapeHtml(item.name)}" class="photo-item-input flex-1 min-w-0 px-3 py-1.5 rounded-xl bg-[#F0F2F8] text-xs font-bold text-[#1E293B] border-none outline-none" style="box-shadow: var(--inset);">
-                <button type="button" data-remove-idx="${idx}" class="photo-item-remove w-8 h-8 rounded-full flex items-center justify-center text-red-500 shrink-0 active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" aria-label="Kalemi kaldır">
-                    <span class="material-symbols-rounded text-[18px]">delete</span>
-                </button>
+        <div class="mzr-group mzr-photo" data-photo-idx="${idx}">
+            <div class="mzr-row">
+                <input type="text" data-field="name" value="${escapeHtml(item.name)}" class="photo-item-input" aria-label="Besin adı">
+                <button type="button" data-remove-idx="${idx}" class="photo-item-remove mzr-x is-danger" aria-label="Kalemi kaldır"><span class="material-symbols-rounded">delete</span></button>
             </div>
-            <div class="grid grid-cols-2 gap-2">
-                <label class="flex items-center justify-between gap-1 px-2.5 py-1 rounded-xl bg-[#F0F2F8] text-[11px] font-bold text-[#64748B]" style="box-shadow: var(--inset);">
-                    <span>Gram</span>
-                    <input type="number" min="1" max="2000" data-field="grams" value="${Number(item.grams) || 100}" class="photo-item-input w-16 text-right bg-transparent border-none outline-none text-xs font-bold text-[#1E293B] p-0">
-                </label>
-                <label class="flex items-center justify-between gap-1 px-2.5 py-1 rounded-xl bg-[#F0F2F8] text-[11px] font-bold text-[#64748B]" style="box-shadow: var(--inset);">
-                    <span>kcal</span>
-                    <input type="number" min="0" max="3000" data-field="kcal" value="${Number(item.kcal) || 0}" class="photo-item-input w-16 text-right bg-transparent border-none outline-none text-xs font-bold text-[#1E293B] p-0">
-                </label>
-            </div>
-            <div class="grid grid-cols-3 gap-2">
-                <label class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-[#F0F2F8] text-[10px] font-bold text-[#A855F7]" style="box-shadow: var(--inset);">
-                    <span>P</span>
-                    <input type="number" min="0" max="500" data-field="protein" value="${Number(item.protein) || 0}" class="photo-item-input w-10 text-right bg-transparent border-none outline-none text-[11px] font-bold text-[#1E293B] p-0">
-                </label>
-                <label class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-[#F0F2F8] text-[10px] font-bold text-[#3B82F6]" style="box-shadow: var(--inset);">
-                    <span>K</span>
-                    <input type="number" min="0" max="500" data-field="karb" value="${Number(item.karb) || 0}" class="photo-item-input w-10 text-right bg-transparent border-none outline-none text-[11px] font-bold text-[#1E293B] p-0">
-                </label>
-                <label class="flex items-center justify-between gap-1 px-2 py-1 rounded-xl bg-[#F0F2F8] text-[10px] font-bold text-[#22C55E]" style="box-shadow: var(--inset);">
-                    <span>Y</span>
-                    <input type="number" min="0" max="500" data-field="yag" value="${Number(item.yag) || 0}" class="photo-item-input w-10 text-right bg-transparent border-none outline-none text-[11px] font-bold text-[#1E293B] p-0">
-                </label>
+            <div class="mzr-photo-grid">
+                ${[['Gram', 'grams', Number(item.grams) || 100, 1, 2000], ['kcal', 'kcal', item.kcal, 0, 3000], ['Protein', 'protein', item.protein, 0, 500], ['Karb', 'karb', item.karb, 0, 500], ['Yağ', 'yag', item.yag, 0, 500]].map(([label, field, value, min, max]) => `
+                <label><small>${label}</small><input type="number" inputmode="decimal" min="${min}" max="${max}" data-field="${field}" value="${Number(value) || 0}" class="photo-item-input"></label>`).join('')}
             </div>
         </div>
     `).join('');
@@ -1179,15 +1094,7 @@ function setupPhotoCaloriesUI() {
 
 // Modal Toggle Functions
 function closeAddFoodModal() {
-    if(!addFoodModalContent || !addFoodModal) return;
-    if (addFoodBackdrop) addFoodBackdrop.classList.add('opacity-0');
-    addFoodModalContent.classList.remove('translate-y-0');
-    addFoodModalContent.classList.add('translate-y-full');
-    setTimeout(() => {
-        addFoodModal.classList.add('hidden');
-        const appContainer = document.getElementById('app-container');
-        if(appContainer) appContainer.style.overflow = 'auto';
-    }, 300);
+    closeSheet(addFoodModal);
 }
 
 function openCaloriesGoalModal() {
@@ -1202,27 +1109,11 @@ function openCaloriesGoalModal() {
     if(macroKarbDisplay) macroKarbDisplay.textContent = tempMacroKarb;
     if(macroYagDisplay) macroYagDisplay.textContent = tempMacroYag;
 
-    caloriesGoalModal.classList.remove('hidden');
-    // small delay for transition
-    setTimeout(() => {
-        if(caloriesGoalBackdrop) caloriesGoalBackdrop.classList.remove('opacity-0');
-        if(caloriesGoalModalContent) {
-            caloriesGoalModalContent.classList.remove('translate-y-full');
-            caloriesGoalModalContent.classList.add('translate-y-0');
-        }
-    }, 10);
+    openSheet(caloriesGoalModal);
 }
 
 function closeCaloriesGoalModal() {
-    if(!caloriesGoalModal) return;
-    if(caloriesGoalBackdrop) caloriesGoalBackdrop.classList.add('opacity-0');
-    if(caloriesGoalModalContent) {
-        caloriesGoalModalContent.classList.remove('translate-y-0');
-        caloriesGoalModalContent.classList.add('translate-y-full');
-    }
-    setTimeout(() => {
-        caloriesGoalModal.classList.add('hidden');
-    }, 300);
+    closeSheet(caloriesGoalModal);
 }
 
 function openNewFoodModal() {
@@ -1242,27 +1133,11 @@ function openNewFoodModal() {
     if (newFoodKarbDisplay) newFoodKarbDisplay.value = tempNewFoodKarb;
     if (newFoodYagDisplay) newFoodYagDisplay.value = tempNewFoodYag;
 
-    newFoodModal.classList.remove('hidden');
-    // small delay for transition
-    setTimeout(() => {
-        if(newFoodBackdrop) newFoodBackdrop.classList.remove('opacity-0');
-        if(newFoodModalContent) {
-            newFoodModalContent.classList.remove('translate-y-full');
-            newFoodModalContent.classList.add('translate-y-0');
-        }
-    }, 10);
+    openSheet(newFoodModal);
 }
 
 function closeNewFoodModal() {
-    if(!newFoodModal) return;
-    if(newFoodBackdrop) newFoodBackdrop.classList.add('opacity-0');
-    if(newFoodModalContent) {
-        newFoodModalContent.classList.remove('translate-y-0');
-        newFoodModalContent.classList.add('translate-y-full');
-    }
-    setTimeout(() => {
-        newFoodModal.classList.add('hidden');
-    }, 300);
+    closeSheet(newFoodModal);
 }
 
 function renderLogs() {
@@ -1412,29 +1287,11 @@ window.openAddPortionModal = function(name, kcal100, macros) {
     if(portionGramDisplay) portionGramDisplay.value = tempPortionAmount;
     updatePortionTotal();
 
-    if(portionModal) {
-        portionModal.classList.remove('hidden');
-        setTimeout(() => {
-            if(portionBackdrop) portionBackdrop.classList.remove('opacity-0');
-            if(portionModalContent) {
-                portionModalContent.classList.remove('translate-y-full');
-                portionModalContent.classList.add('translate-y-0');
-            }
-        }, 10);
-    }
+    openSheet(portionModal);
 };
 
 window.closeAddPortionModal = function() {
-    if(portionModal) {
-        if(portionBackdrop) portionBackdrop.classList.add('opacity-0');
-        if(portionModalContent) {
-            portionModalContent.classList.remove('translate-y-0');
-            portionModalContent.classList.add('translate-y-full');
-        }
-        setTimeout(() => {
-            portionModal.classList.add('hidden');
-        }, 300);
-    }
+    closeSheet(portionModal);
 };
 
 function updatePortionTotal() {

@@ -4,6 +4,7 @@ import { registerFirestoreListener, unregisterFirestoreListener } from "./listen
 import { setSharedState } from "./sharedState.js";
 import { getDailySummaryRef } from "./dashboard.js";
 import { escapeHtml } from "./utils.js";
+import { openSheet, closeSheet } from "./sheet.js";
 
 let dailyGoal = 2000;
 let waterLogs = [];
@@ -166,39 +167,13 @@ function setupWaterUI(uid) {
     }
 
     function openCustomModal() {
-        if(!customModal) return;
-        const appContainer = document.getElementById('app-container');
-        if(appContainer) appContainer.style.overflow = 'hidden';
         tempCustomAmount = 250;
         updateCustomModalUI();
-        customModal.classList.remove("hidden");
-        // Trigger reflow
-        void customModal.offsetWidth;
-        if(customModalContent) {
-            customModalContent.classList.remove("translate-y-full");
-            customModalContent.classList.add("translate-y-0");
-        }
-        if(customBackdrop) {
-            customBackdrop.classList.remove("opacity-0");
-            customBackdrop.classList.add("opacity-100");
-        }
+        openSheet(customModal);
     }
 
     function closeCustomModal() {
-        if(!customModal) return;
-        const appContainer = document.getElementById('app-container');
-        if(appContainer) appContainer.style.overflow = '';
-        if(customModalContent) {
-            customModalContent.classList.remove("translate-y-0");
-            customModalContent.classList.add("translate-y-full");
-        }
-        if(customBackdrop) {
-            customBackdrop.classList.remove("opacity-100");
-            customBackdrop.classList.add("opacity-0");
-        }
-        setTimeout(() => {
-            customModal.classList.add("hidden");
-        }, 300);
+        closeSheet(customModal);
     }
 
     if(customMinusBtn) {
@@ -299,37 +274,13 @@ function setupWaterUI(uid) {
     }
 
     function openModal() {
-        if(!modal) return;
-        const appContainer = document.getElementById('app-container');
-        if(appContainer) appContainer.style.overflow = 'hidden';
         tempGoal = dailyGoal;
         updateModalUI();
-        modal.classList.remove("hidden");
-        // Trigger reflow
-        void modal.offsetWidth;
-        if(modalContent) {
-            modalContent.classList.remove("translate-y-full");
-            modalContent.classList.add("translate-y-0");
-        }
-        if(backdrop) {
-            backdrop.classList.remove("opacity-0");
-            backdrop.classList.add("opacity-100");
-        }
+        openSheet(modal);
     }
 
     function closeModal() {
-        if(!modal) return;
-        const appContainer = document.getElementById('app-container');
-        if(appContainer) appContainer.style.overflow = '';
-        modalContent.classList.remove("translate-y-0");
-        modalContent.classList.add("translate-y-full");
-        if(backdrop) {
-            backdrop.classList.remove("opacity-100");
-            backdrop.classList.add("opacity-0");
-        }
-        setTimeout(() => {
-            modal.classList.add("hidden");
-        }, 300);
+        closeSheet(modal);
     }
 
     if(minusBtn) {

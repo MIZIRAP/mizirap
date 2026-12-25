@@ -3,6 +3,7 @@ import { collection, onSnapshot, serverTimestamp, doc, writeBatch, query, orderB
 import { escapeHtml, toMillisSafe } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
+import { openSheet, closeSheet, showConfirm } from "./sheet.js";
 
 let booksUnsubscribe = null;
 let currentBooks = [];
@@ -45,30 +46,6 @@ const closeEditHandle = document.getElementById("close-book-edit-handle");
 
 let currentEditId = null;
 
-// Helper function to open modal
-function openModal(modal, backdrop, content) {
-    if(!modal) return;
-    const appContainer = document.getElementById('app-container');
-    if(appContainer) appContainer.style.overflow = 'hidden';
-    modal.classList.remove("hidden");
-    setTimeout(() => {
-        if(backdrop) backdrop.classList.remove("opacity-0");
-        if(content) content.classList.remove("translate-y-full");
-    }, 10);
-}
-
-// Helper function to close modal
-function closeModal(modal, backdrop, content) {
-    if(!modal) return;
-    const appContainer = document.getElementById('app-container');
-    if(appContainer) appContainer.style.overflow = '';
-    if(backdrop) backdrop.classList.add("opacity-0");
-    if(content) content.classList.add("translate-y-full");
-    setTimeout(() => {
-        modal.classList.add("hidden");
-    }, 300);
-}
-
 function openAddModal() {
     titleInput.value = "";
     authorInput.value = "";
@@ -76,7 +53,7 @@ function openAddModal() {
     addStatusRadios.forEach(radio => {
         if(radio.value === "to_read") radio.checked = true;
     });
-    openModal(addModal, addModalBackdrop, addModalContent);
+    openSheet(addModal);
 }
 
 function openEditModal(book) {
@@ -88,7 +65,7 @@ function openEditModal(book) {
     editStatusRadios.forEach(radio => {
         if(radio.value === book.status) radio.checked = true;
     });
-    openModal(editModal, editModalBackdrop, editModalContent);
+    openSheet(editModal);
 }
 
 export function initBooks(uid) {
@@ -98,15 +75,15 @@ export function initBooks(uid) {
     if(addBookBtn) addBookBtn.onclick = openAddModal;
 
     // Close handles
-    if(closeAddHandle) closeAddHandle.onclick = () => closeModal(addModal, addModalBackdrop, addModalContent);
-    if(closeEditHandle) closeEditHandle.onclick = () => closeModal(editModal, editModalBackdrop, editModalContent);
+    if(closeAddHandle) closeAddHandle.onclick = () => closeSheet(addModal);
+    if(closeEditHandle) closeEditHandle.onclick = () => closeSheet(editModal);
 
     // Close on backdrop click
     if(addModalBackdrop) {
-        addModalBackdrop.onclick = () => closeModal(addModal, addModalBackdrop, addModalContent);
+        addModalBackdrop.onclick = () => closeSheet(addModal);
     }
     if(editModalBackdrop) {
-        editModalBackdrop.onclick = () => closeModal(editModal, editModalBackdrop, editModalContent);
+        editModalBackdrop.onclick = () => closeSheet(editModal);
     }
 
     // Add Book Save
@@ -143,7 +120,7 @@ export function initBooks(uid) {
                     activeBookTotal: totalPages
                 }, { merge: true });
                 await batch.commit();
-                closeModal(addModal, addModalBackdrop, addModalContent);
+                closeSheet(addModal);
             } catch(e) {
                 console.error(e);
                 alert("Eklenirken hata oluştu!");
@@ -193,7 +170,7 @@ export function initBooks(uid) {
                     }, { merge: true });
                 }
                 await batch.commit();
-                closeModal(editModal, editModalBackdrop, editModalContent);
+                closeSheet(editModal);
             } catch(e) {
                 console.error(e);
                 alert("Güncellenirken hata oluştu!");
@@ -207,7 +184,7 @@ export function initBooks(uid) {
     if(editDeleteBtn) {
         editDeleteBtn.onclick = async () => {
             if(!currentEditId) return;
-            if(!confirm("Bu kitabı silmek istediğinize emin misiniz?")) return;
+            if(!await showConfirm("Bu kitap ve okuma kaydı silinecek.", { title: "Kitabı sil" })) return;
             try {
                 editDeleteBtn.innerHTML = "...";
                 const docRef = doc(db, "users", currentUid, "books", currentEditId);
@@ -229,7 +206,7 @@ export function initBooks(uid) {
                     }
                 }
                 await batch.commit();
-                closeModal(editModal, editModalBackdrop, editModalContent);
+                closeSheet(editModal);
             } catch(e) {
                 console.error(e);
                 alert("Silinirken hata oluştu!");

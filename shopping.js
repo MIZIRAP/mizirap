@@ -2,6 +2,7 @@ import { auth, db } from "./firebase-config.js";
 import { collection, onSnapshot, serverTimestamp, addDoc, updateDoc, deleteDoc, doc, query, orderBy, limit, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
+import { showConfirm } from "./sheet.js";
 
 let allShopping = [];
 let currentUid = null;
@@ -29,7 +30,7 @@ export function initShopping(uid) {
     const clearBtn = document.getElementById("clear-shopping-btn");
     if(clearBtn) {
         clearBtn.onclick = async () => {
-            if(confirm('Tamamlanan ürünleri temizlemek istediğinize emin misiniz?')) {
+            if(await showConfirm('Tamamlanan ürünler listeden silinecek.', { title: 'Listeyi temizle', ok: 'Temizle' })) {
                 const batch = writeBatch(db);
                 let count = 0;
                 allShopping.filter(item => item.done).forEach(item => {

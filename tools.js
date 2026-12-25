@@ -2,6 +2,7 @@ import { db } from "./firebase-config.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { calculateE1RM } from './activeSession.js';
+import { openSheet, closeSheet } from "./sheet.js";
 
 // ==========================================
 // CALCULATOR ENGINE
@@ -448,26 +449,11 @@ export function initTools(uid) {
 
         window.calculateTool();
 
-        const overlay = document.getElementById('tool-sheet-overlay');
-        const sheet = document.getElementById('tool-sheet');
-        
-        overlay.classList.remove('hidden');
-        sheet.classList.remove('hidden');
-        void overlay.offsetWidth; // reflow
-        overlay.classList.remove('opacity-0');
-        sheet.classList.remove('translate-y-full');
+        openSheet('tool-modal');
     };
 
     window.closeTool = () => {
-        const overlay = document.getElementById('tool-sheet-overlay');
-        const sheet = document.getElementById('tool-sheet');
-        
-        overlay.classList.add('opacity-0');
-        sheet.classList.add('translate-y-full');
-        setTimeout(() => {
-            overlay.classList.add('hidden');
-            sheet.classList.add('hidden');
-        }, 300);
+        closeSheet('tool-modal');
         currentActiveTool = null;
     };
 
@@ -515,19 +501,8 @@ export function initTools(uid) {
         const btnM = document.getElementById('tool-gender-m');
         const btnF = document.getElementById('tool-gender-f');
         
-        if (gender === 'm') {
-            btnM.className = "flex-1 h-full rounded-full flex items-center justify-center active:scale-95 transition-all text-[#22C55E]";
-            btnM.style.boxShadow = "var(--raised)";
-            
-            btnF.className = "flex-1 h-full rounded-full flex items-center justify-center active:scale-95 transition-all text-[#585A68]";
-            btnF.style.boxShadow = "none";
-        } else {
-            btnF.className = "flex-1 h-full rounded-full flex items-center justify-center active:scale-95 transition-all text-[#F43F5E]";
-            btnF.style.boxShadow = "var(--raised)";
-            
-            btnM.className = "flex-1 h-full rounded-full flex items-center justify-center active:scale-95 transition-all text-[#585A68]";
-            btnM.style.boxShadow = "none";
-        }
+        btnM.classList.toggle('is-on', gender === 'm');
+        btnF.classList.toggle('is-on', gender !== 'm');
         
         if (currentActiveTool === 'bodyfat') {
             const hipRow = document.getElementById('input-row-hip');

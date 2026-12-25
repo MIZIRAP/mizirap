@@ -5,6 +5,7 @@ import { CalculatorEngine } from './tools.js';
 import { fetchSharedProfile, updateSharedProfile } from './sharedState.js';
 import { formatLocalDateYMD } from './utils.js';
 import { rebuildTodaySummary } from './dashboard.js';
+import { openSheet, closeSheet, showConfirm, showPrompt } from "./sheet.js";
 
 let currentUid = null;
 let currentPhotoUrl = null;
@@ -214,12 +215,11 @@ export function confirmLeaveProfileSection(onConfirmLeave) {
         return;
     }
     _pendingLeaveConfirmCb = typeof onConfirmLeave === 'function' ? onConfirmLeave : null;
-    modal.classList.remove('hidden');
+    openSheet(modal);
 }
 
 function hideProfileUnsavedModal() {
-    const modal = document.getElementById('profile-unsaved-modal');
-    if (modal) modal.classList.add('hidden');
+    closeSheet('profile-unsaved-modal');
     _pendingLeaveConfirmCb = null;
 }
 
@@ -1419,7 +1419,7 @@ async function importUserDataJson(file) {
         return;
     }
 
-    if (!confirm('Yedekteki veriler hesabınıza birleştirilerek (merge) geri yüklenecek. Yedekte de bulunan kayıtlar yedekteki hâline döner. Devam edilsin mi?')) {
+    if (!await showConfirm('Yedekteki veriler hesabınıza birleştirilerek (merge) geri yüklenecek. Yedekte de bulunan kayıtlar yedekteki hâline döner. Devam edilsin mi?', { title: 'Yedeği geri yükle', ok: 'Geri Yükle', danger: false })) {
         return;
     }
 
@@ -1495,11 +1495,11 @@ async function deleteAccountAndAllData() {
     const msgEl = document.getElementById('profile-delete-msg');
     const btn = document.getElementById('profile-delete-account-btn');
 
-    if (!confirm('Hesabınız ve tüm kişisel verileriniz (profil, finans, kalori, su, antrenman, ilaç, kitap, film) KALICI olarak silinecek. Bu işlem geri alınamaz. Devam etmek istiyor musunuz?')) {
+    if (!await showConfirm('Hesabınız ve tüm kişisel verileriniz (profil, finans, kalori, su, antrenman, ilaç, kitap, film) KALICI olarak silinecek. Bu işlem geri alınamaz. Devam etmek istiyor musunuz?', { title: 'Hesabı sil', ok: 'Devam' })) {
         return;
     }
 
-    const confirmText = prompt('Onaylamak için büyük harfle SİL yazın:');
+    const confirmText = await showPrompt('Onaylamak için büyük harfle SİL yaz.', { title: 'Hesabı sil', ok: 'Hesabı Sil', danger: true });
     if (!confirmText || confirmText.trim().toUpperCase() !== 'SİL') {
         if (msgEl) msgEl.textContent = 'Hesap silme işlemi iptal edildi.';
         return;
@@ -1512,7 +1512,7 @@ async function deleteAccountAndAllData() {
         // 1. Re-authenticate first so deleteUser won't fail after data wipe
         const providers = (user.providerData || []).map(p => p.providerId);
         if (providers.includes('password') && user.email) {
-            const pwd = prompt('Güvenlik doğrulaması için mevcut şifrenizi girin:');
+            const pwd = await showPrompt('Güvenlik doğrulaması için mevcut şifreni gir.', { title: 'Şifreni doğrula', type: 'password' });
             if (!pwd) {
                 if (msgEl) msgEl.textContent = 'Doğrulama iptal edildi.';
                 return;

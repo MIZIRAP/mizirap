@@ -1,7 +1,7 @@
 // Akıcı etkileşim katmanı: elle sürüklenen pencereler, kaydırınca küçülen başlık,
 // alt çubuk göstergesi ve ekran geçişleri. Veri okumaz/yazmaz.
 
-const SHEETS = '.mzr-sheet-content, #tool-sheet, #ai-chat-content, [id$="bottom-sheet-content"]';
+const SHEETS = '.mzr-sheet';
 const SLOP = 6;                       // yön kararı için eşik (px)
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -41,21 +41,12 @@ const rubberband = (over, size, c = 0.55) => (over * size * c) / (size + c * Mat
 // ---------- Pencereyi sürükleyerek kapatma ----------
 const states = new WeakMap();
 
-function scrimOf(sheet) {
-    return sheet.parentElement?.querySelector(':scope > [id*="backdrop"], :scope > #tool-sheet-overlay') || null;
-}
-
-function hostOf(sheet) {
-    return sheet.id === 'tool-sheet' ? sheet : sheet.parentElement;
-}
-
-// Pencerenin kendi kapatma yolu: karartmaya dokunmak. Egzersiz pencerelerinde karartma, kapsayıcının kendisidir.
-function closerOf(sheet) {
-    return scrimOf(sheet) || (sheet.id.endsWith('bottom-sheet-content') ? sheet.parentElement : null);
-}
+// Kapanış her pencerede aynı: karartmaya dokunmak
+const hostOf = (sheet) => sheet.parentElement;
+const scrimOf = (sheet) => hostOf(sheet).querySelector(':scope > .mzr-scrim');
 
 function isOpen(sheet) {
-    return !sheet.classList.contains('translate-y-full') && !hostOf(sheet).classList.contains('hidden');
+    return hostOf(sheet).classList.contains('is-open');
 }
 
 function paint(sheet, y) {
@@ -90,8 +81,7 @@ function takeOver(sheet) {
     st = { y, h: sheet.offsetHeight + 24, scrim: scrimOf(sheet), anim: null, timer: 0, watch: null };
     states.set(sheet, st);
     sheet.classList.add('mzr-dragging');
-    // #tool-sheet yatay ortalamasını transform ile yapar; onu koru
-    sheet.style.setProperty('transform', sheet.id === 'tool-sheet' ? 'translateX(-50%)' : 'none', 'important');
+    sheet.style.setProperty('transform', 'none', 'important');
     if (st.scrim) st.scrim.style.transition = 'none';
     paint(sheet, y);
     return st;
@@ -113,7 +103,7 @@ function dismiss(sheet, velocity) {
     const host = hostOf(sheet);
     st.closing = true;
     // Kapanışı ekranın kendi kapatma akışı yapar (form temizliği, kaydırma kilidi vb.)
-    closerOf(sheet).click();
+    scrimOf(sheet).click();
     if (reduced.matches) { release(sheet); return; }
     st.anim = spring({ from: st.y, to: st.h, velocity: Math.max(velocity, 0), response: 0.3, onUpdate: y => paint(sheet, y) });
     st.watch = new MutationObserver(() => { if (host.classList.contains('hidden')) release(sheet); });
@@ -137,7 +127,7 @@ function bindSheet(sheet) {
     let g = null;
 
     sheet.addEventListener('touchstart', (e) => {
-        if (e.touches.length !== 1 || !isOpen(sheet) || !closerOf(sheet)) { g = null; return; }
+        if (e.touches.length !== 1 || !isOpen(sheet)) { g = null; return; }
         const t = e.touches[0];
         const moving = states.get(sheet);
         g = {
@@ -261,6 +251,7 @@ function bindViewTransitions() {
     window.addEventListener('popstate', () => { back = true; }, true);
     document.addEventListener('viewChanged', (e) => {
         const id = e.detail?.viewId;
+        document.body.dataset.area = id || '';      // ekranın ışıma rengi (style.css)
         const el = document.getElementById(id);
         const first = current === null;
         const same = current === id;

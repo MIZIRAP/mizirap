@@ -3,6 +3,7 @@ import { collection, onSnapshot, serverTimestamp, doc, writeBatch, query, orderB
 import { escapeHtml, toMillisSafe } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
+import { openSheet, closeSheet, showConfirm } from "./sheet.js";
 
 let moviesUnsubscribe = null;
 let currentMovies = [];
@@ -335,8 +336,6 @@ function renderMoviesView() {
 // --- ADD MODAL ---
 function openAddModal() {
     if(!addModal) return;
-    const appContainer = document.getElementById('app-container');
-    if(appContainer) appContainer.style.overflow = 'hidden';
     addType.value = 'movie';
     document.querySelectorAll('input[name="movie-add-type-radio"]').forEach(rb => {
         rb.checked = (rb.value === 'movie');
@@ -352,28 +351,11 @@ function openAddModal() {
         rb.checked = (rb.value === 'watching');
     });
 
-    addModal.classList.remove('hidden');
-    // We add flex to show the modal container
-    requestAnimationFrame(() => {
-        if(addBackdrop) addBackdrop.classList.remove('opacity-0');
-        if(addContent) {
-            addContent.classList.remove('translate-y-full');
-        }
-    });
+    openSheet(addModal);
 }
 
 function closeAddModal() {
-    const appContainer = document.getElementById('app-container');
-    if(appContainer) appContainer.style.overflow = '';
-    if(addBackdrop) addBackdrop.classList.add('opacity-0');
-    if(addContent) {
-        addContent.classList.add('translate-y-full');
-    }
-    setTimeout(() => {
-        if(addModal) {
-            addModal.classList.add('hidden');
-        }
-    }, 300);
+    closeSheet(addModal);
 }
 
 async function saveAddMovie() {
@@ -424,8 +406,6 @@ async function saveAddMovie() {
 // --- EDIT MODAL ---
 function openEditModal(movie) {
     if(!editModal) return;
-    const appContainer = document.getElementById('app-container');
-    if(appContainer) appContainer.style.overflow = 'hidden';
     activeMovie = movie;
 
     editType.value = movie.type || 'movie';
@@ -455,32 +435,11 @@ function openEditModal(movie) {
     }
     if(typeof updateEditSeriesFieldsVisibility === 'function') updateEditSeriesFieldsVisibility();
 
-    editModal.classList.remove('hidden');
-    editModal.classList.add('flex');
-    requestAnimationFrame(() => {
-        if(editBackdrop) editBackdrop.classList.remove('opacity-0');
-        if(editContent) {
-            editContent.classList.remove('scale-95', 'opacity-0');
-            editContent.classList.add('scale-100', 'opacity-100');
-        }
-    });
+    openSheet(editModal);
 }
 
 function closeEditModal() {
-    const appContainer = document.getElementById('app-container');
-    if(appContainer) appContainer.style.overflow = '';
-    if(editBackdrop) editBackdrop.classList.add('opacity-0');
-    if(editContent) {
-        editContent.classList.remove('scale-100', 'opacity-100');
-        editContent.classList.add('scale-95', 'opacity-0');
-    }
-    setTimeout(() => {
-        if(editModal) {
-            editModal.classList.remove('flex');
-            editModal.classList.add('hidden');
-        }
-        activeMovie = null;
-    }, 300);
+    closeSheet(editModal, () => { activeMovie = null; });
 }
 
 async function saveEditMovie() {
@@ -531,7 +490,7 @@ async function saveEditMovie() {
 
 async function deleteMovie() {
     if(!currentUid || !activeMovie) return;
-    if(!confirm("Bu içeriği silmek istediğinize emin misiniz?")) return;
+    if(!await showConfirm("Bu içerik ve izleme kaydı silinecek.", { title: "İçeriği sil" })) return;
 
     try {
         const batch = writeBatch(db);

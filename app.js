@@ -5,6 +5,7 @@ import { initDashboard, clearDashboard } from "./dashboard.js";
 import { clearAllListeners, clearAllFirestoreListeners } from "./listenerManager.js";
 import { clearSharedState, fetchSharedProfile } from "./sharedState.js";
 import { initFluid } from "./fluid.js";
+import { initSheets } from "./sheet.js";
 // ---------- DOM referansları ----------
 const authScreen = document.getElementById("auth-screen");
 const appScreen = document.getElementById("app-screen");
@@ -118,6 +119,7 @@ if (new URLSearchParams(window.location.search).get('debug') === '1') {
 }
 
 // ---------- Başlangıç ----------
+initSheets();
 initFluid();
 setupAuthUI();
 

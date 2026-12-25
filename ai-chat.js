@@ -4,6 +4,7 @@ import { getDailySummaryRef } from "./dashboard.js";
 import { escapeHtml, formatLocalDateYMD, getPendingSubscriptionOccurrences, buildProfileContextLine } from "./utils.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { aiCreateNewProgram, aiAddDayToProgram, aiAddExerciseToDay, aiDeleteDay, aiGetSplits, aiGetUserWorkoutContext, aiRemoveExerciseFromDay, aiUpdateExerciseSets, aiEnsureWorkoutLoaded } from "./workout.js";
+import { openSheet, closeSheet, isSheetOpen } from "./sheet.js";
 
 // State
 let geminiApiKey = null;
@@ -52,7 +53,6 @@ PROFIL KURALI: Bağlamda PROFIL bölümü varsa önerilerini buna göre kişisel
 
 // DOM Elements
 const chatPanel = document.getElementById('ai-chat-panel');
-const chatBackdrop = document.getElementById('ai-chat-backdrop');
 const chatContent = document.getElementById('ai-chat-content');
 const chatMessages = document.getElementById('ai-chat-messages');
 const chatInput = document.getElementById('ai-chat-input');
@@ -272,7 +272,6 @@ let _chatKeyboardOpen = false;
 let _chatSafeTop = null;
 let _chatSyncRafId = 0;
 let _chatSyncTimers = [];
-let _chatCloseTimer = null;
 let _chatFocusTimer = null;
 let _savedAppScrollTop = 0;
 let _savedActiveViewId = null;
@@ -560,11 +559,7 @@ export async function initAiChat(uid) {
 // Global UI toggle
 window.toggleAiChatPanel = function() {
     const appContainer = document.getElementById('app-container');
-    if (chatPanel.classList.contains('hidden')) {
-        if (_chatCloseTimer) {
-            clearTimeout(_chatCloseTimer);
-            _chatCloseTimer = null;
-        }
+    if (!isSheetOpen(chatPanel)) {
         _savedAppScrollTop = appContainer ? appContainer.scrollTop : 0;
         _savedActiveViewId = document.querySelector('#app-screen .view:not(.hidden)')?.id || null;
         document.body.classList.add('ai-chat-open');
@@ -575,12 +570,7 @@ window.toggleAiChatPanel = function() {
         );
         _resetChatPanelLayout();
 
-        chatPanel.classList.remove('hidden');
-        // trigger reflow
-        void chatPanel.offsetWidth;
-        chatBackdrop.classList.remove('opacity-0');
-        chatBackdrop.classList.add('opacity-100');
-        chatContent.classList.remove('translate-y-full');
+        openSheet(chatPanel);
 
         _attachChatViewportListeners();
         _scheduleAiChatViewportSync([0, 320]);
@@ -610,14 +600,7 @@ window.toggleAiChatPanel = function() {
         }
         _detachChatViewportListeners();
         if (chatInput) chatInput.blur();
-        chatBackdrop.classList.remove('opacity-100');
-        chatBackdrop.classList.add('opacity-0');
-        chatContent.classList.add('translate-y-full');
-        
-        if (_chatCloseTimer) clearTimeout(_chatCloseTimer);
-        _chatCloseTimer = setTimeout(() => {
-            _chatCloseTimer = null;
-            chatPanel.classList.add('hidden');
+        closeSheet(chatPanel, () => {
             _resetChatPanelLayout();
             document.body.classList.remove('ai-chat-open');
             const curViewId = document.querySelector('#app-screen .view:not(.hidden)')?.id || null;
@@ -625,7 +608,7 @@ window.toggleAiChatPanel = function() {
                 appContainer.scrollTop = _savedAppScrollTop;
             }
             if (window.scrollY !== 0) window.scrollTo(0, 0);
-        }, 300);
+        });
     }
 };
 

@@ -5,6 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { escapeHtml, formatLocalDateYMD, toMillisSafe } from "./utils.js";
+import { openSheet, closeSheet, showConfirm } from "./sheet.js";
 
 let currentUid = null;
 let medsItems = [];
@@ -360,43 +361,11 @@ function startReminderLoop() {
 }
 
 function openMedsModal(id) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.classList.remove('hidden');
-    el.classList.add('flex');
-    const appContainer = document.getElementById('app-container');
-    if (appContainer) appContainer.style.overflow = 'hidden';
-    requestAnimationFrame(() => {
-        const backdrop = el.querySelector('[id$="-backdrop"]');
-        const content = el.querySelector('[id$="-content"]');
-        if (backdrop) backdrop.classList.remove('opacity-0');
-        if (content) {
-            content.classList.remove('scale-95', 'opacity-0', 'translate-y-full');
-            content.classList.add('scale-100', 'opacity-100');
-        }
-    });
+    openSheet(id);
 }
 
 function closeMedsModal(id) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const appContainer = document.getElementById('app-container');
-    if (appContainer) appContainer.style.overflow = '';
-    const backdrop = el.querySelector('[id$="-backdrop"]');
-    const content = el.querySelector('[id$="-content"]');
-    if (backdrop) backdrop.classList.add('opacity-0');
-    if (content) {
-        if (content.classList.contains('mzr-sheet-content')) {
-            content.classList.add('translate-y-full');
-        } else {
-            content.classList.remove('scale-100', 'opacity-100');
-            content.classList.add('scale-95', 'opacity-0');
-        }
-    }
-    setTimeout(() => {
-        el.classList.remove('flex');
-        el.classList.add('hidden');
-    }, 260);
+    closeSheet(id);
 }
 
 function setSubTab(tab) {
@@ -737,7 +706,7 @@ function renderItemsTab() {
 
 async function deleteMedItem(med) {
     if (!currentUid || !med) return;
-    if (!confirm(`"${maskName(med.name)}" kaydını silmek istiyor musunuz?`)) return;
+    if (!await showConfirm(`"${maskName(med.name)}" kaydı silinecek.`, { title: 'Kaydı sil' })) return;
     try {
         await deleteDoc(doc(db, "users", currentUid, "meds_items", med.id));
     } catch (err) {
@@ -834,11 +803,7 @@ function selectMedCategoryPill(cat) {
     if (hiddenEl) hiddenEl.value = cat;
     document.querySelectorAll('#med-form-cat-pills .med-cat-pill').forEach(btn => {
         const isSel = btn.dataset.cat === cat;
-        btn.classList.toggle('text-[#3B82F6]', isSel);
-        btn.classList.toggle('text-[#64748B]', !isSel);
-        btn.style.boxShadow = isSel
-            ? 'var(--inset)'
-            : 'var(--raised-sm)';
+        btn.classList.toggle('is-on', isSel);
     });
 }
 

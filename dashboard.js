@@ -5,6 +5,7 @@ import { shouldAutoStartTour } from "./tourCore.js";
 import { calcBalance } from "./finance.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { registerFirestoreListener } from "./listenerManager.js";
+import { openSheet, closeSheet } from "./sheet.js";
 
 // Helper for other modules to get the current daily summary doc reference
 export function getDailySummaryRef(uid) {
@@ -622,34 +623,11 @@ function renderOnboardingCard(slot, uid, progress) {
 }
 
 window.openGeminiKeyHelp = function() {
-    const modal = document.getElementById('gemini-key-help-modal');
-    const backdrop = document.getElementById('gemini-help-backdrop');
-    const content = document.getElementById('gemini-help-content');
-    if (!modal) return;
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-    const appContainer = document.getElementById('app-container');
-    if (appContainer) appContainer.style.overflow = 'hidden';
-    requestAnimationFrame(() => {
-        if (backdrop) backdrop.classList.remove('opacity-0');
-        if (content) content.classList.remove('translate-y-full');
-    });
+    openSheet('gemini-key-help-modal');
 };
 
 window.closeGeminiKeyHelp = function() {
-    const modal = document.getElementById('gemini-key-help-modal');
-    const backdrop = document.getElementById('gemini-help-backdrop');
-    const content = document.getElementById('gemini-help-content');
-    if (backdrop) backdrop.classList.add('opacity-0');
-    if (content) content.classList.add('translate-y-full');
-    const appContainer = document.getElementById('app-container');
-    if (appContainer) appContainer.style.overflow = '';
-    setTimeout(() => {
-        if (modal) {
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-    }, 260);
+    closeSheet('gemini-key-help-modal');
 };
 
 window.startAppTour = async function() {

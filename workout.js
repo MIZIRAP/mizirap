@@ -4,6 +4,7 @@ import { collection, doc, addDoc, setDoc, getDocs, getDoc, query, orderBy, limit
 import { escapeHtml } from "./utils.js";
 import { registerListener } from "./listenerManager.js";
 import { openActiveSession, closeActiveSession, getActiveSessionDayId } from "./activeSession.js";
+import { openSheet, closeSheet, showConfirm } from "./sheet.js";
 
 let currentUid = null;
 let splits = [];
@@ -509,8 +510,8 @@ export function renderSplitView() {
                         delBtn.style.clipPath = "inset(1px 1px 1px 0 round 0 24px 24px 0)"; // kart kenarından kırmızı sızmasın
                         delBtn.innerHTML = `<span class="material-symbols-rounded text-white text-[20px]">delete</span>`;
                         
-                        delBtn.onclick = () => {
-                            if(confirm('Bu hareketi silmek istediğinize emin misiniz?')) {
+                        delBtn.onclick = async () => {
+                            if(await showConfirm('Bu hareket programdan silinecek.', { title: 'Hareketi sil' })) {
                                 currentDayObj.exercises.splice(exIdx, 1);
                                 if (typeof persistSplitEdit === 'function') persistSplitEdit(activeSplit);
                                 renderSplitView();
@@ -1720,9 +1721,9 @@ function renderSplitEditView() {
             splitCard.style.transform = 'translateX(0px)';
         };
 
-        delBtn.onclick = () => {
-            if(confirm(`"${split.name}" programını silmek istediğinize emin misiniz?`)) {
-                deleteSplit(split.id);
+        delBtn.onclick = async () => {
+            if(await showConfirm(`"${split.name}" programı silinecek.`, { title: 'Programı sil' })) {
+                deleteSplit(split.id, true);
             } else {
                 resetSwipe();
             }
@@ -1950,26 +1951,16 @@ function openExercisePickerForSplit(splitId, dayIdx) {
     window.selectedSetsForPicker = 3;
 
     const modal = document.getElementById('modal-exercise-picker');
-    const backdrop = document.getElementById('exercise-picker-backdrop');
-    const content = document.getElementById('exercise-picker-content');
     const title = modal.querySelector('h2');
     if (title) title.innerText = "Hareket Ekle";
     
-    if (modal) modal.classList.remove('hidden');
-    
-    setTimeout(() => {
-        if (backdrop) backdrop.classList.remove('opacity-0');
-        if (content) {
-            content.classList.remove('translate-y-full');
-            content.classList.add('translate-y-0');
-        }
-    }, 10);
-
-    renderExercisePickerList('Tümü');
+    openSheet(modal);
 
     const searchInput = document.getElementById('exercise-picker-search');
+    if(searchInput) searchInput.value = '';
+    filterPickerCategory('Tümü');
+
     if(searchInput) {
-        searchInput.value = '';
         searchInput.oninput = (e) => {
             const activeBtn = document.querySelector('#exercise-picker-categories button[data-active="true"]');
             const cat = activeBtn ? activeBtn.getAttribute('data-category') : 'Tümü';
@@ -1992,20 +1983,10 @@ function editExerciseForSplit(splitId, dayIdx, exIdx) {
     if (countEl) countEl.innerText = window.selectedSetsForPicker;
 
     const modal = document.getElementById('modal-exercise-picker');
-    const backdrop = document.getElementById('exercise-picker-backdrop');
-    const content = document.getElementById('exercise-picker-content');
     const title = modal.querySelector('h2');
     if (title) title.innerText = "Hareket Düzenle";
     
-    if (modal) modal.classList.remove('hidden');
-    
-    setTimeout(() => {
-        if (backdrop) backdrop.classList.remove('opacity-0');
-        if (content) {
-            content.classList.remove('translate-y-full');
-            content.classList.add('translate-y-0');
-        }
-    }, 10);
+    openSheet(modal);
     renderExercisePickerList('Tümü');
 }
 
@@ -2066,7 +2047,7 @@ window.commitSelectedExercise = function() {
 
 window.handlePickerSelect = function(exName) {
     window.selectedExerciseForPicker = exName;
-    const activeBtn = document.querySelector('#exercise-picker-categories button.bg-neon-purple');
+    const activeBtn = document.querySelector('#exercise-picker-categories button.is-on');
     const cat = activeBtn ? activeBtn.getAttribute('data-category') : 'Tümü';
     const searchInput = document.getElementById('exercise-picker-search');
     renderExercisePickerList(cat, searchInput ? searchInput.value : '');
@@ -2130,18 +2111,8 @@ function openExercisePicker(dayId) {
     window.selectedSetsForPicker = 3;
     
     const modal = document.getElementById('modal-exercise-picker');
-    const backdrop = document.getElementById('exercise-picker-backdrop');
-    const content = document.getElementById('exercise-picker-content');
     
-    if (modal) modal.classList.remove('hidden');
-    
-    setTimeout(() => {
-        if (backdrop) backdrop.classList.remove('opacity-0');
-        if (content) {
-            content.classList.remove('translate-y-full');
-            content.classList.add('translate-y-0');
-        }
-    }, 10);
+    openSheet(modal);
 
     renderExercisePickerList('Tümü');
 
@@ -2155,22 +2126,7 @@ function openExercisePicker(dayId) {
 };
 
 function closeExercisePickerModal() {
-    const modal = document.getElementById('modal-exercise-picker');
-    const backdrop = document.getElementById('exercise-picker-backdrop');
-    const content = document.getElementById('exercise-picker-content');
-    
-    if (backdrop) backdrop.classList.add('opacity-0');
-    if (content) {
-        content.classList.remove('translate-y-0');
-        content.classList.add('translate-y-full');
-    }
-    
-    setTimeout(() => {
-        if (modal) {
-            modal.classList.add('hidden');
-        }
-        currentPickerDayId = null;
-    }, 300);
+    closeSheet('modal-exercise-picker', () => { currentPickerDayId = null; });
 };
 
 window.closeExercisePickerModal = closeExercisePickerModal;
@@ -2178,7 +2134,7 @@ window.closeExercisePickerModal = closeExercisePickerModal;
 function filterPickerCategory(cat, btnElement) {
     const buttons = document.querySelectorAll('#exercise-picker-categories button');
     buttons.forEach(b => {
-        b.className = "px-4 py-2 rounded-full font-bold text-sm bg-[#F0F2F8] text-gray-600 shadow-neumorphic whitespace-nowrap transition-all";
+        b.classList.remove('is-on');
         b.removeAttribute('data-active');
     });
     
@@ -2187,7 +2143,7 @@ function filterPickerCategory(cat, btnElement) {
     }
     
     if(btnElement) {
-        btnElement.className = "px-4 py-2 rounded-full font-bold text-sm bg-silk-blue text-white shadow-md whitespace-nowrap transition-all";
+        btnElement.classList.add('is-on');
         btnElement.setAttribute('data-active', 'true');
     }
 
@@ -2201,7 +2157,11 @@ function renderExercisePickerList(category, searchTerm = '') {
     list.innerHTML = '';
 
     if(!window.EXERCISE_MUSCLE_MAPPING) {
-        list.innerHTML = '<p class="text-on-surface-variant p-4">Egzersiz verisi bulunamadı. Lütfen sayfayı yenileyin.</p>';
+        // Egzersiz verisi ilk ihtiyaçta yüklenir
+        list.innerHTML = '<p class="mzr-note">Hareketler yükleniyor...</p>';
+        window.__loadScript('assets/exercises/muscle-map.js')
+            .then(() => { if (window.EXERCISE_MUSCLE_MAPPING) renderExercisePickerList(category, searchTerm); })
+            .catch(() => { list.innerHTML = '<p class="mzr-note">Hareketler yüklenemedi. Bağlantını kontrol edip yeniden dene.</p>'; });
         return;
     }
 
@@ -2235,6 +2195,8 @@ function renderExercisePickerList(category, searchTerm = '') {
         filtered = filtered.filter(ex => ex.toLowerCase().includes(term));
     }
 
+    if (filtered.length === 0) list.innerHTML = '<p class="mzr-note">Sonuç bulunamadı.</p>';
+
     filtered.forEach(exName => {
         const isSelected = window.selectedExerciseForPicker === exName;
         
@@ -2251,35 +2213,15 @@ function renderExercisePickerList(category, searchTerm = '') {
             region = mapTr[raw] || raw;
         }
 
-        const btn = document.createElement('div');
-        
-        if (isSelected) {
-            btn.className = "w-full p-4 rounded-2xl bg-[#F0F2F8] shadow-neumorphic-inset flex items-center justify-between transition-colors";
-            btn.innerHTML = `
-                <div class="flex items-center gap-3 min-w-0 flex-1 pr-4">
-                    <span class="material-symbols-rounded text-silk-blue text-[20px] shrink-0" style="font-variation-settings: 'FILL' 1;">check_circle</span>
-                    <div class="flex flex-col truncate min-w-0">
-                        <span class="font-bold text-[15px] text-gray-800 truncate">${escapeHtml(exName)}</span>
-                        <span class="text-[12px] font-bold text-silk-blue truncate">${escapeHtml(region)}</span>
-                    </div>
-                </div>
-                <div class="shrink-0 bg-[#F0F2F8] shadow-neumorphic rounded-full px-3 py-1">
-                    <span class="text-[11px] font-bold text-silk-blue">Seçili</span>
-                </div>
-            `;
-        } else {
-            btn.className = "w-full p-4 rounded-2xl bg-[#F0F2F8] shadow-neumorphic flex items-center justify-between active:scale-[0.99] transition-transform cursor-pointer";
-            btn.innerHTML = `
-                <div class="flex flex-col truncate min-w-0 flex-1 pr-4">
-                    <span class="font-bold text-gray-800 text-[15px] truncate">${escapeHtml(exName)}</span>
-                    <span class="text-[12px] font-semibold text-gray-500 truncate">${escapeHtml(region)}</span>
-                </div>
-                <div class="w-8 h-8 rounded-full bg-[#F0F2F8] shadow-neumorphic flex items-center justify-center shrink-0 text-silk-blue">
-                    <span class="material-symbols-rounded text-[18px]">add</span>
-                </div>
-            `;
-            btn.onclick = () => window.handlePickerSelect(exName);
-        }
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `mzr-row mzr-pick ${isSelected ? 'is-on' : ''}`;
+        btn.setAttribute('aria-pressed', String(isSelected));
+        btn.innerHTML = `
+            <span class="mzr-row-label">${escapeHtml(exName)}<small>${escapeHtml(region)}</small></span>
+            <span class="material-symbols-rounded">${isSelected ? 'check_circle' : 'add_circle'}</span>
+        `;
+        if (!isSelected) btn.onclick = () => window.handlePickerSelect(exName);
         
         list.appendChild(btn);
     });
@@ -2449,8 +2391,8 @@ window.openEditSplitView = function(splitId) {
 };
 
 window.deleteSplit = deleteSplit;
-async function deleteSplit(splitId) {
-    if(!confirm("Bu split'i silmek istediğinize emin misiniz?")) return;
+async function deleteSplit(splitId, confirmed = false) {
+    if(confirmed !== true && !await showConfirm("Bu program silinecek.", { title: "Programı sil" })) return;
 
     try {
         await deleteDoc(doc(db, "users", currentUid, "splits", splitId)).catch(e => { console.error('DB Error:', e); alert('Veritabanı işlemi sırasında bir hata oluştu.'); throw e; });
@@ -3190,7 +3132,7 @@ async function removeDayFromSplit(splitId, dayIdx) {
     const splitIndex = splits.findIndex(s => s.id === splitId);
     if(splitIndex === -1) return;
 
-    if(!confirm("Bu günü silmek istediğinize emin misiniz?")) return;
+    if(!await showConfirm("Bu gün ve içindeki hareketler programdan silinecek.", { title: "Günü sil" })) return;
 
     const split = splits[splitIndex];
     split.days.splice(dayIdx, 1);
@@ -3511,11 +3453,9 @@ function openDeleteProgressModal() {
         let html = '';
         globalProgressIndex.exercises.forEach(ex => {
             html += `
-            <label class="flex items-center justify-between w-full neo-surface-inset rounded-2xl p-4 cursor-pointer" style="background-color: var(--bg); box-shadow: var(--inset);">
-                <div class="flex items-center gap-3">
-                    <input type="checkbox" class="w-5 h-5 rounded border-gray-300 text-[#3B82F6] focus:ring-[#3B82F6] delete-progress-checkbox" value="${escapeHtml(ex.exerciseId)}">
-                    <span class="font-bold text-[#1E293B]">${escapeHtml(ex.exerciseName || ex.name || 'Bilinmeyen Egzersiz')}</span>
-                </div>
+            <label class="mzr-row mzr-pick">
+                <span class="mzr-row-label">${escapeHtml(ex.exerciseName || ex.name || 'Bilinmeyen Egzersiz')}</span>
+                <input type="checkbox" class="delete-progress-checkbox" value="${escapeHtml(ex.exerciseId)}">
             </label>
             `;
         });
@@ -3541,21 +3481,7 @@ function openDeleteProgressModal() {
         });
 
 
-        liveModal.classList.remove('hidden');
-        
-        // Force reflow
-        void liveModal.offsetWidth;
-        
-        // Use setTimeout to ensure browser renders the display:flex before animating, fixing Safari/WebKit glitches
-        setTimeout(() => {
-            liveBackdrop.classList.remove('opacity-0');
-            liveBackdrop.classList.add('opacity-100');
-            
-            liveContent.classList.remove('translate-y-full');
-            liveContent.classList.add('translate-y-0');
-            
-
-        }, 10);
+        openSheet(liveModal);
         
     } catch (err) {
         console.error('MODAL ERROR:', err);
@@ -3564,22 +3490,7 @@ function openDeleteProgressModal() {
 }
 
 function closeDeleteProgressModal() {
-    const liveModal = document.getElementById('deleteProgressModal');
-    const liveBackdrop = document.getElementById('delete-progress-backdrop');
-    const liveContent = document.getElementById('deleteProgressModalContent');
-    
-    if(liveBackdrop) {
-        liveBackdrop.classList.remove('opacity-100');
-        liveBackdrop.classList.add('opacity-0');
-    }
-    if(liveContent) {
-        liveContent.classList.remove('translate-y-0');
-        liveContent.classList.add('translate-y-full');
-    }
-    
-    setTimeout(() => {
-        if(liveModal) liveModal.classList.add('hidden');
-    }, 300);
+    closeSheet('deleteProgressModal');
 }
 
 function updateDeleteProgressSubmitBtn() {
@@ -3646,18 +3557,11 @@ document.addEventListener('click', (e) => {
 });
 
 function openConfirmDeleteModal() {
-    confirmDeleteModal.classList.remove('hidden');
-    void confirmDeleteModal.offsetWidth;
-    confirmDeleteBackdrop.classList.remove('opacity-0');
-    confirmDeleteModalContent.classList.remove('opacity-0', 'scale-95');
+    openSheet(confirmDeleteModal);
 }
 
 function closeConfirmDeleteModal() {
-    confirmDeleteBackdrop.classList.add('opacity-0');
-    confirmDeleteModalContent.classList.add('opacity-0', 'scale-95');
-    setTimeout(() => {
-        confirmDeleteModal.classList.add('hidden');
-    }, 300);
+    closeSheet(confirmDeleteModal);
 }
 
 if (confirmDeleteYes) {
@@ -3759,75 +3663,20 @@ window.openNewSplitModal = function(isEdit = false) {
         if(modalTitle) modalTitle.innerText = "Yeni Program Oluştur";
     }
 
-    const modal = document.getElementById('modal-new-split');
-    const backdrop = document.getElementById('new-split-backdrop-empty');
-    const content = document.getElementById('new-split-content');
-    
-    if (modal && backdrop && content) {
-        modal.classList.remove('hidden');
-        // Trigger reflow
-        void modal.offsetWidth;
-        
-        backdrop.classList.remove('opacity-0');
-        backdrop.classList.add('opacity-100');
-        
-        content.classList.remove('translate-y-full');
-        content.classList.add('translate-y-0');
-    }
+    openSheet('modal-new-split');
 };
 
 window.closeNewSplitModal = function() {
-    const modal = document.getElementById('modal-new-split');
-    const backdrop = document.getElementById('new-split-backdrop-empty');
-    const content = document.getElementById('new-split-content');
-    
-    if (modal && backdrop && content) {
-        backdrop.classList.remove('opacity-100');
-        backdrop.classList.add('opacity-0');
-        
-        content.classList.remove('translate-y-0');
-        content.classList.add('translate-y-full');
-        
-        setTimeout(() => {
-            modal.classList.add('hidden');
-        }, 300);
-    }
+    closeSheet('modal-new-split');
 };
 
 window.openNewDayModal = function(splitId) {
     window.addingDayToSplitId = splitId;
-    const modal = document.getElementById('modal-new-day');
-    const backdrop = document.getElementById('new-day-backdrop');
-    const content = document.getElementById('new-day-content');
-    
-    if (modal && backdrop && content) {
-        modal.classList.remove('hidden');
-        void modal.offsetWidth; // Trigger reflow
-        
-        backdrop.classList.remove('opacity-0');
-        backdrop.classList.add('opacity-100');
-        
-        content.classList.remove('translate-y-full');
-        content.classList.add('translate-y-0');
-    }
+    openSheet('modal-new-day');
 };
 
 window.closeNewDayModal = function() {
-    const modal = document.getElementById('modal-new-day');
-    const backdrop = document.getElementById('new-day-backdrop');
-    const content = document.getElementById('new-day-content');
-    
-    if (modal && backdrop && content) {
-        backdrop.classList.remove('opacity-100');
-        backdrop.classList.add('opacity-0');
-        
-        content.classList.remove('translate-y-0');
-        content.classList.add('translate-y-full');
-        
-        setTimeout(() => {
-            modal.classList.add('hidden');
-        }, 300);
-    }
+    closeSheet('modal-new-day');
 };
 
 window.createNewDayFromPopup = async function() {

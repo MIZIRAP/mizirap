@@ -1,6 +1,7 @@
 import { db } from "./firebase-config.js";
 import { doc, getDoc, setDoc, deleteDoc, serverTimestamp, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, formatLocalDateYMD } from "./utils.js";
+import { showConfirm } from "./sheet.js";
 
 // ==========================================
 // 100 ŞINAV / 100 MEKİK / 50 BARFİKS MODÜLÜ
@@ -719,7 +720,7 @@ window.exitChallengeSession = function() {
 window.resetChallengeHistory = async function() {
     if (!currentUid) return;
     const cfg = CHALLENGE_CONFIGS[activeType];
-    if (!confirm(`"${cfg.title}" modülündeki tüm geçmiş ve ilerleme sıfırlansın mı? Yeniden başlangıç testi yapacaksınız.`)) {
+    if (!await showConfirm(`"${cfg.title}" modülündeki tüm geçmiş ve ilerleme sıfırlansın mı? Yeniden başlangıç testi yapacaksınız.`, { title: 'Baştan başla', ok: 'Sıfırla' })) {
         return;
     }
     stopRestTimer();

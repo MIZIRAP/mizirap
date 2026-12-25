@@ -1,5 +1,6 @@
 import { auth } from "./firebase-config.js";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail, sendEmailVerification } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { openSheet, closeSheet } from "./sheet.js";
 
 const loginForm = document.getElementById("login-form");
 const registerForm = document.getElementById("register-form");
@@ -105,38 +106,14 @@ export function setupAuthUI() {
             forgotMsg.textContent = "";
             forgotMsg.className = "font-label-sm min-h-[20px] mb-4";
 
-            forgotModal.classList.remove("hidden");
-            void forgotModal.offsetWidth;
-            const content = document.getElementById("forgot-password-modal-content");
-            if(content) {
-                content.classList.remove("opacity-0", "scale-95");
-                content.style.opacity = "1";
-                content.style.transform = "scale(1)";
-            }
+            openSheet(forgotModal);
         });
 
-        const closeForgotModal = () => {
-            const content = document.getElementById("forgot-password-modal-content");
-            if(content) {
-                content.style.opacity = "0";
-                content.style.transform = "scale(0.95)";
-            }
-            setTimeout(() => {
-                forgotModal.classList.add("hidden");
-                // Reset styles so it can be opened again cleanly
-                if(content) {
-                    content.style.opacity = "";
-                    content.style.transform = "";
-                    content.classList.add("opacity-0", "scale-95");
-                }
-            }, 200);
-        };
+        const closeForgotModal = () => closeSheet(forgotModal);
 
         if (forgotCancel) forgotCancel.addEventListener("click", closeForgotModal);
 
-        forgotModal.addEventListener("click", (e) => {
-            if(e.target === forgotModal) closeForgotModal();
-        });
+        document.getElementById("forgot-password-backdrop")?.addEventListener("click", closeForgotModal);
 
         if (forgotSend) {
             forgotSend.addEventListener("click", async () => {

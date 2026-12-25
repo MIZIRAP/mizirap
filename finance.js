@@ -4,6 +4,8 @@ import { collection, doc, setDoc, updateDoc, deleteDoc, getDocs, getDoc, query, 
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { setSharedState } from "./sharedState.js";
 import { getDailySummaryRef } from "./dashboard.js";
+import { openSheet, closeSheet, showConfirm } from "./sheet.js";
+import { setHtml, emptyNote, heroHtml, kpiHtml, cumulative, renderFlow, renderDonut, barsHtml, rowHtml } from "./finance-charts.js";
 
 let cachedCollectApiKey = null;
 let currentUid = null;
@@ -71,11 +73,7 @@ function syncCurrencyUI() {
     if (lbl) lbl.textContent = `Tutar (${sym})`;
     document.querySelectorAll('#settings-currency-selector .fin-currency-btn').forEach(btn => {
         const isSel = btn.getAttribute('data-currency') === getActiveCurrency();
-        btn.classList.toggle('text-[#3B82F6]', isSel);
-        btn.classList.toggle('text-[#64748B]', !isSel);
-        btn.style.boxShadow = isSel
-            ? 'var(--inset)'
-            : 'var(--raised-sm)';
+        btn.classList.toggle('is-on', isSel);
     });
 }
 
@@ -501,8 +499,6 @@ function updateSubscriptionToggleVisibility() {
     const dayRow = document.getElementById('tx-subscription-day-row');
     const daySelect = document.getElementById('tx-subscription-day');
     const check = document.getElementById('tx-is-subscription');
-    const track = document.getElementById('tx-sub-track');
-    const knob = document.getElementById('tx-sub-knob');
     const hint = document.getElementById('tx-subscription-hint');
     const typeEl = document.querySelector('input[name="tx-type"]:checked');
     if (!row) return;
@@ -541,9 +537,7 @@ function updateSubscriptionToggleVisibility() {
         if (check) check.checked = false;
     }
 
-    const isChecked = Boolean(isNewFinanceTx && isExpense && check && check.checked === true);
-    if (track) track.style.backgroundColor = isChecked ? '#3B82F6' : 'var(--track)';
-    if (knob) knob.style.transform = isChecked ? 'translateX(16px)' : 'translateX(0px)';
+    const isChecked = Boolean((isNewFinanceTx || editingSubId) && isExpense && check && check.checked === true);
 
     if (dayRow) {
         if (isChecked) {
@@ -624,63 +618,17 @@ async function savePaymentMethod() {
 }
 
 function openModal(id) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.classList.remove("hidden");
-    el.classList.add("flex");
-    
-    // Add scroll lock
-    const appContainer = document.getElementById('app-container');
-    if (appContainer) appContainer.style.overflow = 'hidden';
-
-    requestAnimationFrame(() => {
-        el.classList.remove("opacity-0");
-        const panel = el.querySelector("div.transform") || el.querySelector("div");
-        if(panel) {
-            panel.classList.remove("translate-y-full");
-            if (panel.classList.contains("scale-95") || panel.classList.contains("scale-100")) {
-                panel.classList.remove("scale-95", "opacity-0");
-                panel.classList.add("scale-100", "opacity-100");
-            }
-        }
-
-        const backdrop = el.querySelector("[id$='-backdrop']");
-        if (backdrop) backdrop.classList.remove("opacity-0");
-    });
+    openSheet(id);
 }
 
 function closeModal(id) {
-    const el = document.getElementById(id);
-    if (!el) return;
-
-    // Remove scroll lock
-    const appContainer = document.getElementById('app-container');
-    if (appContainer) appContainer.style.overflow = '';
-
-    const panel = el.querySelector("div.transform") || el.querySelector("div");
-    if(panel) {
-        if (panel.classList.contains("scale-100")) {
-            panel.classList.remove("scale-100", "opacity-100");
-            panel.classList.add("scale-95", "opacity-0");
-        } else {
-            panel.classList.add("translate-y-full");
-        }
-    }
-
-    const backdrop = el.querySelector("[id$='-backdrop']");
-    if (backdrop) backdrop.classList.add("opacity-0");
-
-    el.classList.add("opacity-0");
     if (id === 'finance-add-tx-modal') {
         const subCheck = document.getElementById('tx-is-subscription');
         if (subCheck) subCheck.checked = false;
         subDayManuallyChanged = false;
         updateSubscriptionToggleVisibility();
     }
-    setTimeout(() => {
-        el.classList.remove("flex");
-        el.classList.add("hidden");
-    }, 300);
+    closeSheet(id);
 }
 
 
@@ -1176,19 +1124,12 @@ export function renderTxModalOptions() {
     const catContainer = document.getElementById('tx-category-container');
     const pmContainer = document.getElementById('tx-payment-container');
 
-    const unselectedShadow = 'var(--raised)';
-    const selectedShadow = 'var(--inset)';
-
     if (catContainer) {
         if (financeCategories.length === 0) {
-            catContainer.innerHTML = '<div class="text-xs text-[#64748B] py-2 italic w-full text-center">Ayarlardan harcama türü ekleyin.</div>';
+            catContainer.innerHTML = '<div class="mzr-note">Ayarlardan harcama türü ekleyin.</div>';
         } else {
             catContainer.innerHTML = financeCategories.map((c, idx) => `
-                <button type="button" class="tx-cat-btn px-4 py-2 rounded-full transition-all min-w-max snap-center bg-[#F7F9FF] text-xs font-bold whitespace-nowrap ${idx === 0 ? 'selected text-[#22c55e]' : 'text-[#64748B]'}"
-                        style="padding: 8px 14px; box-shadow: ${idx === 0 ? 'var(--inset)' : 'var(--raised)'};"
-                        data-id="${escapeHtml(c.id)}">
-                    ${escapeHtml(c.name)}
-                </button>
+                <button type="button" class="tx-cat-btn mzr-chip ${idx === 0 ? 'selected is-on' : ''}" data-id="${escapeHtml(c.id)}">${escapeHtml(c.name)}</button>
             `).join('');
 
             catContainer.querySelectorAll('.tx-cat-btn').forEach(btn => {
@@ -1199,14 +1140,10 @@ export function renderTxModalOptions() {
 
     if (pmContainer) {
         if (financePaymentMethods.length === 0) {
-            pmContainer.innerHTML = '<div class="text-xs text-[#64748B] py-2 italic w-full text-center">Ayarlardan ödeme yöntemi ekleyin.</div>';
+            pmContainer.innerHTML = '<div class="mzr-note">Ayarlardan ödeme yöntemi ekleyin.</div>';
         } else {
             pmContainer.innerHTML = financePaymentMethods.map((p, idx) => `
-                <button type="button" class="tx-pm-btn px-4 py-2 rounded-full transition-all min-w-max snap-center bg-[#F7F9FF] text-xs font-bold whitespace-nowrap ${idx === 0 ? 'selected text-[#22c55e]' : 'text-[#64748B]'}"
-                        style="padding: 8px 14px; box-shadow: ${idx === 0 ? 'var(--inset)' : 'var(--raised)'};"
-                        data-id="${escapeHtml(p.id)}">
-                    ${escapeHtml(p.name)}
-                </button>
+                <button type="button" class="tx-pm-btn mzr-chip ${idx === 0 ? 'selected is-on' : ''}" data-id="${escapeHtml(p.id)}">${escapeHtml(p.name)}</button>
             `).join('');
 
             pmContainer.querySelectorAll('.tx-pm-btn').forEach(btn => {
@@ -1289,7 +1226,7 @@ async function saveTransaction() {
             Math.abs(parseFloat(t.amount || 0) - amount) < 0.01 &&
             (t.title || '').trim().toLowerCase() === normTitle
         );
-        if (dup && !confirm(`"${title}" (${formatFinMoney(amount)}) için bu tarihte benzer bir kayıt zaten var. Yine de eklensin mi?`)) {
+        if (dup && !await showConfirm(`"${title}" (${formatFinMoney(amount)}) için bu tarihte benzer bir kayıt zaten var. Yine de eklensin mi?`, { title: 'Benzer kayıt var', ok: 'Yine de Ekle', danger: false })) {
             return;
         }
     }
@@ -1486,291 +1423,160 @@ async function saveTransaction() {
 
 let currentDetailDate = new Date();
 
+const MONTH_NAMES = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const DAY_NAMES = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+
+const sumAmounts = (txs) => txs.reduce((sum, tx) => sum + parseFloat(tx.amount || 0), 0);
+
+function txsOfMonth(year, month) {
+    return financeTransactions.filter(tx => {
+        const d = new Date(tx.dateStr);
+        return d.getMonth() === month && d.getFullYear() === year;
+    });
+}
+
+// Giderleri bir alana göre toplar: [{ id, name, icon, amount }] büyükten küçüğe
+function groupExpenses(expenses, field, source) {
+    const sums = new Map();
+    expenses.forEach(tx => sums.set(tx[field], (sums.get(tx[field]) || 0) + parseFloat(tx.amount || 0)));
+    return [...sums].map(([id, amount]) => {
+        const item = source.find(s => s.id === id);
+        return { id, amount, name: item?.name || 'Genel', icon: item?.icon || 'category' };
+    }).sort((a, b) => b.amount - a.amount);
+}
+
 export function renderFinanceDetail() {
     renderSubscriptions();
     const monthSelectorEl = document.getElementById('fd-month-selector');
-    const catDistributionEl = document.getElementById('fd-category-distribution');
-    const monthlyStatusEl = document.getElementById('fd-monthly-status');
-    const paymentMethodsEl = document.getElementById('fd-payment-methods');
-    const incomeListEl = document.getElementById('fd-income-list');
-    const expenseListEl = document.getElementById('fd-expense-list');
-
     if(!monthSelectorEl) return;
 
-    // Setup Month Selector
-    const monthNames = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
-
-    // We will render Previous Month, Current Month, Next Month
-    const nowYear = new Date().getFullYear();
-    let selectorHtml = '';
-    for(let i = -1; i <= 1; i++) {
-        const d = new Date(currentDetailDate.getFullYear(), currentDetailDate.getMonth() + i, 1);
-        const mLabel = `${monthNames[d.getMonth()]}${d.getFullYear() !== nowYear ? ' ' + d.getFullYear() : ''}`;
-        const dir = i;
-
-        if(i === 0) {
-            selectorHtml += `<div class="px-2 flex justify-center items-center py-3 snap-center">
-                <button class="whitespace-nowrap px-6 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold text-[#3B82F6]" style="box-shadow: var(--inset);">${mLabel}</button>
-            </div>`;
-        } else {
-            selectorHtml += `<div class="px-2 flex justify-center items-center py-3 snap-center cursor-pointer" onclick="window.changeDetailMonth(${dir})">
-                <button class="whitespace-nowrap px-6 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold text-[#64748B]" style="box-shadow: var(--raised);">${mLabel}</button>
-            </div>`;
-        }
-    }
-    monthSelectorEl.innerHTML = selectorHtml;
-
-    // Filter transactions for this month
+    const now = new Date();
     const targetMonth = currentDetailDate.getMonth();
     const targetYear = currentDetailDate.getFullYear();
-
-    const monthTxs = financeTransactions.filter(tx => {
-        const d = new Date(tx.dateStr);
-        return d.getMonth() === targetMonth && d.getFullYear() === targetYear;
-    });
-
-    const incomes = monthTxs.filter(tx => tx.type === 'income');
-    const expenses = monthTxs.filter(tx => tx.type === 'expense');
-
-    const totalIncome = incomes.reduce((sum, tx) => sum + parseFloat(tx.amount || 0), 0);
-    const totalExpense = expenses.reduce((sum, tx) => sum + parseFloat(tx.amount || 0), 0);
-    const netTotal = totalIncome - totalExpense;
-
-    // Format helpers (seçili para birimine göre)
+    const prevD = new Date(targetYear, targetMonth - 1, 1);
     const formatTL = (val) => formatFinMoney(val, false);
 
-    // 0. KPI Grid (Tasarruf Oranı, Günlük Ortalama, Sabit/Değişken, Ay Sonu Tahmini / Önceki Ay Farkı)
-    const kpiGridEl = document.getElementById('fd-kpi-grid');
-    if (kpiGridEl) {
-        const now = new Date();
-        const isCurrentMonth = targetYear === now.getFullYear() && targetMonth === now.getMonth();
-        const daysInTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
-        const elapsedDays = isCurrentMonth ? Math.max(1, now.getDate()) : daysInTargetMonth;
-        const dailyAvg = totalExpense / elapsedDays;
+    const stepBtn = (dir, iconName, label) => `<button type="button" class="mzr-round" onclick="window.changeDetailMonth(${dir})" aria-label="${label}"><span class="material-symbols-rounded">${iconName}</span></button>`;
+    setHtml(monthSelectorEl, `
+        ${stepBtn(-1, 'chevron_left', 'Önceki ay')}
+        <b aria-live="polite">${MONTH_NAMES[targetMonth]} ${targetYear}</b>
+        ${stepBtn(1, 'chevron_right', 'Sonraki ay')}`);
 
-        const savingsRate = totalIncome > 0 ? Math.round(((totalIncome - totalExpense) / totalIncome) * 100) : null;
-        const fixedExpense = expenses.filter(tx => Boolean(tx.subscriptionId)).reduce((s, tx) => s + parseFloat(tx.amount || 0), 0);
-        const fixedPct = totalExpense > 0 ? Math.round((fixedExpense / totalExpense) * 100) : 0;
-        const variablePct = totalExpense > 0 ? Math.max(0, 100 - fixedPct) : 0;
+    const monthTxs = txsOfMonth(targetYear, targetMonth);
+    const incomes = monthTxs.filter(tx => tx.type === 'income');
+    const expenses = monthTxs.filter(tx => tx.type === 'expense');
+    const prevExpenses = txsOfMonth(prevD.getFullYear(), prevD.getMonth()).filter(tx => tx.type === 'expense');
 
-        // Ay sonu tahmini (güncel ay) veya önceki aya göre gider değişimi (geçmiş aylar)
-        let fourthTitle = 'Ay Sonu Tahmini';
-        let fourthVal = formatTL(netTotal);
-        let fourthSub = 'Kalan sabit gider yok';
-        let fourthColor = netTotal >= 0 ? 'text-[#22C55E]' : 'text-red-500';
+    const totalIncome = sumAmounts(incomes);
+    const totalExpense = sumAmounts(expenses);
+    const prevExp = sumAmounts(prevExpenses);
+    const netTotal = totalIncome - totalExpense;
 
-        if (isCurrentMonth) {
-            const curMonthKey = `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}`;
-            const todayDay = now.getDate();
-            let remainingFixed = 0;
-            let remainingCount = 0;
-            financeSubscriptions.forEach(s => {
-                if (s.active === false) return;
-                if (s.lastGeneratedMonth === curMonthKey) return;
-                const d = parseInt(s.dayOfMonth, 10) || 1;
-                if (d >= todayDay) {
-                    remainingFixed += parseFloat(s.amount || 0);
-                    remainingCount += 1;
-                }
-            });
-            const projected = netTotal - remainingFixed;
-            fourthVal = formatTL(projected);
-            fourthColor = projected >= 0 ? 'text-[#22C55E]' : 'text-red-500';
-            fourthSub = remainingCount > 0 ? `${remainingCount} sabit gider (-${formatTL(remainingFixed)})` : 'Kalan sabit gider yok';
-        } else {
-            const prevD = new Date(targetYear, targetMonth - 1, 1);
-            const prevExp = financeTransactions
-                .filter(tx => {
-                    if (tx.type !== 'expense' || !tx.dateStr) return false;
-                    const d = new Date(tx.dateStr);
-                    return d.getMonth() === prevD.getMonth() && d.getFullYear() === prevD.getFullYear();
-                })
-                .reduce((s, tx) => s + parseFloat(tx.amount || 0), 0);
-            fourthTitle = 'Önceki Aya Göre';
-            if (prevExp > 0) {
-                const diffPct = Math.round(((totalExpense - prevExp) / prevExp) * 100);
-                fourthVal = `${diffPct > 0 ? '+' : ''}%${diffPct}`;
-                fourthColor = diffPct <= 0 ? 'text-[#22C55E]' : 'text-red-500';
-                fourthSub = `Önceki ay: ${formatTL(prevExp)}`;
-            } else {
-                fourthVal = '—';
-                fourthColor = 'text-[#64748B]';
-                fourthSub = 'Önceki ay verisi yok';
-            }
-        }
+    const isCurrentMonth = targetYear === now.getFullYear() && targetMonth === now.getMonth();
+    const daysInTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+    const elapsedDays = isCurrentMonth ? Math.max(1, now.getDate()) : daysInTargetMonth;
 
-        const kpiCardStyle = 'background-color: var(--bg); box-shadow: var(--raised);';
-        kpiGridEl.innerHTML = `
-            <div class="rounded-2xl p-4 flex flex-col gap-1 bg-[#F0F2F8] min-w-0" style="${kpiCardStyle}">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] truncate">Tasarruf Oranı</span>
-                <span class="text-lg font-extrabold truncate ${savingsRate !== null && savingsRate >= 0 ? 'text-[#22C55E]' : 'text-red-500'}">${savingsRate !== null ? '%' + savingsRate : '—'}</span>
-                <span class="text-[10px] text-[#64748B] truncate">${totalIncome > 0 ? 'Net: ' + formatTL(netTotal) : 'Gelir kaydı yok'}</span>
-            </div>
-            <div class="rounded-2xl p-4 flex flex-col gap-1 bg-[#F0F2F8] min-w-0" style="${kpiCardStyle}">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] truncate">Günlük Ortalama</span>
-                <span class="text-lg font-extrabold text-[#3B82F6] truncate">${formatTL(dailyAvg)}</span>
-                <span class="text-[10px] text-[#64748B] truncate">${elapsedDays} günlük harcama</span>
-            </div>
-            <div class="rounded-2xl p-4 flex flex-col gap-1 bg-[#F0F2F8] min-w-0" style="${kpiCardStyle}">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] truncate">Sabit / Değişken</span>
-                <span class="text-base font-extrabold text-[#A855F7] truncate">%${fixedPct} / %${variablePct}</span>
-                <span class="text-[10px] text-[#64748B] truncate">Sabit: ${formatTL(fixedExpense)}</span>
-            </div>
-            <div class="rounded-2xl p-4 flex flex-col gap-1 bg-[#F0F2F8] min-w-0" style="${kpiCardStyle}">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] truncate">${escapeHtml(fourthTitle)}</span>
-                <span class="text-lg font-extrabold truncate ${fourthColor}">${escapeHtml(fourthVal)}</span>
-                <span class="text-[10px] text-[#64748B] truncate">${escapeHtml(fourthSub)}</span>
-            </div>
-        `;
-    }
+    // 1. Özet
+    setHtml(document.getElementById('fd-monthly-status'), heroHtml({ net: netTotal, income: totalIncome, expense: totalExpense, fmt: formatTL }));
 
-    // 0b. En Yüksek 3 Harcama
-    const topExpensesEl = document.getElementById('fd-top-expenses');
-    if (topExpensesEl) {
-        const top3 = [...expenses].sort((a, b) => parseFloat(b.amount || 0) - parseFloat(a.amount || 0)).slice(0, 3);
-        if (top3.length === 0) {
-            topExpensesEl.innerHTML = '<div class="text-center text-sm text-[#64748B] italic">Harcama bulunmuyor.</div>';
-        } else {
-            topExpensesEl.innerHTML = top3.map((tx, idx) => {
-                const cat = financeCategories.find(c => c.id === tx.categoryId) || { name: 'Genel', icon: 'payments' };
-                const d = new Date(tx.dateStr);
-                const dLabel = !isNaN(d.getTime()) ? `${d.getDate()} ${monthNames[d.getMonth()]}` : (tx.dateStr || '');
-                return `
-                <div class="flex items-center justify-between p-3 rounded-2xl bg-[#F7F9FF]" style="box-shadow: var(--raised-sm);">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <span class="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-extrabold text-[#A855F7] shrink-0" style="background-color: #A855F71A;">${idx + 1}</span>
-                        <div class="min-w-0">
-                            <p class="text-xs font-bold text-[#1E293B] truncate">${escapeHtml(tx.title)}</p>
-                            <p class="text-[10px] text-[#64748B] truncate">${escapeHtml(cat.name)} • ${escapeHtml(dLabel)}</p>
-                        </div>
-                    </div>
-                    <span class="text-xs font-extrabold text-[#A855F7] whitespace-nowrap ml-2">-${formatTL(tx.amount || 0)}</span>
-                </div>`;
-            }).join('');
-        }
-    }
-
-    const gradientColors = [
-        "linear-gradient(to right, #A855F7, #3B82F6)",
-        "linear-gradient(to right, #3B82F6, #22C55E)",
-        "linear-gradient(to right, #A855F7, #22C55E)",
-        "linear-gradient(to right, #3B82F6, #A855F7)",
-        "linear-gradient(to right, #22C55E, #3B82F6)"
-    ];
-    const textColors = ["text-[#A855F7]", "text-[#3B82F6]", "text-[#22C55E]", "text-[#A855F7]", "text-[#3B82F6]"];
-
-    // 1. Harcama Dağılımı (Expense Categories)
-    let categorySums = {};
-    expenses.forEach(tx => {
-        if(!categorySums[tx.categoryId]) categorySums[tx.categoryId] = 0;
-        categorySums[tx.categoryId] += parseFloat(tx.amount || 0);
+    // 2. Harcama akışı: bu ay ile önceki ay gün gün
+    const isFuture = new Date(targetYear, targetMonth, 1) > now;
+    const lastTxDay = expenses.reduce((m, tx) => Math.max(m, Number(String(tx.dateStr).slice(8, 10)) || 0), 0);
+    const daysInPrevMonth = new Date(targetYear, targetMonth, 0).getDate();
+    const curCum = cumulative(expenses, isFuture ? lastTxDay : Math.max(elapsedDays, lastTxDay));
+    const prevCum = cumulative(prevExpenses, daysInPrevMonth);
+    const compact = new Intl.NumberFormat('tr-TR', { notation: 'compact', maximumFractionDigits: 1 });
+    renderFlow(document.getElementById('fd-flow'), {
+        cur: curCum, prev: prevCum, days: Math.max(daysInTargetMonth, daysInPrevMonth),
+        curName: MONTH_NAMES[targetMonth], prevName: MONTH_NAMES[prevD.getMonth()],
+        fmt: formatTL, fmtShort: (v) => `${CURRENCY_SYMBOLS[getActiveCurrency()] || '₺'}${compact.format(v)}`
     });
-    const sortedCatIds = Object.keys(categorySums).sort((a,b) => categorySums[b] - categorySums[a]);
 
-    if(sortedCatIds.length === 0) {
-        catDistributionEl.innerHTML = '<div class="text-center text-sm text-[#64748B] italic">Harcama bulunmuyor.</div>';
-    } else {
-        catDistributionEl.innerHTML = sortedCatIds.slice(0,5).map((catId, index) => {
-            const amount = categorySums[catId];
-            const cat = financeCategories.find(c => c.id === catId) || { name: 'Genel' };
-            const percentage = totalExpense > 0 ? Math.round((amount / totalExpense) * 100) : 0;
-            const bg = gradientColors[index % gradientColors.length];
-            const tc = textColors[index % textColors.length];
-            return `
-            <div class="flex flex-col gap-2">
-                <div class="flex justify-between items-center">
-                    <span class="text-sm font-bold text-[#1E293B]">${escapeHtml(cat.name)}</span>
-                    <span class="text-sm font-bold ${tc}">${formatTL(amount)}</span>
-                </div>
-                <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: var(--inset);">
-                    <div class="absolute inset-y-0 left-0 rounded-full" style="width: ${percentage}%; background: ${bg};"></div>
-                </div>
-            </div>`;
-        }).join('');
+    const deltaEl = document.getElementById('fd-flow-delta');
+    if (deltaEl) {
+        const samePeriodPrev = curCum.length ? prevCum[Math.min(curCum.length, prevCum.length) - 1] : 0;
+        const spent = curCum[curCum.length - 1] || 0;
+        const diff = samePeriodPrev > 0 && spent > 0 ? Math.round(((spent - samePeriodPrev) / samePeriodPrev) * 100) : null;
+        deltaEl.classList.toggle('hidden', diff === null);
+        deltaEl.classList.toggle('is-good', diff !== null && diff <= 0);
+        deltaEl.classList.toggle('is-bad', diff !== null && diff > 0);
+        deltaEl.textContent = diff === null ? '' : diff === 0 ? 'Geçen ayla aynı' : `%${Math.abs(diff)} daha ${diff > 0 ? 'fazla' : 'az'}`;
     }
 
-    // 2. Aylık Durum (Monthly Status)
-    const totalMax = Math.max(totalIncome, totalExpense, Math.abs(netTotal), 1); // avoid / 0
-    const incomePct = Math.round((totalIncome / totalMax) * 100);
-    const expensePct = Math.round((totalExpense / totalMax) * 100);
-    const netPct = Math.round((Math.abs(netTotal) / totalMax) * 100);
+    // 3. Göstergeler
+    const savingsRate = totalIncome > 0 ? Math.round(((totalIncome - totalExpense) / totalIncome) * 100) : null;
+    const fixedExpense = sumAmounts(expenses.filter(tx => Boolean(tx.subscriptionId)));
+    const fixedPct = totalExpense > 0 ? Math.round((fixedExpense / totalExpense) * 100) : 0;
+    const variablePct = totalExpense > 0 ? Math.max(0, 100 - fixedPct) : 0;
 
-    monthlyStatusEl.innerHTML = `
-        <div class="flex flex-col gap-2">
-            <div class="flex justify-between items-center">
-                <span class="text-sm font-bold text-[#1E293B]">Gelir</span>
-                <span class="text-sm font-bold text-[#22C55E]">${formatTL(totalIncome)}</span>
-            </div>
-            <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: var(--inset);">
-                <div class="absolute inset-y-0 left-0 rounded-full" style="width: ${incomePct}%; background: linear-gradient(to right, #22C55E, #3B82F6);"></div>
-            </div>
-        </div>
-        <div class="flex flex-col gap-2">
-            <div class="flex justify-between items-center">
-                <span class="text-sm font-bold text-[#1E293B]">Gider</span>
-                <span class="text-sm font-bold text-[#A855F7]">${formatTL(totalExpense)}</span>
-            </div>
-            <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: var(--inset);">
-                <div class="absolute inset-y-0 left-0 rounded-full" style="width: ${expensePct}%; background: linear-gradient(to right, #A855F7, #3B82F6);"></div>
-            </div>
-        </div>
-        <div class="flex flex-col gap-2">
-            <div class="flex justify-between items-center">
-                <span class="text-sm font-bold text-[#1E293B]">Net</span>
-                <span class="text-sm font-bold ${netTotal >= 0 ? 'text-[#3B82F6]' : 'text-red-500'}">${formatTL(netTotal)}</span>
-            </div>
-            <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: var(--inset);">
-                <div class="absolute inset-y-0 left-0 rounded-full" style="width: ${netPct}%; background: linear-gradient(to right, #3B82F6, #A855F7);"></div>
-            </div>
-        </div>
-    `;
+    let fourth;
+    if (isCurrentMonth) {
+        // Ay sonu tahmini: bu ay henüz işlenmemiş sabit giderler düşülür
+        const curMonthKey = `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}`;
+        const todayDay = now.getDate();
+        const remaining = financeSubscriptions.filter(s =>
+            s.active !== false && s.lastGeneratedMonth !== curMonthKey && (parseInt(s.dayOfMonth, 10) || 1) >= todayDay);
+        const remainingFixed = sumAmounts(remaining);
+        const projected = netTotal - remainingFixed;
+        fourth = {
+            icon: 'event_upcoming', title: 'Ay sonu tahmini', value: formatTL(projected),
+            state: projected >= 0 ? 'good' : 'bad',
+            sub: remaining.length > 0 ? `${remaining.length} sabit gider kaldı` : 'Kalan sabit gider yok'
+        };
+    } else if (prevExp > 0) {
+        const diffPct = Math.round(((totalExpense - prevExp) / prevExp) * 100);
+        fourth = {
+            icon: 'compare_arrows', title: 'Önceki aya göre', value: `${diffPct > 0 ? '+' : diffPct < 0 ? '-' : ''}%${Math.abs(diffPct)}`,
+            state: diffPct <= 0 ? 'good' : 'bad', sub: `Önceki ay ${formatTL(prevExp)}`
+        };
+    } else {
+        fourth = { icon: 'compare_arrows', title: 'Önceki aya göre', value: '—', sub: 'Önceki ay verisi yok' };
+    }
 
-    // 3. Ödeme Yöntemleri
-    let pmSums = {};
-    expenses.forEach(tx => {
-        if(!pmSums[tx.paymentMethodId]) pmSums[tx.paymentMethodId] = 0;
-        pmSums[tx.paymentMethodId] += parseFloat(tx.amount || 0);
+    setHtml(document.getElementById('fd-kpi-grid'), kpiHtml([
+        {
+            icon: 'savings', tone: 'green', title: 'Tasarruf oranı',
+            value: savingsRate !== null ? `${savingsRate < 0 ? '-' : ''}%${Math.abs(savingsRate)}` : '—',
+            state: savingsRate === null ? '' : savingsRate >= 0 ? 'good' : 'bad',
+            sub: totalIncome > 0 ? 'Gelirden kalan' : 'Gelir kaydı yok'
+        },
+        { icon: 'calendar_today', tone: 'blue', title: 'Günlük ortalama', value: formatTL(totalExpense / elapsedDays), sub: `${elapsedDays} günlük harcama` },
+        { icon: 'autorenew', tone: 'purple', title: 'Sabit / değişken', value: `%${fixedPct} / %${variablePct}`, sub: `Sabit ${formatTL(fixedExpense)}` },
+        { ...fourth, tone: 'amber' }
+    ]));
+
+    // 4. Harcama dağılımı ve ödeme yöntemleri
+    renderDonut(document.getElementById('fd-category-distribution'), {
+        items: groupExpenses(expenses, 'categoryId', financeCategories),
+        order: financeCategories.map(c => c.id), total: totalExpense, fmt: formatTL
     });
-    const sortedPmIds = Object.keys(pmSums).sort((a,b) => pmSums[b] - pmSums[a]);
+    const methods = groupExpenses(expenses, 'paymentMethodId', financePaymentMethods);
+    setHtml(document.getElementById('fd-payment-methods'), methods.length ? barsHtml(methods, totalExpense, formatTL) : emptyNote('Harcama bulunmuyor.'));
 
-    if(sortedPmIds.length === 0) {
-        paymentMethodsEl.innerHTML = '<div class="text-center text-sm text-[#64748B] italic">Harcama bulunmuyor.</div>';
-    } else {
-        paymentMethodsEl.innerHTML = sortedPmIds.slice(0,4).map((pmId, index) => {
-            const amount = pmSums[pmId];
-            const pm = financePaymentMethods.find(p => p.id === pmId) || { name: 'Genel' };
-            const percentage = totalExpense > 0 ? Math.round((amount / totalExpense) * 100) : 0;
-            const bg = gradientColors[index % gradientColors.length];
-            const tc = textColors[index % textColors.length];
-            return `
-            <div class="flex flex-col gap-2">
-                <div class="flex justify-between items-center">
-                    <span class="text-sm font-bold text-[#1E293B]">${escapeHtml(pm.name)}</span>
-                    <span class="text-sm font-bold ${tc}">${formatTL(amount)}</span>
-                </div>
-                <div class="h-2 w-full bg-[#E0E5EC] rounded-full relative overflow-hidden" style="box-shadow: var(--inset);">
-                    <div class="absolute inset-y-0 left-0 rounded-full" style="width: ${percentage}%; background: ${bg};"></div>
-                </div>
-            </div>`;
-        }).join('');
-    }
+    // 5. En yüksek 3 harcama
+    const catOf = (tx) => financeCategories.find(c => c.id === tx.categoryId) || { name: 'Genel', icon: 'payments' };
+    const top3 = [...expenses].sort((a, b) => parseFloat(b.amount || 0) - parseFloat(a.amount || 0)).slice(0, 3);
+    setHtml(document.getElementById('fd-top-expenses'), top3.length ? top3.map(tx => {
+        const cat = catOf(tx);
+        const d = new Date(tx.dateStr);
+        return rowHtml({ iconName: cat.icon || 'payments', title: tx.title, sub: `${cat.name} • ${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`, amount: formatTL(tx.amount || 0) });
+    }).join('') : emptyNote('Harcama bulunmuyor.'));
 
-    // 4 & 5. Arama / Filtre Uygulaması (Aylık Analiz)
+    // 6. İşlemler: arama ve filtre
     const catFilterEl = document.getElementById('finance-tx-cat-filter');
     if (catFilterEl) {
         const prevVal = txFilterCategory || 'all';
-        const optionsHtml = ['<option value="all">Tüm Türler</option>']
+        const optionsHtml = ['<option value="all">Tüm türler</option>']
             .concat(financeCategories.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`))
             .join('');
-        if (catFilterEl.innerHTML !== optionsHtml) {
-            catFilterEl.innerHTML = optionsHtml;
+        if (setHtml(catFilterEl, optionsHtml)) {
             catFilterEl.value = financeCategories.some(c => c.id === prevVal) ? prevVal : 'all';
             txFilterCategory = catFilterEl.value;
         }
     }
 
     const searchQ = (txFilterSearch || '').trim().toLowerCase();
-    const matchesDetailFilter = (tx) => {
+    const filtered = monthTxs.filter(tx => {
         if (txFilterType !== 'all' && tx.type !== txFilterType) return false;
         if (txFilterCategory !== 'all' && tx.categoryId !== txFilterCategory) return false;
         if (searchQ) {
@@ -1780,87 +1586,39 @@ export function renderFinanceDetail() {
             if (!hay.includes(searchQ)) return false;
         }
         return true;
-    };
+    });
 
-    const filteredIncomes = incomes.filter(matchesDetailFilter);
-    const filteredExpenses = expenses.filter(matchesDetailFilter);
-    const allFiltered = [...filteredIncomes, ...filteredExpenses];
-
+    const signed = (val) => `${val > 0 ? '+' : ''}${formatFinMoney(val)}`;
     const summaryEl = document.getElementById('finance-tx-filter-summary');
     if (summaryEl) {
-        if (allFiltered.length === 0) {
-            summaryEl.textContent = '0 işlem';
-        } else {
-            const fNet = calcBalance(allFiltered);
-            const fSign = fNet >= 0 ? '+' : '';
-            summaryEl.textContent = `${allFiltered.length} işlem • ${fSign}${formatFinMoney(fNet)}`;
-        }
+        summaryEl.textContent = filtered.length === 0 ? '0 işlem' : `${filtered.length} işlem • ${signed(calcBalance(filtered))}`;
     }
 
-    const incomeSectionEl = document.getElementById('fd-income-section');
-    const expenseSectionEl = document.getElementById('fd-expense-section');
-    if (incomeSectionEl) incomeSectionEl.classList.toggle('hidden', txFilterType === 'expense' || txFilterCategory !== 'all');
-    if (expenseSectionEl) expenseSectionEl.classList.toggle('hidden', txFilterType === 'income');
-
-    // 4. Gelirlerim Listesi
-    if(filteredIncomes.length === 0) {
-        incomeListEl.innerHTML = '<div class="text-center text-sm text-[#64748B] italic">Kayıt yok.</div>';
-    } else {
-        incomeListEl.innerHTML = filteredIncomes.map(tx => {
-            const pm = tx.paymentMethodId ? financePaymentMethods.find(p => p.id === tx.paymentMethodId) : null;
-            const d = new Date(tx.dateStr);
-            const dateStr = d.getDate() + ' ' + monthNames[d.getMonth()] + ' ' + d.getFullYear();
-
-            return `
-            <div class="flex items-center justify-between p-4 rounded-2xl bg-[#F7F9FF]" style="box-shadow: var(--raised);">
-                <div class="flex items-center gap-4 min-w-0">
-                    <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
-                        <span class="material-symbols-rounded text-[#22C55E]">trending_up</span>
-                    </div>
-                    <div class="min-w-0">
-                        <p class="text-sm font-bold text-[#1E293B] truncate">${escapeHtml(tx.title)}</p>
-                        ${tx.note ? `<p class="text-[11px] text-[#64748B] truncate">${escapeHtml(tx.note)}</p>` : ''}
-                        <div class="flex items-center gap-2">
-                            <p class="text-xs text-[#64748B]">${escapeHtml(dateStr)}</p>
-                            ${pm ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#E0E5EC] text-[#64748B] font-medium">${escapeHtml(pm.name)}</span>` : ''}
-                        </div>
-                    </div>
-                </div>
-                <span class="font-bold text-[#22C55E] whitespace-nowrap ml-2">+${formatFinMoney(tx.amount)}</span>
+    const byDay = new Map();
+    [...filtered].sort((a, b) => String(b.dateStr).localeCompare(String(a.dateStr))).forEach(tx => {
+        const key = String(tx.dateStr).slice(0, 10);
+        if (!byDay.has(key)) byDay.set(key, []);
+        byDay.get(key).push(tx);
+    });
+    setHtml(document.getElementById('fd-tx-list'), byDay.size === 0 ? `<div class="mzr-group">${emptyNote('Kayıt yok.')}</div>` : [...byDay.values()].map(txs => {
+        const d = new Date(txs[0].dateStr);
+        return `
+            <div class="fin-day">
+                <h4><span>${d.getDate()} ${MONTH_NAMES[d.getMonth()]}, ${DAY_NAMES[d.getDay()]}</span><span>${escapeHtml(signed(calcBalance(txs)))}</span></h4>
+                <div class="mzr-group">${txs.map(tx => {
+                    const isIncome = tx.type === 'income';
+                    const pm = financePaymentMethods.find(p => p.id === tx.paymentMethodId);
+                    const cat = catOf(tx);
+                    return rowHtml({
+                        iconName: isIncome ? 'trending_up' : (cat.icon || 'payments'),
+                        title: tx.title,
+                        sub: [isIncome ? 'Gelir' : cat.name, pm?.name, tx.note].filter(Boolean).join(' • '),
+                        amount: `${isIncome ? '+' : '-'}${formatFinMoney(tx.amount)}`,
+                        income: isIncome
+                    });
+                }).join('')}</div>
             </div>`;
-        }).join('');
-    }
-
-    // 5. Giderlerim Listesi
-    if(filteredExpenses.length === 0) {
-        expenseListEl.innerHTML = '<div class="text-center text-sm text-[#64748B] italic">Kayıt yok.</div>';
-    } else {
-        const expenseColors = ["text-[#3B82F6]", "text-[#A855F7]"];
-        expenseListEl.innerHTML = filteredExpenses.map((tx, idx) => {
-            const pm = financePaymentMethods.find(p => p.id === tx.paymentMethodId) || { name: 'Genel' };
-            const cat = financeCategories.find(c => c.id === tx.categoryId) || { name: 'Genel', icon: 'shopping_basket' };
-            const d = new Date(tx.dateStr);
-            const dateStr = d.getDate() + ' ' + monthNames[d.getMonth()];
-            const color = expenseColors[idx % expenseColors.length];
-
-            return `
-            <div class="flex items-center justify-between p-4 rounded-2xl bg-[#F7F9FF]" style="box-shadow: var(--raised);">
-                <div class="flex items-center gap-4">
-                    <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center" style="box-shadow: var(--inset);">
-                        <span class="material-symbols-rounded ${color}">${cat.icon}</span>
-                    </div>
-                    <div>
-                        <p class="text-sm font-bold text-[#1E293B]">${tx.title}</p>
-                        <div class="flex items-center gap-2">
-                            <p class="text-xs text-[#64748B]">${dateStr}</p>
-                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#E0E5EC] text-[#64748B] font-medium">${pm.name}</span>
-                        </div>
-                    </div>
-                </div>
-                <span class="font-bold ${color}">-${formatFinMoney(tx.amount)}</span>
-            </div>`;
-        }).join('');
-    }
+    }).join(''));
 }
 window.changeDetailMonth = function(dir) {
     // Ayın 1'ine sabitle: 29-31'inde setMonth kısa ayları atlıyor
@@ -2042,7 +1800,7 @@ function renderMetalPrices(gold, silver) {
 
 async function resetFinanceData() {
     if (!currentUid) return;
-    if (!confirm('Tüm finans verileriniz (kategoriler, ödeme yöntemleri ve işlemler) kalıcı olarak silinecektir. Emin misiniz?')) return;
+    if (!await showConfirm('Tüm finans verilerin (kategoriler, ödeme yöntemleri ve işlemler) kalıcı olarak silinecek. Bu işlem geri alınamaz.', { title: 'Finans verilerini sıfırla', ok: 'Sıfırla' })) return;
 
     try {
         const batch = writeBatch(db);
@@ -2078,18 +1836,15 @@ export function renderFinanceSettings() {
 
     const buildChip = ({ name, confirmMsg, errorMsg, onDelete }) => {
         const chip = document.createElement('div');
-        chip.className = 'inline-flex items-center gap-1.5 rounded-full bg-[#F0F2F8] text-xs font-semibold text-[#1E293B]';
-        chip.style.cssText = 'padding: 6px 12px; box-shadow: var(--raised-sm);';
+        chip.className = 'mzr-chip has-remove';
         chip.innerHTML = `
-            <span class="truncate" style="max-width: 140px;">${escapeHtml(name)}</span>
-            <button type="button" class="chip-del-btn w-4 h-4 rounded-full flex items-center justify-center text-[#64748B] active:scale-90 transition-transform" aria-label="Sil">
-                <span class="material-symbols-rounded text-[14px]">close</span>
-            </button>
+            <span>${escapeHtml(name)}</span>
+            <button type="button" class="chip-del-btn" aria-label="${escapeHtml(name)} sil"><span class="material-symbols-rounded">close</span></button>
         `;
         const delBtn = chip.querySelector('.chip-del-btn');
         if (delBtn) {
             delBtn.onclick = async () => {
-                if (!confirm(confirmMsg)) return;
+                if (!await showConfirm(confirmMsg)) return;
                 try {
                     await onDelete();
                 } catch (e) {
@@ -2104,7 +1859,7 @@ export function renderFinanceSettings() {
     if (catContainer) {
         catContainer.innerHTML = '';
         if (financeCategories.length === 0) {
-            catContainer.innerHTML = '<div class="text-xs text-[#64748B] italic py-1 px-1">Henüz harcama türü yok.</div>';
+            catContainer.innerHTML = '<div class="mzr-note">Henüz harcama türü yok.</div>';
         } else {
             financeCategories.forEach(cat => {
                 catContainer.appendChild(buildChip({
@@ -2120,7 +1875,7 @@ export function renderFinanceSettings() {
     if (pmContainer) {
         pmContainer.innerHTML = '';
         if (financePaymentMethods.length === 0) {
-            pmContainer.innerHTML = '<div class="text-xs text-[#64748B] italic py-1 px-1">Henüz ödeme yöntemi yok.</div>';
+            pmContainer.innerHTML = '<div class="mzr-note">Henüz ödeme yöntemi yok.</div>';
         } else {
             financePaymentMethods.forEach(pm => {
                 pmContainer.appendChild(buildChip({
@@ -2224,7 +1979,7 @@ function renderSubscriptions() {
     }
 
     if (financeSubscriptions.length === 0) {
-        listEl.innerHTML = '<div class="text-xs text-[#64748B] italic px-1">Henüz aylık sabit gider yok.</div>';
+        listEl.innerHTML = emptyNote('Henüz aylık sabit gider yok.');
         return;
     }
 
@@ -2250,28 +2005,13 @@ function renderSubscriptions() {
         if (nextLabel) subMetaParts.push(nextLabel);
 
         const card = document.createElement('div');
-        card.className = `flex items-center justify-between gap-3 p-4 rounded-2xl bg-[#F0F2F8] ${isActive ? '' : 'opacity-60'}`;
-        card.style.boxShadow = 'var(--raised)';
-
+        card.className = `fin-row ${isActive ? '' : 'is-off'}`;
         card.innerHTML = `
-            <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-full bg-[#F0F2F8] flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
-                    <span class="material-symbols-rounded text-[18px] ${isActive ? 'text-[#3B82F6]' : 'text-[#64748B]'}">${escapeHtml(cat.icon || 'receipt_long')}</span>
-                </div>
-                <div class="flex flex-col min-w-0">
-                    <span class="text-sm font-bold text-[#1E293B] truncate">${escapeHtml(sub.title || 'Sabit Gider')}</span>
-                    <span class="text-[11px] font-medium text-[#64748B] truncate">${escapeHtml(subMetaParts.join(' • '))}</span>
-                </div>
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-                <span class="text-sm font-bold text-red-500">${formatFinMoney(Number(sub.amount) || 0)}</span>
-                <button type="button" class="sub-edit-btn w-8 h-8 rounded-full flex items-center justify-center text-[#3B82F6] active:scale-95 transition-transform" style="background-color:var(--bg); box-shadow: var(--raised-sm);" title="Düzenle">
-                    <span class="material-symbols-rounded text-[18px]">edit</span>
-                </button>
-                <button type="button" class="sub-delete-btn w-8 h-8 rounded-full flex items-center justify-center text-red-500 active:scale-95 transition-transform" style="background-color:var(--bg); box-shadow: var(--raised-sm);" title="Sil">
-                    <span class="material-symbols-rounded text-[18px]">delete</span>
-                </button>
-            </div>
+            <span class="fin-badge is-purple"><span class="material-symbols-rounded">${escapeHtml(cat.icon || 'receipt_long')}</span></span>
+            <span class="fin-row-text"><b>${escapeHtml(sub.title || 'Sabit Gider')}</b><small>${escapeHtml(subMetaParts.join(' • '))}</small></span>
+            <strong>${formatFinMoney(Number(sub.amount) || 0, false)}</strong>
+            <button type="button" class="sub-edit-btn fin-act" aria-label="Düzenle"><span class="material-symbols-rounded">edit</span></button>
+            <button type="button" class="sub-delete-btn fin-act is-red" aria-label="Sil"><span class="material-symbols-rounded">delete</span></button>
         `;
 
         const editBtn = card.querySelector('.sub-edit-btn');
@@ -2438,11 +2178,7 @@ function selectCategoryBtnById(catId) {
         const isSel = o.dataset.id === catId;
         if (isSel) matched = true;
         o.classList.toggle('selected', isSel);
-        o.classList.toggle('text-[#22c55e]', isSel);
-        o.classList.toggle('text-[#64748B]', !isSel);
-        o.style.boxShadow = isSel
-            ? 'var(--inset)'
-            : 'var(--raised)';
+        o.classList.toggle('is-on', isSel);
     });
     return matched;
 }
@@ -2454,11 +2190,7 @@ function selectPaymentBtnById(pmId) {
         const isSel = o.dataset.id === pmId;
         if (isSel) matched = true;
         o.classList.toggle('selected', isSel);
-        o.classList.toggle('text-[#22c55e]', isSel);
-        o.classList.toggle('text-[#64748B]', !isSel);
-        o.style.boxShadow = isSel
-            ? 'var(--inset)'
-            : 'var(--raised)';
+        o.classList.toggle('is-on', isSel);
     });
     return matched;
 }
@@ -2544,11 +2276,8 @@ function setupFinanceUpgradeEvents() {
             txFilterType = btn.getAttribute('data-tx-filter') || 'all';
             typeWrap.querySelectorAll('.finance-filter-pill').forEach(b => {
                 const isSel = b.getAttribute('data-tx-filter') === txFilterType;
-                b.classList.toggle('text-[#3B82F6]', isSel);
-                b.classList.toggle('text-[#64748B]', !isSel);
-                b.style.boxShadow = isSel
-                    ? 'var(--inset)'
-                    : 'var(--raised-sm)';
+                b.classList.toggle('is-on', isSel);
+                b.setAttribute('aria-pressed', String(isSel));
             });
             if (typeof renderFinanceDetail === 'function') renderFinanceDetail();
         });
@@ -2686,11 +2415,7 @@ function setupFinanceUpgradeEvents() {
             }
             incQuickRow.querySelectorAll('.tx-income-chip').forEach(b => {
                 const isSel = b === btn;
-                b.classList.toggle('text-[#22C55E]', isSel);
-                b.classList.toggle('text-[#64748B]', !isSel);
-                b.style.boxShadow = isSel
-                    ? 'var(--inset)'
-                    : 'var(--raised-sm)';
+                b.classList.toggle('is-on', isSel);
             });
         });
     }
