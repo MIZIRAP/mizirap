@@ -650,7 +650,7 @@ function appendMessage(role, text, isWarning = false, imageUrl = null) {
         `;
     }
 
-    let bubbleClasses = `p-3 rounded-2xl text-sm ${role === 'user' ? 'bg-gradient-to-r from-purple to-blue text-white rounded-tr-sm shadow-sm font-medium' : 'bg-page text-ink rounded-tl-sm'}`;
+    let bubbleClasses = `p-3 rounded-2xl text-sm ${role === 'user' ? 'bg-blue text-white rounded-tr-sm shadow-sm font-medium' : 'bg-page text-ink rounded-tl-sm'}`;
     let bubbleStyle = role === 'model' ? `box-shadow: var(--inset);` : '';
 
     if (isWarning) {
