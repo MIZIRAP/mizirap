@@ -29,7 +29,7 @@
         "./profile.js": "./profile.js?v=20261225-19",
         "./finance.js": "./finance.js?v=20261225-15",
         "./tools.js": "./tools.js?v=20261225-3",
-        "./ai-chat.js": "./ai-chat.js?v=20261225-19",
+        "./ai-chat.js": "./ai-chat.js?v=20261225-20",
         "./activeSession.js": "./activeSession.js?v=20261225-10",
         "./books.js": "./books.js?v=20261225-15",
         "./movies.js": "./movies.js?v=20261225-15",
@@ -45,12 +45,12 @@
         "./fluid.js": "./fluid.js?v=20261225-4",
         "./sheet.js": "./sheet.js?v=20261225-3",
         "./finance-charts.js": "./finance-charts.js?v=20261225-2",
-        "./stretch.js": "./stretch.js?v=20261225-19",
+        "./stretch.js": "./stretch.js?v=20261225-20",
         "./stretch-data.js": "./stretch-data.js?v=20261225-19",
-        "./stretch-moves.js": "./stretch-moves.js?v=20261225-19",
-        "./stretch-figure.js": "./stretch-figure.js?v=20261225-19",
+        "./stretch-moves.js": "./stretch-moves.js?v=20261225-20",
+        "./stretch-figure.js": "./stretch-figure.js?v=20261225-20",
         "./reminders.js": "./reminders.js?v=20261225-19",
-        "./ai-tools.js": "./ai-tools.js?v=20261225-19",
+        "./ai-tools.js": "./ai-tools.js?v=20261225-20",
         "./undo.js": "./undo.js?v=20261225-15",
         "./swipe.js": "./swipe.js?v=20261225-15",
         "./exercises.js": "./exercises.js?v=20261225-15",
@@ -117,7 +117,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261225-19" rel="stylesheet" />
+    <link href="style.css?v=20261225-20" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -4077,6 +4077,8 @@
                 <button type="button" onclick="window.fillAiPrompt('Alışveriş listemde ne var?', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Alışveriş listem</button>
                 <button type="button" onclick="window.fillAiPrompt('Bu ay en çok neye harcadım?', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Bu ay harcamam</button>
                 <button type="button" onclick="window.fillAiPrompt('Bu haftam nasıl geçti?', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Haftam nasıldı?</button>
+                <button type="button" onclick="window.fillAiPrompt('Bugünkü durumuma göre bana kısa bir esneme seansı öner', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">🧘 Esneme öner</button>
+                <button type="button" onclick="window.fillAiPrompt('Bana hatırlat: ', false)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">⏰ Hatırlat</button>
                 <button type="button" onclick="window.fillAiPrompt('Bana 3 günlük antrenman programı oluştur')" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Program kur</button>
             </div>
 

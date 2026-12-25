@@ -1036,11 +1036,11 @@ body.ai-chat-open #main-bottom-navbar { opacity: 0 !important; visibility: hidde
 .st-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 16px; text-align: center; }
 .st-thumb { flex: none; width: 58px; height: 46px; border-radius: 13px; background: var(--fill); box-shadow: var(--inset-sm); overflow: hidden; }
 .st-thumb .fig { width: 100%; height: 100%; }
-.st-move { min-height: 64px; padding-left: 12px; }
+.st-move { min-height: 64px; padding-left: 12px; content-visibility: auto; contain-intrinsic-size: auto 64px; }
 .st-move.is-on { background: color-mix(in srgb, var(--blue) 9%, transparent); }
 .st-pick { min-height: 320px; }
 .st-stage { padding: 12px; border-radius: 22px; background: var(--fill); box-shadow: var(--inset); }
-.st-stage .fig { display: block; width: 100%; max-height: 230px; }
+.st-stage .fig { display: block; width: 100%; height: 230px; }
 .st-strong { color: var(--label); font-weight: 600; }
 .st-remind { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; align-self: flex-start; }
 .st-remind .material-symbols-rounded { font-size: 20px; color: inherit; }
@@ -1074,29 +1074,29 @@ body.ai-chat-open #main-bottom-navbar { opacity: 0 !important; visibility: hidde
 .st-stepper .mzr-step button { height: 44px; }
 .st-stepper b { font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
-.fig { --fig: color-mix(in srgb, var(--label) 72%, var(--bg)); overflow: hidden; }
-.fig path { fill: none; stroke: var(--fig); stroke-linecap: round; stroke-linejoin: round; }
-.fig .fig-limb { stroke-width: 4.5; }
-.fig .fig-leg { stroke-width: 6; }
-.fig .fig-foot, .fig .fig-neck { stroke-width: 4; }
-.fig .fig-torso, .fig .fig-neck.is-wide { stroke-width: 9; }
-.fig .fig-head { fill: var(--fig); }
-.fig .fig-nose { fill: var(--bg); }
-.fig .fig-far { opacity: 0.45; }
-.fig .fig-prop, .fig .fig-floor { stroke: var(--label-3); stroke-width: 2; opacity: 0.6; }
-.fig circle.fig-prop { fill: none; }
-.fig circle.fig-prop.is-solid { fill: var(--label-3); }
-.fig .is-hot { stroke: var(--blue); }
-.fig .fig-spot { fill: var(--blue); }
-.fig .fig-band { stroke: var(--amber); stroke-width: 2; }
-.fig .is-big, .fig .is-four { stroke-width: 7; }
-.fig .fig-trunk { --fig: color-mix(in srgb, var(--label) 42%, var(--bg)); fill: var(--fig); stroke-width: 6; }
-.fig .fig-trunk.is-hot { fill: var(--blue); }
-.fig .fig-forearm { stroke-width: 12; }
-.fig .fig-palm { stroke-width: 10; }
-.fig .fig-finger { stroke-width: 4.5; }
-.fig .fig-finger.is-four { stroke-width: 7; }
-.fig .fig-sole { fill: var(--fig); stroke-width: 6; }
+/* Hareket çizimi: giysiler nötr, çalışan kas vurgu renginde (stretch-figure.js) */
+:root { --fig-skin: #DDAA88; --fig-skin-d: #BE8361; --fig-top: #F2F4F8; --fig-top-d: #B4BDCC; --fig-leg: #566074; --fig-leg-d: #353D4D; --fig-hair: #35302F; }
+html.dark-theme { --fig-skin: #DBA886; --fig-skin-d: #AC7354; --fig-top: #E3E8F0; --fig-top-d: #98A3B5; --fig-leg: #79859B; --fig-leg-d: #505B70; --fig-hair: #1B181A; }
+.s-skin { stop-color: var(--fig-skin); } .s-skin-d { stop-color: var(--fig-skin-d); }
+.s-top { stop-color: var(--fig-top); } .s-top-d { stop-color: var(--fig-top-d); }
+.s-leg { stop-color: var(--fig-leg); } .s-leg-d { stop-color: var(--fig-leg-d); }
+.s-hot { stop-color: var(--blue-fill); }
+.f-skin { fill: url(#fig-skin); }
+.f-top { fill: url(#fig-top); }
+.f-leg { fill: url(#fig-leg); }
+.f-hair, .f-eye { fill: var(--fig-hair); }
+.f-line { fill: none; stroke: var(--fig-skin-d); stroke-width: 0.8; stroke-linecap: round; }
+.f-hot { fill: url(#fig-hot); }
+.is-far .f-skin { fill: var(--fig-skin-d); }
+.is-far .f-top { fill: var(--fig-top-d); }
+.is-far .f-leg { fill: var(--fig-leg-d); }
+.f-prop { fill: color-mix(in srgb, var(--label-3) 45%, var(--card)); }
+.f-prop.is-dark { fill: color-mix(in srgb, var(--label-3) 68%, var(--card)); }
+.f-mat { fill: color-mix(in srgb, var(--blue-fill) 30%, var(--card)); }
+.f-shadow { fill: var(--label); opacity: 0.1; }
+html.dark-theme .f-shadow { fill: #000; opacity: 0.32; }
+.f-ball { fill: color-mix(in srgb, var(--amber) 55%, var(--card)); } .f-seam { fill: none; stroke: var(--card); stroke-width: 0.9; }
+.f-band { fill: none; stroke: var(--amber); stroke-width: 1.8; stroke-linecap: round; }
 
 body.st-playing #main-bottom-navbar { visibility: hidden; opacity: 0; pointer-events: none; }
 .st-player { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px; max-width: 420px; min-height: var(--app-vh, 100dvh); margin: 0 auto; padding: calc(12px + env(safe-area-inset-top, 0px)) 24px calc(20px + env(safe-area-inset-bottom, 0px)); }

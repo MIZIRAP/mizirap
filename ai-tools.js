@@ -152,7 +152,35 @@ const SCREENS = {
     esneme: ['view-stretch', 'Esneme ve Fizyoterapi'], hatirlaticilar: ['view-reminders', 'Hatırlatıcılar'],
     gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
 };
-const DAY_KEYS = ['paz', 'pzt', 'sal', 'car', 'per', 'cum', 'cmt'];
+// Gün adı kısa ya da uzun yazılabilir
+const DAY_KEYS = { paz: 0, pzt: 1, pazartesi: 1, sal: 2, car: 3, per: 4, cum: 5, cmt: 6, cumartesi: 6 };
+const dayNumbers = (days) => (days || []).map(d => foldText(String(d)).trim()).map(d => DAY_KEYS[d] ?? DAY_KEYS[d.slice(0, 3)]).filter(d => d !== undefined);
+const toMinutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+
+// Esneme ve fizyoterapi
+const STRETCH_MOVES = { type: "ARRAY", description: "Hareketler, yapılış sırasıyla", items: { type: "OBJECT", properties: { id: STR("Hareket id'si"), amount: NUM("Tutulan harekette saniye, tekrarlıda tekrar sayısı; boşsa önerilen"), sets: NUM("Set sayısı; boşsa önerilen") }, required: ["id"] } };
+function checkedMoves(moves) {
+    const unknown = (moves || []).filter(m => !MOVES[m?.id]).map(m => m?.id);
+    if (unknown.length) throw new Error(`Bilinmeyen hareket: ${unknown.join(', ')}. list_stretch_moves ile bak.`);
+    if (!moves?.length) throw new Error("En az bir hareket gerekli.");
+    return cleanItems(moves);
+}
+const painOf = (v) => given(v) ? Math.min(10, Math.max(0, Math.round(num(v)))) : null;
+const recentStretch = (ctx) => getDocs(query(ctx.userCol("stretch_sessions"), orderBy("createdAt", "desc"), limit(150))).then(s => s.docs.map(d => d.data()));
+const programSessions = async (ctx, id) => (await recentStretch(ctx)).filter(s => s.kind === 'program' && s.refId === id);
+
+// Her mesajda modele giden kısa özet: hatırlatıcılar, esneme seansları, süren fizyoterapi
+export async function bodyCareContext(ctx) {
+    const [reminders, routines, sessions] = await Promise.all([ctx.readAll("reminders"), ctx.readAll("stretch_routines"), recentStretch(ctx)]);
+    const active = reminders.filter(r => r.active).map(r => ({ r, next: nextTime(r) })).filter(x => x.next).slice(0, 15);
+    const programs = PROGRAMS.map(p => [p, sessions.find(s => s.kind === 'program' && s.refId === p.id)]).filter(([, s]) => s);
+    return [
+        active.length && `Hatırlatıcılar: ${active.map(({ r, next }) => `${r.title} (${formatLocalDateYMD(next.date)} ${next.time})`).join(', ')}`,
+        routines.length && `Esneme seansları: ${routines.slice(0, 15).map(r => r.name).join(', ')}`,
+        sessions.length && `Son esneme: ${sessions[0].name || 'Esneme'}, ${sessions[0].dateStr || '?'}`,
+        programs.length && `Fizyoterapi: ${programs.map(([p, s]) => `${p.name}[${p.id}] ${num(s.phase) + 1}. aşama, son ağrı ${s.painAfter ?? s.painBefore ?? '?'}/10 (${s.dateStr})`).join('; ')}`
+    ].filter(Boolean).map(line => `${line}\n`).join('');
+}
 const PALETTES = { buz: 'Buz', kum: 'Kum', adacayi: 'Adaçayı', gul: 'Gül', lavanta: 'Lavanta', grafit: 'Grafit' };
 
 // Kullanıcının hatırlanmasını istediği bilgiler (users/{uid}/ai_notes)
@@ -209,8 +237,8 @@ export const extraTools = {
         async run(a, ctx) {
             const date = dayOf(a, ctx);
             const sameDay = (name) => getDocs(query(ctx.userCol(name), where("dateStr", "==", date))).then(s => s.docs.map(d => d.data())).catch(() => []);
-            const [foods, water, goals, workouts, txs] = await Promise.all([
-                logsOfDay(ctx, "calorieLogs", date), logsOfDay(ctx, "waterLogs", date), goalsOf(ctx), sameDay("workout_logs"), sameDay("finance_transactions")
+            const [foods, water, goals, workouts, txs, stretch] = await Promise.all([
+                logsOfDay(ctx, "calorieLogs", date), logsOfDay(ctx, "waterLogs", date), goalsOf(ctx), sameDay("workout_logs"), sameDay("finance_transactions"), sameDay("stretch_sessions")
             ]);
             const total = (f) => round1(foods.reduce((n, l) => n + num(f(l)), 0));
             const timeOf = (l) => new Date(toMillisSafe(l.createdAt)).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
@@ -219,6 +247,7 @@ export const extraTools = {
                 totals: { kcal: total(l => l.kcal), protein: total(l => l.protein), carbs: total(carbsOf), fat: total(fatOf), waterMl: water.reduce((n, l) => n + num(l.amount), 0) },
                 meals: foods.map(l => `${timeOf(l)} ${l.name || 'Öğün'}: ${num(l.kcal)} kcal, P${num(l.protein)} K${carbsOf(l)} Y${fatOf(l)}`),
                 workouts: workouts.filter(w => w.status === 'completed').length,
+                stretch: stretch.map(s => `${s.name || 'Esneme'} ${Math.round(num(s.durationSeconds) / 60)} dk`),
                 transactions: txs.map(t => `${t.title || 'İşlem'} ${t.type === 'income' ? '+' : '-'}${ctx.money(t.amount)}`)
             });
         }
@@ -644,7 +673,7 @@ export const extraTools = {
         required: ["title", "time", "repeat"], instant: true,
         describe: a => `⏰ Hatırlatıcı: ${a.title} (${a.time})`,
         async run(a, ctx) {
-            const days = a.repeat === 'her_gun' ? [] : a.repeat === 'gunler' ? (a.days || []).map(d => DAY_KEYS.indexOf(foldText(String(d)).slice(0, 3))).filter(d => d >= 0) : undefined;
+            const days = a.repeat === 'her_gun' ? [] : a.repeat === 'gunler' ? dayNumbers(a.days) : undefined;
             if (a.repeat === 'gunler' && !days.length) throw new Error("Gün listesi gerekli.");
             const data = buildReminder({ title: a.title, kind: a.kind, time: a.time, days, dateStr: textOf(a.date), everyHours: a.every_hours, until: a.until });
             const ref = await addDoc(ctx.userCol("reminders"), { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
@@ -660,6 +689,39 @@ export const extraTools = {
                 const next = nextTime(r);
                 return `- ${r.title}: ${r.times?.[0]}, ${r.dateStr || repeatText(r)}${r.active ? '' : ' (kapalı)'}${next ? `, sıradaki ${formatLocalDateYMD(next.date)} ${next.time}` : ''}`;
             }).join('\n') : "Hatırlatıcı yok.";
+        }
+    },
+    update_reminder: {
+        description: "Bir hatırlatıcının saatini, tekrarını ya da metnini değiştirir; active ile açar/kapatır. Yalnızca değişen alanları ver.",
+        props: {
+            title: STR("Hatırlatıcının şimdiki metni"), new_title: STR("Yeni metin"), time: STR("Yeni ilk saat, SS:DD"), active: { type: "BOOLEAN", description: "Açık mı" },
+            repeat: ONE_OF(['bir_kez', 'her_gun', 'gunler'], "Yeni tekrar biçimi"), date: STR("Bir kezlikse tarih (YYYY-MM-DD)"), days: LIST("Günler: pzt, sal, car, per, cum, cmt, paz"),
+            every_hours: NUM("Gün içinde kaç saatte bir; 0 gün içi tekrarı kaldırır"), until: STR("Gün içi tekrarın son saati, SS:DD")
+        },
+        required: ["title"], instant: true,
+        describe: a => `⏰ Hatırlatıcıyı Güncelle: ${a.title}`,
+        async run(a, ctx) {
+            const r = ctx.findByName(await ctx.readAll("reminders"), a.title, 'hatırlatıcı', 'title');
+            const ref = doc(ctx.userCol("reminders"), r.id);
+            const gap = r.times?.length > 1 ? (toMinutes(r.times[1]) - toMinutes(r.times[0])) / 60 : 0;
+            const repeat = a.repeat || (a.days?.length ? 'gunler' : a.date || r.dateStr ? 'bir_kez' : r.days?.length ? 'gunler' : 'her_gun');
+            const everyHours = given(a.every_hours) ? num(a.every_hours) : gap;
+            const data = Object.keys(a).every(k => ['title', 'active'].includes(k))
+                ? { active: r.active }
+                : buildReminder({
+                    title: a.new_title || r.title, kind: r.kind, time: a.time || r.times[0], routineId: r.routineId, everyHours, until: a.until || (gap ? r.times.at(-1) : null),
+                    days: repeat === 'her_gun' ? [] : repeat === 'gunler' ? (a.days?.length ? dayNumbers(a.days) : r.days || []) : undefined,
+                    // Geçmişte kalan tek seferlik hatırlatıcı en yakın uygun güne kurulur
+                    dateStr: textOf(a.date) || (r.dateStr >= formatLocalDateYMD() && !a.time ? r.dateStr : r.dateStr > formatLocalDateYMD() ? r.dateStr : '')
+                });
+            if (typeof a.active === 'boolean') data.active = a.active;
+            const now = new Date();
+            const { done, snooze } = r;
+            const old = Object.fromEntries(['title', 'kind', 'times', 'days', 'dateStr', 'active', 'routineId'].map(k => [k, r[k] ?? null]));
+            await updateDoc(ref, { ...data, done: { dateStr: formatLocalDateYMD(now), time: now.toTimeString().slice(0, 5) }, snooze: null, updatedAt: serverTimestamp() });
+            offerUndo('Hatırlatıcı değişti', () => ctx.quietly(updateDoc(ref, { ...old, done: done ?? null, snooze: snooze ?? null })));
+            const next = { ...r, ...data };
+            return `Güncellendi: ${next.title}, ${next.times[0]}, ${next.dateStr || repeatText(next)}${next.active ? '' : ' (kapalı)'}.`;
         }
     },
     delete_reminder: {
@@ -685,18 +747,90 @@ export const extraTools = {
         description: "Kullanıcıya özel esneme seansı kurar. Hareket id'lerini list_stretch_moves'tan al, uygun sırayla ver.",
         props: {
             name: STR("Seans adı"),
-            moves: { type: "ARRAY", description: "Hareketler, yapılış sırasıyla", items: { type: "OBJECT", properties: { id: STR("Hareket id'si"), amount: NUM("Tutulan harekette saniye, tekrarlıda tekrar sayısı; boşsa önerilen"), sets: NUM("Set sayısı; boşsa önerilen") }, required: ["id"] } }
+            moves: STRETCH_MOVES
         },
         required: ["name", "moves"],
         describe: a => `🧘 Esneme Seansı: ${a.name}\n${cleanItems(a.moves).map(i => `• ${MOVES[i.id].name}, ${amountText(i)}`).join('\n')}`,
         async run(a, ctx) {
             const name = textOf(a.name, 60);
-            const items = cleanItems(a.moves);
-            const unknown = (a.moves || []).filter(m => !MOVES[m?.id]).map(m => m?.id);
-            if (!name || !items.length) throw new Error("Seans adı ve geçerli hareketler gerekli.");
-            if (unknown.length) throw new Error(`Bilinmeyen hareket: ${unknown.join(', ')}. list_stretch_moves ile bak.`);
+            const items = checkedMoves(a.moves);
+            if (!name) throw new Error("Seans adı gerekli.");
             await addDoc(ctx.userCol("stretch_routines"), { name, items, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
             return `"${name}" kuruldu: ${items.length} hareket, ${minutesText(totalSeconds(items))}. Esneme ekranında.`;
+        }
+    },
+    update_stretch_routine: {
+        description: "Kayıtlı esneme seansının adını ya da hareketlerini değiştirir. moves verilirse listenin tamamı yenisiyle değişir; ekleme/çıkarmada önce get_stretch_history ile bak.",
+        props: { name: STR("Seansın şimdiki adı"), new_name: STR("Yeni adı"), moves: STRETCH_MOVES },
+        required: ["name"],
+        describe: a => `🧘 Seansı Güncelle: ${a.name}${a.new_name ? ` → ${a.new_name}` : ''}${a.moves?.length ? `\n${cleanItems(a.moves).map(i => `• ${MOVES[i.id].name}, ${amountText(i)}`).join('\n')}` : ''}`,
+        async run(a, ctx) {
+            const r = ctx.findByName(await ctx.readAll("stretch_routines"), a.name, 'seans', 'name');
+            const data = {};
+            if (textOf(a.new_name, 60)) data.name = textOf(a.new_name, 60);
+            if (a.moves?.length) data.items = checkedMoves(a.moves);
+            if (!Object.keys(data).length) throw new Error("Değişecek bir şey verilmedi.");
+            await updateDoc(doc(ctx.userCol("stretch_routines"), r.id), { ...data, updatedAt: serverTimestamp() });
+            return `Güncellendi: ${data.name || r.name}, ${minutesText(totalSeconds(data.items || cleanItems(r.items)))}.`;
+        }
+    },
+    delete_stretch_routine: {
+        description: "Kayıtlı bir esneme seansını siler.",
+        props: { name: STR("Seansın adı") }, required: ["name"], instant: true,
+        describe: a => `🗑️ Esneme Seansını Sil: ${a.name}`,
+        async run(a, ctx) {
+            const r = ctx.findByName(await ctx.readAll("stretch_routines"), a.name, 'seans', 'name');
+            await deleteWithUndo([doc(ctx.userCol("stretch_routines"), r.id)], { label: 'Seans silindi' });
+            return `Silindi: ${r.name}`;
+        }
+    },
+    start_stretch_session: {
+        description: "Esneme seansını, tek hareketi ya da fizyoterapi programını hemen başlatır; sohbet kapanır, oynatıcı açılır. 'Boynum için bir şey yapalım', 'sabah açılışını başlat' gibi isteklerde kullan. Üçünden yalnızca birini ver.",
+        props: { routine: STR("Kayıtlı ya da hazır seansın adı"), move: STR("Hareket id'si"), region: ONE_OF(PROGRAMS.map(p => p.id), "Fizyoterapi bölgesi"), pain: NUM("Bölge için şu anki ağrı 0-10") },
+        instant: true,
+        describe: a => `▶️ Başlat: ${a.routine || MOVES[a.move]?.name || PROGRAMS.find(p => p.id === a.region)?.name || 'Seans'}`,
+        async run(a, ctx) {
+            let items, meta;
+            if (a.region) {
+                const p = PROGRAMS.find(x => x.id === a.region);
+                if (!p) throw new Error("Böyle bir program yok.");
+                const pain = painOf(a.pain);
+                const advice = physioAdvice(await programSessions(ctx, p.id), pain);
+                items = scaleItems(p.phases[advice.phase].items, advice.scale || 1);
+                meta = { kind: 'program', refId: p.id, name: p.name, phase: advice.phase, painBefore: pain };
+            } else if (a.move) {
+                if (!MOVES[a.move]) throw new Error("Böyle bir hareket yok. list_stretch_moves ile bak.");
+                items = [defaultItem(a.move)];
+                meta = { kind: 'move', refId: a.move, name: MOVES[a.move].name };
+            } else {
+                const own = (await ctx.readAll("stretch_routines")).map(r => ({ ...r, kind: 'routine', items: cleanItems(r.items) }));
+                const r = ctx.findByName([...own, ...PRESETS.map(p => ({ ...p, kind: 'preset' }))], a.routine, 'seans', 'name');
+                items = r.items;
+                meta = { kind: r.kind, refId: r.id, name: r.name };
+            }
+            ctx.closePanel();
+            const { startFromAssistant } = await import("./stretch.js");
+            await startFromAssistant(items, meta);
+            return `${meta.name} açıldı: ${items.length} hareket, ${minutesText(totalSeconds(items))}.`;
+        }
+    },
+    log_stretch_session: {
+        description: "Kullanıcının uygulama dışında yaptığı esneme ya da fizyoterapi seansını kaydeder ('10 dakika esnedim', 'bel egzersizlerimi yaptım, ağrım 3').",
+        props: { minutes: NUM("Süre, dakika"), name: STR("Ne yapıldığı"), region: ONE_OF(PROGRAMS.map(p => p.id), "Fizyoterapi programıysa bölge"), pain_before: NUM("Önceki ağrı 0-10"), pain_after: NUM("Sonraki ağrı 0-10"), dateStr: DATE },
+        required: ["minutes"], instant: true,
+        describe: a => `🧘 Esneme Kaydı: ${a.name || PROGRAMS.find(p => p.id === a.region)?.name || 'Esneme'}, ${num(a.minutes)} dk${datePart(a)}`,
+        async run(a, ctx) {
+            const minutes = Math.round(num(a.minutes));
+            if (minutes < 1 || minutes > 300) throw new Error("Süre 1-300 dakika arasında olmalı.");
+            const date = dayOf(a, ctx);
+            const p = PROGRAMS.find(x => x.id === a.region);
+            const name = textOf(a.name, 60) || p?.name || 'Esneme';
+            const ref = await addDoc(ctx.userCol("stretch_sessions"), {
+                kind: p ? 'program' : 'manual', refId: p?.id || null, name, phase: p ? physioAdvice(await programSessions(ctx, p.id)).phase : null,
+                painBefore: painOf(a.pain_before), painAfter: painOf(a.pain_after), dateStr: date, durationSeconds: minutes * 60, stepsDone: 0, stepsTotal: 0, createdAt: stampFor(date)
+            });
+            offerUndo('Seans kaydedildi', () => ctx.quietly(deleteDoc(ref)));
+            return `Kaydedildi: ${name}, ${minutes} dk.`;
         }
     },
     get_stretch_history: {
@@ -713,9 +847,7 @@ export const extraTools = {
         async run(a, ctx) {
             const p = PROGRAMS.find(x => x.id === a.region);
             if (!p) throw new Error("Böyle bir program yok.");
-            const snap = await getDocs(query(ctx.userCol("stretch_sessions"), orderBy("createdAt", "desc"), limit(150)));
-            const own = snap.docs.map(d => d.data()).filter(s => s.kind === 'program' && s.refId === p.id);
-            const advice = physioAdvice(own, given(a.pain) ? num(a.pain) : null);
+            const advice = physioAdvice(await programSessions(ctx, p.id), painOf(a.pain));
             const ph = p.phases[advice.phase];
             return `${p.name}: ${p.about}\nDOKTORA GİT: ${p.flags.join('; ')}\nKAÇIN: ${p.avoid.join('; ')}\nÖNERİ: ${advice.text} Aşama ${advice.phase + 1}/3 ${ph.name}, ${ph.often}\nHAREKETLER: ${scaleItems(ph.items, advice.scale || 1).map(i => `${MOVES[i.id].name} ${amountText(i)}`).join('; ')}\nUygulamada: Esneme ekranı, Fizyoterapi sekmesi.`;
         }

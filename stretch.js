@@ -8,7 +8,7 @@ import { escapeHtml, foldText, formatLocalDateYMD, playBeep, unlockAudio, settle
 import { openSheet, closeSheet, isSheetOpen, showConfirm } from "./sheet.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
-import { figureSvg } from "./stretch-figure.js";
+import { figureSvg, playFigure, cycle } from "./stretch-figure.js";
 import {
     AREAS, KINDS, MOVES, PRESETS, PROGRAMS, LIMITS, moveList, isTimed, defaultItem, cleanItems, buildSteps,
     totalSeconds, minutesText, amountText, programById, physioAdvice, scaleItems
@@ -165,7 +165,7 @@ const itemRows = (items) => `<div class="mzr-group">${items.map(i => `
 
 function moveBody(m) {
     return `
-        <div class="st-stage">${figureSvg(m.fig, { live: true, label: `${m.name} çizimi` })}</div>
+        <div class="st-stage">${figureSvg(m.fig, { label: `${m.name} çizimi` })}</div>
         <p class="mzr-note mzr-center">${m.area} · ${KINDS[m.kind]} · ${amountText(defaultItem(m.id))}${m.gear ? ` · ${m.gear}` : ''}</p>
         <ol class="mzr-steps">${m.steps.map(s => `<li>${s}</li>`).join('')}</ol>
         <div class="mzr-tip"><p><strong>İpucu:</strong> ${m.tip}</p></div>
@@ -174,6 +174,7 @@ function moveBody(m) {
 
 function openMove(id) {
     const m = MOVES[id];
+    setTimeout(() => playFigure($('stretch-detail-body'), m.fig));
     openDetail(m.name, moveBody(m), [
         ['Seansa ekle', 'mzr-secondary', () => { closeDetail(); openEditor({ name: '', items: [defaultItem(id)] }); }],
         ['Şimdi yap', 'mzr-primary', () => startSession([defaultItem(id)], { kind: 'move', refId: id, name: m.name })]
@@ -185,6 +186,7 @@ function openInfo(id) {
     $('stretch-info-title').textContent = MOVES[id].name;
     $('stretch-info-body').innerHTML = moveBody(MOVES[id]);
     openSheet('stretch-info-modal');
+    playFigure($('stretch-info-body'), MOVES[id].fig);
 }
 
 function openRoutine(r, kind) {
@@ -428,10 +430,23 @@ function skip(dir) {
     enter(Math.max(0, to));
 }
 
+// Çizim sayaçla aynı tempoda: tekrarda her tekrar bir tur, tutmada duruşa girip nefesle hafifçe oynar
+function posePhase() {
+    if (!player) return 0;
+    const s = player.steps[player.i];
+    const m = MOVES[s.id];
+    const total = (player.stage === 'prep' ? s.prep : s.seconds) * 1000;
+    const sec = (total - (player.paused ? player.left : Math.max(0, player.endsAt - Date.now()))) / 1000;
+    if (player.stage === 'prep') return cycle((sec % 4.5) / 4.5);
+    if (m.per || m.kind === 'hareket') { const turn = m.per || 3; return cycle((sec % turn) / turn); }
+    return cycle(0.1 + Math.min(1, sec / 1.6) * 0.32) * (0.965 + 0.035 * Math.cos(sec * 1.5));
+}
+
 function drawStep() {
     const s = player.steps[player.i];
     const m = MOVES[s.id];
-    $('st-play-fig').innerHTML = figureSvg(m.fig, { live: true, label: `${m.name} çizimi` });
+    $('st-play-fig').innerHTML = figureSvg(m.fig, { label: `${m.name} çizimi` });
+    playFigure($('st-play-fig'), m.fig, posePhase);
     $('st-play-name').textContent = m.name;
     $('st-play-tip').textContent = m.steps[1];
     $('st-play-count').textContent = `${player.i + 1} / ${player.steps.length}`;
@@ -519,6 +534,12 @@ function ratePain(value) {
         console.error('Ağrı puanı kaydedilemedi:', err);
         alert('Ağrı puanı kaydedilemedi.');
     });
+}
+
+// Asistan seansı doğrudan başlatır
+export function startFromAssistant(items, meta) {
+    history.pushState({ view: 'view-stretch' }, '', '?view=view-stretch');
+    return window.showView('view-stretch').then(() => startSession(items, meta));
 }
 
 // ---------- Kurulum ----------
