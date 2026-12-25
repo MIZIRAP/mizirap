@@ -215,9 +215,9 @@ export async function startGuidedTour(uid) {
             </div>
             <p style="font-size:13px;line-height:1.45;color:var(--label-2);margin:0 0 14px 0;">${escapeHtml(step.text)}</p>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <button type="button" id="miz-tour-skip" style="min-height:44px;padding:0 14px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--label-2);background:var(--nest);">Atla</button>
+                <button type="button" id="miz-tour-skip" style="min-height:44px;padding:0 14px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--label-2);background:var(--card);box-shadow:var(--raised-sm);">Atla</button>
                 <div style="display:flex;align-items:center;gap:8px;">
-                    ${!state.isFirst() ? `<button type="button" id="miz-tour-prev" style="min-height:44px;padding:0 16px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--label);background:var(--nest);">Geri</button>` : ''}
+                    ${!state.isFirst() ? `<button type="button" id="miz-tour-prev" style="min-height:44px;padding:0 16px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--label);background:var(--card);box-shadow:var(--raised-sm);">Geri</button>` : ''}
                     <button type="button" id="miz-tour-next" style="min-height:44px;padding:0 18px;border-radius:9999px;font-size:12px;font-weight:700;color:#fff;background:var(--blue-fill);">${state.isLast() ? 'Bitir' : 'İleri'}</button>
                 </div>
             </div>

@@ -31,8 +31,8 @@
         "./tools.js": "./tools.js?v=20261225-3",
         "./ai-chat.js": "./ai-chat.js?v=20261225-3",
         "./activeSession.js": "./activeSession.js?v=20261225-3",
-        "./books.js": "./books.js?v=20261225-3",
-        "./movies.js": "./movies.js?v=20261225-3",
+        "./books.js": "./books.js?v=20261225-4",
+        "./movies.js": "./movies.js?v=20261225-4",
         "./shopping.js": "./shopping.js?v=20261225-3",
         "./history.js": "./history.js?v=20261225-3",
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261225-3",
@@ -41,8 +41,8 @@
         "./meds.js": "./meds.js?v=20261225-3",
         "./photoCaloriesCore.js": "./photoCaloriesCore.js?v=20261216-1",
         "./tourCore.js": "./tourCore.js?v=20261217-1",
-        "./tour.js": "./tour.js?v=20261225-3",
-        "./fluid.js": "./fluid.js?v=20261225-2",
+        "./tour.js": "./tour.js?v=20261225-4",
+        "./fluid.js": "./fluid.js?v=20261225-4",
         "./sheet.js": "./sheet.js?v=20261225-3",
         "./finance-charts.js": "./finance-charts.js?v=20261225-2",
         "./swipe.js": "./swipe.js?v=20261225-3",
@@ -104,13 +104,13 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2F2F7">
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#E7EBF2">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#262A32">
     <link rel="apple-touch-icon" href="icon-192.png">
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261225-3" rel="stylesheet" />
+    <link href="style.css?v=20261225-4" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -121,7 +121,7 @@
             if (tr) tr.style.backgroundColor = isDark ? 'var(--blue-fill)' : 'var(--track)';
             if (kn) kn.style.transform = isDark ? 'translateX(18px)' : 'translateX(0px)';
             var metas = document.querySelectorAll('meta[name="theme-color"]');
-            metas.forEach(function(m) { m.setAttribute('content', isDark ? '#000000' : '#F2F2F7'); });
+            metas.forEach(function(m) { m.setAttribute('content', isDark ? '#262A32' : '#E7EBF2'); });
         }
         window.toggleDarkTheme = function(forceDark) {
             var isDark = typeof forceDark === 'boolean' ? forceDark : !document.documentElement.classList.contains('dark-theme');
@@ -533,7 +533,7 @@
 
         <main class="w-full max-w-md mx-auto px-6 mt-4 flex flex-col gap-6">
             <!-- Araçlar Arama Çubuğu -->
-            <div class="flex items-center gap-3 p-4 rounded-2xl bg-page w-full" style="background-color: var(--bg); box-shadow: var(--raised);">
+            <div class="flex items-center gap-3 p-4 rounded-2xl bg-page w-full" style="background-color: var(--bg); box-shadow: var(--inset);">
                 <span class="material-symbols-rounded text-ink-2">search</span>
                 <input type="text" id="tools-search-input" placeholder="Araç ara..." class="bg-transparent border-none outline-none focus:ring-0 text-sm text-ink w-full">
             </div>
@@ -819,7 +819,7 @@
 
     <!-- Quick Add Section -->
     <section class="flex flex-col gap-4">
-        <form id="shopping-form" class="flex items-center gap-3 p-4 rounded-[24px] bg-page w-full h-[72px]" style="background-color: var(--bg); box-shadow: var(--raised);">
+        <form id="shopping-form" class="flex items-center gap-3 p-4 rounded-[24px] bg-page w-full h-[72px]" style="background-color: var(--bg); box-shadow: var(--inset);">
             <button type="submit" class="flex items-center justify-center w-10 h-10 shrink-0 rounded-full bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);">
                 <span class="material-symbols-rounded text-green text-[16px]">add</span>
             </button>
@@ -3801,7 +3801,7 @@
 
 <!-- Search Section -->
 <section class="flex flex-col gap-4">
-  <div class="flex items-center gap-3 p-4 rounded-2xl bg-page w-full" style="background-color: var(--bg); box-shadow: var(--raised);"><span class="material-symbols-rounded text-ink-2">search</span><input type="text" id="food-search-input" placeholder="Besin ara..." class="bg-transparent border-none outline-none focus:ring-0 text-sm text-ink w-full"></div>
+  <div class="flex items-center gap-3 p-4 rounded-2xl bg-page w-full" style="background-color: var(--bg); box-shadow: var(--inset);"><span class="material-symbols-rounded text-ink-2">search</span><input type="text" id="food-search-input" placeholder="Besin ara..." class="bg-transparent border-none outline-none focus:ring-0 text-sm text-ink w-full"></div>
 </section>
 
 <!-- History Log -->

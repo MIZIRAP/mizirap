@@ -179,7 +179,7 @@ function renderList() {
     [...books].sort((a, b) => (b.id === activeId) - (a.id === activeId)).forEach(book => {
         const [statusText, statusColor] = STATUS[book.status] || STATUS.to_read;
         const row = document.createElement('div');
-        row.className = "relative w-full overflow-hidden rounded-2xl mb-4";
+        row.className = "relative w-full overflow-hidden rounded-2xl mb-4 shadow-neo";
         row.innerHTML = `
             <div class="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2 z-0">
                 <button type="button" class="edit-book-btn w-12 h-12 rounded-2xl bg-blue text-white flex items-center justify-center" aria-label="Kitabı düzenle">

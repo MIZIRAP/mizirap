@@ -251,7 +251,6 @@ function bindViewTransitions() {
     window.addEventListener('popstate', () => { back = true; }, true);
     document.addEventListener('viewChanged', (e) => {
         const id = e.detail?.viewId;
-        document.body.dataset.area = id || '';      // ekranın ışıma rengi (style.css)
         const el = document.getElementById(id);
         const first = current === null;
         const same = current === id;
