@@ -160,6 +160,7 @@ onAuthStateChanged(auth, async (user) => {
             // Yalnızca Dashboard + hafif profil fotoğrafı başlar; diğer tüm modüller sekme açılınca lazy-load edilir
             setTimeout(() => initDashboard(user.uid), 0);
             setTimeout(() => startMedsReminders(user.uid), 3000);   // ilk açılışı yavaşlatmasın
+            setTimeout(() => startReminders(user.uid), 1500);
             try {
                 const medsRaw = localStorage.getItem(`miz_meds_dash_${user.uid}`);
                 const mTitle = document.getElementById('dashboard-meds-title');
@@ -321,7 +322,10 @@ const VIEW_MODULES = {
     'view-workout': 'workout',
     'view-my-splits': 'workout',
     'view-exercise-library': 'workout',
-    'view-progress': 'workout'
+    'view-progress': 'workout',
+    'view-stretch': 'stretch',
+    'view-stretch-player': 'stretch',
+    'view-reminders': 'reminders'
 };
 const MODULE_LOADERS = {
     water: async (uid) => { const m = await import('./water.js'); _clearHooks.water = m.clearWater; m.initWater(uid); },
@@ -334,6 +338,8 @@ const MODULE_LOADERS = {
     history: async (uid) => { const m = await import('./history.js'); _clearHooks.history = m.clearHistory; m.initHistory(uid); },
     tools: async (uid) => { const m = await import('./tools.js'); _clearHooks.tools = m.clearTools; m.initTools(uid); },
     meds: async (uid) => { const m = await import('./meds.js'); _clearHooks.meds = m.clearMeds; m.initMeds(uid); },
+    stretch: async (uid) => { const m = await import('./stretch.js'); _clearHooks.stretch = m.clearStretch; m.initStretch(uid); },
+    reminders: async (uid) => { const m = await import('./reminders.js'); _clearHooks.reminders = m.clearReminders; m.initReminders(uid); },
     workout: async (uid) => {
         window.__loadScript?.(window.__SORTABLE_URL).catch(() => {});
         const m = await import('./workout.js');
@@ -365,6 +371,12 @@ function startMedsReminders(uid) {
             loadModule('meds', uid).catch(err => console.warn('İlaç hatırlatması başlatılamadı:', err));
         }
     } catch {}
+}
+
+// Uygulama içi hatırlatıcılar hangi ekranda olunursa olsun çalışır
+function startReminders(uid) {
+    if (localStorage.getItem('uid') !== uid) return;
+    loadModule('reminders', uid).catch(err => console.warn('Hatırlatıcılar başlatılamadı:', err));
 }
 
 // Yükleme 180 ms'yi aşarsa dönen simge görünür

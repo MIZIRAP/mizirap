@@ -17,7 +17,7 @@
         <script type="importmap">
     {
       "imports": {
-        "./app.js": "./app.js?v=20261225-15",
+        "./app.js": "./app.js?v=20261225-19",
         "./dashboard.js": "./dashboard.js?v=20261225-7",
         "./calories.js": "./calories.js?v=20261225-15",
         "./water.js": "./water.js?v=20261225-15",
@@ -26,10 +26,10 @@
         "./listenerManager.js": "./listenerManager.js?v=20261208-1",
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
         "./auth.js": "./auth.js?v=20261225-3",
-        "./profile.js": "./profile.js?v=20261225-18",
+        "./profile.js": "./profile.js?v=20261225-19",
         "./finance.js": "./finance.js?v=20261225-15",
         "./tools.js": "./tools.js?v=20261225-3",
-        "./ai-chat.js": "./ai-chat.js?v=20261225-18",
+        "./ai-chat.js": "./ai-chat.js?v=20261225-19",
         "./activeSession.js": "./activeSession.js?v=20261225-10",
         "./books.js": "./books.js?v=20261225-15",
         "./movies.js": "./movies.js?v=20261225-15",
@@ -45,7 +45,12 @@
         "./fluid.js": "./fluid.js?v=20261225-4",
         "./sheet.js": "./sheet.js?v=20261225-3",
         "./finance-charts.js": "./finance-charts.js?v=20261225-2",
-        "./ai-tools.js": "./ai-tools.js?v=20261225-18",
+        "./stretch.js": "./stretch.js?v=20261225-19",
+        "./stretch-data.js": "./stretch-data.js?v=20261225-19",
+        "./stretch-moves.js": "./stretch-moves.js?v=20261225-19",
+        "./stretch-figure.js": "./stretch-figure.js?v=20261225-19",
+        "./reminders.js": "./reminders.js?v=20261225-19",
+        "./ai-tools.js": "./ai-tools.js?v=20261225-19",
         "./undo.js": "./undo.js?v=20261225-15",
         "./swipe.js": "./swipe.js?v=20261225-15",
         "./exercises.js": "./exercises.js?v=20261225-15",
@@ -53,7 +58,7 @@
       }
     }
     </script>
-    <link rel="modulepreload" href="app.js?v=20261225-15">
+    <link rel="modulepreload" href="app.js?v=20261225-19">
     <link rel="modulepreload" href="dashboard.js?v=20261225-7">
     <link rel="modulepreload" href="firebase-config.js?v=20261208-1">
     <link rel="modulepreload" href="auth.js?v=20261225-3">
@@ -112,7 +117,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261225-18" rel="stylesheet" />
+    <link href="style.css?v=20261225-19" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -175,7 +180,7 @@
     <!-- Sortable, Muscle Map, Panzoom & Chart.js are lazy-loaded on demand via window.__loadScript -->
 
 
-    <script type="module" src="app.js?v=20261225-15"></script>
+    <script type="module" src="app.js?v=20261225-19"></script>
 
 
 </head>
@@ -269,8 +274,14 @@
         <!-- TopAppBar -->
         <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-2 bg-page">
             <div class="flex justify-between items-center px-container-padding py-2 w-full px-6">
+                <div class="flex items-center gap-2">
                 <div class="w-10 h-10 rounded-full neo-surface overflow-hidden flex items-center justify-center p-0.5 nav-tab cursor-pointer" data-target="view-profile">
                     <img class="user-profile-img w-full h-full rounded-full object-cover" width="40" height="40" alt="User" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
+                </div>
+                <button class="nav-tab w-10 h-10 rounded-full neo-surface flex items-center justify-center text-ink-2 hover:bg-fill transition-colors active:scale-95 duration-200 relative" data-target="view-reminders" aria-label="Hatırlatıcılar" title="Hatırlatıcılar">
+                    <span class="material-symbols-rounded">notifications</span>
+                    <span id="reminders-badge" class="remind-badge hidden"></span>
+                </button>
                 </div>
                 <h1 class="text-h1 font-bold text-ink">My Life</h1>
                 <div class="flex items-center gap-2">
@@ -399,6 +410,88 @@
                 </div>
             </div>
 
+        </main>
+    </section>
+
+    <!-- ================= ESNEME VE FİZYOTERAPİ (stretch.js) ================= -->
+    <section id="view-stretch" class="view hidden bg-page text-ink min-h-[100dvh]">
+        <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
+            <div class="flex items-center justify-between w-full">
+                <div class="w-10 h-10 shrink-0"></div>
+                <h1 class="text-h1 font-bold text-ink">Esneme</h1>
+                <button type="button" id="stretch-add" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" aria-label="Yeni seans"><span class="material-symbols-rounded text-ink">add</span></button>
+            </div>
+        </header>
+
+        <main class="w-full max-w-md mx-auto px-6 pt-2 pb-32 st-main">
+            <div id="stretch-tabs" class="mzr-seg" role="tablist" aria-label="Esneme bölümleri">
+                <button type="button" role="tab" data-tab="routines">Seanslar</button>
+                <button type="button" role="tab" data-tab="moves">Hareketler</button>
+                <button type="button" role="tab" data-tab="physio">Fizyoterapi</button>
+            </div>
+            <div id="stretch-panel-routines" class="st-panel">
+                <button type="button" id="stretch-resume" class="st-card st-resume hidden"><span class="mzr-icon text-green"><span class="material-symbols-rounded">play_arrow</span></span><span class="st-card-text"><strong></strong><small>Kaldığın yerden devam et</small></span></button>
+                <div id="stretch-week" class="st-week" aria-label="Son 7 gün"></div>
+                <h2 class="st-title">Seanslarım</h2>
+                <div id="stretch-own" class="st-list"></div>
+                <h2 class="st-title">Hazır seanslar</h2>
+                <div id="stretch-presets" class="st-list"></div>
+            </div>
+            <div id="stretch-panel-moves" class="st-panel hidden">
+                <input type="search" id="stretch-search" class="mzr-input" placeholder="Hareket ara" aria-label="Hareket ara" autocomplete="off">
+                <div id="stretch-areas" class="mzr-chips is-scroll"></div>
+                <div id="stretch-move-list" class="mzr-group"></div>
+            </div>
+            <div id="stretch-panel-physio" class="st-panel hidden">
+                <p class="mzr-note st-hint">Bölgeni seç, ağrını puanla; aşamayı ve dozu ağrına göre öneririm. Her programın başında doktora gitmen gereken durumlar yazar.</p>
+                <div id="stretch-programs" class="st-list"></div>
+            </div>
+        </main>
+    </section>
+
+    <section id="view-stretch-player" class="view hidden bg-page text-ink">
+        <div class="st-player">
+            <div class="st-player-top">
+                <button type="button" id="st-play-close" class="mzr-round" aria-label="Seansı kapat"><span class="material-symbols-rounded">close</span></button>
+                <strong id="st-play-count">1 / 1</strong>
+                <button type="button" id="st-play-voice" class="mzr-round" aria-label="Sesli anlatım"><span class="material-symbols-rounded">volume_up</span></button>
+            </div>
+            <div class="st-dial">
+                <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="st-ring-bed" cx="60" cy="60" r="54"/><circle id="st-play-ring" class="st-ring" cx="60" cy="60" r="54"/></svg>
+                <div id="st-play-fig" class="st-dial-fig"></div>
+            </div>
+            <div class="st-player-text">
+                <p id="st-play-side" class="mzr-note"></p>
+                <h1 id="st-play-name"></h1>
+                <p class="st-clock"><strong id="st-play-time">0</strong> <span id="st-play-unit"></span></p>
+                <p id="st-play-tip" class="mzr-text"></p>
+                <button type="button" id="st-play-info" class="mzr-link">Nasıl yapılır?</button>
+            </div>
+            <div class="st-player-acts">
+                <button type="button" id="st-play-prev" class="mzr-round" aria-label="Önceki"><span class="material-symbols-rounded">skip_previous</span></button>
+                <button type="button" id="st-play-toggle" class="mzr-primary st-toggle" aria-label="Duraklat"><span class="material-symbols-rounded">pause</span></button>
+                <button type="button" id="st-play-skip" class="mzr-round" aria-label="Sonraki"><span class="material-symbols-rounded">skip_next</span></button>
+            </div>
+            <p id="st-play-next" class="mzr-note mzr-center"></p>
+        </div>
+    </section>
+
+    <!-- ================= HATIRLATICILAR (reminders.js) ================= -->
+    <section id="view-reminders" class="view hidden bg-page text-ink min-h-[100dvh]">
+        <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
+            <div class="flex items-center justify-between w-full">
+                <div class="w-10 h-10 shrink-0"></div>
+                <h1 class="text-h1 font-bold text-ink">Hatırlatıcılar</h1>
+                <button type="button" id="reminders-add" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" aria-label="Yeni hatırlatıcı"><span class="material-symbols-rounded text-ink">add</span></button>
+            </div>
+        </header>
+
+        <main class="w-full max-w-md mx-auto px-6 pt-2 pb-32 st-main">
+            <div id="reminders-list" class="st-list"></div>
+            <div class="mzr-group">
+                <label class="mzr-row"><span class="mzr-row-label">Arka planda bildirim göster</span><input type="checkbox" role="switch" id="reminders-notify" class="mzr-switch"></label>
+            </div>
+            <p class="mzr-note st-hint">Zamanı gelince uygulama açıksa ekranın üstünde çıkar. Uygulama kapalıysa, açtığında bekleyenleri gösterir.</p>
         </main>
     </section>
 
@@ -947,6 +1040,19 @@
                     <div>
                         <h4 class="font-bold text-sm text-ink">Split Programlarım</h4>
                         <p class="text-xs font-medium text-ink-2 mt-0.5">Oluşturduğun tüm antrenman şablonları</p>
+                    </div>
+                </div>
+                <span class="material-symbols-rounded text-ink">chevron_right</span>
+            </a>
+
+            <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform mt-3" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="history.pushState({view: 'view-stretch'}, '', '?view=view-stretch'); window.showView('view-stretch'); return false;">
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
+                        <span class="material-symbols-rounded text-ink">accessibility_new</span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm text-ink">Esneme ve Fizyoterapi</h4>
+                        <p class="text-xs font-medium text-ink-2 mt-0.5">Kendi seansların ve bölgesel programlar</p>
                     </div>
                 </div>
                 <span class="material-symbols-rounded text-ink">chevron_right</span>
@@ -4119,6 +4225,86 @@
                 </div>
                 <input type="file" id="meds-import-input" accept="application/json,.json" class="hidden">
             </div>
+        </div>
+    </div>
+
+    <div id="stretch-detail-modal" class="mzr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="stretch-detail-title">
+        <div class="mzr-scrim"></div>
+        <div class="mzr-sheet">
+            <div class="mzr-grab"></div>
+            <div class="mzr-head"><h2 id="stretch-detail-title"></h2><button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button></div>
+            <div class="mzr-body mzr-stack" id="stretch-detail-body"></div>
+            <div class="mzr-foot" id="stretch-detail-foot"></div>
+        </div>
+    </div>
+
+    <div id="stretch-edit-modal" class="mzr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="stretch-edit-title">
+        <div class="mzr-scrim"></div>
+        <div class="mzr-sheet">
+            <div class="mzr-grab"></div>
+            <div class="mzr-head"><h2 id="stretch-edit-title">Yeni Seans</h2><button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button></div>
+            <div class="mzr-body mzr-stack">
+                <div class="mzr-field"><label class="mzr-label" for="stretch-edit-name">Seans adı</label><input id="stretch-edit-name" class="mzr-input" maxlength="60" placeholder="Örn: Akşam esnemesi" autocomplete="off"></div>
+                <p id="stretch-edit-total" class="mzr-note"></p>
+                <div id="stretch-edit-list" class="st-list"></div>
+                <button type="button" id="stretch-edit-add" class="mzr-btn mzr-secondary st-wide"><span class="material-symbols-rounded">add</span> Hareket ekle</button>
+            </div>
+            <div class="mzr-foot"><button type="button" id="stretch-edit-save" class="mzr-btn mzr-primary">Kaydet</button></div>
+        </div>
+    </div>
+
+    <div id="stretch-pick-modal" class="mzr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="stretch-pick-title">
+        <div class="mzr-scrim"></div>
+        <div class="mzr-sheet">
+            <div class="mzr-grab"></div>
+            <div class="mzr-head"><h2 id="stretch-pick-title">Hareket Seç</h2><button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button></div>
+            <div class="mzr-body mzr-stack">
+                <input type="search" id="stretch-pick-search" class="mzr-input" placeholder="Hareket ara" aria-label="Hareket ara" autocomplete="off">
+                <div id="stretch-pick-areas" class="mzr-chips is-scroll"></div>
+                <div id="stretch-pick-list" class="mzr-group st-pick"></div>
+            </div>
+            <div class="mzr-foot"><button type="button" id="stretch-pick-done" class="mzr-btn mzr-primary">Tamam</button></div>
+        </div>
+    </div>
+
+    <div id="stretch-info-modal" class="mzr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="stretch-info-title">
+        <div class="mzr-scrim"></div>
+        <div class="mzr-sheet">
+            <div class="mzr-grab"></div>
+            <div class="mzr-head"><h2 id="stretch-info-title"></h2><button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button></div>
+            <div class="mzr-body mzr-stack" id="stretch-info-body"></div>
+        </div>
+    </div>
+
+    <div id="stretch-done-modal" class="mzr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="stretch-done-title">
+        <div class="mzr-scrim"></div>
+        <div class="mzr-sheet">
+            <div class="mzr-grab"></div>
+            <div class="mzr-head"><h2 id="stretch-done-title">Eline sağlık</h2><button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button></div>
+            <div class="mzr-body mzr-stack" id="stretch-done-body"></div>
+            <div class="mzr-foot"><button type="button" id="stretch-done-ok" class="mzr-btn mzr-primary">Bitti</button></div>
+        </div>
+    </div>
+
+    <div id="reminder-modal" class="mzr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="reminder-modal-title">
+        <div class="mzr-scrim"></div>
+        <div class="mzr-sheet">
+            <div class="mzr-grab"></div>
+            <div class="mzr-head"><h2 id="reminder-modal-title">Yeni Hatırlatıcı</h2><button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button></div>
+            <div class="mzr-body mzr-stack">
+                <div id="reminder-templates" class="mzr-chips is-scroll"></div>
+                <div class="mzr-field"><label class="mzr-label" for="reminder-title">Ne hatırlatayım?</label><input id="reminder-title" class="mzr-input" maxlength="80" placeholder="Örn: Su iç" autocomplete="off"></div>
+                <div class="mzr-seg"><label><input type="radio" name="reminder-repeat" value="once"><span>Bir kez</span></label><label><input type="radio" name="reminder-repeat" value="daily"><span>Her gün</span></label><label><input type="radio" name="reminder-repeat" value="days"><span>Günler</span></label></div>
+                <div id="reminder-days" class="mzr-days"><label><input type="checkbox" value="1"><span>Pzt</span></label><label><input type="checkbox" value="2"><span>Sal</span></label><label><input type="checkbox" value="3"><span>Çar</span></label><label><input type="checkbox" value="4"><span>Per</span></label><label><input type="checkbox" value="5"><span>Cum</span></label><label><input type="checkbox" value="6"><span>Cmt</span></label><label><input type="checkbox" value="0"><span>Paz</span></label></div>
+                <div class="mzr-group">
+                    <label id="reminder-date-row" class="mzr-row"><span class="mzr-row-label">Tarih</span><input type="date" id="reminder-date"></label>
+                    <label class="mzr-row"><span class="mzr-row-label">Saat</span><input type="time" id="reminder-time"></label>
+                    <label class="mzr-row"><span class="mzr-row-label">Gün içinde tekrar</span><select id="reminder-every"><option value="">Yok</option><option value="0.5">Yarım saatte bir</option><option value="1">Saatte bir</option><option value="2">2 saatte bir</option><option value="3">3 saatte bir</option><option value="4">4 saatte bir</option></select></label>
+                    <label id="reminder-until-row" class="mzr-row"><span class="mzr-row-label">Son saat</span><input type="time" id="reminder-until"></label>
+                    <label class="mzr-row"><span class="mzr-row-label">Dokununca açılsın</span><select id="reminder-kind"></select></label>
+                </div>
+            </div>
+            <div class="mzr-foot"><button type="button" id="reminder-save" class="mzr-btn mzr-primary">Kaydet</button></div>
         </div>
     </div>
 

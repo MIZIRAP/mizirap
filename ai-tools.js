@@ -2,12 +2,14 @@
 // Her araç: description, props (JSON şeması), required, instant (onaysız çalışır, "Geri al" çıkar),
 // describe (onay kartı metni) ve run(args, ctx) -> modele dönen metin.
 import { db } from "./firebase-config.js";
-import { collection, doc, getDoc, getDocs, updateDoc, writeBatch, increment, serverTimestamp, Timestamp, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, doc, addDoc, deleteDoc, getDoc, getDocs, updateDoc, writeBatch, increment, serverTimestamp, Timestamp, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { foldText, formatLocalDateYMD, parseLocalDate, getLastActiveBookId, pickActiveBook, bookSummary, pickActiveMovie, movieSummary, toMillisSafe } from "./utils.js";
 import { aiEnsureWorkoutLoaded, aiGetSplits, aiCreateFullProgram, aiDeleteProgram, aiActivateProgram } from "./workout.js";
 import { ensureMuscleMap, exerciseNames, exerciseInCategory, exerciseCategory } from "./exercises.js";
 import { normalizeTimes } from "./meds.js";
 import { deleteWithUndo, offerUndo } from "./undo.js";
+import { buildReminder, nextTime, repeatText, REMINDER_KINDS } from "./reminders.js";
+import { AREAS, KINDS, MOVES, PRESETS, PROGRAMS, moveList, defaultItem, cleanItems, totalSeconds, minutesText, amountText, physioAdvice, scaleItems } from "./stretch-data.js";
 
 const STR = (description) => ({ type: "STRING", description });
 const NUM = (description) => ({ type: "NUMBER", description });
@@ -147,8 +149,10 @@ const SCREENS = {
     spor: ['view-workout', 'Spor'], programlar: ['view-my-splits', 'Programlarım'], ilerleme: ['view-progress', 'İlerleme'], hareketler: ['view-exercise-library', 'Hareket kütüphanesi'],
     finans: ['view-finance', 'Finans'], finans_analiz: ['view-finance-detail', 'Finans analizi'], alisveris: ['view-shopping', 'Alışveriş listesi'],
     ilac: ['view-meds', 'İlaç ve takviye'], kitaplar: ['view-books', 'Kitaplar'], filmler: ['view-movies', 'Film ve dizi'],
+    esneme: ['view-stretch', 'Esneme ve Fizyoterapi'], hatirlaticilar: ['view-reminders', 'Hatırlatıcılar'],
     gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
 };
+const DAY_KEYS = ['paz', 'pzt', 'sal', 'car', 'per', 'cum', 'cmt'];
 const PALETTES = { buz: 'Buz', kum: 'Kum', adacayi: 'Adaçayı', gul: 'Gül', lavanta: 'Lavanta', grafit: 'Grafit' };
 
 // Kullanıcının hatırlanmasını istediği bilgiler (users/{uid}/ai_notes)
@@ -625,6 +629,95 @@ export const extraTools = {
             const note = ctx.findByName(await ctx.readAll(AI_NOTES), a.note, 'not', 'text');
             await deleteWithUndo([doc(ctx.userCol(AI_NOTES), note.id)], { label: 'Bilgi unutuldu', onUndo: ctx.contextChanged });
             return `Unutuldu: ${note.text}`;
+        }
+    },
+
+    // ---------- Hatırlatıcılar ----------
+    add_reminder: {
+        description: "Uygulama içi hatırlatıcı kurar. Bir kez için repeat='bir_kez' ve date; her gün için 'her_gun'; belirli günler için 'gunler' ve days. Gün içinde tekrarda every_hours ve until ver.",
+        props: {
+            title: STR("Kısa hatırlatma metni (örn. 'Su iç')"), time: STR("İlk saat, SS:DD"),
+            repeat: ONE_OF(['bir_kez', 'her_gun', 'gunler'], "Tekrar biçimi"), date: STR("Bir kezlikse tarih (YYYY-MM-DD). Boşsa en yakın uygun gün."),
+            days: LIST("Günler: pzt, sal, car, per, cum, cmt, paz"), every_hours: NUM("Gün içinde kaç saatte bir tekrarlansın"), until: STR("Gün içi tekrarın son saati, SS:DD"),
+            kind: ONE_OF(Object.keys(REMINDER_KINDS), "Tür; dokununca ilgili ekran açılır")
+        },
+        required: ["title", "time", "repeat"], instant: true,
+        describe: a => `⏰ Hatırlatıcı: ${a.title} (${a.time})`,
+        async run(a, ctx) {
+            const days = a.repeat === 'her_gun' ? [] : a.repeat === 'gunler' ? (a.days || []).map(d => DAY_KEYS.indexOf(foldText(String(d)).slice(0, 3))).filter(d => d >= 0) : undefined;
+            if (a.repeat === 'gunler' && !days.length) throw new Error("Gün listesi gerekli.");
+            const data = buildReminder({ title: a.title, kind: a.kind, time: a.time, days, dateStr: textOf(a.date), everyHours: a.every_hours, until: a.until });
+            const ref = await addDoc(ctx.userCol("reminders"), { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+            offerUndo('Hatırlatıcı kuruldu', () => ctx.quietly(deleteDoc(ref)));
+            return `Kuruldu: ${data.title}, ${data.times[0]}, ${data.dateStr || repeatText(data)}. Uygulama kapalıyken uyarı veremez; açılınca bekleyenleri gösterir.`;
+        }
+    },
+    list_reminders: {
+        description: "Kurulu hatırlatıcıları ve sıradaki zamanlarını listeler.",
+        async run(a, ctx) {
+            const list = await ctx.readAll("reminders");
+            return list.length ? list.map(r => {
+                const next = nextTime(r);
+                return `- ${r.title}: ${r.times?.[0]}, ${r.dateStr || repeatText(r)}${r.active ? '' : ' (kapalı)'}${next ? `, sıradaki ${formatLocalDateYMD(next.date)} ${next.time}` : ''}`;
+            }).join('\n') : "Hatırlatıcı yok.";
+        }
+    },
+    delete_reminder: {
+        description: "Bir hatırlatıcıyı siler.",
+        props: { title: STR("Hatırlatıcının metni") }, required: ["title"], instant: true,
+        describe: a => `🗑️ Hatırlatıcıyı Sil: ${a.title}`,
+        async run(a, ctx) {
+            const r = ctx.findByName(await ctx.readAll("reminders"), a.title, 'hatırlatıcı', 'title');
+            await deleteWithUndo([doc(ctx.userCol("reminders"), r.id)], { label: 'Hatırlatıcı silindi' });
+            return `Silindi: ${r.title}`;
+        }
+    },
+
+    // ---------- Esneme ve fizyoterapi ----------
+    list_stretch_moves: {
+        description: "Esneme/fizyoterapi hareketlerini id, tür ve önerilen dozla listeler. Seans kurmadan önce çağır.",
+        props: { area: ONE_OF(AREAS, "Bölge; boşsa hepsi") },
+        async run(a) {
+            return moveList.filter(m => !a.area || m.area === a.area).map(m => `${m.id}: ${m.name} (${m.area}, ${KINDS[m.kind]}, ${amountText(defaultItem(m.id))})`).join('\n');
+        }
+    },
+    create_stretch_routine: {
+        description: "Kullanıcıya özel esneme seansı kurar. Hareket id'lerini list_stretch_moves'tan al, uygun sırayla ver.",
+        props: {
+            name: STR("Seans adı"),
+            moves: { type: "ARRAY", description: "Hareketler, yapılış sırasıyla", items: { type: "OBJECT", properties: { id: STR("Hareket id'si"), amount: NUM("Tutulan harekette saniye, tekrarlıda tekrar sayısı; boşsa önerilen"), sets: NUM("Set sayısı; boşsa önerilen") }, required: ["id"] } }
+        },
+        required: ["name", "moves"],
+        describe: a => `🧘 Esneme Seansı: ${a.name}\n${cleanItems(a.moves).map(i => `• ${MOVES[i.id].name}, ${amountText(i)}`).join('\n')}`,
+        async run(a, ctx) {
+            const name = textOf(a.name, 60);
+            const items = cleanItems(a.moves);
+            const unknown = (a.moves || []).filter(m => !MOVES[m?.id]).map(m => m?.id);
+            if (!name || !items.length) throw new Error("Seans adı ve geçerli hareketler gerekli.");
+            if (unknown.length) throw new Error(`Bilinmeyen hareket: ${unknown.join(', ')}. list_stretch_moves ile bak.`);
+            await addDoc(ctx.userCol("stretch_routines"), { name, items, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+            return `"${name}" kuruldu: ${items.length} hareket, ${minutesText(totalSeconds(items))}. Esneme ekranında.`;
+        }
+    },
+    get_stretch_history: {
+        description: "Kayıtlı esneme seanslarını, son yapılanları ve ağrı puanlarını verir.",
+        async run(a, ctx) {
+            const [routines, snap] = await Promise.all([ctx.readAll("stretch_routines"), getDocs(query(ctx.userCol("stretch_sessions"), orderBy("createdAt", "desc"), limit(20)))]);
+            const done = snap.docs.map(d => d.data()).map(s => `- ${s.dateStr || 'tarihsiz'} ${s.name || 'Esneme'}, ${Math.round(num(s.durationSeconds) / 60)} dk${s.kind === 'program' ? `, ${num(s.phase) + 1}. aşama, ağrı ${s.painBefore ?? '?'} → ${s.painAfter ?? '?'}` : ''}`);
+            return `KAYITLI SEANSLAR: ${routines.map(r => `${r.name} (${cleanItems(r.items).map(i => MOVES[i.id].name).join(', ')})`).join('; ') || 'yok'}\nHAZIR SEANSLAR: ${PRESETS.map(p => p.name).join(', ')}\nSON YAPILANLAR:\n${done.join('\n') || 'yok'}`;
+        }
+    },
+    get_physio_program: {
+        description: "Bir bölgenin fizyoterapi programını verir: uyarı işaretleri, kaçınılacaklar, ağrıya göre önerilen aşama ve hareketler. Ağrı sorularında yanıttan önce çağır.",
+        props: { region: ONE_OF(PROGRAMS.map(p => p.id), "Bölge"), pain: NUM("Şu anki ağrı 0-10, biliniyorsa") }, required: ["region"],
+        async run(a, ctx) {
+            const p = PROGRAMS.find(x => x.id === a.region);
+            if (!p) throw new Error("Böyle bir program yok.");
+            const snap = await getDocs(query(ctx.userCol("stretch_sessions"), orderBy("createdAt", "desc"), limit(150)));
+            const own = snap.docs.map(d => d.data()).filter(s => s.kind === 'program' && s.refId === p.id);
+            const advice = physioAdvice(own, given(a.pain) ? num(a.pain) : null);
+            const ph = p.phases[advice.phase];
+            return `${p.name}: ${p.about}\nDOKTORA GİT: ${p.flags.join('; ')}\nKAÇIN: ${p.avoid.join('; ')}\nÖNERİ: ${advice.text} Aşama ${advice.phase + 1}/3 ${ph.name}, ${ph.often}\nHAREKETLER: ${scaleItems(ph.items, advice.scale || 1).map(i => `${MOVES[i.id].name} ${amountText(i)}`).join('; ')}\nUygulamada: Esneme ekranı, Fizyoterapi sekmesi.`;
         }
     },
 
