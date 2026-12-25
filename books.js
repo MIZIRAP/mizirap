@@ -1,6 +1,6 @@
 import { db } from "./firebase-config.js";
 import { collection, onSnapshot, serverTimestamp, doc, writeBatch, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml, toMillisSafe, pickActiveBook, bookSummary, getLastActiveBookId } from "./utils.js";
+import { escapeHtml, toMillisSafe, pickActiveBook, bookSummary, getLastActiveBookId, pendingEdit } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
 import { openSheet, closeSheet, showConfirm } from "./sheet.js";
@@ -125,24 +125,48 @@ async function removeBook() {
 // ---------- Sayfa sayacı ----------
 function stepPages(delta) {
     const book = activeBook();
+    if (book) setPages((Number(book.readPages) || 0) + delta);
+}
+
+// Halkanın içine yazılan sayfa numarası
+function savePageInput() {
+    const book = activeBook();
+    const raw = $('book-active-pages').value.trim();
+    const total = Number(book?.totalPages) || 0;
+    if (book && /^\d+$/.test(raw)) {
+        if (Number(raw) <= (total || MAX_PAGES)) setPages(Number(raw));
+        else alert(`Bu kitap ${total || MAX_PAGES} sayfa. Daha küçük bir sayı gir.`);
+    }
+    renderActive();
+}
+
+function setPages(value) {
+    const book = activeBook();
     if (!book) return;
     const total = Number(book.totalPages) || 0;
     const now = Number(book.readPages) || 0;
-    const readPages = Math.max(0, total ? Math.min(total, now + delta) : now + delta);
+    const readPages = Math.max(0, total ? Math.min(total, value) : value);
     if (readPages === now) return;
     const status = total && readPages >= total ? 'finished'
         : (readPages > 0 || book.status === 'finished') ? 'reading' : book.status;
-    commit(
-        batch => batch.update(bookRef(book.id), { readPages, status, updatedAt: serverTimestamp() }),
-        replaceBook(book.id, { readPages, status })
-    ).catch(e => {
+    pendingPages.set(book.id, { readPages, status });
+    books = replaceBook(book.id, { readPages, status });
+    renderActive();
+    // Satır yeniden kurulmaz: sayı yazılırken başka satıra dokunulursa dokunuş kaybolmasın
+    const row = document.querySelector(`#books-all-list-new [data-book-id="${CSS.escape(book.id)}"]`);
+    if (row) paintProgress(row, activeBook());
+}
+
+const pendingPages = pendingEdit((id, data) => {
+    commit(batch => batch.update(bookRef(id), { ...data, updatedAt: serverTimestamp() }), books).catch(e => {
         console.error(e);
         alert("Sayfa kaydedilemedi.");
     });
-}
+});
 
 function selectBook(book) {
     if (book.id === activeId) return;
+    pendingPages.flush();
     setActive(book.id);
     render();
     commit(() => {}, books).catch(e => console.error(e));
@@ -159,12 +183,22 @@ function renderActive() {
     const book = activeBook();
     const read = Number(book?.readPages) || 0;
     const total = Number(book?.totalPages) || 0;
-    $('book-active-pages').textContent = read;
+    const input = $('book-active-pages');
+    input.disabled = !book;
+    if (input !== document.activeElement) input.value = read;   // yazılmakta olan sayı bozulmaz
     $('book-active-total').textContent = `/ ${total} sayfa`;
     $('book-active-title').textContent = book ? (book.title || "İsimsiz") : "Aktif Kitap Yok";
     $('book-progress-circle').style.strokeDashoffset = RING * (1 - (total ? Math.min(1, read / total) : 0));
     $('book-active-minus').style.opacity = book && read > 0 ? "1" : "0.5";
     $('book-active-plus').style.opacity = book && (!total || read < total) ? "1" : "0.5";
+}
+
+function paintProgress(row, book) {
+    const [text, color] = STATUS[book.status] || STATUS.to_read;
+    const status = row.querySelector('.book-row-status');
+    status.textContent = text;
+    status.className = `book-row-status text-xs font-bold ${color}`;
+    row.querySelector('.book-row-pages').textContent = `${Number(book.readPages) || 0} / ${Number(book.totalPages) || 0}`;
 }
 
 function renderList() {
@@ -177,8 +211,8 @@ function renderList() {
     list.innerHTML = '';
     // Seçili kitap en üstte, kalanlar son güncellenene göre
     [...books].sort((a, b) => (b.id === activeId) - (a.id === activeId)).forEach(book => {
-        const [statusText, statusColor] = STATUS[book.status] || STATUS.to_read;
         const row = document.createElement('div');
+        row.dataset.bookId = book.id;
         row.className = "relative w-full overflow-hidden rounded-2xl mb-4 shadow-neo";
         row.innerHTML = `
             <div class="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2 z-0">
@@ -195,16 +229,18 @@ function renderList() {
                     <p class="text-xs text-ink-2 truncate">${escapeHtml(book.author || "Yazar Yok")}</p>
                 </div>
                 <div class="shrink-0 flex flex-col items-end gap-1">
-                    <span class="text-xs font-bold ${statusColor}">${statusText}</span>
-                    <span class="text-xs font-semibold text-ink">${Number(book.readPages) || 0} / ${Number(book.totalPages) || 0}</span>
+                    <span class="book-row-status"></span>
+                    <span class="book-row-pages text-xs font-semibold text-ink"></span>
                 </div>
             </div>`;
+        paintProgress(row, book);
         const card = row.querySelector('.card-content');
         const swipe = makeSwipeRow(card, 80);
         card.addEventListener('click', () => selectBook(book));
         row.querySelector('.edit-book-btn').onclick = () => {
             swipe.close();
-            openEdit(book);
+            pendingPages.flush();
+            openEdit(books.find(b => b.id === book.id) || book);
         };
         list.appendChild(row);
     });
@@ -217,11 +253,13 @@ function startListener() {
     registerFirestoreListener('books', onSnapshot(q, (snap) => {
         books = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))
             .sort((a, b) => toMillisSafe(b.updatedAt) - toMillisSafe(a.updatedAt));
+        books = pendingPages.apply(books);
         render();
     }, (error) => console.error("Kitaplar alınamadı:", error)));
 }
 
 document.addEventListener('viewChanged', (e) => {
+    pendingPages.flush();
     if (e.detail.viewId === 'view-books') startListener();
     else unregisterFirestoreListener('books');
 });
@@ -236,10 +274,15 @@ export function initBooks(uid) {
     $('book-edit-delete').onclick = removeBook;
     $('book-active-minus').onclick = () => stepPages(-1);
     $('book-active-plus').onclick = () => stepPages(1);
+    const pages = $('book-active-pages');
+    pages.onfocus = () => pages.select();
+    pages.onblur = savePageInput;
+    pages.onkeydown = (e) => { if (e.key === 'Enter') pages.blur(); };
     startListener();
 }
 
 export function clearBooks() {
+    pendingPages.cancel();
     unregisterFirestoreListener('books');
     currentUid = null;
     books = [];

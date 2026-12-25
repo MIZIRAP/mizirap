@@ -1,6 +1,6 @@
 import { db } from "./firebase-config.js";
 import { collection, onSnapshot, serverTimestamp, doc, writeBatch, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml, foldText, toMillisSafe, pickActiveMovie, movieSummary } from "./utils.js";
+import { escapeHtml, foldText, toMillisSafe, pickActiveMovie, movieSummary, pendingEdit } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
 import { openSheet, closeSheet, showConfirm } from "./sheet.js";
@@ -48,6 +48,41 @@ function commit(change, nextMovies) {
     batch.set(getDailySummaryRef(currentUid), movieSummary(pickActiveMovie(nextMovies)), { merge: true });
     return batch.commit();
 }
+
+// ---------- Sonraki bölüm ----------
+let heldOrder = null;           // art arda dokunurken satırlar yer değiştirmesin diye sabitlenen sıra
+
+// Toplam 1 ise bölüm sayısı hiç girilmemiş demektir (asistanla eklenen diziler)
+const knownEpisodes = (m) => Number(m.totalEpisode) > 1 ? Number(m.totalEpisode) : 0;
+
+// İzlenen dizide sıradaki adım: bölüm, sezon ya da bitirme
+function nextStep(m) {
+    if (m.type === 'movie' || statusOf(m) !== 'watching') return null;
+    const season = Number(m.season) || 1;
+    const episode = Number(m.episode) || 1;
+    const total = knownEpisodes(m);
+    if (!total || episode < total) return { label: '+1 bölüm', data: { episode: episode + 1 } };
+    if (season < Number(m.totalSeason)) return { label: `${season + 1}. sezon`, data: { season: season + 1, episode: 1 } };
+    return { label: 'Bitir', data: { status: 'completed' } };
+}
+
+function advance(id) {
+    const movie = movies.find(m => m.id === id);
+    const step = movie && nextStep(movie);
+    if (!step) return;
+    heldOrder = heldOrder || movies.map(m => m.id);
+    const change = { ...step.data, updatedAt: new Date() };
+    pendingStep.set(id, change);
+    movies = movies.map(m => m.id === id ? { ...m, ...change } : m);
+    render();
+}
+
+const pendingStep = pendingEdit((id, data) => {
+    commit(batch => batch.update(movieRef(id), { ...data, updatedAt: serverTimestamp() }), movies).catch(e => {
+        console.error(e);
+        alert("Bölüm kaydedilemedi.");
+    });
+});
 
 // ---------- Form ----------
 function syncSeriesFields(mode) {
@@ -154,7 +189,8 @@ function render() {
         const isMovie = movie.type === 'movie';
         const [statusText, statusColor] = STATUS[statusOf(movie)];
         const sub = isMovie ? 'Film'
-            : `Sezon ${Number(movie.season) || 1} • Bölüm ${Number(movie.episode) || 1}${movie.totalEpisode ? ` / ${Number(movie.totalEpisode)}` : ''}`;
+            : `Sezon ${Number(movie.season) || 1} • Bölüm ${Number(movie.episode) || 1}${knownEpisodes(movie) ? ` / ${knownEpisodes(movie)}` : ''}`;
+        const step = nextStep(movie);
         const row = document.createElement('div');
         row.className = "relative w-full overflow-hidden rounded-2xl mb-4 shadow-neo";
         row.innerHTML = `
@@ -170,14 +206,17 @@ function render() {
                 <div class="flex flex-col flex-1 min-w-0">
                     <span class="text-sm font-bold text-ink truncate">${escapeHtml(movie.title || 'İsimsiz')}</span>
                     <div class="flex items-center gap-2">
-                        <span class="text-xs text-ink-2 truncate">${sub}</span>
-                        <span class="text-[10px] ${statusColor} font-bold ml-auto">${statusText}</span>
+                        <span class="text-xs text-ink-2${step ? '' : ' truncate'}">${sub}</span>
+                        ${step ? '' : `<span class="text-[10px] ${statusColor} font-bold ml-auto">${statusText}</span>`}
                     </div>
                 </div>
+                ${step ? `<button type="button" class="episode-next" aria-label="${escapeHtml(movie.title || 'İsimsiz')}: ${step.label}">${step.label}</button>` : ''}
             </div>`;
         const swipe = makeSwipeRow(row.querySelector('.card-content'), 80);
+        row.querySelector('.episode-next')?.addEventListener('click', () => advance(movie.id));
         row.querySelector('.edit-movie-btn').onclick = () => {
             swipe.close();
+            pendingStep.flush();
             openEdit(movie);
         };
         list.appendChild(row);
@@ -191,11 +230,15 @@ function startListener() {
     registerFirestoreListener('movies', onSnapshot(q, (snap) => {
         movies = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))
             .sort((a, b) => toMillisSafe(b.updatedAt) - toMillisSafe(a.updatedAt));
+        movies = pendingStep.apply(movies);
+        if (heldOrder) movies.sort((a, b) => heldOrder.indexOf(a.id) - heldOrder.indexOf(b.id));
         render();
     }, (error) => console.error("Filmler alınamadı:", error)));
 }
 
 document.addEventListener('viewChanged', (e) => {
+    pendingStep.flush();
+    heldOrder = null;
     if (e.detail.viewId === 'view-movies') startListener();
     else unregisterFirestoreListener('movies');
 });
@@ -218,9 +261,11 @@ export function initMovies(uid) {
 }
 
 export function clearMovies() {
+    pendingStep.cancel();
     unregisterFirestoreListener('movies');
     currentUid = null;
     movies = [];
+    heldOrder = null;
     editId = null;
     const list = $('movies-all-list-new');
     if (list) list.innerHTML = '';

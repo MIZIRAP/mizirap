@@ -31,12 +31,12 @@
         "./tools.js": "./tools.js?v=20261225-3",
         "./ai-chat.js": "./ai-chat.js?v=20261225-3",
         "./activeSession.js": "./activeSession.js?v=20261225-10",
-        "./books.js": "./books.js?v=20261225-4",
-        "./movies.js": "./movies.js?v=20261225-4",
+        "./books.js": "./books.js?v=20261225-11",
+        "./movies.js": "./movies.js?v=20261225-11",
         "./shopping.js": "./shopping.js?v=20261225-3",
         "./history.js": "./history.js?v=20261225-3",
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261225-3",
-        "./utils.js": "./utils.js?v=20261225-9",
+        "./utils.js": "./utils.js?v=20261225-11",
         "./challenges.js": "./challenges.js?v=20261225-9",
         "./meds.js": "./meds.js?v=20261225-3",
         "./photoCaloriesCore.js": "./photoCaloriesCore.js?v=20261216-1",
@@ -110,7 +110,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261225-9" rel="stylesheet" />
+    <link href="style.css?v=20261225-11" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -2947,8 +2947,8 @@
                         <circle id="book-progress-circle" cx="60" cy="60" fill="transparent" r="50" stroke="url(#neonGradientBooks)" stroke-dasharray="314.159" stroke-dashoffset="314.159" stroke-linecap="round" stroke-width="8" style="transition: stroke-dashoffset 0.5s ease;"></circle>
                     </svg>
                     <div class="flex flex-col items-center z-10">
-                        <h2 class="text-4xl font-bold text-ink" id="book-active-pages">0</h2>
-                        <p class="text-sm text-ink-2" id="book-active-total">/ 0 sayfa</p>
+                        <input id="book-active-pages" type="text" inputmode="numeric" enterkeyhint="done" autocomplete="off" maxlength="5" value="0" disabled aria-label="Kaldığın sayfa">
+                        <p class="text-sm text-ink-2 mt-2" id="book-active-total">/ 0 sayfa</p>
                     </div>
                 </div>
                 <div class="flex gap-6 mt-8">

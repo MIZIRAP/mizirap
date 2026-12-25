@@ -336,7 +336,7 @@ button:not(._), .nav-tab, .interactive-card, .tool-card-item, .profile-cat-row, 
 }
 .is-pressed.w-full.w-full { scale: 0.98; }
 /* Basılan kabartma içeri göçer */
-.is-pressed:not(#_):is([style*="--raised"], .shadow-neo, .shadow-neumorphic, .neo-surface, .neo-surface-small, .neo-button, .mzr-secondary, .mzr-chip, .mzr-round, .mzr-x, .mzr-tiles button) { box-shadow: var(--inset) !important; }
+.is-pressed:not(#_):is([style*="--raised"], .shadow-neo, .shadow-neumorphic, .neo-surface, .neo-surface-small, .neo-button, .mzr-secondary, .mzr-chip, .mzr-round, .mzr-x, .episode-next, .mzr-tiles button) { box-shadow: var(--inset) !important; }
 [class*="active:scale"]:active { --tw-scale-x: 1 !important; --tw-scale-y: 1 !important; }
 [class*="hover:scale"]:hover { --tw-scale-x: 1; --tw-scale-y: 1; }
 
@@ -766,6 +766,22 @@ input.mzr-num:focus { outline: none; box-shadow: none; }
     .session-num { font-size: 16px; }
 }
 
+/* Kitap: kaldığın sayfa halkanın içine yazılır */
+#book-active-pages {
+    width: 124px; height: 58px; padding: 0; border: 0; border-radius: 18px; text-align: center;
+    background: var(--card); box-shadow: var(--inset-sm);
+    font-size: 36px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
+}
+#book-active-pages:focus { outline: none; box-shadow: var(--inset-sm), 0 0 0 2px var(--blue); }
+#book-active-pages:disabled { opacity: 1; box-shadow: none; }
+
+/* Dizi satırındaki "+1 bölüm" */
+.episode-next {
+    flex: none; min-width: 64px; height: 44px; padding: 0 12px; border-radius: 16px;
+    background: var(--card) var(--sheen); box-shadow: var(--raised-sm); color: var(--blue);
+    font-size: 14px; font-weight: 600; white-space: nowrap;
+}
+
 /* Dinlenme sayacı: alt çubuğun üstünde yüzen katman */
 #session-rest:not(.hidden) {
     position: fixed; left: 0; right: 0; bottom: 84px; z-index: 60; margin: 0 auto; width: 90%; max-width: 380px;
@@ -1004,5 +1020,5 @@ body.ai-chat-open #main-bottom-navbar { opacity: 0 !important; visibility: hidde
 @media (prefers-contrast: more) {
     :root { --label-2: #3A3E48; --label-3: #4A4F5B; --sep: rgba(0, 0, 0, 0.45); --glass: var(--bg); }
     html.dark-theme { --label-2: #D1D1D6; --label-3: #AEAEB2; --sep: rgba(255, 255, 255, 0.5); --glass: var(--bg); }
-    :is([style*="--raised"], .shadow-neo, .neo-surface, .mzr-card, .tool-card-item, .fin-card, .fin-kpi, .mzr-group, .mzr-input, .mzr-secondary, .mzr-chip, .mzr-seg, .mzr-round, .mzr-sheet, .session-num, #session-rest, #main-bottom-navbar) { outline: 1px solid var(--sep); }
+    :is([style*="--raised"], .shadow-neo, .neo-surface, .mzr-card, .tool-card-item, .fin-card, .fin-kpi, .mzr-group, .mzr-input, .mzr-secondary, .mzr-chip, .mzr-seg, .mzr-round, .mzr-sheet, .session-num, #book-active-pages, .episode-next, #session-rest, #main-bottom-navbar) { outline: 1px solid var(--sep); }
 }

@@ -411,3 +411,35 @@ export function playBeep() {
         console.warn('Uyarı sesi çalınamadı:', e);
     }
 }
+
+// ---------- Art arda dokunuşlar ----------
+// Hızlı dokunuşlar tek kayıtta birleşir. Bekleyen değer, bu sırada gelen eski sunucu verisinin üstüne uygulanır.
+export function pendingEdit(write, delay = 500) {
+    let id = null;
+    let data = null;
+    let timer = null;
+    const cancel = () => {
+        clearTimeout(timer);
+        id = data = timer = null;
+    };
+    const flush = () => {
+        if (!id) return;
+        const args = [id, data];
+        cancel();
+        write(...args);
+    };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+    window.addEventListener('pagehide', flush);
+    return {
+        cancel,
+        flush,
+        set(itemId, change) {
+            if (id !== itemId) flush();
+            id = itemId;
+            data = { ...data, ...change };
+            clearTimeout(timer);
+            timer = setTimeout(flush, delay);
+        },
+        apply: (items) => (id ? items.map(i => i.id === id ? { ...i, ...data } : i) : items)
+    };
+}
