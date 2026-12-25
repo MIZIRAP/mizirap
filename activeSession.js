@@ -44,8 +44,7 @@ document.addEventListener('click', (e) => {
     if (!actionBtn) return;
     const action = actionBtn.getAttribute('data-action');
 
-    if (action === 'sessionGoBack') sessionGoBack();
-    else if (action === 'finishSession') finishSession();
+    if (action === 'finishSession') finishSession();
     else if (action === 'sessionToggleExAccordion') sessionToggleExAccordion(actionBtn.getAttribute('data-ex-id'), actionBtn);
     else if (action === 'sessionStepWeight') sessionStepWeight(actionBtn.getAttribute('data-ex-id'), parseInt(actionBtn.getAttribute('data-set-idx'), 10), parseFloat(actionBtn.getAttribute('data-delta')));
     else if (action === 'sessionStepReps') sessionStepReps(actionBtn.getAttribute('data-ex-id'), parseInt(actionBtn.getAttribute('data-set-idx'), 10), parseFloat(actionBtn.getAttribute('data-delta')));
@@ -65,10 +64,14 @@ const STALE_SESSION_MS = 6 * 60 * 60 * 1000;
 
 // ─── Init / Destroy ────────────────────────────────────────────────────────
 
+const SESSION_VIEW = 'view-active-session';
+
 function showWorkoutHome() {
     document.getElementById('view-active-session').classList.add('hidden');
     document.getElementById('view-workout').classList.remove('hidden');
     window.renderSplitView?.();
+    // Biten antrenmanın geçmiş kaydı kalmasın; geri hareketi boş seansa dönmesin
+    if (history.state?.view === SESSION_VIEW) history.back();
 }
 
 function resetFinishButton() {
@@ -104,6 +107,7 @@ async function _openSession(uid, splitId, dayId, dayObj) {
     // Show the session view, hide workout home
     document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
     document.getElementById('view-active-session').classList.remove('hidden');
+    if (history.state?.view !== SESSION_VIEW) history.pushState({ view: SESSION_VIEW }, '', '?view=' + SESSION_VIEW);
 
     // Set header title
     const titleEl = document.getElementById('session-day-title');
@@ -181,11 +185,20 @@ export function closeActiveSession() {
     _openExAccordions.clear();
 }
 
-// Go back without finishing — session stays as in_progress in Firestore
-function sessionGoBack() {
+// Başka ekrana geçilince (geri hareketi, alt sekme) seans kaydedilir; Firestore'da yarım kalır
+document.addEventListener('viewChanged', () => {
+    if (!_dayId) return;
     flushPendingSessionState();
     _stopTimer();
-    showWorkoutHome();
+});
+
+// Geri/ileri hareketiyle seans ekranına dönüş; açık seans yoksa Spor ekranı kalır
+export function resumeActiveSession() {
+    if (!_dayId) return false;
+    document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+    document.getElementById(SESSION_VIEW).classList.remove('hidden');
+    _startTimer();
+    return true;
 }
 
 // ─── Previous session data ─────────────────────────────────────────────────
@@ -429,7 +442,7 @@ function _activeSetHTML(exId, setIdx, set, isCurrent = false, isCompleted = fals
                 ${rpeLabel}
             </div>
             <div class="flex items-center gap-2">
-                <span class="font-label-sm text-ink-2">${set.weight}kg × ${set.reps}</span>
+                <span class="font-label-sm text-ink-2" id="set-metrics-${exId}-${setIdx}">${set.weight}kg × ${set.reps}</span>
                 <span class="material-symbols-rounded ${chevronColor} transition-transform duration-300 transform ${isExpanded ? 'rotate-180' : ''}" data-icon="expand_more">expand_more</span>
             </div>
         </button>
@@ -871,15 +884,12 @@ async function finishSession() {
 function _refreshWeightRepsDisplay(exId, setIdx, set) {
     const weightEl = document.getElementById(`weight-val-${exId}-${setIdx}`);
     const repsEl = document.getElementById(`reps-val-${exId}-${setIdx}`);
-    const summaryEl = document.getElementById(`set-summary-${exId}-${setIdx}`);
+    const metricsEl = document.getElementById(`set-metrics-${exId}-${setIdx}`);
 
     if (weightEl) weightEl.textContent = set.weight;
     if (repsEl) repsEl.textContent = set.reps;
 
-    // Only update summary if it's not the "current set" label
-    if (summaryEl && summaryEl.textContent !== 'Şu anki set') {
-        summaryEl.textContent = `${set.weight}kg × ${set.reps} reps`;
-    }
+    if (metricsEl) metricsEl.textContent = `${set.weight}kg × ${set.reps}`;
 }
 
 

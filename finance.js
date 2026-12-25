@@ -2,7 +2,7 @@ import { db } from "./firebase-config.js";
 import {
     formatDate, escapeHtml, foldText, validatePositiveNumber, formatLocalDateYMD, parseLocalDate,
     CURRENCY_SYMBOLS, getFinanceCurrency, formatMoney,
-    getPendingSubscriptionOccurrences, getNextSubscriptionDateStr, getUpcomingSubscriptions, resumedGeneratedMonth, settleSave
+    getPendingSubscriptionOccurrences, getNextSubscriptionDateStr, getUpcomingSubscriptions, resumedGeneratedMonth, settleSave, calcBalance
 } from "./utils.js";
 import { collection, doc, setDoc, deleteDoc, getDocs, query, orderBy, limit, serverTimestamp, onSnapshot, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
@@ -797,15 +797,6 @@ function renderTransactions(isFromScroll = false) {
         list.appendChild(wrapper);
     });
 }
-
-export function calcBalance(txs) {
-    if(!txs) return 0;
-    return txs.reduce((acc, tx) => {
-        const val = parseFloat(tx.amount) || 0;
-        return acc + (tx.type === 'income' ? val : -val);
-    }, 0);
-}
-
 
 // Seçili tür/yöntem, liste yeniden çizilince de korunur
 export function renderTxModalOptions() {

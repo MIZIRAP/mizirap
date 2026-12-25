@@ -158,6 +158,7 @@ onAuthStateChanged(auth, async (user) => {
 
             // Yalnızca Dashboard + hafif profil fotoğrafı başlar; diğer tüm modüller sekme açılınca lazy-load edilir
             setTimeout(() => initDashboard(user.uid), 0);
+            setTimeout(() => startMedsReminders(user.uid), 3000);   // ilk açılışı yavaşlatmasın
             try {
                 const medsRaw = localStorage.getItem(`miz_meds_dash_${user.uid}`);
                 const mTitle = document.getElementById('dashboard-meds-title');
@@ -342,14 +343,31 @@ const MODULE_LOADERS = {
 const _modulePromises = {};
 let _viewRequest = 0;
 
-// Aynı modül hızlı dokunuşlarda iki kez başlatılmaz; yükleme 180 ms'yi aşarsa dönen simge görünür
-async function ensureModule(key, uid) {
+// Aynı modül hızlı dokunuşlarda iki kez başlatılmaz
+function loadModule(key, uid) {
     if (!_modulePromises[key]) {
         _modulePromises[key] = MODULE_LOADERS[key](uid).catch(err => {
             delete _modulePromises[key];
             throw err;
         });
     }
+    return _modulePromises[key];
+}
+
+// İlaç hatırlatması açıksa modül, İlaç ekranı açılmasa da arka planda başlar
+function startMedsReminders(uid) {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    try {
+        const prefs = JSON.parse(localStorage.getItem(`miz_meds_prefs_${uid}`) || '{}');
+        if (prefs.notifyEnabled && localStorage.getItem('uid') === uid) {
+            loadModule('meds', uid).catch(err => console.warn('İlaç hatırlatması başlatılamadı:', err));
+        }
+    } catch {}
+}
+
+// Yükleme 180 ms'yi aşarsa dönen simge görünür
+async function ensureModule(key, uid) {
+    const loading = loadModule(key, uid);
     let loader = null;
     const timer = setTimeout(() => {
         loader = document.createElement('div');
@@ -358,7 +376,7 @@ async function ensureModule(key, uid) {
         document.body.appendChild(loader);
     }, 180);
     try {
-        await _modulePromises[key];
+        await loading;
     } finally {
         clearTimeout(timer);
         loader?.remove();
@@ -453,6 +471,15 @@ function applyPopstateState(state) {
                 }
             });
         }
+    } else if (state && state.view === 'view-active-session') {
+        window.showView('view-workout')
+            .then(() => import('./activeSession.js'))
+            .then(m => {
+                // Bu arada başka ekrana geçildiyse ya da seans bittiyse dokunma
+                if (history.state?.view !== 'view-active-session') return;
+                if (!m.resumeActiveSession()) history.replaceState({ view: 'view-workout' }, '', '?view=view-workout');
+            })
+            .catch(err => console.error('Antrenman ekranına dönülemedi:', err));
     } else if (state && state.view) {
         if (typeof window.closeProfileSectionToList === 'function' && window.getActiveProfileSection && window.getActiveProfileSection()) {
             window.closeProfileSectionToList({ restoreScroll: false });

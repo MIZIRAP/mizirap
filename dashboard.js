@@ -1,11 +1,10 @@
 import { db } from "./firebase-config.js";
-import { collection, doc, setDoc, getDoc, getDocs, onSnapshot, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, doc, setDoc, getDoc, getDocs, onSnapshot, query, where, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import {
-    formatLocalDateYMD, escapeHtml, evaluateOnboardingProgress, formatMoney, getFinanceCurrency,
-    pickActiveBook, getLastActiveBookId, bookSummary, pickActiveMovie, movieSummary
+    formatLocalDateYMD, escapeHtml, evaluateOnboardingProgress,
+    pickActiveBook, getLastActiveBookId, bookSummary, pickActiveMovie, movieSummary, calcBalance
 } from "./utils.js";
 import { shouldAutoStartTour } from "./tourCore.js";
-import { calcBalance } from "./finance.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { registerFirestoreListener } from "./listenerManager.js";
 import { openSheet, closeSheet } from "./sheet.js";
@@ -50,31 +49,12 @@ export async function initDashboard(uid) {
         if (!isDailySummaryComplete(snap)) {
             // Show empty widgets instantly while migration happens in background
             renderDashboard();
-            const loader = document.getElementById("dashboard-initial-loader");
-            if (loader) loader.classList.add('hidden');
-
             await runDashboardMigration(uid, dailyRef);
         } else {
             // Auto-heal calories if they fell out of sync due to previous bugs
             setTimeout(async () => {
                 try {
-                    const todayStart = new Date();
-                    todayStart.setHours(0, 0, 0, 0);
-                    const calQ = query(
-                        collection(db, "users", uid, "calorieLogs"),
-                        orderBy("createdAt", "desc"),
-                        limit(100)
-                    );
-                    const calSnap = await getDocs(calQ);
-
-                    let todayCals = 0;
-                    calSnap.forEach(docSnap => {
-                        const data = docSnap.data();
-                        let logDate = data.createdAt && data.createdAt.toDate ? data.createdAt.toDate() : new Date();
-                        if (logDate >= todayStart) {
-                            todayCals += Number(data.kcal || 0);
-                        }
-                    });
+                    const todayCals = await sumToday(uid, 'calorieLogs', 'kcal');
 
                     // Re-read dailyRef to avoid overwriting recent increments
                     const freshSnap = await getDoc(dailyRef);
@@ -90,8 +70,6 @@ export async function initDashboard(uid) {
         console.warn("getDoc timeout or error (400 Listen channel issue). Proceeding with cache/empty render:", e);
         // Fallback: Timeout olursa en azından ekranı çiz
         renderDashboard();
-        const loader = document.getElementById("dashboard-initial-loader");
-        if (loader) loader.classList.add('hidden');
     }
 
     // Sort widgets and initialize SortableJS before initial render
@@ -116,12 +94,6 @@ function startDashboardListener(uid) {
             renderDashboard();
         } catch (err) {
             console.error("Dashboard render error:", err);
-        } finally {
-            // Reveal dashboard once render is complete (or even if it fails)
-
-            // Hide initial HTML loader
-            const loader = document.getElementById("dashboard-initial-loader");
-            if (loader) loader.classList.add('hidden');
         }
     }));
 }
@@ -177,73 +149,39 @@ function checkAndRefreshDashboardListener() {
     }
 }
 
+// Yalnızca bugünün kayıtları okunur
+async function sumToday(uid, colName, field) {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const snap = await getDocs(query(collection(db, "users", uid, colName), where("createdAt", ">=", start)));
+    return snap.docs.reduce((sum, d) => sum + Number(d.data()[field] || 0), 0);
+}
+
 async function runDashboardMigration(uid, dailyRef, force = false) {
     // We fetch the current state from the db to initialize today's document
     let initialData = { ...currentDashboardData };
     
-    const d = new Date();
-    
-    // 1. Water Settings
-    const waterSettingsSnap = await getDoc(doc(db, "users", uid, "settings", "water"));
-    if (waterSettingsSnap.exists()) {
-        initialData.waterGoal = Number(waterSettingsSnap.data().dailyGoal) || 2000;
-    }
-    
-    // 2. Water Today's logs
-    const startOfToday = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    const waterQ = query(collection(db, "users", uid, "waterLogs"));
-    const waterSnap = await getDocs(waterQ);
-    let todayWater = 0;
-    waterSnap.forEach(docSnap => {
-        const data = docSnap.data();
-        if (data.createdAt) {
-            const date = new Date(data.createdAt.seconds * 1000);
-            if (date >= startOfToday) {
-                todayWater += Number(data.amount || 0);
-            }
-        }
-    });
-    initialData.waterAmount = todayWater;
-    
-    // 3. Calories Settings
-    const calSettingsSnap = await getDoc(doc(db, "users", uid, "settings", "calories"));
-    if (calSettingsSnap.exists()) {
-        initialData.caloriesGoal = Number(calSettingsSnap.data().dailyCalorieGoal) || 2000;
-    }
-    
-    // 4. Calories Today's logs
-    const todayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    const calQ = query(
-        collection(db, "users", uid, "calorieLogs"),
-        orderBy("createdAt", "desc"),
-        limit(100)
-    );
-    const calSnap = await getDocs(calQ);
-    let todayCals = 0;
-    calSnap.forEach(docSnap => {
-        const data = docSnap.data();
-        let logDate = data.createdAt && data.createdAt.toDate ? data.createdAt.toDate() : new Date();
-        if (logDate >= todayStart) {
-            todayCals += Number(data.kcal || 0);
-        }
-    });
-    initialData.caloriesConsumed = todayCals;
-    
-    // 5. Active Book
+    const month = formatLocalDateYMD().slice(0, 7);
+    const userCol = (name) => collection(db, "users", uid, name);
     const withId = (snap) => snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    const books = withId(await getDocs(collection(db, "users", uid, "books")));
-    Object.assign(initialData, bookSummary(pickActiveBook(books, getLastActiveBookId(uid))));
 
-    // 6. Active Movie
-    const movies = withId(await getDocs(collection(db, "users", uid, "movies")));
-    Object.assign(initialData, movieSummary(pickActiveMovie(movies)));
+    const [waterSettings, calSettings, todayWater, todayCals, booksSnap, moviesSnap, monthTxs] = await Promise.all([
+        getDoc(doc(db, "users", uid, "settings", "water")),
+        getDoc(doc(db, "users", uid, "settings", "calories")),
+        sumToday(uid, 'waterLogs', 'amount'),
+        sumToday(uid, 'calorieLogs', 'kcal'),
+        getDocs(userCol("books")),
+        getDocs(userCol("movies")),
+        getDocs(query(userCol("finance_transactions"), where("dateStr", ">=", `${month}-01`), where("dateStr", "<=", `${month}-31`)))
+    ]);
+    if (waterSettings.exists()) initialData.waterGoal = Number(waterSettings.data().dailyGoal) || 2000;
+    if (calSettings.exists()) initialData.caloriesGoal = Number(calSettings.data().dailyCalorieGoal) || 2000;
+    initialData.waterAmount = todayWater;
+    initialData.caloriesConsumed = todayCals;
+    Object.assign(initialData, bookSummary(pickActiveBook(withId(booksSnap), getLastActiveBookId(uid))));
+    Object.assign(initialData, movieSummary(pickActiveMovie(withId(moviesSnap))));
+    initialData.monthlyBalance = calcBalance(monthTxs.docs.map(d => d.data()));
 
-    // 7. Finance Balance (Monthly)
-    const monthPrefix = formatLocalDateYMD(d).slice(0, 7);
-    const txSnap = await getDocs(collection(db, "users", uid, "finance_transactions"));
-    const monthTxs = txSnap.docs.map(d => d.data()).filter(tx => String(tx.dateStr || '').startsWith(monthPrefix));
-    initialData.monthlyBalance = calcBalance(monthTxs);
-    
     // Save to Firestore
     const freshSnap = await getDoc(dailyRef);
     if (freshSnap.exists() && !force) {
@@ -256,12 +194,10 @@ async function runDashboardMigration(uid, dailyRef, force = false) {
 }
 
 let dashboardSortable = null;
-let bottomWidgetsSortable = null;
 window.isEditMode = false;
 
 async function initWidgetSorting(uid) {
     const grid = document.getElementById("dashboard-widgets-grid");
-    const bottomGrid = document.getElementById("dashboard-bottom-widgets");
 
     // Load initial order
     try {
@@ -274,14 +210,6 @@ async function initWidgetSorting(uid) {
                     if (el) frag.appendChild(el);
                 });
                 grid.appendChild(frag);
-            }
-            if (data.bottomWidgetOrder && bottomGrid) {
-                const frag = document.createDocumentFragment();
-                data.bottomWidgetOrder.forEach(id => {
-                    const el = bottomGrid.querySelector(`[data-widget-id="${id}"]`);
-                    if (el) frag.appendChild(el);
-                });
-                bottomGrid.appendChild(frag);
             }
         }
     } catch(err) {
@@ -304,16 +232,13 @@ async function initWidgetSorting(uid) {
                 if (!window.isEditMode) {
                     window.isEditMode = true;
                     if (grid) grid.classList.add('widget-edit-mode');
-                    if (bottomGrid) bottomGrid.classList.add('widget-edit-mode');
                     if (dashboardSortable) dashboardSortable.option("delay", 0);
-                    if (bottomWidgetsSortable) bottomWidgetsSortable.option("delay", 0);
                     if(navigator.vibrate) navigator.vibrate(50);
                 }
             }
         };
 
         if (grid) dashboardSortable = new Sortable(grid, sortableOptions);
-        if (bottomGrid) bottomWidgetsSortable = new Sortable(bottomGrid, sortableOptions);
 
         if (!widgetSortingListenersBound) {
             widgetSortingListenersBound = true;
@@ -324,14 +249,11 @@ async function initWidgetSorting(uid) {
                     if (!isWidget) {
                         window.isEditMode = false;
                         if (grid) grid.classList.remove('widget-edit-mode');
-                        if (bottomGrid) bottomGrid.classList.remove('widget-edit-mode');
                         if (dashboardSortable) dashboardSortable.option("delay", 500);
-                        if (bottomWidgetsSortable) bottomWidgetsSortable.option("delay", 500);
                         
                         // Save new order
                         const updates = {};
                         if (grid) updates.widgetOrder = Array.from(grid.children).map(child => child.dataset.widgetId).filter(Boolean);
-                        if (bottomGrid) updates.bottomWidgetOrder = Array.from(bottomGrid.children).map(child => child.dataset.widgetId).filter(Boolean);
                         
                         if (currentUid) {
                             try {
@@ -434,14 +356,6 @@ function renderDashboard() {
     // Spor
     const statWorkout = document.getElementById("stat-workout-split");
     if(statWorkout) statWorkout.textContent = currentDashboardData.activeSplitName || "Yapılmadı";
-
-    // Finans
-    try {
-        const statBalance = document.getElementById("stat-balance");
-        if(statBalance) statBalance.textContent = formatMoney(currentDashboardData.monthlyBalance, getFinanceCurrency(currentUid));
-    } catch(e) {
-        console.error("Finance format error:", e);
-    }
 }
 
 // =========================================================
