@@ -961,6 +961,8 @@ body.ai-chat-open .mzr-undo { bottom: calc(146px + var(--ai-kb-offset, 0px)); }
 .swipe-actions { position: absolute; inset-block: 0; right: 12px; display: flex; align-items: center; gap: 8px; }
 .swipe-btn { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 16px; color: #fff; }
 .swipe-btn .material-symbols-rounded { font-size: 20px; }
+.swipe-row > .ai-note { background: var(--card); overflow-wrap: anywhere; }
+.swipe-row + .swipe-row > .ai-note::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 0.5px; background: var(--sep); }
 .swipe-row > .fin-row { background: var(--card); cursor: pointer; }
 .swipe-row + .swipe-row > .fin-row::before { content: ''; position: absolute; top: 0; left: 62px; right: 0; height: 0.5px; background: var(--sep); }
 

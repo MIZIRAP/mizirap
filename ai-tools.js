@@ -151,6 +151,10 @@ const SCREENS = {
 };
 const PALETTES = { buz: 'Buz', kum: 'Kum', adacayi: 'Adaçayı', gul: 'Gül', lavanta: 'Lavanta', grafit: 'Grafit' };
 
+// Kullanıcının hatırlanmasını istediği bilgiler (users/{uid}/ai_notes)
+export const AI_NOTES = "ai_notes";
+const MAX_AI_NOTES = 40;
+
 export const extraTools = {
     // ---------- Günlük kayıt ----------
     addWaterLog: {
@@ -583,6 +587,44 @@ export const extraTools = {
             const rows = (await getDocs(query(collection(db, "users", ctx.uid, "meds_symptoms"), where("dateStr", ">=", from)))).docs.map(d => d.data())
                 .sort((x, y) => `${y.dateStr} ${y.timeStr}`.localeCompare(`${x.dateStr} ${x.timeStr}`)).slice(0, 40);
             return rows.length ? rows.map(s => `${s.dateStr} ${s.timeStr || ''} ${s.name} (${num(s.severity)}/5)${s.note ? `: ${s.note}` : ''}`).join(' ; ') : `Son ${days} günde belirti kaydı yok.`;
+        }
+    },
+
+    // ---------- Hafıza ----------
+    remember_note: {
+        description: "Kullanıcının kendisi hakkında söylediği KALICI bilgi ya da tercihi hatırlamak üzere kaydeder (alerji, beslenme biçimi, sakatlık, sevmediği yiyecek, antrenman günleri, hedef, hitap ve yanıt tercihi). Geçici durumları, günlük kayıtları ve şifre/kart gibi gizli bilgileri kaydetme.",
+        props: { note: STR("Tek cümlelik, tek başına anlaşılır bilgi (örn. 'Laktozsuz besleniyor')"), replaces: STR("Bu bilgi HATIRLANANLAR'daki bir notun yerine geçiyorsa o notun metni") },
+        required: ["note"], instant: true,
+        describe: a => `🧠 Hatırla: ${a.note}${a.replaces ? ` (eskisi: ${a.replaces})` : ''}`,
+        async run(a, ctx) {
+            const text = textOf(a.note, 200);
+            if (!text) throw new Error("Hatırlanacak bilgi boş.");
+            const notes = await ctx.readAll(AI_NOTES);
+            if (notes.some(n => foldText(n.text || '') === foldText(text))) return "Bu zaten hatırlananlar arasında.";
+            const old = textOf(a.replaces) ? ctx.findByName(notes, a.replaces, 'not', 'text') : null;
+            if (!old && notes.length >= MAX_AI_NOTES) throw new Error(`En fazla ${MAX_AI_NOTES} bilgi hatırlanabilir. Önce birini unutmamı iste.`);
+            const ref = old ? doc(ctx.userCol(AI_NOTES), old.id) : doc(ctx.userCol(AI_NOTES));
+            const before = old && { text: old.text, createdAt: old.createdAt || null };
+            const batch = writeBatch(db);
+            batch.set(ref, { text, createdAt: serverTimestamp() });
+            await batch.commit();
+            offerUndo('Hatırlanacak', () => {
+                const back = writeBatch(db);
+                if (before) back.set(ref, before); else back.delete(ref);
+                ctx.quietly(back.commit());
+                ctx.contextChanged();
+            });
+            return `Hatırlanacak: ${text}`;
+        }
+    },
+    forget_note: {
+        description: "Hatırlanan bir bilgiyi siler. 'Artık laktozsuz beslenmiyorum', 'bunu unut' dendiğinde kullan.",
+        props: { note: STR("HATIRLANANLAR'daki notun metni") }, required: ["note"],
+        describe: a => `🗑️ Unut: ${a.note}`,
+        async run(a, ctx) {
+            const note = ctx.findByName(await ctx.readAll(AI_NOTES), a.note, 'not', 'text');
+            await deleteWithUndo([doc(ctx.userCol(AI_NOTES), note.id)], { label: 'Bilgi unutuldu', onUndo: ctx.contextChanged });
+            return `Unutuldu: ${note.text}`;
         }
     },
 

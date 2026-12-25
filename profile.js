@@ -1,5 +1,5 @@
 import { db, auth } from "./firebase-config.js";
-import { doc, setDoc, getDoc, getDocs, getDocFromServer, getDocsFromServer, collection, query, where, documentId, writeBatch, Timestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { doc, setDoc, getDoc, getDocs, getDocFromServer, getDocsFromServer, collection, query, where, documentId, writeBatch, onSnapshot, Timestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { updatePassword, EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, deleteUser } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { CalculatorEngine } from './tools.js';
 import { fetchSharedProfile, updateSharedProfile } from './sharedState.js';
@@ -7,6 +7,8 @@ import { formatLocalDateYMD, calculateAgeFromDob, settleSave } from './utils.js'
 import { rebuildTodaySummary } from './dashboard.js';
 import { backupExercises, restoreExercises } from './exercises.js';
 import { openSheet, closeSheet, showConfirm, showPrompt } from "./sheet.js";
+import { swipeRow } from "./swipe.js";
+import { deleteWithUndo } from "./undo.js";
 
 let currentUid = null;
 let currentPhotoUrl = null;
@@ -161,6 +163,7 @@ export function refreshProfileCategorySummaries() {
 
 async function loadGeminiApiKeySetting(uid) {
     if (!uid) return;
+    if (_activeProfileSection === 'ai') watchAiNotes(true);   // ekran oturumdan önce açılmış olabilir
     try {
         const snap = await getDoc(doc(db, 'users', uid, 'settings', 'aiAssistant'));
         const key = (snap.exists() && typeof snap.data().geminiApiKey === 'string') ? snap.data().geminiApiKey.trim() : '';
@@ -172,6 +175,41 @@ async function loadGeminiApiKeySetting(uid) {
     } finally {
         refreshProfileCategorySummaries();
     }
+}
+
+// Asistanın hatırladıkları: yalnızca AI ekranı açıkken dinlenir
+let _stopAiNotes = null;
+function watchAiNotes(on) {
+    _stopAiNotes?.();
+    _stopAiNotes = null;
+    const box = document.getElementById('profile-ai-notes');
+    if (!on || !box || !currentUid) return;
+    const message = (text) => {
+        const p = document.createElement('p');
+        p.className = 'mzr-note';
+        p.textContent = text;
+        box.replaceChildren(p);
+    };
+    _stopAiNotes = onSnapshot(collection(db, 'users', currentUid, 'ai_notes'), snap => {
+        document.dispatchEvent(new CustomEvent('mizirap:aiNotesChanged'));
+        if (snap.empty) return message('Henüz bir şey yok. Asistana "laktozsuz beslendiğimi unutma" gibi yazabilirsin.');
+        const timeOf = (d) => d.data({ serverTimestamps: 'estimate' }).createdAt?.toMillis?.() || 0;
+        box.replaceChildren();
+        [...snap.docs].sort((a, b) => timeOf(b) - timeOf(a)).forEach(d => {
+            const card = document.createElement('div');
+            card.className = 'mzr-row ai-note';
+            const label = document.createElement('span');
+            label.className = 'mzr-row-label';
+            label.textContent = d.data().text || '';
+            card.appendChild(label);
+            box.appendChild(swipeRow(card, {
+                onDelete: () => deleteWithUndo([d.ref], { label: 'Bilgi unutuldu', errorText: 'Silinemedi.' })
+            }));
+        });
+    }, err => {
+        console.warn('AI notes load failed:', err);
+        message('Liste yüklenemedi. Bağlantını kontrol et.');
+    });
 }
 
 export function getActiveProfileSection() {
@@ -262,6 +300,7 @@ export function openProfileSection(sectionId, options = {}) {
 
     const alreadySame = _activeProfileSection === sectionId;
     _activeProfileSection = sectionId;
+    watchAiNotes(sectionId === 'ai');
 
     if (sectionId === 'personal' || sectionId === 'body') {
         setSaveStatus(sectionId, 'idle');
@@ -291,6 +330,7 @@ export function closeProfileSectionToList({ restoreScroll = true } = {}) {
     if (titleEl) titleEl.textContent = 'Profil';
 
     _activeProfileSection = null;
+    watchAiNotes(false);
     refreshProfileCategorySummaries();
 
     if (restoreScroll) {
@@ -985,6 +1025,7 @@ export function clearProfile() {
     currentUid = null;
     currentPhotoUrl = null;
     _activeProfileSection = null;
+    watchAiNotes(false);
     _profileListScrollTop = 0;
     _savedGeminiApiKey = '';
     _profileHasSavedGender = false;
@@ -1263,7 +1304,7 @@ const BACKUP_COLLECTIONS = [
     'splits', 'challenges', 'books', 'movies', 'shoppingList',
     'finance_categories', 'finance_payment_methods', 'finance_subscriptions', 'finance_transactions',
     'calorieLogs', 'foodLibrary', 'waterLogs', 'workout_logs', 'exerciseProgress', 'summary',
-    'meds_items', 'meds_logs', 'meds_symptoms'
+    'meds_items', 'meds_logs', 'meds_symptoms', 'ai_notes'
 ];
 const BACKUP_MAX_FILE_BYTES = 100 * 1024 * 1024;
 
@@ -1490,7 +1531,7 @@ async function deleteAccountAndAllData() {
             'finance_categories', 'finance_payment_methods', 'finance_transactions', 'finance_subscriptions',
             'books', 'movies', 'shoppingList', 'splits', 'workout_logs',
             'stretch_sessions', 'exercise_progress', 'exerciseProgress', 'challenges',
-            'meds_items', 'meds_logs', 'meds_symptoms'
+            'meds_items', 'meds_logs', 'meds_symptoms', 'ai_notes'
         ];
 
         const refsToDelete = [];

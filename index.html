@@ -26,10 +26,10 @@
         "./listenerManager.js": "./listenerManager.js?v=20261208-1",
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
         "./auth.js": "./auth.js?v=20261225-3",
-        "./profile.js": "./profile.js?v=20261225-8",
+        "./profile.js": "./profile.js?v=20261225-18",
         "./finance.js": "./finance.js?v=20261225-15",
         "./tools.js": "./tools.js?v=20261225-3",
-        "./ai-chat.js": "./ai-chat.js?v=20261225-17",
+        "./ai-chat.js": "./ai-chat.js?v=20261225-18",
         "./activeSession.js": "./activeSession.js?v=20261225-10",
         "./books.js": "./books.js?v=20261225-15",
         "./movies.js": "./movies.js?v=20261225-15",
@@ -45,7 +45,7 @@
         "./fluid.js": "./fluid.js?v=20261225-4",
         "./sheet.js": "./sheet.js?v=20261225-3",
         "./finance-charts.js": "./finance-charts.js?v=20261225-2",
-        "./ai-tools.js": "./ai-tools.js?v=20261225-17",
+        "./ai-tools.js": "./ai-tools.js?v=20261225-18",
         "./undo.js": "./undo.js?v=20261225-15",
         "./swipe.js": "./swipe.js?v=20261225-15",
         "./exercises.js": "./exercises.js?v=20261225-15",
@@ -112,7 +112,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261225-17" rel="stylesheet" />
+    <link href="style.css?v=20261225-18" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -3544,6 +3544,20 @@
                         <p id="profile-ai-msg" class="text-sm text-center min-h-[20px]"></p>
                     </div>
                 </div>
+
+                <!-- Asistanın hafızası (ai_notes) -->
+                <div class="w-full flex flex-col gap-3">
+                    <div class="flex items-center gap-3">
+                        <span class="mzr-icon text-purple">
+                            <span class="material-symbols-rounded text-[22px]">psychology</span>
+                        </span>
+                        <div class="flex flex-col min-w-0">
+                            <span class="text-ink font-title-md text-title-md font-bold">Asistanın hatırladıkları</span>
+                            <span class="text-xs text-ink-2">Silmek için sola kaydır</span>
+                        </div>
+                    </div>
+                    <div id="profile-ai-notes" class="mzr-group"></div>
+                </div>
             </div>
 
             <!-- ==========================================
@@ -4969,7 +4983,7 @@
                 <div class="mzr-tip">
                     <p><strong>Güvenlik:</strong> Anahtarını kimseyle paylaşma.</p>
                     <p><strong>Kota:</strong> Kota ve ücretlendirme Google'a bağlıdır.</p>
-                    <p><strong>Gizlilik:</strong> AI özellikleri kullandığında sorguların (yemek, harcama, profil özeti) Google Gemini'ye gönderilir.</p>
+                    <p><strong>Gizlilik:</strong> AI özellikleri kullandığında sorguların (yemek, harcama, profil özeti, asistanın hatırladıkları) Google Gemini'ye gönderilir.</p>
                 </div>
             </div>
             <div class="mzr-foot">
