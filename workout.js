@@ -638,30 +638,34 @@ async function deleteSplit(splitId) {
     const split = findSplit(splitId);
     if (!split) return;
     if (!await showConfirm("Bu program silinecek.", { title: "Programı sil" })) return;
-    const wasActive = activeSplitId === splitId;
-    const setActiveRemote = (id) => setDoc(doc(db, "users", currentUid), { activeSplitId: id || deleteField() }, { merge: true });
     try {
-        await deleteWithUndo([splitRef(splitId)], {
-            label: 'Program silindi',
-            onUndo: ([data]) => {
-                if (!findSplit(splitId)) splits = [...splits, { id: splitId, ...data }];
-                if (wasActive) {
-                    setActiveSplitLocal(splitId);
-                    setActiveRemote(splitId).catch(err => console.error("Aktif program yazılamadı:", err));
-                }
-                renderSplitView();
-            }
-        });
-        splits = splits.filter(s => s.id !== splitId);
-        if (activeSplitId === splitId) {
-            setActiveSplitLocal(splits[0]?.id || null);
-            await setActiveRemote(activeSplitId);
-        }
-        renderSplitView();
+        await aiDeleteProgram(splitId);
     } catch (e) {
         console.error(e);
         alert("Program silinemedi.");
     }
+}
+
+export async function aiDeleteProgram(splitId) {
+    const wasActive = activeSplitId === splitId;
+    const setActiveRemote = (id) => setDoc(doc(db, "users", currentUid), { activeSplitId: id || deleteField() }, { merge: true });
+    await deleteWithUndo([splitRef(splitId)], {
+        label: 'Program silindi',
+        onUndo: ([data]) => {
+            if (!findSplit(splitId)) splits = [...splits, { id: splitId, ...data }];
+            if (wasActive) {
+                setActiveSplitLocal(splitId);
+                setActiveRemote(splitId).catch(err => console.error("Aktif program yazılamadı:", err));
+            }
+            renderSplitView();
+        }
+    });
+    splits = splits.filter(s => s.id !== splitId);
+    if (activeSplitId === splitId) {
+        setActiveSplitLocal(splits[0]?.id || null);
+        await setActiveRemote(activeSplitId);
+    }
+    renderSplitView();
 }
 
 // ==========================================
@@ -948,6 +952,26 @@ export async function aiCreateNewProgram(name, template, note) {
     renderSplitView();
     return split.id;
 }
+
+// Günleri ve hareketleriyle birlikte tek yazmada kurar: days = [{ name, exercises: [{ name, sets }] }]
+export async function aiCreateFullProgram(name, note, days) {
+    if (!auth.currentUser) throw new Error("Oturum açık değil.");
+    const split = {
+        id: "split_" + Date.now(), name: name || 'Yeni Program', note: note || "", template: "Custom",
+        days: days.map((d, i) => ({
+            id: newId(`day_${i}_`), name: d.name,
+            exercises: d.exercises.map((ex, j) => ({ id: newId(`e${i}_${j}_`), name: ex.name, sets: aiSets(ex.sets), defaultSets: aiSets(ex.sets) }))
+        })),
+        createdAt: new Date().toISOString()
+    };
+    await setDoc(splitRef(split.id), split);
+    if (!findSplit(split.id)) splits.push(split);
+    if (!findSplit(activeSplitId)) await makeSplitActive(split.id);
+    renderSplitView();
+    return split;
+}
+
+export const aiActivateProgram = (splitId) => makeSplitActive(splitId);
 
 export async function aiAddDayToProgram(splitId, dayName) {
     const { split } = aiDay(splitId);

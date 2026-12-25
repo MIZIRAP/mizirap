@@ -950,6 +950,7 @@ input.mzr-num:focus { outline: none; box-shadow: none; }
     transition: opacity 0.25s ease, translate 0.36s var(--spring), visibility 0s 0.25s;
 }
 .mzr-undo.is-open { opacity: 1; translate: -50% 0; visibility: visible; transition-delay: 0s; }
+body.ai-chat-open .mzr-undo { bottom: calc(146px + var(--ai-kb-offset, 0px)); }
 .mzr-undo .material-symbols-rounded { font-size: 18px; }
 .mzr-undo [role] { overflow: hidden; text-overflow: ellipsis; }
 .mzr-undo b { font-weight: 600; }

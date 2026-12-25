@@ -17,7 +17,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
   - İlgili sekmeye veya özelliğe ilk girildiğinde dinamik `import()` ile yüklenen modüller: `water.js`, `profile.js`, `calories.js` (+ `photoCaloriesCore.js`), `finance.js`, `books.js`, `movies.js`, `shopping.js`, `history.js`, `tools.js`, `meds.js`, `workout.js` (+ `activeSession.js`), `challenges.js`, `exerciseDetail.js`, `ai-chat.js`, `tour.js` (+ `tourCore.js`).
   - Çıkış (logout) akışında tüm dinleyiciler temizlenir ve yüklenmiş modüllerin `_clearHooks` temizleyicileri çalıştırılır.
 - **Veri Akışı ve Önbellek:** Firebase Firestore v10.14.1 (`persistentLocalCache` + `persistentMultipleTabManager`) ile çevrimdışı destek aktiftir. Dashboard (`users/{uid}/summary/daily-{YYYY-MM-DD}`) gerçek zamanlı `onSnapshot` ile dinlenir. Ortak profil/durum `sharedState.js`, dinleyici iptalleri `listenerManager.js` ile yönetilir.
-- **PWA / Service Worker (`sw.js`):** `mizirap-static-v33` önbelleği ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
+- **PWA / Service Worker (`sw.js`):** `mizirap-static-v34` önbelleği ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
 - **Koyu Tema & iOS PWA Uyumluluğu:** `index.html` içinde `window.toggleDarkTheme` ile açık/koyu tema geçişi ve çift `theme-color` desteği bulunur. `app.js` iOS Safari/PWA için `--app-vh` viewport senkronizasyonu, ilk açılış sticky/navbar repaint düzeltmesi ve `?debug=1` ölçüm paneli içerir.
 
 ---
@@ -26,9 +26,10 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 
 | Dosya | Satır | Sorumluluk |
 |---|---|---|
-| `index.html` | 5003 | Tüm görünümler, modallar, `importmap`, `modulepreload`, SRI script yükleyici, koyu tema geçişi |
-| `workout.js` | 1011 | Antrenman programı (split) yönetimi, ilerleme ekranı, AI program yardımcıları |
-| `ai-chat.js` | 2690 | Gemini sohbet paneli, mobil `visualViewport` klavye uyumu, bağlam toplama (`buildAiContext`), 46 araçlı Function Calling, yazma/silme onay kartı, Vision, sesli komut, Markdown ve kalıcı sohbet geçmişi |
+| `index.html` | 5007 | Tüm görünümler, modallar, `importmap`, `modulepreload`, SRI script yükleyici, koyu tema geçişi |
+| `workout.js` | 1035 | Antrenman programı (split) yönetimi, ilerleme ekranı, AI program yardımcıları |
+| `ai-chat.js` | 2618 | Gemini sohbet paneli, mobil `visualViewport` klavye uyumu, bağlam toplama (`buildAiContext`), 69 araçlı Function Calling, onay kartı, Vision, sesli komut, Markdown ve kalıcı sohbet geçmişi |
+| `ai-tools.js` | 620 | Asistanın ek araçları (tanım + onay metni + çalıştırma tek yerde). Yeni araç buraya eklenir; `ai-chat.js` kendiliğinden görür |
 | `finance.js` | 1698 | Gelir/gider, kategoriler, ödeme yöntemleri, para birimi/varsayılan ayarları, aylık sabit gider/abonelik motoru, Aylık Analiz arama/filtre/KPI ve CSV dışa aktarma |
 | `calories.js` | 678 | Günlük kalori/makro takibi, besin kütüphanesi (Firestore `foodLibrary`), fotoğraftan kalori akışı ve düzenlenebilir onay kartı |
 | `profile.js` | 1536 | Kategorili profil ana ekranı ve 7 alt ekran (`personal`, `body`, `ai`, `appearance`, `backup`, `security`, `danger`), anlık özetler, otomatik kaydetme durumu ve geri dönüşte flush, AI/Güvenlik kaydedilmemiş değişiklik uyarısı, seri rozetleri, JSON yedekleme/geri yükleme ve yeniden doğrulamalı hesap/veri silme akışı |
@@ -41,7 +42,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `books.js` | 299 | Kitap okuma listesi, sayfa ilerlemesi (düğmeyle ya da halkaya yazarak) ve okuma kayıtları |
 | `water.js` | 196 | Günlük su takibi, ilerleme halkası ve hedef modalı |
 | `movies.js` | 272 | Film/dizi izleme listesi, anlık Film/Dizi geçişi ve sezon/bölüm takibi, satırdan "+1 bölüm" |
-| `style.css` | 1033 | Tasarım katmanı: renk/gölge değişkenleri (açık ve koyu), yazı ölçeği, kart/kontrol yüzeyleri, üst-alt çubuk, pencereler, erişilebilirlik tercihleri |
+| `style.css` | 1034 | Tasarım katmanı: renk/gölge değişkenleri (açık ve koyu), yazı ölçeği, kart/kontrol yüzeyleri, üst-alt çubuk, pencereler, erişilebilirlik tercihleri |
 | `fluid.js` | 276 | Akıcı etkileşim: elle sürüklenebilen pencereler, basma tepkisi, kaydırınca küçülen başlık, alt çubuk göstergesi, ekran geçişleri |
 | `sheet.js` | 197 | Ortak pencere motoru: `openSheet`/`closeSheet`, üst üste pencere sırası, Escape, klavye boşluğu, `showAlert`/`showConfirm`/`showPrompt` |
 | `exercises.js` | 340 | Egzersiz kütüphanesi: süzme, favori, özel hareket ekleme/silme, kas haritası penceresi, kas grubu eşlemesi, seçili süzgeç görünümü (`markChip`) |
@@ -59,7 +60,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `tourCore.js` | 226 | Rehber tur adım tanımları, görünürlük filtresi, tooltip konum hesaplama ve durum makinesi (DOM-bağımsız çekirdek) |
 | `history.js` | 137 | Geçmiş özet görünümü (kalori, su, finans, kitap) |
 | `sharedState.js` | 40 | Paylaşımlı profil önbelleği (`fetchSharedProfile`/`updateSharedProfile`) ve modüller arası state |
-| `sw.js` | 94 | PWA Service Worker (`mizirap-static-v33`) |
+| `sw.js` | 94 | PWA Service Worker (`mizirap-static-v34`) |
 | `listenerManager.js` | 58 | `activeListeners` ve `firestoreListeners` (Map) merkezi dinleyici yönetimi |
 | `firebase-config.js` | 17 | Firebase başlatma ve çoklu sekme kalıcı önbellek |
 | `tailwind.config.js` / `input.css` / `tailwind-build.css` | — | Statik Tailwind v3 derlemesi (`build-css.bat` / `tailwind3-cli.exe` v3.4.1) |
@@ -119,12 +120,12 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
   - Çok parçalı Gemini yanıt birleştirme, `maxOutputTokens` ve kesik yanıt fallback desteği.
 - **Sohbet Özellikleri (`ai-chat.js`):**
   - `buildAiContext()` içinde Firestore okumaları `Promise.all` ile paralelleştirilmiştir; kullanıcı profili ve günlük hedefler bağlama dahildir.
-  - Hızlı öneri çipleri, yemek fotoğrafı (Vision), sesli komut, Markdown biçimlendirme, boş durum rehberi ve kalıcı sohbet geçmişi (bağlam `slice(-10)` ile sınırlıdır).
-  - **Güvenli Araç Çalıştırma:** Yalnızca salt-okunur araçlar onaysız çalışır; yazma/silme araçları kullanıcıya onay kartı gösterir.
+  - Hızlı öneri çipleri, yemek fotoğrafı (Vision), sesli komut, Markdown biçimlendirme, boş durum rehberi ve kalıcı sohbet geçmişi (bağlam son 16 mesajdır, çok adımlı iş ortasından kesilmez; eski fotoğraflar yeniden gönderilmez; bir soruda en çok 12 araç turu).
+  - **Güvenli Araç Çalıştırma:** Salt-okunur araçlar ve `instant` işaretli küçük kayıtlar (su, öğün, alışveriş; "Geri al" ile) ile ekran/tema değişikliği onaysız çalışır. Finans, silme, program ve fotoğraftan çıkan kayıtlar onay kartı gösterir.
 - **Fotoğraftan Kalori Tahmini (`photoCaloriesCore.js` + `calories.js`):**
   - Yemek fotoğrafını (maks. ~2 MB base64) yapılandırılmış JSON şeması ile analiz eder, görsel içi prompt injection talimatlarını yok sayar ve kullanıcıya düzenlenebilir onay kartı sunar.
-- **Gerçek Araç Listesi (46 araç):**
-  - **Alışveriş & Günlük Kayıt (3):** `addShoppingItems`, `addWaterLog`, `addCalorieLog`
+- **Gerçek Araç Listesi (69 araç):**
+  - **`ai-tools.js` (26):** `addWaterLog`, `addCalorieLog` (geçmiş tarihli de olur), `get_day_details`, `get_nutrition_trend`, `search_foods`, `delete_calorie_log`, `delete_water_log`, `addShoppingItems`, `list_shopping_items`, `check_shopping_items`, `remove_shopping_items`, `update_finance_transaction`, `list_books`, `update_book`, `delete_book`, `list_media`, `delete_media`, `get_workout_history`, `list_exercises`, `create_full_program`, `activate_program`, `delete_program`, `update_med_item`, `list_med_symptoms`, `open_screen`, `set_theme`
   - **Hedefler, Profil & Özet (6):** `get_calorie_goal`, `update_calorie_goal`, `get_water_goal`, `update_water_goal`, `update_profile_data`, `get_weekly_overview`
   - **Finans (15):** `addFinanceTransaction`, `get_finance_summary`, `get_finance_transactions`, `delete_finance_transaction`, `list_finance_categories`, `add_finance_category`, `delete_finance_category`, `list_payment_methods`, `add_payment_method`, `delete_payment_method`, `list_subscriptions`, `add_subscription`, `toggle_subscription`, `delete_subscription`, `set_finance_currency`
   - **Kitap & Medya (4):** `add_book`, `update_book_progress`, `add_media`, `update_media_status`
@@ -135,7 +136,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 ---
 
 ## 7. `importmap` ve Sürümleme Kuralı
-`index.html` içindeki `<script type="importmap">`, tüm yerel ES modüllerini (`./app.js` dahil 31 modül) `?v=YYYYMMDD-N` sürüm parametresine eşler.
+`index.html` içindeki `<script type="importmap">`, tüm yerel ES modüllerini (`./app.js` dahil 33 modül) `?v=YYYYMMDD-N` sürüm parametresine eşler.
 - **Kural:** Yeni bir `.js` dosyası veya yerel `import` eklendiğinde, mutlaka `index.html` içindeki `importmap`'e `./dosya.js` anahtarı eklenmelidir (eksik anahtar aynı modülün hem sürümlü hem sürümsüz çift yüklenmesine yol açabilir).
 - **Önbellek Kırma:** `sw.js` sürümlü (`?v=...`) JS/CSS dosyalarını cache-first tuttuğu için, değişen her dosya için `index.html`'deki `?v=` değeri (`importmap`, `modulepreload`, `<script type="module">`, `tailwind-build.css?v=...`, `style.css?v=...`) ve `sw.js` içindeki `CACHE_NAME` tutarlı biçimde artırılmalıdır.
 

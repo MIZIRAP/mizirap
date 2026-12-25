@@ -21,7 +21,7 @@
         "./dashboard.js": "./dashboard.js?v=20261225-7",
         "./calories.js": "./calories.js?v=20261225-15",
         "./water.js": "./water.js?v=20261225-15",
-        "./workout.js": "./workout.js?v=20261225-15",
+        "./workout.js": "./workout.js?v=20261225-17",
         "./sharedState.js": "./sharedState.js?v=20261225-3",
         "./listenerManager.js": "./listenerManager.js?v=20261208-1",
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
@@ -29,7 +29,7 @@
         "./profile.js": "./profile.js?v=20261225-8",
         "./finance.js": "./finance.js?v=20261225-15",
         "./tools.js": "./tools.js?v=20261225-3",
-        "./ai-chat.js": "./ai-chat.js?v=20261225-16",
+        "./ai-chat.js": "./ai-chat.js?v=20261225-17",
         "./activeSession.js": "./activeSession.js?v=20261225-10",
         "./books.js": "./books.js?v=20261225-15",
         "./movies.js": "./movies.js?v=20261225-15",
@@ -45,6 +45,7 @@
         "./fluid.js": "./fluid.js?v=20261225-4",
         "./sheet.js": "./sheet.js?v=20261225-3",
         "./finance-charts.js": "./finance-charts.js?v=20261225-2",
+        "./ai-tools.js": "./ai-tools.js?v=20261225-17",
         "./undo.js": "./undo.js?v=20261225-15",
         "./swipe.js": "./swipe.js?v=20261225-15",
         "./exercises.js": "./exercises.js?v=20261225-15",
@@ -111,7 +112,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261225-15" rel="stylesheet" />
+    <link href="style.css?v=20261225-17" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -3948,12 +3949,15 @@
                 <!-- Messages will be injected here -->
             </div>
 
-            <!-- Quick Prompt Chips (Empty Chat Examples — fills input without auto-sending) -->
+            <!-- Hızlı sorular: dokununca gönderilir -->
             <div id="ai-quick-chips" class="shrink-0 px-4 py-2 flex items-center gap-2 overflow-x-auto hide-scrollbar">
-                <button type="button" onclick="window.fillAiPrompt('250 ml su ekle')" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">250 ml su ekle</button>
-                <button type="button" onclick="window.fillAiPrompt('Öğle yemeğinde 2 yumurta ve ekmek yedim')" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Öğle yemeği ekle</button>
-                <button type="button" onclick="window.fillAiPrompt('Market için 450 TL harcadım')" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">450 TL market</button>
-                <button type="button" onclick="window.fillAiPrompt('3 günlük antrenman programı oluştur')" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">3 günlük program</button>
+                <button type="button" onclick="window.fillAiPrompt('Bugün nasıl gidiyorum? Kalan kalori, protein ve suyu söyle', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Bugün nasılım?</button>
+                <button type="button" onclick="window.fillAiPrompt('Kalan kalorime ve proteinime göre akşama ne yesem?', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Akşama ne yesem?</button>
+                <button type="button" onclick="window.fillAiPrompt('250 ml su içtim', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">250 ml su</button>
+                <button type="button" onclick="window.fillAiPrompt('Alışveriş listemde ne var?', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Alışveriş listem</button>
+                <button type="button" onclick="window.fillAiPrompt('Bu ay en çok neye harcadım?', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Bu ay harcamam</button>
+                <button type="button" onclick="window.fillAiPrompt('Bu haftam nasıl geçti?', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Haftam nasıldı?</button>
+                <button type="button" onclick="window.fillAiPrompt('Bana 3 günlük antrenman programı oluştur')" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Program kur</button>
             </div>
 
             <!-- Input Area -->
@@ -3961,7 +3965,7 @@
                 <div id="ai-image-preview" class="hidden mb-2 px-2 flex items-center justify-between bg-page rounded-xl py-1.5" style="box-shadow: var(--inset);">
                     <div class="flex items-center gap-2 min-w-0">
                         <img id="ai-image-preview-thumb" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="Önizleme" class="w-10 h-10 rounded-lg object-cover shrink-0">
-                        <span class="text-xs font-semibold text-ink truncate">Yemek fotoğrafı eklendi</span>
+                        <span class="text-xs font-semibold text-ink truncate">Fotoğraf eklendi</span>
                     </div>
                     <button type="button" onclick="window.clearAiPendingImage()" class="w-8 h-8 rounded-full flex items-center justify-center text-ink-2" aria-label="Fotoğrafı kaldır">
                         <span class="material-symbols-rounded text-[18px]">close</span>
@@ -3969,7 +3973,7 @@
                 </div>
                 <form id="ai-chat-form" class="flex items-center gap-2 relative" onsubmit="event.preventDefault(); window.sendAiMessage();">
                     <input type="file" id="ai-chat-image-input" accept="image/*" class="hidden">
-                    <button type="button" id="ai-chat-camera-btn" class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-ink-2 active:scale-95 transition-transform" aria-label="Fotoğraf ekle" title="Fotoğraf ile kalori tahmini" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
+                    <button type="button" id="ai-chat-camera-btn" class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-ink-2 active:scale-95 transition-transform" aria-label="Fotoğraf ekle" title="Yemek, fiş ya da etiket fotoğrafı" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
                         <span class="material-symbols-rounded text-[20px]">photo_camera</span>
                     </button>
                     <input type="text" id="ai-chat-input" class="flex-1 min-w-0 h-11 bg-fill text-ink text-sm rounded-full px-4 border-0 focus:ring-2 focus:ring-purple transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Bir şey sor..." autocomplete="off">
