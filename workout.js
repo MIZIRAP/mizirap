@@ -166,8 +166,8 @@ function dayTabs(split, activeDay) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.dataset.dayId = d.id;
-        btn.className = `px-5 py-2.5 rounded-full font-bold text-[13px] whitespace-nowrap ${on ? 'bg-blue text-white flex items-center gap-1.5' : 'bg-page text-ink-2'}`;
-        if (!on) btn.style.boxShadow = "var(--raised)";
+        btn.className = `mzr-chip ${on ? 'is-on' : ''}`;
+        btn.setAttribute('aria-pressed', String(on));
         btn.innerHTML = `${on ? '<span class="material-symbols-rounded text-[16px]">local_fire_department</span>' : ''}${escapeHtml(d.name)}`;
         if (split.id === activeSplitId) btn.onclick = () => selectActiveDay(d.id);
         row.appendChild(btn);

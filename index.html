@@ -17,11 +17,11 @@
         <script type="importmap">
     {
       "imports": {
-        "./app.js": "./app.js?v=20261225-19",
+        "./app.js": "./app.js?v=20261225-21",
         "./dashboard.js": "./dashboard.js?v=20261225-7",
         "./calories.js": "./calories.js?v=20261225-15",
         "./water.js": "./water.js?v=20261225-15",
-        "./workout.js": "./workout.js?v=20261225-17",
+        "./workout.js": "./workout.js?v=20261225-21",
         "./sharedState.js": "./sharedState.js?v=20261225-3",
         "./listenerManager.js": "./listenerManager.js?v=20261208-1",
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
@@ -38,9 +38,9 @@
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261225-3",
         "./utils.js": "./utils.js?v=20261225-11",
         "./challenges.js": "./challenges.js?v=20261225-15",
-        "./meds.js": "./meds.js?v=20261225-15",
+        "./meds.js": "./meds.js?v=20261225-21",
         "./photoCaloriesCore.js": "./photoCaloriesCore.js?v=20261216-1",
-        "./tourCore.js": "./tourCore.js?v=20261217-1",
+        "./tourCore.js": "./tourCore.js?v=20261225-21",
         "./tour.js": "./tour.js?v=20261225-4",
         "./fluid.js": "./fluid.js?v=20261225-4",
         "./sheet.js": "./sheet.js?v=20261225-3",
@@ -53,12 +53,12 @@
         "./ai-tools.js": "./ai-tools.js?v=20261225-20",
         "./undo.js": "./undo.js?v=20261225-15",
         "./swipe.js": "./swipe.js?v=20261225-15",
-        "./exercises.js": "./exercises.js?v=20261225-15",
+        "./exercises.js": "./exercises.js?v=20261225-21",
         "./daily-ui.js": "./daily-ui.js?v=20261225-15"
       }
     }
     </script>
-    <link rel="modulepreload" href="app.js?v=20261225-19">
+    <link rel="modulepreload" href="app.js?v=20261225-21">
     <link rel="modulepreload" href="dashboard.js?v=20261225-7">
     <link rel="modulepreload" href="firebase-config.js?v=20261208-1">
     <link rel="modulepreload" href="auth.js?v=20261225-3">
@@ -117,7 +117,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261225-20" rel="stylesheet" />
+    <link href="style.css?v=20261225-21" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -180,7 +180,7 @@
     <!-- Sortable, Muscle Map, Panzoom & Chart.js are lazy-loaded on demand via window.__loadScript -->
 
 
-    <script type="module" src="app.js?v=20261225-19"></script>
+    <script type="module" src="app.js?v=20261225-21"></script>
 
 
 </head>
@@ -272,26 +272,16 @@
         <section id="view-dashboard" class="view active relative">
 
         <!-- TopAppBar -->
-        <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-2 bg-page">
-            <div class="flex justify-between items-center px-container-padding py-2 w-full px-6">
-                <div class="flex items-center gap-2">
-                <div class="w-10 h-10 rounded-full neo-surface overflow-hidden flex items-center justify-center p-0.5 nav-tab cursor-pointer" data-target="view-profile">
-                    <img class="user-profile-img w-full h-full rounded-full object-cover" width="40" height="40" alt="User" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
-                </div>
-                <button class="nav-tab w-10 h-10 rounded-full neo-surface flex items-center justify-center text-ink-2 hover:bg-fill transition-colors active:scale-95 duration-200 relative" data-target="view-reminders" aria-label="Hatırlatıcılar" title="Hatırlatıcılar">
-                    <span class="material-symbols-rounded">notifications</span>
+        <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
+            <div class="flex justify-between items-center w-full">
+                <h1 class="text-h1 font-bold text-ink">My Life</h1>
+                <button type="button" class="nav-tab w-10 h-10 shrink-0 rounded-full neo-surface flex items-center justify-center text-ink active:scale-95 transition-transform relative" data-target="view-reminders" aria-label="Hatırlatıcılar" title="Hatırlatıcılar">
+                    <span class="material-symbols-rounded text-[20px]">notifications</span>
                     <span id="reminders-badge" class="remind-badge hidden"></span>
                 </button>
-                </div>
-                <h1 class="text-h1 font-bold text-ink">My Life</h1>
-                <div class="flex items-center gap-2">
-                    <button class="nav-tab w-10 h-10 rounded-full neo-surface flex items-center justify-center text-ink-2 hover:bg-fill transition-colors active:scale-95 duration-200" data-target="view-tools" aria-label="Araçlar" title="Araçlar">
-                        <span class="material-symbols-rounded">build</span>
-                    </button>
-                    <button class="nav-tab w-10 h-10 rounded-full neo-surface flex items-center justify-center text-ink-2 hover:bg-fill transition-colors active:scale-95 duration-200" data-target="view-history" aria-label="Geçmiş" title="Geçmiş">
-                        <span class="material-symbols-rounded">history</span>
-                    </button>
-                </div>
+                <button type="button" id="dashboard-photo" class="nav-tab w-10 h-10 shrink-0 rounded-full overflow-hidden" data-target="view-profile" aria-label="Profil" title="Profil">
+                    <img class="user-profile-img w-full h-full rounded-full object-cover" width="40" height="40" alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
+                </button>
             </div>
         </header>
 
@@ -410,6 +400,12 @@
                 </div>
             </div>
 
+            <!-- Seyrek açılan ekranlar (üst çubuk sade kalsın diye burada) -->
+            <div class="mzr-group" id="dashboard-more">
+                <button type="button" class="mzr-row mzr-row-btn nav-tab" data-target="view-history"><span class="mzr-icon text-blue"><span class="material-symbols-rounded">history</span></span><span class="mzr-row-label"><strong>Geçmiş</strong><small>Gün gün bütün kayıtların</small></span><span class="material-symbols-rounded">chevron_right</span></button>
+                <button type="button" class="mzr-row mzr-row-btn nav-tab" data-target="view-tools"><span class="mzr-icon text-purple"><span class="material-symbols-rounded">build</span></span><span class="mzr-row-label"><strong>Araçlar</strong><small>Vücut, kalori ve antrenman hesapları</small></span><span class="material-symbols-rounded">chevron_right</span></button>
+            </div>
+
         </main>
     </section>
 
@@ -438,7 +434,7 @@
                 <div id="stretch-presets" class="st-list"></div>
             </div>
             <div id="stretch-panel-moves" class="st-panel hidden">
-                <input type="search" id="stretch-search" class="mzr-input" placeholder="Hareket ara" aria-label="Hareket ara" autocomplete="off">
+                <div class="mzr-search"><span class="material-symbols-rounded">search</span><input type="search" id="stretch-search" placeholder="Hareket ara" aria-label="Hareket ara" autocomplete="off"></div>
                 <div id="stretch-areas" class="mzr-chips is-scroll"></div>
                 <div id="stretch-move-list" class="mzr-group"></div>
             </div>
@@ -511,10 +507,10 @@
 
         <main class="w-full max-w-md mx-auto px-6 pt-2 pb-32 flex flex-col gap-5">
             <!-- Alt Sekme Çubuğu -->
-            <div id="meds-subtabs" class="flex items-center gap-2 w-full" role="tablist" aria-label="İlaç takip bölümleri">
-                <button type="button" data-tab="plan" role="tab" class="meds-subtab-btn flex-1 py-2.5 rounded-2xl text-xs font-bold text-blue bg-page active:scale-95 transition-transform whitespace-nowrap" style="box-shadow: var(--inset);">Plan</button>
-                <button type="button" data-tab="items" role="tab" class="meds-subtab-btn flex-1 py-2.5 rounded-2xl text-xs font-bold text-ink-2 bg-page active:scale-95 transition-transform whitespace-nowrap" style="box-shadow: var(--raised-sm);">Ürünler</button>
-                <button type="button" data-tab="reports" role="tab" class="meds-subtab-btn flex-1 py-2.5 rounded-2xl text-xs font-bold text-ink-2 bg-page active:scale-95 transition-transform whitespace-nowrap" style="box-shadow: var(--raised-sm);">Rapor</button>
+            <div id="meds-subtabs" class="mzr-seg" role="tablist" aria-label="İlaç takip bölümleri">
+                <button type="button" data-tab="plan" role="tab" class="meds-subtab-btn is-on">Plan</button>
+                <button type="button" data-tab="items" role="tab" class="meds-subtab-btn">Ürünler</button>
+                <button type="button" data-tab="reports" role="tab" class="meds-subtab-btn">Rapor</button>
             </div>
 
             <!-- 1. PLAN PANELİ -->
@@ -547,8 +543,8 @@
                             </div>
                         </div>
                     </div>
-                    <button type="button" id="meds-add-btn" class="mt-6 px-8 py-3 rounded-full bg-page text-ink font-bold uppercase tracking-wider text-xs active:scale-[0.98] transition-transform flex items-center gap-2" style="background-color: var(--bg); box-shadow: var(--raised);" aria-label="Yeni ilaç veya takviye ekle">
-                        <span class="material-symbols-rounded text-lg text-green">add_circle</span> Ürün Ekle
+                    <button type="button" id="meds-add-btn" class="mt-6 px-8 py-3 rounded-full bg-page text-ink font-bold text-sm active:scale-[0.98] transition-transform flex items-center gap-2" style="background-color: var(--bg); box-shadow: var(--raised);" aria-label="Yeni ilaç veya takviye ekle">
+                        <span class="material-symbols-rounded text-lg">add_circle</span> Ürün Ekle
                     </button>
                 </section>
 
@@ -644,9 +640,9 @@
 
         <main class="w-full max-w-md mx-auto px-6 mt-4 flex flex-col gap-6">
             <!-- Araçlar Arama Çubuğu -->
-            <div class="flex items-center gap-3 p-4 rounded-2xl bg-page w-full" style="background-color: var(--bg); box-shadow: var(--inset);">
+            <div class="mzr-search">
                 <span class="material-symbols-rounded text-ink-2">search</span>
-                <input type="text" id="tools-search-input" placeholder="Araç ara..." class="bg-transparent border-none outline-none focus:ring-0 text-sm text-ink w-full">
+                <input type="text" id="tools-search-input" placeholder="Araç ara" class="bg-transparent border-none outline-none focus:ring-0 text-sm text-ink w-full">
             </div>
 
             <!-- Araç Bulunamadı Mesajı (Varsayılan Gizli) -->
@@ -926,15 +922,15 @@
     </div>
 </header>
 <!-- Main Content Container -->
-<main class="w-full max-w-md mx-auto px-[20px] flex flex-col gap-8 pt-8">
+<main class="w-full max-w-md mx-auto px-6 flex flex-col gap-8 pt-4">
 
     <!-- Quick Add Section -->
     <section class="flex flex-col gap-4">
-        <form id="shopping-form" class="flex items-center gap-3 p-4 rounded-[24px] bg-page w-full h-[72px]" style="background-color: var(--bg); box-shadow: var(--inset);">
+        <form id="shopping-form" class="mzr-search is-add">
             <button type="submit" class="flex items-center justify-center w-10 h-10 shrink-0 rounded-full bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);">
                 <span class="material-symbols-rounded text-green text-[16px]">add</span>
             </button>
-            <input id="shopping-input" type="text" placeholder="Ürün Ekle" class="bg-transparent border-none outline-none font-[400] text-[14px] leading-[18px] text-ink w-full focus:ring-0 px-3 h-[36px]">
+            <input id="shopping-input" type="text" placeholder="Ürün ekle" class="bg-transparent border-none outline-none font-[400] text-[14px] leading-[18px] text-ink w-full focus:ring-0 px-3 h-[36px]">
         </form>
     </section>
 
@@ -987,12 +983,12 @@
                     <div class="flex items-center gap-2 mt-4 sync-split-indicator" id="workout-day-indicator"></div>
                 </div>
                 <div class="w-12 h-12 rounded-full bg-page flex items-center justify-center shrink-0" style="background-color: var(--bg); box-shadow: var(--inset);">
-                    <span class="material-symbols-rounded text-ink text-xl">fitness_center</span>
+                    <span class="material-symbols-rounded text-blue text-xl">fitness_center</span>
                 </div>
             </div>
 
             <button data-action="startActiveSession" class="w-full py-4 mt-2 rounded-2xl bg-page flex items-center justify-center gap-2 active:scale-[0.98] transition-transform" style="background-color: var(--bg); box-shadow: var(--inset);">
-                <span class="material-symbols-rounded text-ink">play_arrow</span>
+                <span class="material-symbols-rounded text-blue">play_arrow</span>
                 <span class="font-bold text-ink">Antrenmanı Başlat</span>
             </button>
 
@@ -1009,7 +1005,7 @@
             <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="history.pushState({view: 'view-exercise-library'}, '', '?view=view-exercise-library'); window.showView('view-exercise-library'); return false;">
                 <div class="flex items-center gap-4">
                     <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
-                        <span class="material-symbols-rounded text-ink">book</span>
+                        <span class="material-symbols-rounded text-blue">book</span>
                     </div>
                     <div>
                         <h4 class="font-bold text-sm text-ink">Egzersiz Kütüphanesi</h4>
@@ -1022,7 +1018,7 @@
             <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform mt-3" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="history.pushState({view: 'view-progress'}, '', '?view=view-progress'); window.showView('view-progress'); return false;">
                 <div class="flex items-center gap-4">
                     <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
-                        <span class="material-symbols-rounded text-ink">show_chart</span>
+                        <span class="material-symbols-rounded text-blue">show_chart</span>
                     </div>
                     <div>
                         <h4 class="font-bold text-sm text-ink">İlerleme Takibi</h4>
@@ -1035,7 +1031,7 @@
             <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform mt-3" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="history.pushState({view: 'view-my-splits'}, '', '?view=view-my-splits'); window.showView('view-my-splits'); return false;">
                 <div class="flex items-center gap-4">
                     <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
-                        <span class="material-symbols-rounded text-ink">fitness_center</span>
+                        <span class="material-symbols-rounded text-blue">fitness_center</span>
                     </div>
                     <div>
                         <h4 class="font-bold text-sm text-ink">Split Programlarım</h4>
@@ -1048,7 +1044,7 @@
             <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform mt-3" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="history.pushState({view: 'view-stretch'}, '', '?view=view-stretch'); window.showView('view-stretch'); return false;">
                 <div class="flex items-center gap-4">
                     <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
-                        <span class="material-symbols-rounded text-ink">accessibility_new</span>
+                        <span class="material-symbols-rounded text-blue">accessibility_new</span>
                     </div>
                     <div>
                         <h4 class="font-bold text-sm text-ink">Esneme ve Fizyoterapi</h4>
@@ -1061,7 +1057,7 @@
             <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform mt-3" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="window.openChallenge('pushup'); return false;">
                 <div class="flex items-center gap-4">
                     <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
-                        <span class="material-symbols-rounded text-ink">sports_gymnastics</span>
+                        <span class="material-symbols-rounded text-blue">sports_gymnastics</span>
                     </div>
                     <div>
                         <h4 class="font-bold text-sm text-ink">100 Şınav</h4>
@@ -1074,7 +1070,7 @@
             <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform mt-3" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="window.openChallenge('situp'); return false;">
                 <div class="flex items-center gap-4">
                     <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
-                        <span class="material-symbols-rounded text-ink">self_improvement</span>
+                        <span class="material-symbols-rounded text-blue">self_improvement</span>
                     </div>
                     <div>
                         <h4 class="font-bold text-sm text-ink">100 Mekik</h4>
@@ -1087,7 +1083,7 @@
             <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform mt-3" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="window.openChallenge('pullup'); return false;">
                 <div class="flex items-center gap-4">
                     <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
-                        <span class="material-symbols-rounded text-ink">bolt</span>
+                        <span class="material-symbols-rounded text-blue">bolt</span>
                     </div>
                     <div>
                         <h4 class="font-bold text-sm text-ink">50 Barfiks</h4>
@@ -1180,11 +1176,11 @@
                 </section>
 
                 <section class="flex flex-col gap-4 mt-2">
-                    <div class="flex items-center justify-between px-2">
+                    <div class="flex items-center justify-between">
                         <div class="flex items-center gap-2">
-                            <h3 class="text-lg font-bold text-ink" id="edit-split-day-title">Gün Egzersiz Akışı</h3>
+                            <h3 class="text-h2 font-bold text-ink" id="edit-split-day-title">Gün Egzersiz Akışı</h3>
                         </div>
-                        <button class="flex items-center gap-1 text-purple active:scale-95 transition-transform font-bold" id="btn-add-exercise-to-day">
+                        <button class="flex items-center gap-1 text-blue active:scale-95 transition-transform font-bold" id="btn-add-exercise-to-day">
                             <span class="material-symbols-rounded text-[18px]">add_circle</span>
                             <span class="text-sm">Hareket Ekle</span>
                         </button>
@@ -1225,7 +1221,7 @@
                 <div class="flex items-center justify-between w-full">
                     <div class="w-10 h-10 shrink-0"></div>
                     <h1 class="text-h1 font-bold text-ink">İlerleme</h1>
-                    <button class="w-10 h-10 shrink-0 flex items-center justify-center neo-surface-small rounded-full text-red hover:text-red transition-colors" id="btn-delete-progress" aria-label="İlerleme Verimi Sil" style="background-color: var(--bg); box-shadow: var(--raised);">
+                    <button class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-page text-ink active:scale-95 transition-transform" id="btn-delete-progress" aria-label="İlerleme Verimi Sil" style="background-color: var(--bg); box-shadow: var(--raised);">
                         <span class="material-symbols-rounded" style="font-size: 20px;">delete_sweep</span>
                     </button>
                 </div>
@@ -1251,24 +1247,24 @@
 
                 <!-- Search Box -->
                 <section class="pt-2">
-                    <div class="neo-inset p-4 rounded-full flex items-center gap-3">
+                    <div class="mzr-search">
                         <span class="material-symbols-rounded text-ink-2">search</span>
-                        <input id="progress-search-input" class="bg-transparent border-none focus:ring-0 text-sm w-full p-0 text-ink" placeholder="Egzersiz Ara..." type="text" oninput="if(window.handleProgressSearch) window.handleProgressSearch(this.value)"/>
+                        <input id="progress-search-input" class="bg-transparent border-none focus:ring-0 text-sm w-full p-0 text-ink" placeholder="Egzersiz ara" type="text" oninput="if(window.handleProgressSearch) window.handleProgressSearch(this.value)"/>
                     </div>
                 </section>
 
                 <!-- Filter Chips -->
-                <section class="overflow-x-auto pb-2">
-                    <div class="flex gap-4 px-1" id="progress-filter-container">
-                        <button onclick="if(window.filterProgress) window.filterProgress('Tümü', this)" class="neo-inset px-5 py-2 rounded-full text-sm font-semibold text-ink whitespace-nowrap filter-chip active">Tümü</button>
-                        <button onclick="if(window.filterProgress) window.filterProgress('Göğüs', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Göğüs</button>
-                        <button onclick="if(window.filterProgress) window.filterProgress('Sırt', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Sırt</button>
-                        <button onclick="if(window.filterProgress) window.filterProgress('Omuz', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Omuz</button>
-                        <button onclick="if(window.filterProgress) window.filterProgress('Biceps', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Biceps</button>
-                        <button onclick="if(window.filterProgress) window.filterProgress('Triceps', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Triceps</button>
-                        <button onclick="if(window.filterProgress) window.filterProgress('Bacak', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Bacak</button>
-                        <button onclick="if(window.filterProgress) window.filterProgress('Karın', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Karın</button>
-                        <button onclick="if(window.filterProgress) window.filterProgress('Kalça', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Kalça</button>
+                <section>
+                    <div class="mzr-chips is-scroll" id="progress-filter-container">
+                        <button onclick="if(window.filterProgress) window.filterProgress('Tümü', this)" class="mzr-chip is-on filter-chip">Tümü</button>
+                        <button onclick="if(window.filterProgress) window.filterProgress('Göğüs', this)" class="mzr-chip filter-chip">Göğüs</button>
+                        <button onclick="if(window.filterProgress) window.filterProgress('Sırt', this)" class="mzr-chip filter-chip">Sırt</button>
+                        <button onclick="if(window.filterProgress) window.filterProgress('Omuz', this)" class="mzr-chip filter-chip">Omuz</button>
+                        <button onclick="if(window.filterProgress) window.filterProgress('Biceps', this)" class="mzr-chip filter-chip">Biceps</button>
+                        <button onclick="if(window.filterProgress) window.filterProgress('Triceps', this)" class="mzr-chip filter-chip">Triceps</button>
+                        <button onclick="if(window.filterProgress) window.filterProgress('Bacak', this)" class="mzr-chip filter-chip">Bacak</button>
+                        <button onclick="if(window.filterProgress) window.filterProgress('Karın', this)" class="mzr-chip filter-chip">Karın</button>
+                        <button onclick="if(window.filterProgress) window.filterProgress('Kalça', this)" class="mzr-chip filter-chip">Kalça</button>
                     </div>
                 </section>
 
@@ -1290,15 +1286,13 @@
             <!-- Header -->
             <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
                 <div class="flex items-center justify-between w-full">
-                    <div class="w-10 h-10 shrink-0"></div>
-                    <div class="flex-1 flex flex-col items-center min-w-0 mx-2 text-center">
+                    <div class="flex-1 flex flex-col min-w-0">
                         <h1 id="ex-detail-name" class="text-xl font-bold text-ink truncate w-full">Egzersiz Adı</h1>
-                        <div class="flex items-center justify-center gap-2 mt-0.5">
+                        <div class="flex items-center gap-2 mt-0.5">
                             <span id="ex-detail-cat" class="bg-track text-ink text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider">Kategori</span>
                             <span id="ex-detail-equip" class="bg-track text-ink text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider">Ekipman</span>
                         </div>
                     </div>
-                    <div class="w-10 h-10 shrink-0"></div>
                 </div>
             </header>
 
@@ -1370,25 +1364,25 @@
             <main class="flex-1 px-6 flex flex-col pt-4 gap-6 pb-24">
                 <!-- Search Box -->
                 <section class="pt-2">
-                    <div class="neo-inset p-4 rounded-full flex items-center gap-3">
+                    <div class="mzr-search">
                         <span class="material-symbols-rounded text-ink-2">search</span>
-                        <input id="exercise-search-input" oninput="handleExerciseSearch(this.value)" class="bg-transparent border-none focus:ring-0 text-sm w-full p-0 text-ink" placeholder="Egzersiz Ara..." type="text"/>
+                        <input id="exercise-search-input" oninput="handleExerciseSearch(this.value)" class="bg-transparent border-none focus:ring-0 text-sm w-full p-0 text-ink" placeholder="Egzersiz ara" type="text"/>
                     </div>
                 </section>
 
                 <!-- Filter Chips -->
-                <section class="overflow-x-auto pb-2">
-                    <div class="flex gap-4 px-1">
-                        <button onclick="filterExercises('Tümü', this)" class="neo-inset px-5 py-2 rounded-full text-sm font-semibold text-ink whitespace-nowrap filter-chip active">Tümü</button>
-                        <button onclick="filterExercises('Favoriler', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Favoriler</button>
-                        <button onclick="filterExercises('Göğüs', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Göğüs</button>
-                        <button onclick="filterExercises('Sırt', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Sırt</button>
-                        <button onclick="filterExercises('Omuz', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Omuz</button>
-                        <button onclick="filterExercises('Biceps', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Biceps</button>
-                        <button onclick="filterExercises('Triceps', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Triceps</button>
-                        <button onclick="filterExercises('Bacak', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Bacak</button>
-                        <button onclick="filterExercises('Karın', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Karın</button>
-                        <button onclick="filterExercises('Kalça', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button filter-chip">Kalça</button>
+                <section>
+                    <div class="mzr-chips is-scroll">
+                        <button onclick="filterExercises('Tümü', this)" class="mzr-chip is-on filter-chip">Tümü</button>
+                        <button onclick="filterExercises('Favoriler', this)" class="mzr-chip filter-chip">Favoriler</button>
+                        <button onclick="filterExercises('Göğüs', this)" class="mzr-chip filter-chip">Göğüs</button>
+                        <button onclick="filterExercises('Sırt', this)" class="mzr-chip filter-chip">Sırt</button>
+                        <button onclick="filterExercises('Omuz', this)" class="mzr-chip filter-chip">Omuz</button>
+                        <button onclick="filterExercises('Biceps', this)" class="mzr-chip filter-chip">Biceps</button>
+                        <button onclick="filterExercises('Triceps', this)" class="mzr-chip filter-chip">Triceps</button>
+                        <button onclick="filterExercises('Bacak', this)" class="mzr-chip filter-chip">Bacak</button>
+                        <button onclick="filterExercises('Karın', this)" class="mzr-chip filter-chip">Karın</button>
+                        <button onclick="filterExercises('Kalça', this)" class="mzr-chip filter-chip">Kalça</button>
                     </div>
                 </section>
 
@@ -1398,7 +1392,7 @@
                 <!-- Exercise List: Göğüs -->
                 <div class="mb-4 exercise-category" data-category="Göğüs">
                     <div class="flex items-center justify-between mb-2 py-1">
-                        <h2 class="font-title-lg text-ink">Göğüs</h2>
+                        <h2 class="text-h2 font-bold text-ink">Göğüs</h2>
                     </div>
                     <div class="flex flex-col gap-2">
                         <div class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform exercise-item mb-3 cursor-pointer" style="background-color: var(--bg); box-shadow: var(--raised);">
@@ -1601,7 +1595,7 @@
                 <!-- Exercise List: Sırt -->
                 <div class="mb-4 exercise-category" data-category="Sırt">
                     <div class="flex items-center justify-between mb-2 py-1">
-                        <h2 class="font-title-lg text-ink">Sırt</h2>
+                        <h2 class="text-h2 font-bold text-ink">Sırt</h2>
                     </div>
                     <div class="flex flex-col gap-2">
                         <div class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform exercise-item mb-3 cursor-pointer" style="background-color: var(--bg); box-shadow: var(--raised);">
@@ -1864,7 +1858,7 @@
                 <!-- Exercise List: Omuz -->
                 <div class="mb-4 exercise-category" data-category="Omuz">
                     <div class="flex items-center justify-between mb-2 py-1">
-                        <h2 class="font-title-lg text-ink">Omuz</h2>
+                        <h2 class="text-h2 font-bold text-ink">Omuz</h2>
                     </div>
                     <div class="flex flex-col gap-2">
                         <div class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform exercise-item mb-3 cursor-pointer" style="background-color: var(--bg); box-shadow: var(--raised);">
@@ -2052,7 +2046,7 @@
                 <!-- Exercise List: Biceps -->
                 <div class="mb-4 exercise-category" data-category="Biceps">
                     <div class="flex items-center justify-between mb-2 py-1">
-                        <h2 class="font-title-lg text-ink">Biceps</h2>
+                        <h2 class="text-h2 font-bold text-ink">Biceps</h2>
                     </div>
                     <div class="flex flex-col gap-2">
                         <div class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform exercise-item mb-3 cursor-pointer" style="background-color: var(--bg); box-shadow: var(--raised);">
@@ -2225,7 +2219,7 @@
                 <!-- Exercise List: Triceps -->
                 <div class="mb-4 exercise-category" data-category="Triceps">
                     <div class="flex items-center justify-between mb-2 py-1">
-                        <h2 class="font-title-lg text-ink">Triceps</h2>
+                        <h2 class="text-h2 font-bold text-ink">Triceps</h2>
                     </div>
                     <div class="flex flex-col gap-2">
                         <div class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform exercise-item mb-3 cursor-pointer" style="background-color: var(--bg); box-shadow: var(--raised);">
@@ -2398,7 +2392,7 @@
                 <!-- Exercise List: Bacak -->
                 <div class="mb-4 exercise-category" data-category="Bacak">
                     <div class="flex items-center justify-between mb-2 py-1">
-                        <h2 class="font-title-lg text-ink">Bacak</h2>
+                        <h2 class="text-h2 font-bold text-ink">Bacak</h2>
                     </div>
                     <div class="flex flex-col gap-2">
                         <div class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform exercise-item mb-3 cursor-pointer" style="background-color: var(--bg); box-shadow: var(--raised);">
@@ -2616,7 +2610,7 @@
                 <!-- Exercise List: Karın -->
                 <div class="mb-4 exercise-category" data-category="Karın">
                     <div class="flex items-center justify-between mb-2 py-1">
-                        <h2 class="font-title-lg text-ink">Karın</h2>
+                        <h2 class="text-h2 font-bold text-ink">Karın</h2>
                     </div>
                     <div class="flex flex-col gap-2">
                         <div class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform exercise-item mb-3 cursor-pointer" style="background-color: var(--bg); box-shadow: var(--raised);">
@@ -2819,7 +2813,7 @@
                 <!-- Exercise List: Kalça -->
                 <div class="mb-4 exercise-category" data-category="Kalça">
                     <div class="flex items-center justify-between mb-2 py-1">
-                        <h2 class="font-title-lg text-ink">Kalça</h2>
+                        <h2 class="text-h2 font-bold text-ink">Kalça</h2>
                     </div>
                     <div class="flex flex-col gap-2">
                         <div class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform exercise-item mb-3 cursor-pointer" style="background-color: var(--bg); box-shadow: var(--raised);">
@@ -3067,7 +3061,7 @@
                         <span class="material-symbols-rounded">add</span>
                     </button>
                 </div>
-                <button id="book-active-title" class="px-8 py-3 rounded-full bg-page text-ink font-bold uppercase tracking-wider text-xs mt-4 truncate max-w-full focus:outline-none" style="background-color: var(--bg); box-shadow: var(--raised);">
+                <button id="book-active-title" class="px-8 py-3 rounded-full bg-page text-ink font-bold text-sm mt-4 truncate max-w-full focus:outline-none" style="background-color: var(--bg); box-shadow: var(--raised);">
                     Aktif Kitap Yok
                 </button>
             </section>
@@ -3085,7 +3079,7 @@
 
     <!-- History Log -->
             <section class="flex flex-col gap-4">
-                <h3 class="text-h2 font-bold text-ink px-2">Kitaplarım</h3>
+                <h3 class="text-h2 font-bold text-ink">Kitaplarım</h3>
                 <div id="books-all-list-new" class="flex flex-col gap-4">
                 </div>
             </section>
@@ -3128,7 +3122,7 @@
                     <p id="water-goal-text" class="text-sm text-ink-2">/ 2000 ml</p>
                 </div>
             </div>
-            <button id="btn-edit-water-goal" class="mt-8 px-8 py-3 rounded-full bg-page text-ink font-bold uppercase tracking-wider text-xs" style="background-color: var(--bg); box-shadow: var(--raised);">Günlük Hedef</button>
+            <button id="btn-edit-water-goal" class="mt-8 px-8 py-3 rounded-full bg-page text-ink font-bold text-sm" style="background-color: var(--bg); box-shadow: var(--raised);">Günlük Hedef</button>
         </div>
 
         <!-- Quick Add Section -->
@@ -3181,7 +3175,7 @@
             </div>
         </header>
 
-        <main class="px-5 flex flex-col gap-4 max-w-md mx-auto mt-4">
+        <main class="px-6 flex flex-col gap-4 max-w-md mx-auto mt-4">
 
             <!-- Dinamik İçerik Buraya Gelecek -->
             <div id="history-cards-container" class="flex flex-col gap-4">
@@ -3198,21 +3192,21 @@
     <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
         <!-- Search Box -->
         <section>
-            <div class="neo-inset p-4 rounded-full flex items-center gap-3">
+            <div class="mzr-search">
                 <span class="material-symbols-rounded text-ink-2">search</span>
-                <input id="movie-search-input" oninput="handleMovieSearch(this.value)" class="bg-transparent border-none focus:ring-0 text-sm w-full p-0 text-ink" placeholder="Film/Dizi Ara..." type="text"/>
+                <input id="movie-search-input" oninput="handleMovieSearch(this.value)" class="bg-transparent border-none focus:ring-0 text-sm w-full p-0 text-ink" placeholder="Film veya dizi ara" type="text"/>
             </div>
         </section>
 
         <!-- Filter Chips -->
-        <section class="overflow-x-auto pb-2">
-            <div class="flex gap-4 px-1" id="movie-filter-chips">
-                <button onclick="filterMovies('Tümü', this)" class="neo-inset px-5 py-2 rounded-full text-sm font-semibold text-ink whitespace-nowrap movie-filter-chip active">Tümü</button>
-                <button onclick="filterMovies('İzlenenler', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button movie-filter-chip">İzlenenler</button>
-                <button onclick="filterMovies('İzlenecekler', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button movie-filter-chip">İzlenecekler</button>
-                <button onclick="filterMovies('Devam Edenler', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button movie-filter-chip">Devam Edenler</button>
-                <button onclick="filterMovies('Film', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button movie-filter-chip">Film</button>
-                <button onclick="filterMovies('Dizi', this)" class="neo-surface px-5 py-2 rounded-full text-sm font-semibold text-ink-2 whitespace-nowrap neo-button movie-filter-chip">Dizi</button>
+        <section>
+            <div class="mzr-chips is-scroll" id="movie-filter-chips">
+                <button onclick="filterMovies('Tümü', this)" class="mzr-chip is-on movie-filter-chip">Tümü</button>
+                <button onclick="filterMovies('İzlenenler', this)" class="mzr-chip movie-filter-chip">İzlenenler</button>
+                <button onclick="filterMovies('İzlenecekler', this)" class="mzr-chip movie-filter-chip">İzlenecekler</button>
+                <button onclick="filterMovies('Devam Edenler', this)" class="mzr-chip movie-filter-chip">Devam Edenler</button>
+                <button onclick="filterMovies('Film', this)" class="mzr-chip movie-filter-chip">Film</button>
+                <button onclick="filterMovies('Dizi', this)" class="mzr-chip movie-filter-chip">Dizi</button>
             </div>
         </section>
 
@@ -3222,7 +3216,7 @@
 
     <!-- History Log -->
         <section class="flex flex-col gap-4">
-            <h3 class="text-h2 font-bold text-ink px-2">İzleme Listem</h3>
+            <h3 class="text-h2 font-bold text-ink">İzleme Listem</h3>
             <div id="movies-all-list-new" class="flex flex-col gap-4">
                 <!-- Items will be injected here -->
             </div>
@@ -3238,13 +3232,13 @@
 <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
 
 <!-- Circular Progress Section -->
-<div class="w-full overflow-hidden pb-2 relative">
+<div class="w-full pb-2 relative">
     <div class="flex w-full snap-x snap-mandatory overflow-x-auto hide-scrollbar scroll-smooth" id="finance-month-carousel" style="scroll-behavior: smooth;">
         <!-- Months injected dynamically -->
     </div>
 </div>
 
-<section class="flex flex-col items-center justify-center relative"><div class="relative w-64 h-64 flex items-center justify-center rounded-full bg-page" style="background-color: var(--bg); box-shadow: var(--raised);"><svg class="absolute inset-0 w-full h-full" viewbox="0 0 120 120"><defs><lineargradient id="neonFinanceGradient" x1="0%" x2="100%" y1="0%" y2="100%"><stop offset="0%" style="stop-color:var(--neon-purple)"></stop><stop offset="50%" style="stop-color:var(--neon-blue)"></stop><stop offset="100%" style="stop-color:var(--neon-green)"></stop></lineargradient></defs><circle cx="60" cy="60" fill="transparent" r="50" style="stroke:var(--track)" stroke-width="8"></circle><circle cx="60" cy="60" fill="transparent" r="50" stroke="url(#neonFinanceGradient)" stroke-dasharray="314.159" stroke-dashoffset="117.8" stroke-linecap="round" stroke-width="8" style="transition: stroke-dashoffset 1s ease-in-out;" id="finance-balance-ring"></circle></svg><div class="flex flex-col items-center z-10"><p class="text-[10px] font-bold uppercase tracking-wider text-ink-2 mb-1">TOPLAM BAKİYE</p><h2 class="text-3xl font-bold text-ink" id="finance-total-balance">₺0,00</h2><div class="mt-2 flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-soft"><span class="text-[10px] font-bold text-green" id="finance-monthly-trend">▲ +₺0 Bu Ay</span></div></div></div><button class="mt-8 px-8 py-3 rounded-full bg-page text-ink font-bold uppercase tracking-wider text-xs active:scale-[0.98] transition-transform flex items-center gap-2" style="background-color: var(--bg); box-shadow: var(--raised);" data-action="openAddTransactionModal"><span class="material-symbols-rounded text-lg">add_circle</span> İşlem Ekle</button></section>
+<section class="flex flex-col items-center justify-center relative"><div class="relative w-64 h-64 flex items-center justify-center rounded-full bg-page" style="background-color: var(--bg); box-shadow: var(--raised);"><svg class="absolute inset-0 w-full h-full" viewbox="0 0 120 120"><defs><lineargradient id="neonFinanceGradient" x1="0%" x2="100%" y1="0%" y2="100%"><stop offset="0%" style="stop-color:var(--neon-purple)"></stop><stop offset="50%" style="stop-color:var(--neon-blue)"></stop><stop offset="100%" style="stop-color:var(--neon-green)"></stop></lineargradient></defs><circle cx="60" cy="60" fill="transparent" r="50" style="stroke:var(--track)" stroke-width="8"></circle><circle cx="60" cy="60" fill="transparent" r="50" stroke="url(#neonFinanceGradient)" stroke-dasharray="314.159" stroke-dashoffset="117.8" stroke-linecap="round" stroke-width="8" style="transition: stroke-dashoffset 1s ease-in-out;" id="finance-balance-ring"></circle></svg><div class="flex flex-col items-center z-10"><p class="text-[10px] font-bold uppercase tracking-wider text-ink-2 mb-1">TOPLAM BAKİYE</p><h2 class="text-3xl font-bold text-ink" id="finance-total-balance">₺0,00</h2><div class="mt-2 flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-soft"><span class="text-[10px] font-bold text-green" id="finance-monthly-trend">▲ +₺0 Bu Ay</span></div></div></div><button class="mt-8 px-8 py-3 rounded-full bg-page text-ink font-bold text-sm active:scale-[0.98] transition-transform flex items-center gap-2" style="background-color: var(--bg); box-shadow: var(--raised);" data-action="openAddTransactionModal"><span class="material-symbols-rounded text-lg">add_circle</span> İşlem Ekle</button></section>
 
 <!-- Upcoming Fixed Expenses (Auto-hidden when empty) -->
 <section id="finance-upcoming-subs-card" class="hidden rounded-2xl bg-page p-4 flex flex-col gap-2.5" style="background-color: var(--bg); box-shadow: var(--raised);">
@@ -3881,7 +3875,7 @@
 
     <section class="fin-block">
         <div class="fin-title"><h3>İşlemler</h3><span id="finance-tx-filter-summary" class="fin-caption"></span></div>
-        <div class="fin-search">
+        <div class="mzr-search">
             <span class="material-symbols-rounded">search</span>
             <input id="finance-tx-search" type="search" placeholder="İşlem veya not ara" aria-label="İşlem veya not ara" autocomplete="off">
         </div>
@@ -3904,7 +3898,7 @@
 <!-- Main Content Container -->
 <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
 <!-- Circular Progress Section -->
-<section class="flex flex-col items-center justify-center relative"><div class="relative w-64 h-64 flex items-center justify-center rounded-full bg-page" style="background-color: var(--bg); box-shadow: var(--raised);"><svg class="absolute inset-0 w-full h-full" viewBox="0 0 120 120"><defs><linearGradient id="neonGradientCal" x1="0%" x2="100%" y1="0%" y2="100%"><stop offset="0%" style="stop-color:var(--neon-purple)"></stop><stop offset="50%" style="stop-color:var(--neon-blue)"></stop><stop offset="100%" style="stop-color:var(--neon-green)"></stop></linearGradient></defs><circle cx="60" cy="60" fill="transparent" r="50" style="stroke:var(--track)" stroke-width="8"></circle><circle id="ui-calorie-circle" cx="60" cy="60" fill="transparent" r="50" stroke="url(#neonGradientCal)" stroke-dasharray="314.159" stroke-dashoffset="314.159" stroke-linecap="round" stroke-width="8" style="transition: stroke-dashoffset 0.5s ease-out; transform: rotate(-90deg); transform-origin: 50% 50%;"></circle></svg><div class="flex flex-col items-center z-10"><h2 id="ui-calorie-consumed" class="text-4xl font-bold text-ink">0</h2><p class="text-sm text-ink-2">/ <span id="ui-calorie-goal">2000</span> kcal</p><p id="ui-calorie-remaining" class="text-sm font-bold text-blue mt-2">Kalan: 2000 kcal</p></div></div><button id="calories-goal-btn" class="mt-8 px-8 py-3 rounded-full bg-page text-ink font-bold uppercase tracking-wider text-xs active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);">Günlük Hedef</button></section>
+<section class="flex flex-col items-center justify-center relative"><div class="relative w-64 h-64 flex items-center justify-center rounded-full bg-page" style="background-color: var(--bg); box-shadow: var(--raised);"><svg class="absolute inset-0 w-full h-full" viewBox="0 0 120 120"><defs><linearGradient id="neonGradientCal" x1="0%" x2="100%" y1="0%" y2="100%"><stop offset="0%" style="stop-color:var(--neon-purple)"></stop><stop offset="50%" style="stop-color:var(--neon-blue)"></stop><stop offset="100%" style="stop-color:var(--neon-green)"></stop></linearGradient></defs><circle cx="60" cy="60" fill="transparent" r="50" style="stroke:var(--track)" stroke-width="8"></circle><circle id="ui-calorie-circle" cx="60" cy="60" fill="transparent" r="50" stroke="url(#neonGradientCal)" stroke-dasharray="314.159" stroke-dashoffset="314.159" stroke-linecap="round" stroke-width="8" style="transition: stroke-dashoffset 0.5s ease-out; transform: rotate(-90deg); transform-origin: 50% 50%;"></circle></svg><div class="flex flex-col items-center z-10"><h2 id="ui-calorie-consumed" class="text-4xl font-bold text-ink">0</h2><p class="text-sm text-ink-2">/ <span id="ui-calorie-goal">2000</span> kcal</p><p id="ui-calorie-remaining" class="text-sm font-bold text-blue mt-2">Kalan: 2000 kcal</p></div></div><button id="calories-goal-btn" class="mt-8 px-8 py-3 rounded-full bg-page text-ink font-bold text-sm active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);">Günlük Hedef</button></section>
 <!-- Quick Add Section -->
 <section class="flex flex-col gap-card-gap"><div class="grid grid-cols-2 gap-6"><button class="nav-tab flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" data-target="view-foods"><span class="material-symbols-rounded text-blue text-3xl">restaurant</span><span class="text-xs font-bold text-ink">Öğün Ekle</span></button><button type="button" id="calories-photo-add-btn" class="flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" aria-label="Fotoğraftan ekle"><span class="material-symbols-rounded text-purple text-3xl">photo_camera</span><span class="text-xs font-bold text-ink">Fotoğraftan Ekle</span></button></div><input type="file" id="calories-photo-input" accept="image/*" class="hidden"></section><section class="flex flex-col gap-4">
   <div class="grid grid-cols-3 gap-4">
@@ -3960,7 +3954,7 @@
 
 <!-- Search Section -->
 <section class="flex flex-col gap-4">
-  <div class="flex items-center gap-3 p-4 rounded-2xl bg-page w-full" style="background-color: var(--bg); box-shadow: var(--inset);"><span class="material-symbols-rounded text-ink-2">search</span><input type="text" id="food-search-input" placeholder="Besin ya da marka ara..." class="bg-transparent border-none outline-none focus:ring-0 text-sm text-ink w-full"></div>
+  <div class="mzr-search"><span class="material-symbols-rounded text-ink-2">search</span><input type="text" id="food-search-input" placeholder="Besin ya da marka ara" class="bg-transparent border-none outline-none focus:ring-0 text-sm text-ink w-full"></div>
 </section>
 
 <!-- History Log -->
@@ -4261,7 +4255,7 @@
             <div class="mzr-grab"></div>
             <div class="mzr-head"><h2 id="stretch-pick-title">Hareket Seç</h2><button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button></div>
             <div class="mzr-body mzr-stack">
-                <input type="search" id="stretch-pick-search" class="mzr-input" placeholder="Hareket ara" aria-label="Hareket ara" autocomplete="off">
+                <div class="mzr-search"><span class="material-symbols-rounded">search</span><input type="search" id="stretch-pick-search" placeholder="Hareket ara" aria-label="Hareket ara" autocomplete="off"></div>
                 <div id="stretch-pick-areas" class="mzr-chips is-scroll"></div>
                 <div id="stretch-pick-list" class="mzr-group st-pick"></div>
             </div>
@@ -4914,7 +4908,7 @@
                 <button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button>
             </div>
             <div class="mzr-body">
-                <input id="exercise-picker-search" type="search" class="mzr-input" placeholder="Hareket ara...">
+                <div class="mzr-search"><span class="material-symbols-rounded">search</span><input id="exercise-picker-search" type="search" placeholder="Hareket ara" aria-label="Hareket ara"></div>
                 <div id="exercise-picker-categories" class="mzr-chips is-scroll">
                     <button type="button" class="mzr-chip is-on" data-action="filterPickerCategory" data-category="Tümü">Tümü</button>
                     <button type="button" class="mzr-chip" data-action="filterPickerCategory" data-category="Göğüs">Göğüs</button>

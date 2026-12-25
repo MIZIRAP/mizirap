@@ -37,7 +37,11 @@ yükselir ya da zemine gömülür. Bunu renk farkı değil, **ışık ve gölge*
 - Yüzey nötrdür. Renk yalnızca **anlam** taşır: vurgu rengi (`text-blue`, tema başına değişir) eylem/seçim, yeşil olumlu/gelir,
   kırmızı silme/gider, amber uyarı/favori, mor asistan.
 - Ekranda dolu renkli tek öğe ana eylem düğmesidir (`mzr-primary`).
-- Seçili durum yalnızca gölgeyle anlatılmaz; yazı rengi de değişir.
+- Seçili durum yalnızca gölgeyle anlatılmaz; yazı rengi de değişir. Seçili çip ve gün düğmesi
+  basılı durur, mavi yazı ve hafif mavi zemin alır; dolu maviye boyanmaz (o yalnızca `mzr-primary`).
+- Arama kutusu her yerde `mzr-search`, süzgeç şeridi `mzr-chips is-scroll` + `mzr-chip`, iki-üç
+  bölümlü sekme `mzr-seg`. Simge yuvası yuvarlak kare; ekran kenar boşluğu 24px, bölüm başlığı `text-h2`.
+- Üst çubukta başlık solda, sağda en fazla iki düğme.
 - Yeni renk yazma. Bütün değerler `style.css` 1. bölümdeki değişkenlerdedir; HTML/JS'te
   palet sınıflarını (`text-ink-2`, `bg-card`, `text-blue` …) kullan.
 - Neon çerçeve (`neon-box`) yalnızca ana ekran kutularındadır; başka yere taşıma.

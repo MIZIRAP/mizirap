@@ -348,11 +348,8 @@ function startReminderLoop() {
 function setSubTab(tab) {
     document.querySelectorAll('#meds-subtabs .meds-subtab-btn').forEach(btn => {
         const isSel = btn.dataset.tab === tab;
-        btn.classList.toggle('text-blue', isSel);
-        btn.classList.toggle('text-ink-2', !isSel);
-        btn.style.boxShadow = isSel
-            ? 'var(--inset)'
-            : 'var(--raised-sm)';
+        btn.classList.toggle('is-on', isSel);
+        btn.setAttribute('aria-selected', String(isSel));
     });
     ['plan', 'items', 'reports'].forEach(t => {
         const sec = document.getElementById(`meds-panel-${t}`);

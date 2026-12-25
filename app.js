@@ -159,7 +159,7 @@ onAuthStateChanged(auth, async (user) => {
 
             // Yalnızca Dashboard + hafif profil fotoğrafı başlar; diğer tüm modüller sekme açılınca lazy-load edilir
             setTimeout(() => initDashboard(user.uid), 0);
-            setTimeout(() => startMedsReminders(user.uid), 3000);   // ilk açılışı yavaşlatmasın
+            setTimeout(() => startMedsInBackground(user.uid), 3000);   // ilk açılışı yavaşlatmasın
             setTimeout(() => startReminders(user.uid), 1500);
             try {
                 const medsRaw = localStorage.getItem(`miz_meds_dash_${user.uid}`);
@@ -167,9 +167,7 @@ onAuthStateChanged(auth, async (user) => {
                 const mSub = document.getElementById('dashboard-meds-sub');
                 if (medsRaw && mTitle && mSub) {
                     const md = JSON.parse(medsRaw);
-                    const now = new Date();
-                    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-                    if (md.dateStr === todayKey) {
+                    if (md.dateStr === todayYMD()) {
                         mTitle.textContent = md.title || 'Takip Başlat';
                         mSub.textContent = md.sub || 'İlaç, takviye & vitamin planı';
                     } else if (md.activeCount > 0) {
@@ -362,15 +360,20 @@ function loadModule(key, uid) {
     return _modulePromises[key];
 }
 
-// İlaç hatırlatması açıksa modül, İlaç ekranı açılmasa da arka planda başlar
-function startMedsReminders(uid) {
-    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-    try {
-        const prefs = JSON.parse(localStorage.getItem(`miz_meds_prefs_${uid}`) || '{}');
-        if (prefs.notifyEnabled && localStorage.getItem('uid') === uid) {
-            loadModule('meds', uid).catch(err => console.warn('İlaç hatırlatması başlatılamadı:', err));
-        }
-    } catch {}
+// İlaç modülü iki durumda ekranı açılmadan arka planda başlar: hatırlatma açıksa
+// ya da ana ekran kutusunda bugünün bilgisi yoksa (yeni gün, yeni cihaz)
+function startMedsInBackground(uid) {
+    if (localStorage.getItem('uid') !== uid) return;
+    const read = (key) => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
+    const reminds = typeof Notification !== 'undefined' && Notification.permission === 'granted' && read(`miz_meds_prefs_${uid}`).notifyEnabled;
+    if (reminds || read(`miz_meds_dash_${uid}`).dateStr !== todayYMD()) {
+        loadModule('meds', uid).catch(err => console.warn('İlaç takibi başlatılamadı:', err));
+    }
+}
+
+function todayYMD() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
 // Uygulama içi hatırlatıcılar hangi ekranda olunursa olsun çalışır

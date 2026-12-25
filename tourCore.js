@@ -67,10 +67,10 @@ export const TOUR_STEPS = [
     },
     {
         id: 'header-tools',
-        selector: '#view-dashboard header [data-target="view-tools"]',
+        selector: '#dashboard-more',
         title: 'Araçlar & Geçmiş',
-        text: 'Üst çubuktan sağlık hesaplayıcılarına (VKİ, kalori, yağ oranı) ve yanındaki simgeden tüm geçmiş kayıtlarına ulaş.',
-        placement: 'bottom',
+        text: 'Tüm geçmiş kayıtlarına ve sağlık hesaplayıcılarına (VKİ, kalori, yağ oranı) ana ekranın altından ulaş.',
+        placement: 'top',
         requireView: 'view-dashboard'
     },
     {

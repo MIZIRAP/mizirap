@@ -203,11 +203,7 @@ export function markChip(btn) {
     if (!btn) return;
     btn.parentElement.querySelectorAll('button').forEach(b => {
         const on = b === btn;
-        b.classList.toggle('active', on);
-        b.classList.toggle('neo-inset', on);
-        b.classList.toggle('neo-surface', !on);
-        b.classList.toggle('text-ink', on);
-        b.classList.toggle('text-ink-2', !on);
+        b.classList.toggle('is-on', on);
         b.setAttribute('aria-pressed', String(on));
     });
 }
