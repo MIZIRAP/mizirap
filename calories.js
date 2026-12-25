@@ -98,7 +98,9 @@ function loadCatalog() {
             .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
             .then(list => {
                 catalog = list.map(f => ({
-                    name: f.productName.replace(PACK_SIZE_RE, ''),
+                    // Değer kuru ürüne aitse adında yazar; pişmiş miktar girilmesin
+                    name: f.productName.replace(PACK_SIZE_RE, '') + (f.state ? ` (${f.state})` : ''),
+                    approx: f.status !== 'verified',
                     unit: f.basisUnit === 'ml' ? 'ml' : 'gr',
                     kcal: f.caloriesPer100, protein: f.proteinPer100, karb: f.carbsPer100, yag: f.fatPer100
                 }));
@@ -154,7 +156,7 @@ function renderLibrary() {
         icon: food.unit === 'ml' ? 'local_drink' : 'nutrition', color: 'blue',
         title: food.name,
         sub: macroLine(food),
-        value: `${decimal(food.kcal)} kcal`,
+        value: `${food.approx ? '~' : ''}${decimal(food.kcal)} kcal`,
         onClick: () => openPortion(food)
     }));
     if (rows.length === 0) rows.push(note(words.join('').length < 2 ? 'Aramak için en az 2 harf yaz.' : 'Hazır ürünlerde yok.'));

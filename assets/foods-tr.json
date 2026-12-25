@@ -117,7 +117,8 @@
     "sourceType": "migros_product_page",
     "sourceUrl": "https://www.migros.com.tr/garofalo-high-protein-fusilli-makarna-500-g-p-4cc2bb",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
+    "status": "verified",
+    "state": "çiğ"
   },
   {
     "id": "master-potato-original-cips-60-g",
@@ -312,7 +313,7 @@
     "sourceType": "migros_product_page",
     "sourceUrl": "https://toptan.migros.com.tr/migros-iri-parcali-ton-baligi-2160-g-p-09051116",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "bahcivan-krem-peynir-500-g",
@@ -372,7 +373,8 @@
     "sourceType": "migros_product_page",
     "sourceUrl": "https://www.migros.com.tr/migros-nohut-1-kg-p-fde93",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
+    "status": "verified",
+    "state": "çiğ"
   },
   {
     "id": "doyum-yerli-pilavlik-pirinc-2-kg",
@@ -387,7 +389,8 @@
     "sourceType": "migros_product_page",
     "sourceUrl": "https://www.migros.com.tr/doyum-yerli-pilavlik-pirinc-2-kg-p-f800d",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
+    "status": "verified",
+    "state": "çiğ"
   },
   {
     "id": "ekin-koftelik-bulgur-1-kg",
@@ -402,7 +405,8 @@
     "sourceType": "migros_product_page",
     "sourceUrl": "https://www.migros.com.tr/ekin-koftelik-bulgur-1-kg-p-107acd",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
+    "status": "verified",
+    "state": "çiğ"
   },
   {
     "id": "sek-probiyotik-icecek-sade-kefir-250-ml",
@@ -552,7 +556,8 @@
     "sourceType": "migros_product_page",
     "sourceUrl": "https://www.migros.com.tr/nuhun-ankara-makarnasi-burgu-500-g-p-4ce726",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
+    "status": "unverified",
+    "state": "çiğ"
   },
   {
     "id": "sutas-suzme-peynir-500-g",
@@ -567,7 +572,7 @@
     "sourceType": "migros_product_page",
     "sourceUrl": "https://www.migros.com.tr/sutas-suzme-peynir-500-g-p-98e09e",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "pinar-sosis-10lu-430-g",
@@ -582,7 +587,7 @@
     "sourceType": "migros_product_page",
     "sourceUrl": "https://www.migros.com.tr/pinar-uzun-sosis-430-g-10lu-p-d6e0db",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "ulker-biskrem-kakaolu-kremali-biskuvi-100-g",
@@ -597,7 +602,7 @@
     "sourceType": "migros_product_page",
     "sourceUrl": "https://www.migros.com.tr/ulker-biskrem-kakaolu-kremali-biskuvi-100-g-p-6a6c42",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "pinar-denge-laktozsuz-sut-1-l",
@@ -612,7 +617,7 @@
     "sourceType": "migros_product_page",
     "sourceUrl": "https://www.migros.com.tr/pinar-denge-laktozsuz-sut-1-l-p-a81d11",
     "sourceNote": "Doğrudan 100 ml değerleri girildi.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "eti-burcak-yulafli-biskuvi-131-g",
@@ -627,7 +632,7 @@
     "sourceType": "migros_product_page",
     "sourceUrl": "https://www.migros.com.tr/eti-burcak-yulafli-biskuvi-131-g-p-6a0d4c",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "torku-tam-yagli-taze-kasar-peyniri-600-g",
@@ -642,7 +647,7 @@
     "sourceType": "migros_product_page",
     "sourceUrl": "https://www.migros.com.tr/torku-tam-yagli-taze-kasar-peyniri-600-g-p-9a67a0",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "polonez-hindi-fume-eti-150-g",
@@ -657,7 +662,7 @@
     "sourceType": "migros_product_page",
     "sourceUrl": "https://www.migros.com.tr/polonez-hindi-fume-eti-150-g-p-dc4f67",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "nutella-kakaolu-findik-kremasi-400-g",
@@ -672,7 +677,7 @@
     "sourceType": "migros_product_page",
     "sourceUrl": "https://www.migros.com.tr/nutella-kakaolu-findik-kremasi-400-g-p-6c23ce",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "pinar-dogal-yogurt-1500-g",
@@ -687,7 +692,7 @@
     "sourceType": "migros_product_page",
     "sourceUrl": "https://www.migros.com.tr/pinar-dogal-yogurt-1500-g-p-bedfbd",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "uludag-dogal-maden-suyu-6x200-ml",
@@ -702,7 +707,7 @@
     "sourceType": "migros_product_page",
     "sourceUrl": "https://www.migros.com.tr/uludag-dogal-maden-suyu-6x200-ml-p-830026",
     "sourceNote": "Doğrudan 100 ml değerleri girildi.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "coca-cola-orijinal-tat-kutu-330-ml",
@@ -717,7 +722,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=coca+cola+orijinal+tat+kutu+330+ml",
     "sourceNote": "Doğrudan 100 ml değerleri girildi.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "pinar-tam-yagli-sut-1-l",
@@ -732,7 +737,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=pinar+tam+yagli+sut+1+l",
     "sourceNote": "Doğrudan 100 ml değerleri girildi.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "eti-canga-yer-fistikli-cikolata-45-g",
@@ -747,7 +752,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=eti+canga+yer+fistikli+cikolata+45+g",
     "sourceNote": "Değerler ambalaj etiketinden doğrulandı.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "indomie-tavuk-cesnili-hazir-noodle-70-g",
@@ -762,7 +767,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=indomie+tavuk+cesnili+hazir+noodle+70+g",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "sutas-taze-kasar-peyniri-400-g",
@@ -777,7 +782,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=sutas+taze+kasar+peyniri+400+g",
     "sourceNote": "Doğrudan 100 g değerleri girildi.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "torku-banada-kakaolu-findik-kremasi-400-g",
@@ -792,7 +797,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=torku+banada+kakaolu+findik+kremasi+400+g",
     "sourceNote": "Yakın / Revize Edilmeli: Güncel pancar şekerli formülde kalori ve karbonhidrat çok az daha düşüktür.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "lipton-ice-tea-seftali-kutu-330-ml",
@@ -807,7 +812,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=lipton+ice+tea+seftali+kutu+330+ml",
     "sourceNote": "Hatalı: Eskiden 29-30 kcal olan tarif şeker azaltımı sonrası 19 kcal'ye düşürülmüştür.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "barilla-penne-rigate-makarna-500-g",
@@ -822,7 +827,8 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=barilla+penne+rigate+makarna+500+g",
     "sourceNote": "Doğru (Çok Yakın): Sadece protein oranı güncel serilerde 12.5g olarak basılmaktadır.",
-    "status": "verified"
+    "status": "unverified",
+    "state": "çiğ"
   },
   {
     "id": "icim-suzme-peynir-500-g",
@@ -837,7 +843,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=icim+suzme+peynir+500+g",
     "sourceNote": "Yakın / Güncellenmeli: Resmi ambalajda kalori 241 kcal, protein ise 12 gramdır.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "uno-premium-tam-bugday-ekmegi-350-g",
@@ -852,7 +858,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=uno+premium+tam+bugday+ekmegi+350+g",
     "sourceNote": "Farklılık Var: Standart tam buğday tava ekmeğinde kalori 229 kcal'dir. 251 kcal değeri Uno'nun farklı bir gurme serisine ait olabilir.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "kizilay-dogal-maden-suyu-6x200-ml",
@@ -867,7 +873,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=kizilay+dogal+maden+suyu+6x200+ml",
     "sourceNote": "Doğru: Tamamen kalorisiz ve doğal mineral kaynağıdır.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "ruffles-originals-patates-cipsi-107-g",
@@ -875,13 +881,13 @@
     "productName": "Ruffles Originals Patates Cipsi 107 G",
     "category": "Atıştırmalık",
     "basisUnit": "g",
-    "caloriesPer100": 549,
-    "proteinPer100": 6.5,
-    "carbsPer100": 51.5,
-    "fatPer100": 34.6,
-    "sourceType": "migros_search_page",
-    "sourceUrl": "https://www.migros.com.tr/arama?q=ruffles+originals+patates+cipsi+107+g",
-    "sourceNote": "Eksik / Güncellenmeli: Güncel ambalaj verilerinde yağ ve kalori oranı (100g için 549 kcal) daha yüksektir.",
+    "caloriesPer100": 526,
+    "proteinPer100": 6.6,
+    "carbsPer100": 51,
+    "fatPer100": 32,
+    "sourceType": "open_food_facts",
+    "sourceUrl": "https://world.openfoodfacts.org",
+    "sourceNote": "Open Food Facts kaydından güncellendi.",
     "status": "verified"
   },
   {
@@ -897,7 +903,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=nescafe+xpress+orijinal+250+ml",
     "sourceNote": "Çok Yakın: Küsuratlı güncellemeler var. Kalori 42 kcal, karbonhidrat ise 6.6g olarak ambalajda yer alır.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "eti-nero-kakaolu-biskuvi-110-g",
@@ -912,7 +918,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=eti+nero+kakaolu+biskuvi+110+g",
     "sourceNote": "Farklılık Var: Sizin veriniz eski \"Negro\" dönemine veya farklı seriye ait olabilir. Güncel Eti Nero'da protein 6.9g, karbonhidrat ise 61g'dır.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "seyidoglu-tahin-300-g",
@@ -927,7 +933,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=seyidoglu+tahin+300+g",
     "sourceNote": "Hatalı: Saf tahinin 100 gramındaki yağ oranı çok daha yoğundur. Seyidoğlu ambalajında kalori 682 kcal, yağ ise 60.1 gramdır.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "eti-cin-portakalli-biskuvi-114-g",
@@ -942,7 +948,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=eti+cin+portakalli+biskuvi+114+g",
     "sourceNote": "Küçük Farklar Var: Karbonhidrat ve protein değerleriniz çok yakın ancak güncel ambalajda yağ oranı 13.8g seviyesindedir.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "ulker-cizi-kraker-70-g",
@@ -957,7 +963,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=ulker+cizi+kraker+70+g",
     "sourceNote": "Doğru (Çok Yakın): Karbonhidrat ambalajda 60g, protein ise 7.6g olarak güncellenmiştir.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "doritos-taco-baharatli-misir-cipsi-113-g",
@@ -972,7 +978,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=doritos+taco+baharatli+misir+cipsi+113+g",
     "sourceNote": "Farklılık Var: Sizin kalori değeriniz (504 kcal) Doritos'un farklı bir serisine ait olabilir. Orijinal Taco ambalajında kalori 497 kcal'dir.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "eker-ayran-1-l",
@@ -987,7 +993,7 @@
     "sourceType": "migros_search_page",
     "sourceUrl": "https://www.migros.com.tr/arama?q=eker+ayran+1+l",
     "sourceNote": "Yakın / Revize Edilmeli: Eker'in klasik ambalajında karbonhidrat 2.1g, yağ oranı ise 2.3g olarak belirtilmektedir.",
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "calve-ketcap-400-g",
@@ -1014,7 +1020,7 @@
     "proteinPer100": 4.7,
     "carbsPer100": 63.0,
     "fatPer100": 23.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "pinar-tereyagi-250-g",
@@ -1026,7 +1032,7 @@
     "proteinPer100": 0.6,
     "carbsPer100": 0.6,
     "fatPer100": 82.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "lays-klasik-patates-cipsi-107-g",
@@ -1038,7 +1044,7 @@
     "proteinPer100": 6.4,
     "carbsPer100": 51.1,
     "fatPer100": 34.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "tadim-kavrulmus-findik-ici-150-g",
@@ -1050,7 +1056,7 @@
     "proteinPer100": 15.0,
     "carbsPer100": 11.2,
     "fatPer100": 60.7,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "ulker-halley-8li-240-g",
@@ -1062,7 +1068,7 @@
     "proteinPer100": 4.2,
     "carbsPer100": 68.0,
     "fatPer100": 17.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "knorr-domates-corbasi-65-g",
@@ -1074,7 +1080,8 @@
     "proteinPer100": 10.0,
     "carbsPer100": 62.0,
     "fatPer100": 3.4,
-    "status": "verified"
+    "status": "unverified",
+    "state": "toz"
   },
   {
     "id": "sinangil-bugday-unu-1-kg",
@@ -1086,7 +1093,7 @@
     "proteinPer100": 10.2,
     "carbsPer100": 73.1,
     "fatPer100": 1.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "tat-domates-salcasi-830-g",
@@ -1098,7 +1105,7 @@
     "proteinPer100": 4.4,
     "carbsPer100": 18.2,
     "fatPer100": 0.5,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "dimes-seftali-nektari-1-l",
@@ -1110,7 +1117,7 @@
     "proteinPer100": 0.0,
     "carbsPer100": 11.5,
     "fatPer100": 0.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "torku-toz-seker-1-kg",
@@ -1122,7 +1129,7 @@
     "proteinPer100": 0.0,
     "carbsPer100": 100.0,
     "fatPer100": 0.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "balparmak-suzme-cicek-bali-850-g",
@@ -1134,7 +1141,7 @@
     "proteinPer100": 0.0,
     "carbsPer100": 76.0,
     "fatPer100": 0.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "filiz-burgu-makarna-500-g",
@@ -1146,7 +1153,8 @@
     "proteinPer100": 12.0,
     "carbsPer100": 71.7,
     "fatPer100": 1.6,
-    "status": "verified"
+    "status": "unverified",
+    "state": "çiğ"
   },
   {
     "id": "ulker-dido-cikolatali-gofret-35-g",
@@ -1158,7 +1166,7 @@
     "proteinPer100": 6.0,
     "carbsPer100": 56.0,
     "fatPer100": 32.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "fanta-portakal-aromali-gazoz-1-l",
@@ -1170,7 +1178,7 @@
     "proteinPer100": 0.0,
     "carbsPer100": 8.0,
     "fatPer100": 0.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "eti-crax-peynirli-cubuk-kraker-50-g",
@@ -1182,7 +1190,7 @@
     "proteinPer100": 9.3,
     "carbsPer100": 64.0,
     "fatPer100": 17.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "superfresh-milfoy-hamuru-1-kg",
@@ -1194,7 +1202,7 @@
     "proteinPer100": 5.7,
     "carbsPer100": 37.0,
     "fatPer100": 21.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "icim-sef-krema-200-ml",
@@ -1206,7 +1214,7 @@
     "proteinPer100": 2.6,
     "carbsPer100": 4.0,
     "fatPer100": 18.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "pinar-kido-kakaolu-sut-180-ml",
@@ -1218,7 +1226,7 @@
     "proteinPer100": 2.7,
     "carbsPer100": 8.0,
     "fatPer100": 2.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "ulker-dankek-8-kek-cikolatali-55-g",
@@ -1230,7 +1238,7 @@
     "proteinPer100": 4.8,
     "carbsPer100": 53.0,
     "fatPer100": 23.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "tukas-tatli-ketcap-500-g",
@@ -1242,7 +1250,7 @@
     "proteinPer100": 1.1,
     "carbsPer100": 18.9,
     "fatPer100": 0.1,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "eti-puf-kakaolu-18-g",
@@ -1254,7 +1262,7 @@
     "proteinPer100": 3.9,
     "carbsPer100": 73.0,
     "fatPer100": 12.3,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "fuse-tea-seftali-aromali-icecek-330-ml",
@@ -1266,7 +1274,7 @@
     "proteinPer100": 0.0,
     "carbsPer100": 6.8,
     "fatPer100": 0.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "banvit-pilic-sosis-225-g",
@@ -1278,7 +1286,7 @@
     "proteinPer100": 11.2,
     "carbsPer100": 3.6,
     "fatPer100": 15.3,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "ulker-metro-cikolata-36-g",
@@ -1290,7 +1298,7 @@
     "proteinPer100": 3.8,
     "carbsPer100": 68.0,
     "fatPer100": 21.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "sprite-limon-aromali-gazoz-1-l",
@@ -1302,7 +1310,7 @@
     "proteinPer100": 0.0,
     "carbsPer100": 4.2,
     "fatPer100": 0.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "nuhun-ankara-makarnasi-spagetti-500-g",
@@ -1314,7 +1322,8 @@
     "proteinPer100": 12.0,
     "carbsPer100": 71.9,
     "fatPer100": 1.2,
-    "status": "verified"
+    "status": "unverified",
+    "state": "çiğ"
   },
   {
     "id": "yayla-osmancik-pirinc-1-kg",
@@ -1326,7 +1335,8 @@
     "proteinPer100": 7.0,
     "carbsPer100": 78.4,
     "fatPer100": 0.7,
-    "status": "verified"
+    "status": "unverified",
+    "state": "çiğ"
   },
   {
     "id": "sek-gunluk-sut-1-l",
@@ -1338,7 +1348,7 @@
     "proteinPer100": 3.3,
     "carbsPer100": 4.7,
     "fatPer100": 3.3,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "knorr-kremali-mantar-corbasi-65-g",
@@ -1350,7 +1360,8 @@
     "proteinPer100": 9.0,
     "carbsPer100": 54.0,
     "fatPer100": 17.0,
-    "status": "verified"
+    "status": "unverified",
+    "state": "toz"
   },
   {
     "id": "sana-klasik-paket-margarin-250-g",
@@ -1362,7 +1373,7 @@
     "proteinPer100": 0.0,
     "carbsPer100": 0.2,
     "fatPer100": 70.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "dost-tam-yagli-sut-1-l",
@@ -1374,7 +1385,7 @@
     "proteinPer100": 3.3,
     "carbsPer100": 4.7,
     "fatPer100": 3.3,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "aknaz-tam-yagli-beyaz-peynir-1-kg",
@@ -1386,7 +1397,7 @@
     "proteinPer100": 15.0,
     "carbsPer100": 1.5,
     "fatPer100": 20.5,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "patito-sade-patates-cipsi-135-g",
@@ -1398,7 +1409,7 @@
     "proteinPer100": 6.0,
     "carbsPer100": 52.0,
     "fatPer100": 33.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "buono-sutlu-cikolata-100-g",
@@ -1410,7 +1421,7 @@
     "proteinPer100": 5.6,
     "carbsPer100": 56.0,
     "fatPer100": 31.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "le-cola-2-5-l",
@@ -1422,7 +1433,7 @@
     "proteinPer100": 0.0,
     "carbsPer100": 9.5,
     "fatPer100": 0.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "efsane-yerli-pilavlik-pirinc-1-kg",
@@ -1434,7 +1445,8 @@
     "proteinPer100": 7.0,
     "carbsPer100": 78.5,
     "fatPer100": 0.6,
-    "status": "verified"
+    "status": "unverified",
+    "state": "çiğ"
   },
   {
     "id": "kerem-labne-400-g",
@@ -1446,7 +1458,7 @@
     "proteinPer100": 5.0,
     "carbsPer100": 3.7,
     "fatPer100": 17.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "saban-kirmizi-mercimek-1-kg",
@@ -1458,7 +1470,8 @@
     "proteinPer100": 25.0,
     "carbsPer100": 48.0,
     "fatPer100": 1.6,
-    "status": "verified"
+    "status": "unverified",
+    "state": "çiğ"
   },
   {
     "id": "ilkgun-cilek-receli-380-g",
@@ -1470,7 +1483,7 @@
     "proteinPer100": 0.0,
     "carbsPer100": 69.0,
     "fatPer100": 0.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "karlitepe-dogal-maden-suyu-6x200-ml",
@@ -1482,7 +1495,7 @@
     "proteinPer100": 0.0,
     "carbsPer100": 0.0,
     "fatPer100": 0.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "efsane-bugday-unu-2-kg",
@@ -1494,7 +1507,7 @@
     "proteinPer100": 10.2,
     "carbsPer100": 73.1,
     "fatPer100": 1.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "jucy-100-elma-suyu-1-l",
@@ -1506,7 +1519,7 @@
     "proteinPer100": 0.0,
     "carbsPer100": 11.0,
     "fatPer100": 0.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "mutfagim-parmak-patates-1-kg",
@@ -1518,7 +1531,7 @@
     "proteinPer100": 2.2,
     "carbsPer100": 21.3,
     "fatPer100": 3.4,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "sole-aycicek-yagi-1-l",
@@ -1530,7 +1543,7 @@
     "proteinPer100": 0.0,
     "carbsPer100": 0.0,
     "fatPer100": 92.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "dost-tava-yogurt-1500-g",
@@ -1542,7 +1555,7 @@
     "proteinPer100": 3.8,
     "carbsPer100": 4.5,
     "fatPer100": 6.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "centro-kakaolu-gofret-250-g",
@@ -1554,7 +1567,7 @@
     "proteinPer100": 5.2,
     "carbsPer100": 63.0,
     "fatPer100": 27.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "krinkil-cubuk-kraker-sade-120-g",
@@ -1566,7 +1579,7 @@
     "proteinPer100": 10.0,
     "carbsPer100": 70.0,
     "fatPer100": 9.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "yurdum-domates-salcasi-830-g",
@@ -1578,7 +1591,7 @@
     "proteinPer100": 4.4,
     "carbsPer100": 18.2,
     "fatPer100": 0.5,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "kaanlar-siyah-zeytin-1-kg",
@@ -1590,7 +1603,7 @@
     "proteinPer100": 1.8,
     "carbsPer100": 4.5,
     "fatPer100": 30.5,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "osmanoglu-sutlac-200-g",
@@ -1602,7 +1615,7 @@
     "proteinPer100": 2.8,
     "carbsPer100": 21.0,
     "fatPer100": 3.1,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "binevler-kasar-peyniri-500-g",
@@ -1614,7 +1627,7 @@
     "proteinPer100": 25.5,
     "carbsPer100": 1.1,
     "fatPer100": 25.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "ayca-lor-peyniri-500-g",
@@ -1626,7 +1639,7 @@
     "proteinPer100": 14.5,
     "carbsPer100": 3.0,
     "fatPer100": 5.3,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "dost-kaymakli-yogurt-2-kg",
@@ -1638,7 +1651,7 @@
     "proteinPer100": 3.8,
     "carbsPer100": 4.5,
     "fatPer100": 6.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "bim-dost-ayran-1-5-l",
@@ -1650,7 +1663,7 @@
     "proteinPer100": 2.0,
     "carbsPer100": 2.2,
     "fatPer100": 1.8,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "destan-pul-biber-100-g",
@@ -1662,7 +1675,7 @@
     "proteinPer100": 12.0,
     "carbsPer100": 32.0,
     "fatPer100": 10.2,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "saban-nohut-1-kg",
@@ -1674,7 +1687,8 @@
     "proteinPer100": 20.5,
     "carbsPer100": 44.3,
     "fatPer100": 4.8,
-    "status": "verified"
+    "status": "unverified",
+    "state": "çiğ"
   },
   {
     "id": "saban-pilavlik-bulgur-1-kg",
@@ -1686,7 +1700,8 @@
     "proteinPer100": 10.7,
     "carbsPer100": 71.9,
     "fatPer100": 1.2,
-    "status": "verified"
+    "status": "unverified",
+    "state": "çiğ"
   },
   {
     "id": "efsane-bugday-nisastasi-200-g",
@@ -1698,7 +1713,7 @@
     "proteinPer100": 0.3,
     "carbsPer100": 87.0,
     "fatPer100": 0.1,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "simbat-kavrulmus-aycekirdegi-200-g",
@@ -1710,7 +1725,7 @@
     "proteinPer100": 24.0,
     "carbsPer100": 4.1,
     "fatPer100": 49.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "simbat-cig-badem-150-g",
@@ -1722,7 +1737,7 @@
     "proteinPer100": 21.0,
     "carbsPer100": 7.2,
     "fatPer100": 52.5,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "simbat-kavrulmus-kaju-150-g",
@@ -1734,7 +1749,7 @@
     "proteinPer100": 16.5,
     "carbsPer100": 28.0,
     "fatPer100": 45.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "pastavilla-burgu-makarna-500-g",
@@ -1746,7 +1761,8 @@
     "proteinPer100": 12.0,
     "carbsPer100": 71.7,
     "fatPer100": 1.6,
-    "status": "verified"
+    "status": "unverified",
+    "state": "çiğ"
   },
   {
     "id": "banvit-pilic-kangal-sucuk-300-g",
@@ -1758,7 +1774,7 @@
     "proteinPer100": 12.5,
     "carbsPer100": 1.5,
     "fatPer100": 28.6,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "dardanel-aycicek-yagli-ton-baligi-2x160-g",
@@ -1770,7 +1786,7 @@
     "proteinPer100": 22.0,
     "carbsPer100": 0.0,
     "fatPer100": 10.8,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "sade-misir-gevregi-500-g",
@@ -1782,7 +1798,7 @@
     "proteinPer100": 7.2,
     "carbsPer100": 83.0,
     "fatPer100": 1.2,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "schakalak-findik-kremasi-500-g",
@@ -1794,7 +1810,7 @@
     "proteinPer100": 4.5,
     "carbsPer100": 58.0,
     "fatPer100": 31.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "eti-etimek-klasik-150-g",
@@ -1806,7 +1822,7 @@
     "proteinPer100": 11.2,
     "carbsPer100": 78.0,
     "fatPer100": 3.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "koska-tahin-pekmez-paketi-380-g",
@@ -1818,7 +1834,7 @@
     "proteinPer100": 9.8,
     "carbsPer100": 52.0,
     "fatPer100": 26.5,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "birlik-kuru-fasulye-1-kg",
@@ -1830,7 +1846,8 @@
     "proteinPer100": 22.4,
     "carbsPer100": 46.3,
     "fatPer100": 1.6,
-    "status": "verified"
+    "status": "unverified",
+    "state": "çiğ"
   },
   {
     "id": "didi-sekersiz-siyah-cay-1-l",
@@ -1842,7 +1859,7 @@
     "proteinPer100": 0.0,
     "carbsPer100": 0.1,
     "fatPer100": 0.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "camlica-gazoz-1-l",
@@ -1854,7 +1871,7 @@
     "proteinPer100": 0.0,
     "carbsPer100": 7.5,
     "fatPer100": 0.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "orkide-aycicek-yagi-1-l",
@@ -1866,7 +1883,7 @@
     "proteinPer100": 0.0,
     "carbsPer100": 0.0,
     "fatPer100": 92.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "eti-finger-biskuvi-750-g",
@@ -1878,7 +1895,7 @@
     "proteinPer100": 6.8,
     "carbsPer100": 74.0,
     "fatPer100": 13.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "tarabya-taze-kasar-peyniri-500-g",
@@ -1890,7 +1907,7 @@
     "proteinPer100": 25.0,
     "carbsPer100": 1.2,
     "fatPer100": 25.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "ahlatci-tam-yagli-suzme-peynir-500-g",
@@ -1902,7 +1919,7 @@
     "proteinPer100": 11.0,
     "carbsPer100": 1.5,
     "fatPer100": 20.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "ovadan-osmancik-pirinc-1-kg",
@@ -1914,7 +1931,8 @@
     "proteinPer100": 7.0,
     "carbsPer100": 78.4,
     "fatPer100": 0.7,
-    "status": "verified"
+    "status": "unverified",
+    "state": "çiğ"
   },
   {
     "id": "ulker-cokokrem-findik-kremasi-500-g",
@@ -1926,7 +1944,7 @@
     "proteinPer100": 4.5,
     "carbsPer100": 58.0,
     "fatPer100": 31.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "beypazari-maden-suyu-6x200-ml",
@@ -1938,7 +1956,7 @@
     "proteinPer100": 0.0,
     "carbsPer100": 0.0,
     "fatPer100": 0.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "mis-tam-yagli-sut-1-l",
@@ -1950,7 +1968,7 @@
     "proteinPer100": 3.0,
     "carbsPer100": 4.7,
     "fatPer100": 3.1,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "mis-taze-kasar-peyniri-600-g",
@@ -1962,7 +1980,7 @@
     "proteinPer100": 25.0,
     "carbsPer100": 1.2,
     "fatPer100": 25.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "mis-suzme-peynir-500-g",
@@ -1974,7 +1992,7 @@
     "proteinPer100": 11.0,
     "carbsPer100": 1.5,
     "fatPer100": 20.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "mis-yogurt-2-kg",
@@ -1986,7 +2004,7 @@
     "proteinPer100": 3.2,
     "carbsPer100": 4.5,
     "fatPer100": 3.2,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "piyale-tel-sehriye-500-g",
@@ -1998,7 +2016,8 @@
     "proteinPer100": 11.0,
     "carbsPer100": 73.0,
     "fatPer100": 1.5,
-    "status": "verified"
+    "status": "unverified",
+    "state": "çiğ"
   },
   {
     "id": "piyale-arpa-sehriye-500-g",
@@ -2010,7 +2029,8 @@
     "proteinPer100": 11.0,
     "carbsPer100": 73.0,
     "fatPer100": 1.5,
-    "status": "verified"
+    "status": "unverified",
+    "state": "çiğ"
   },
   {
     "id": "mis-ayran-1-l",
@@ -2022,7 +2042,7 @@
     "proteinPer100": 2.0,
     "carbsPer100": 2.1,
     "fatPer100": 2.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "mis-tereyagi-500-g",
@@ -2034,7 +2054,7 @@
     "proteinPer100": 0.6,
     "carbsPer100": 0.6,
     "fatPer100": 82.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "mis-kakaolu-sut-200-ml",
@@ -2046,7 +2066,7 @@
     "proteinPer100": 2.7,
     "carbsPer100": 8.0,
     "fatPer100": 2.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "mis-labne-400-g",
@@ -2058,7 +2078,7 @@
     "proteinPer100": 5.0,
     "carbsPer100": 4.0,
     "fatPer100": 17.0,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "ocean-whey-protein-cikolata-aromali-750-g",
@@ -2070,7 +2090,7 @@
     "proteinPer100": 77.0,
     "carbsPer100": 6.7,
     "fatPer100": 1.3,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "ocean-whey-protein-vanilya-aromali-750-g",
@@ -2082,7 +2102,7 @@
     "proteinPer100": 76.0,
     "carbsPer100": 6.4,
     "fatPer100": 1.2,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "ocean-whey-protein-cilek-aromali-750-g",
@@ -2094,7 +2114,7 @@
     "proteinPer100": 76.0,
     "carbsPer100": 6.8,
     "fatPer100": 1.2,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "ocean-pea-protein-cikolata-aromali-500-g",
@@ -2106,7 +2126,7 @@
     "proteinPer100": 75.0,
     "carbsPer100": 6.5,
     "fatPer100": 7.2,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "ocean-mass-gainer-cikolata-3000-g",
@@ -2118,7 +2138,7 @@
     "proteinPer100": 17.3,
     "carbsPer100": 75.5,
     "fatPer100": 1.1,
-    "status": "verified"
+    "status": "unverified"
   },
   {
     "id": "ocean-mass-gainer-muz-kavun-3000-g",
@@ -2130,6 +2150,36 @@
     "proteinPer100": 17.3,
     "carbsPer100": 75.5,
     "fatPer100": 1.1,
+    "status": "unverified"
+  },
+  {
+    "id": "zuber-100-fistik-ezmesi-315-g",
+    "brand": "Züber",
+    "productName": "Züber %100 Fıstık Ezmesi 315 G",
+    "category": "Protein Kaynakları",
+    "basisUnit": "g",
+    "caloriesPer100": 615,
+    "proteinPer100": 25.0,
+    "carbsPer100": 14.0,
+    "fatPer100": 56.0,
+    "sourceType": "migros_product_page",
+    "sourceUrl": "https://www.migros.com.tr/zuber-100-fistik-ezmesi-315-g-p-6d30eb",
+    "sourceNote": "Doğrudan 100 g değerleri girildi.",
+    "status": "verified"
+  },
+  {
+    "id": "bingol-bali-460-g",
+    "brand": "Bingöl",
+    "productName": "Bingöl Balı 460 G",
+    "category": "Atıştırmalık",
+    "basisUnit": "g",
+    "caloriesPer100": 304,
+    "proteinPer100": 0.3,
+    "carbsPer100": 82.4,
+    "fatPer100": 0.0,
+    "sourceType": "migros_product_page",
+    "sourceUrl": "https://www.migros.com.tr/hemen/bingol-bali-460-g-p-6c006e",
+    "sourceNote": "Doğrudan 100 g değerleri girildi.",
     "status": "verified"
   }
 ]
