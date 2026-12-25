@@ -1,11 +1,12 @@
 import { db } from "./firebase-config.js";
-import { collection, doc, getDoc, setDoc, deleteDoc, onSnapshot, query, orderBy, where, serverTimestamp, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, doc, getDoc, setDoc, onSnapshot, query, orderBy, where, serverTimestamp, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, foldText, formatLocalDateYMD, settleSave, toMillisSafe } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
 import { analyzeFoodPhotoWithGemini, computePhotoTotals, createSaveGuard, estimateBase64Bytes, PHOTO_MAX_BASE64_BYTES } from "./photoCaloriesCore.js";
 import { openSheet, closeSheet } from "./sheet.js";
 import { bindStepper, isToday, logDate, renderWeekBars, startOfWeek, swipeLogRow } from "./daily-ui.js";
+import { deleteWithUndo } from "./undo.js";
 
 const RING = 314.159;
 const DEFAULT_GOALS = { kcal: 2000, protein: 110, karb: 240, yag: 66 };
@@ -124,10 +125,7 @@ function libraryRow(food) {
         sub: macroLine(food),
         value: `${decimal(food.kcal)} kcal`,
         onClick: () => openPortion(food),
-        onDelete: () => deleteDoc(doc(db, "users", currentUid, "foodLibrary", food.id)).catch(err => {
-            console.error("Besin silinemedi:", err);
-            alert("Besin silinemedi.");
-        })
+        onDelete: () => deleteWithUndo([doc(db, "users", currentUid, "foodLibrary", food.id)], { label: 'Besin silindi', errorText: 'Besin silinemedi.' })
     });
 }
 
@@ -141,7 +139,6 @@ function note(text) {
 function renderLibrary() {
     const list = $('library-food-list');
     if (!list) return;
-    setText('library-food-count', libraryFoods.length);
     const words = foldText($('food-search-input')?.value).split(/\s+/).filter(Boolean);
     const matches = (food) => { const name = foldText(food.name); return words.every(w => name.includes(w)); };
 
@@ -210,12 +207,13 @@ async function addPortionToLog() {
 
 // ---------- Günlük ekran ----------
 function removeLog(log) {
-    const batch = writeBatch(db);
-    batch.delete(doc(db, "users", currentUid, "calorieLogs", log.id));
-    batch.set(getDailySummaryRef(currentUid), { caloriesConsumed: increment(-num(log.kcal)) }, { merge: true });
-    batch.commit().catch(err => {
-        console.error("Silme Hatası:", err);
-        alert('Kayıt silinemedi.');
+    const summary = getDailySummaryRef(currentUid);
+    const addKcal = (n) => (batch) => batch.set(summary, { caloriesConsumed: increment(n) }, { merge: true });
+    return deleteWithUndo([doc(db, "users", currentUid, "calorieLogs", log.id)], {
+        label: 'Öğün silindi',
+        errorText: 'Kayıt silinemedi.',
+        extra: addKcal(-num(log.kcal)),
+        undoExtra: addKcal(num(log.kcal))
     });
 }
 

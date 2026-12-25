@@ -1,11 +1,13 @@
 import { db } from "./firebase-config.js";
 import {
-    collection, doc, addDoc, updateDoc, deleteDoc, Timestamp,
+    collection, doc, addDoc, updateDoc, Timestamp,
     query, where, orderBy, onSnapshot, serverTimestamp, writeBatch, getDocs
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { escapeHtml, formatLocalDateYMD, toMillisSafe } from "./utils.js";
-import { openSheet, closeSheet, showConfirm } from "./sheet.js";
+import { openSheet, closeSheet } from "./sheet.js";
+import { swipeRow } from "./swipe.js";
+import { deleteWithUndo } from "./undo.js";
 
 let currentUid = null;
 let medsItems = [];
@@ -620,7 +622,7 @@ function renderItemsTab() {
 
         const subDetails = [`${m.doseAmount || ''} ${m.doseUnit || ''}`.trim(), m.form, m.timing].filter(Boolean).join(' • ');
         const card = document.createElement('div');
-        card.className = 'p-4 rounded-2xl bg-page flex flex-col gap-2.5';
+        card.className = 'p-4 rounded-2xl bg-page flex flex-col gap-2.5 cursor-pointer';
         card.style.boxShadow = 'var(--raised)';
         card.innerHTML = `
             <div class="flex items-start justify-between gap-2">
@@ -636,27 +638,23 @@ function renderItemsTab() {
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                     ${hasStock(m) ? `<button type="button" class="meds-item-restock w-8 h-8 rounded-full flex items-center justify-center text-green active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" title="+10 Stok Ekle" aria-label="10 stok ekle"><span class="material-symbols-rounded text-[18px]">add_box</span></button>` : ''}
-                    <button type="button" class="meds-item-edit w-8 h-8 rounded-full flex items-center justify-center text-blue active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" title="Düzenle" aria-label="Düzenle"><span class="material-symbols-rounded text-[18px]">edit</span></button>
-                    <button type="button" class="meds-item-del w-8 h-8 rounded-full flex items-center justify-center text-red active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" title="Sil" aria-label="Sil"><span class="material-symbols-rounded text-[18px]">delete</span></button>
                 </div>
             </div>
         `;
-        card.querySelector('.meds-item-restock')?.addEventListener('click', () => restockMedItem(m.id, 10));
-        card.querySelector('.meds-item-edit')?.addEventListener('click', () => openMedItemModal(m));
-        card.querySelector('.meds-item-del')?.addEventListener('click', () => deleteMedItem(m));
-        listEl.appendChild(card);
+        card.querySelector('.meds-item-restock')?.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            restockMedItem(m.id, 10);
+        });
+        card.addEventListener('click', () => openMedItemModal(m));
+        listEl.appendChild(swipeRow(card, { onEdit: () => openMedItemModal(m), onDelete: () => deleteMedItem(m) }));
     });
 }
 
-async function deleteMedItem(med) {
-    if (!currentUid || !med) return;
-    if (!await showConfirm(`"${maskName(med.name)}" kaydı silinecek.`, { title: 'Kaydı sil' })) return;
-    try {
-        await deleteDoc(doc(db, "users", currentUid, "meds_items", med.id));
-    } catch (err) {
-        console.error('Ürün silinemedi:', err);
-        alert('Kayıt silinirken hata oluştu.');
-    }
+function deleteMedItem(med) {
+    return deleteWithUndo([doc(db, "users", currentUid, "meds_items", med.id)], {
+        label: 'Kayıt silindi',
+        errorText: 'Kayıt silinirken hata oluştu.'
+    });
 }
 
 function renderSymptomsAndReports() {
@@ -733,18 +731,10 @@ function renderSymptomsAndReports() {
                 <span class="text-[11px] text-ink-2">${escapeHtml(s.dateStr || '')} • ${escapeHtml(s.timeStr || '')}</span>
                 ${s.note ? `<p class="text-xs text-ink mt-0.5">${escapeHtml(s.note)}</p>` : ''}
             </div>
-            <button type="button" class="w-7 h-7 rounded-full flex items-center justify-center text-red shrink-0" style="background-color:var(--bg); box-shadow: var(--raised-sm);" aria-label="Sil">
-                <span class="material-symbols-rounded text-[16px]">delete</span>
-            </button>
         `;
-        card.querySelector('button')?.addEventListener('click', async () => {
-            if (!await showConfirm(`"${s.name || 'Belirti'}" kaydı silinecek.`, { title: 'Belirtiyi sil' })) return;
-            deleteDoc(doc(db, "users", currentUid, "meds_symptoms", s.id)).catch(err => {
-                console.error('Belirti silinemedi:', err);
-                alert('Belirti silinemedi.');
-            });
-        });
-        sympList.appendChild(card);
+        sympList.appendChild(swipeRow(card, {
+            onDelete: () => deleteWithUndo([doc(db, "users", currentUid, "meds_symptoms", s.id)], { label: 'Belirti silindi', errorText: 'Belirti silinemedi.' })
+        }));
     });
 }
 

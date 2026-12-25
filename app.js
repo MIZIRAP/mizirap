@@ -6,6 +6,7 @@ import { clearAllListeners, clearAllFirestoreListeners } from "./listenerManager
 import { clearSharedState, fetchSharedProfile } from "./sharedState.js";
 import { initFluid } from "./fluid.js";
 import { initSheets } from "./sheet.js";
+import { clearUndo } from "./undo.js";
 // ---------- DOM referansları ----------
 const authScreen = document.getElementById("auth-screen");
 const appScreen = document.getElementById("app-screen");
@@ -231,6 +232,7 @@ onAuthStateChanged(auth, async (user) => {
         clearAllFirestoreListeners();
         clearSharedState();
         clearDashboard();
+        clearUndo();
         Object.values(_clearHooks).forEach(fn => {
             try { if (typeof fn === 'function') fn(); } catch {}
         });

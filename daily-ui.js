@@ -1,6 +1,6 @@
 // Su ve kalori ekranlarının ortak parçaları: haftalık çubuklar, günlük kayıt satırı, +/− düğmeleri.
 import { escapeHtml, formatLocalDateYMD } from "./utils.js";
-import { makeSwipeRow } from "./swipe.js";
+import { swipeRow } from "./swipe.js";
 
 const DAY_LABELS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 
@@ -48,13 +48,10 @@ export function renderWeekBars(chart, average, { logs, field, goal, unit }) {
 
 // Sola kaydırınca silme düğmesi çıkan kayıt satırı (onDelete yoksa kaymaz)
 export function swipeLogRow({ icon, color, title, sub, value, onDelete, onClick }) {
-    const row = document.createElement('div');
-    row.className = "relative w-full shrink-0";
-    row.innerHTML = `
-        ${onDelete ? `<button type="button" class="absolute right-4 top-1/2 -translate-y-1/2 w-12 h-12 bg-red rounded-2xl text-white flex items-center justify-center z-0" aria-label="Sil">
-            <span class="material-symbols-rounded text-xl">delete</span>
-        </button>` : ''}
-        <div class="relative z-10 flex items-center justify-between p-4 rounded-2xl bg-page w-full ${onClick ? 'cursor-pointer' : ''}" style="box-shadow: var(--raised);">
+    const card = document.createElement('div');
+    card.className = `relative flex items-center justify-between p-4 rounded-2xl bg-page w-full shrink-0 ${onClick ? 'cursor-pointer' : ''}`;
+    card.style.boxShadow = 'var(--raised)';
+    card.innerHTML = `
             <div class="flex items-center gap-4 min-w-0">
                 <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
                     <span class="material-symbols-rounded text-${color}">${escapeHtml(icon)}</span>
@@ -64,13 +61,8 @@ export function swipeLogRow({ icon, color, title, sub, value, onDelete, onClick 
                     <p class="text-xs text-ink-2 truncate">${escapeHtml(sub)}</p>
                 </div>
             </div>
-            <span class="font-bold text-${color} whitespace-nowrap shrink-0">${escapeHtml(value)}</span>
-        </div>`;
-    const card = row.lastElementChild;
-    if (onDelete) {
-        makeSwipeRow(card, 80);
-        row.firstElementChild.onclick = onDelete;
-    }
+            <span class="font-bold text-${color} whitespace-nowrap shrink-0">${escapeHtml(value)}</span>`;
+    const row = onDelete ? swipeRow(card, { onDelete }) : card;
     if (onClick) card.addEventListener('click', onClick);
     return row;
 }

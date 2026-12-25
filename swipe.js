@@ -1,12 +1,12 @@
 // Sola kaydırınca arkasındaki düğmeleri açan liste satırı. Bütün listeler bunu kullanır.
-// Aynı anda tek satır açık kalır; dikey kaydırma satırı oynatmaz.
+// Aynı anda tek satır açık kalır; dikey kaydırma satırı oynatmaz. Düğmelerin yeri ve boyu her listede aynıdır.
 
 const SLOP = 8;          // yön kararı için eşik (px)
 let openRow = null;      // { card, close }
 
 const rubber = (over) => over * 0.25;
 
-export function makeSwipeRow(card, width = 80) {
+function makeSwipe(card, width) {
     let base = 0;        // satırın durduğu yer: 0 ya da -width
     let x = 0;
     let start = null;    // { px, py, id, t }
@@ -21,7 +21,7 @@ export function makeSwipeRow(card, width = 80) {
         card.style.transition = animate ? 'transform 0.35s cubic-bezier(0.32, 0.72, 0, 1)' : 'none';
         card.style.transform = value ? `translateX(${value}px)` : '';
     };
-    const row = { card, close: () => settle(false) };
+    const row = { card, open: () => settle(true), close: () => settle(false) };
     function settle(open) {
         base = open ? -width : 0;
         paint(base, true);
@@ -86,3 +86,62 @@ document.addEventListener('pointerdown', (e) => {
     if (!openRow.card.isConnected) { openRow = null; return; }
     if (!openRow.card.parentElement.contains(e.target)) openRow.close();
 }, true);
+
+const BTN = 44;          // style.css .swipe-btn ile aynı
+const GAP = 8;
+const EDGE = 12;
+const ACTIONS = [        // soldan sağa; silme her zaman en sağda durur
+    ['onCopy', 'content_copy', 'Kopyala', 'bg-blue'],
+    ['onEdit', 'edit', 'Düzenle', 'bg-blue'],
+    ['onDelete', 'delete', 'Sil', 'bg-red']
+];
+
+// Satır önce kapanır, sonra silinir. Silme olmazsa satır geri gelir.
+function collapse(row, done) {
+    if (!row.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
+    row.style.overflow = 'hidden';
+    const anim = row.animate(
+        [{ height: `${row.offsetHeight}px`, opacity: 1 }, { height: '0px', opacity: 0, marginBlock: '0px' }],
+        { duration: 220, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' });
+    anim.onfinish = () => {
+        done();
+        setTimeout(() => { anim.cancel(); row.style.overflow = ''; }, 1500);
+    };
+}
+
+/**
+ * Kartı kaydırılabilir satıra çevirir. Kart sayfadaysa yerinde sarılır.
+ * @param {HTMLElement} card
+ * @param {{ onCopy?: Function, onEdit?: Function, onDelete?: Function }} handlers
+ * @returns {HTMLElement} listeye eklenecek satır
+ */
+export function swipeRow(card, handlers) {
+    const row = document.createElement('div');
+    row.className = 'swipe-row';
+    card.replaceWith(row);
+    const box = document.createElement('div');
+    box.className = 'swipe-actions';
+    const shown = ACTIONS.filter(([key]) => handlers[key]);
+    const swipe = makeSwipe(card, EDGE * 2 + shown.length * BTN + (shown.length - 1) * GAP);
+    shown.forEach(([key, icon, label, color]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `swipe-btn ${color}`;
+        btn.setAttribute('aria-label', label);
+        btn.innerHTML = `<span class="material-symbols-rounded">${icon}</span>`;
+        btn.onclick = () => {
+            if (key === 'onDelete') {
+                btn.disabled = true;
+                collapse(row, () => { btn.disabled = false; swipe.close(); handlers.onDelete(); });
+            } else {
+                swipe.close();
+                handlers[key]();
+            }
+        };
+        box.appendChild(btn);
+    });
+    // Klavyeyle gelindiğinde düğmeler kartın altında kalmasın
+    box.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) swipe.open(); });
+    row.append(box, card);
+    return row;
+}

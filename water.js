@@ -4,6 +4,7 @@ import { registerFirestoreListener, unregisterFirestoreListener } from "./listen
 import { getDailySummaryRef } from "./dashboard.js";
 import { openSheet, closeSheet } from "./sheet.js";
 import { bindStepper, isToday, logDate, renderWeekBars, startOfWeek, swipeLogRow } from "./daily-ui.js";
+import { deleteWithUndo, offerUndo } from "./undo.js";
 
 const DEFAULT_GOAL = 2000;
 const RING = 314.159;
@@ -60,11 +61,23 @@ function flushPending() {
 }
 
 function removeLog(log) {
-    commitWater(batch => batch.delete(doc(db, "users", currentUid, "waterLogs", log.id)), todayTotal(log.id))
-        .catch(err => {
-            console.error("Su kaydı silinemedi:", err);
-            alert("Kayıt silinemedi. Bağlantını kontrol edip yeniden dene.");
-        });
+    const summary = getDailySummaryRef(currentUid);
+    return deleteWithUndo([doc(db, "users", currentUid, "waterLogs", log.id)], {
+        label: 'Su kaydı silindi',
+        errorText: 'Kayıt silinemedi. Bağlantını kontrol edip yeniden dene.',
+        extra: batch => batch.set(summary, { waterAmount: todayTotal(log.id) }, { merge: true }),
+        undoExtra: batch => batch.set(summary, { waterAmount: increment(amountOf(log)) }, { merge: true })
+    });
+}
+
+// Henüz yazılmamış dokunuş: silmek yalnızca bekleyeni bırakır
+function removePending() {
+    if (!pending) return;
+    const { amount, type, icon, timer } = pending;
+    clearTimeout(timer);
+    pending = null;
+    render();
+    offerUndo('Su kaydı silindi', () => saveLog(amount, type, icon));
 }
 
 function saveGoal(goal) {
@@ -86,7 +99,7 @@ function render() {
     $("water-prog-circle").style.strokeDashoffset = RING * (1 - Math.min(1, total / dailyGoal));
 
     const rows = [
-        ...(pending ? [swipeLogRow({ ...rowOf(pending), sub: 'Kaydediliyor', onDelete: () => { clearTimeout(pending?.timer); pending = null; render(); } })] : []),
+        ...(pending ? [swipeLogRow({ ...rowOf(pending), sub: 'Kaydediliyor', onDelete: removePending })] : []),
         ...today.map(log => swipeLogRow({
             ...rowOf(log),
             sub: logDate(log).toLocaleTimeString("tr-TR", { hour: '2-digit', minute: '2-digit' }),

@@ -1,9 +1,9 @@
 import { db } from "./firebase-config.js";
-import { collection, onSnapshot, serverTimestamp, addDoc, updateDoc, deleteDoc, doc, query, orderBy, limit, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, onSnapshot, serverTimestamp, addDoc, updateDoc, doc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
-import { showConfirm } from "./sheet.js";
-import { makeSwipeRow } from "./swipe.js";
+import { swipeRow } from "./swipe.js";
+import { deleteWithUndo } from "./undo.js";
 
 let items = [];
 let currentUid = null;
@@ -34,13 +34,10 @@ export function initShopping(uid) {
             });
     };
 
-    $("clear-shopping-btn").onclick = async () => {
+    $("clear-shopping-btn").onclick = () => {
         const done = items.filter(item => item.done);
         if (done.length === 0) return alert('Silinecek tamamlanmış ürün yok.');
-        if (!await showConfirm(`Tamamlanan ${done.length} ürün listeden silinecek.`, { title: 'Listeyi temizle', ok: 'Temizle' })) return;
-        const batch = writeBatch(db);
-        done.forEach(item => batch.delete(itemRef(item.id)));
-        batch.commit().catch(failed("Ürünler silinemedi."));
+        deleteWithUndo(done.map(item => itemRef(item.id)), { label: `${done.length} ürün silindi`, errorText: 'Ürünler silinemedi.' });
     };
 }
 
@@ -75,24 +72,22 @@ function fill(listId, rows, icon) {
     if (!list) return;
     list.closest('section').style.display = rows.length ? '' : 'none';
     list.replaceChildren(...rows.map(item => {
-        const row = document.createElement('div');
-        row.className = "relative w-full shrink-0";
-        row.innerHTML = `
-            <button type="button" class="absolute right-4 top-1/2 -translate-y-1/2 w-12 h-12 bg-red rounded-2xl text-white flex items-center justify-center z-0" aria-label="Sil">
-                <span class="material-symbols-rounded text-xl">delete</span>
-            </button>
-            <div class="relative flex items-center p-4 rounded-[24px] bg-page z-10 cursor-pointer w-full" style="box-shadow: var(--raised);" role="checkbox" aria-checked="${Boolean(item.done)}">
+        const card = document.createElement('div');
+        card.className = 'flex items-center p-4 rounded-2xl bg-page cursor-pointer w-full';
+        card.style.boxShadow = 'var(--raised)';
+        card.setAttribute('role', 'checkbox');
+        card.setAttribute('aria-checked', String(Boolean(item.done)));
+        card.innerHTML = `
                 <div class="flex items-center gap-[16px] min-w-0">
                     <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
                         <span class="material-symbols-rounded ${item.done ? 'text-green' : 'text-blue'} text-[20px]">${icon}</span>
                     </div>
                     <p class="font-bold text-sm break-words min-w-0 ${item.done ? 'text-ink-2 line-through' : 'text-ink'}">${escapeHtml(item.title)}</p>
-                </div>
-            </div>`;
-        const card = row.lastElementChild;
-        makeSwipeRow(card, 80);
+                </div>`;
+        const row = swipeRow(card, {
+            onDelete: () => deleteWithUndo([itemRef(item.id)], { label: 'Ürün silindi', errorText: 'Ürün silinemedi.' })
+        });
         card.addEventListener('click', () => updateDoc(itemRef(item.id), { done: !item.done }).catch(failed("Ürün güncellenemedi.")));
-        row.firstElementChild.onclick = () => deleteDoc(itemRef(item.id)).catch(failed("Ürün silinemedi."));
         return row;
     }));
 }

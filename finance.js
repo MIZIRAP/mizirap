@@ -4,11 +4,12 @@ import {
     CURRENCY_SYMBOLS, getFinanceCurrency, formatMoney,
     getPendingSubscriptionOccurrences, getNextSubscriptionDateStr, getUpcomingSubscriptions, resumedGeneratedMonth, settleSave, calcBalance
 } from "./utils.js";
-import { collection, doc, setDoc, deleteDoc, getDocs, query, orderBy, limit, serverTimestamp, onSnapshot, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, doc, setDoc, getDocs, query, orderBy, limit, serverTimestamp, onSnapshot, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
 import { openSheet, closeSheet, showConfirm } from "./sheet.js";
-import { makeSwipeRow } from "./swipe.js";
+import { swipeRow } from "./swipe.js";
+import { deleteWithUndo } from "./undo.js";
 import { setHtml, emptyNote, heroHtml, kpiHtml, cumulative, renderFlow, renderDonut, barsHtml, rowHtml } from "./finance-charts.js";
 
 let currentUid = null;
@@ -47,6 +48,18 @@ function writeMonthBalance(batch, { without = [], add = [] } = {}) {
     const txs = txsInMonth(new Date()).filter(tx => !skip.has(tx.id))
         .concat(add.filter(tx => String(tx.dateStr || '').startsWith(key)));
     batch.set(getDailySummaryRef(currentUid), { monthlyBalance: calcBalance(txs) }, { merge: true });
+}
+
+const refreshBalanceQuietly = (uid) => refreshMonthlyBalance(uid).catch(err => console.error("Bakiye güncellenemedi:", err));
+
+function removeTx(id) {
+    const uid = currentUid;
+    return deleteWithUndo([doc(db, "users", uid, "finance_transactions", id)], {
+        label: 'İşlem silindi',
+        errorText: 'İşlem silinemedi. Bağlantını kontrol edip yeniden dene.',
+        extra: batch => writeMonthBalance(batch, { without: [id] }),
+        onUndo: () => refreshBalanceQuietly(uid)
+    });
 }
 
 // Ekran açık değilken (asistan, otomatik sabit gider) bakiyeyi kayıtlardan yeniden hesaplar
@@ -733,44 +746,8 @@ function renderTransactions(isFromScroll = false) {
         const iconColor = isIncome ? 'text-green' : 'text-blue';
         const valColor = isIncome ? 'text-green' : 'text-blue';
 
-        const wrapper = document.createElement('div');
-        wrapper.className = "relative w-full shrink-0 mb-1";
-
-        const actionsWrap = document.createElement('div');
-        actionsWrap.className = "absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5 z-0";
-
-        const copyBtn = document.createElement('button');
-        copyBtn.type = 'button';
-        copyBtn.title = 'Kopyala';
-        copyBtn.className = "w-11 h-11 bg-blue rounded-2xl text-white flex items-center justify-center active:scale-95 transition-transform";
-        copyBtn.innerHTML = `<span class="material-symbols-rounded text-lg">content_copy</span>`;
-        copyBtn.onclick = (e) => {
-            e.stopPropagation();
-            swipe.close();
-            openTxModal({ tx, copy: true });
-        };
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.title = 'Sil';
-        delBtn.className = "w-11 h-11 bg-red rounded-2xl text-white flex items-center justify-center transition-colors";
-        delBtn.innerHTML = `<span class="material-symbols-rounded text-lg">delete</span>`;
-        delBtn.onclick = (e) => {
-            e.stopPropagation();
-            const batch = writeBatch(db);
-            batch.delete(doc(db, "users", currentUid, "finance_transactions", tx.id));
-            writeMonthBalance(batch, { without: [tx.id] });
-            batch.commit().catch(err => {
-                console.error("Silme Hatası:", err);
-                alert('İşlem silinemedi. Bağlantını kontrol edip yeniden dene.');
-            });
-        };
-
-        actionsWrap.appendChild(copyBtn);
-        actionsWrap.appendChild(delBtn);
-
         const item = document.createElement('div');
-        item.className = "relative flex items-center justify-between p-4 rounded-2xl bg-page z-10 cursor-pointer";
+        item.className = "flex items-center justify-between p-4 rounded-2xl bg-page cursor-pointer";
         item.style.boxShadow = "var(--raised)";
         item.innerHTML = `
             <div class="flex items-center gap-3 min-w-0 pointer-events-none">
@@ -790,11 +767,10 @@ function renderTransactions(isFromScroll = false) {
             <span class="font-bold ${valColor} whitespace-nowrap ml-2 pointer-events-none">${sign}${valStr}</span>
         `;
 
-        const swipe = makeSwipeRow(item, 108);
         item.addEventListener('click', () => openTxModal({ tx }));
-        wrapper.appendChild(actionsWrap);
-        wrapper.appendChild(item);
-        list.appendChild(wrapper);
+        const row = swipeRow(item, { onCopy: () => openTxModal({ tx, copy: true }), onDelete: () => removeTx(tx.id) });
+        row.classList.add('mb-1');
+        list.appendChild(row);
     });
 }
 
@@ -1173,10 +1149,11 @@ export function renderFinanceDetail() {
         if (!byDay.has(key)) byDay.set(key, []);
         byDay.get(key).push(tx);
     });
-    setHtml(document.getElementById('fd-tx-list'), byDay.size === 0 ? `<div class="mzr-group">${emptyNote('Kayıt yok.')}</div>` : [...byDay.values()].map(txs => {
+    const txListEl = document.getElementById('fd-tx-list');
+    const drawn = setHtml(txListEl, byDay.size === 0 ? `<div class="mzr-group">${emptyNote('Kayıt yok.')}</div>` : [...byDay.values()].map(txs => {
         const d = parseLocalDate(txs[0].dateStr);
         return `
-            <div class="fin-day">
+            <div class="fin-day" data-ids="${escapeHtml(txs.map(tx => tx.id).join(' '))}">
                 <h4><span>${d.getDate()} ${MONTH_NAMES[d.getMonth()]}, ${DAY_NAMES[d.getDay()]}</span><span>${escapeHtml(signed(calcBalance(txs)))}</span></h4>
                 <div class="mzr-group">${txs.map(tx => {
                     const isIncome = tx.type === 'income';
@@ -1192,6 +1169,16 @@ export function renderFinanceDetail() {
                 }).join('')}</div>
             </div>`;
     }).join(''));
+    if (!drawn) return;
+    const ids = [...byDay.values()].flat().map(tx => tx.id);
+    [...txListEl.querySelectorAll('.fin-row')].forEach((card, i) => {
+        const open = (copy) => {
+            const tx = financeTransactions.find(t => t.id === ids[i]);
+            if (tx) openTxModal({ tx, copy });
+        };
+        card.addEventListener('click', () => open(false));
+        swipeRow(card, { onCopy: () => open(true), onDelete: () => removeTx(ids[i]) });
+    });
 }
 window.changeDetailMonth = function(dir) {
     // Ayın 1'ine sabitle: 29-31'inde setMonth kısa ayları atlıyor
@@ -1200,24 +1187,19 @@ window.changeDetailMonth = function(dir) {
     renderFinanceDetail();
 };
 
-async function commitInChunks(refs, apply) {
-    for (let i = 0; i < refs.length; i += 400) {
-        const batch = writeBatch(db);
-        refs.slice(i, i + 400).forEach(ref => apply(batch, ref));
-        await batch.commit();
-    }
-}
-
 async function resetFinanceData() {
     if (!currentUid) return;
-    if (!await showConfirm('Tüm kategoriler, ödeme yöntemleri ve işlemler kalıcı olarak silinecek. Aylık sabit giderlerin silinmez; onları Aylık Analiz ekranından silebilirsin. Bu işlem geri alınamaz.', { title: 'Finans verilerini sıfırla', ok: 'Sıfırla' })) return;
+    if (!await showConfirm('Tüm kategoriler, ödeme yöntemleri ve işlemler kalıcı olarak silinecek. Aylık sabit giderlerin silinmez; onları Aylık Analiz ekranından silebilirsin.', { title: 'Finans verilerini sıfırla', ok: 'Sıfırla' })) return;
 
     try {
         const snaps = await Promise.all(["finance_transactions", "finance_payment_methods", "finance_categories"]
             .map(name => getDocs(collection(db, "users", currentUid, name))));
-        await commitInChunks(snaps.flatMap(snap => snap.docs.map(d => d.ref)), (batch, ref) => batch.delete(ref));
-        await setDoc(getDailySummaryRef(currentUid), { monthlyBalance: 0 }, { merge: true });
-        alert('Finans verilerin sıfırlandı.');
+        const uid = currentUid;
+        await deleteWithUndo(snaps.flatMap(snap => snap.docs), {
+            label: 'Finans verileri silindi',
+            extra: batch => batch.set(getDailySummaryRef(uid), { monthlyBalance: 0 }, { merge: true }),
+            onUndo: () => refreshBalanceQuietly(uid)
+        });
     } catch(err) {
         console.error('Reset error:', err);
         alert('Sıfırlama işlemi sırasında bir hata oluştu.');
@@ -1229,25 +1211,14 @@ export function renderFinanceSettings() {
     const catContainer = document.getElementById('settings-category-list');
     const pmContainer = document.getElementById('settings-payment-list');
 
-    const buildChip = ({ name, confirmMsg, errorMsg, onDelete }) => {
+    const buildChip = ({ name, path, id, label, errorText }) => {
         const chip = document.createElement('div');
         chip.className = 'mzr-chip has-remove';
         chip.innerHTML = `
             <span>${escapeHtml(name)}</span>
             <button type="button" class="chip-del-btn" aria-label="${escapeHtml(name)} sil"><span class="material-symbols-rounded">close</span></button>
         `;
-        const delBtn = chip.querySelector('.chip-del-btn');
-        if (delBtn) {
-            delBtn.onclick = async () => {
-                if (!await showConfirm(confirmMsg)) return;
-                try {
-                    await onDelete();
-                } catch (e) {
-                    console.error("Silme Hatası", e);
-                    alert(errorMsg);
-                }
-            };
-        }
+        chip.querySelector('.chip-del-btn').onclick = () => deleteWithUndo([doc(db, "users", currentUid, path, id)], { label, errorText });
         return chip;
     };
 
@@ -1259,9 +1230,9 @@ export function renderFinanceSettings() {
             financeCategories.forEach(cat => {
                 catContainer.appendChild(buildChip({
                     name: cat.name || '',
-                    confirmMsg: `'${cat.name}' harcama türü silinsin mi?`,
-                    errorMsg: "Harcama türü silinirken bir hata oluştu.",
-                    onDelete: () => deleteDoc(doc(db, "users", currentUid, "finance_categories", cat.id))
+                    path: 'finance_categories', id: cat.id,
+                    label: 'Harcama türü silindi',
+                    errorText: "Harcama türü silinirken bir hata oluştu."
                 }));
             });
         }
@@ -1275,9 +1246,9 @@ export function renderFinanceSettings() {
             financePaymentMethods.forEach(pm => {
                 pmContainer.appendChild(buildChip({
                     name: pm.name || '',
-                    confirmMsg: `'${pm.name}' ödeme yöntemi silinsin mi?`,
-                    errorMsg: "Ödeme yöntemi silinirken bir hata oluştu.",
-                    onDelete: () => deleteDoc(doc(db, "users", currentUid, "finance_payment_methods", pm.id))
+                    path: 'finance_payment_methods', id: pm.id,
+                    label: 'Ödeme yöntemi silindi',
+                    errorText: "Ödeme yöntemi silinirken bir hata oluştu."
                 }));
             });
         }
@@ -1392,26 +1363,17 @@ function renderSubscriptions() {
             <span class="fin-badge is-purple"><span class="material-symbols-rounded">${escapeHtml(cat.icon || 'receipt_long')}</span></span>
             <span class="fin-row-text"><b>${escapeHtml(sub.title || 'Sabit Gider')}</b><small>${escapeHtml(subMetaParts.join(' • '))}</small></span>
             <strong>${formatFinMoney(Number(sub.amount) || 0, false)}</strong>
-            <button type="button" class="sub-edit-btn fin-act" aria-label="Düzenle"><span class="material-symbols-rounded">edit</span></button>
-            <button type="button" class="sub-delete-btn fin-act is-red" aria-label="Sil"><span class="material-symbols-rounded">delete</span></button>
         `;
-
-        const editBtn = card.querySelector('.sub-edit-btn');
-        if (editBtn) {
-            editBtn.onclick = () => openTxModal({ sub });
-        }
-
-        const delBtn = card.querySelector('.sub-delete-btn');
-        if (delBtn) {
-            delBtn.onclick = () => {
+        card.addEventListener('click', () => openTxModal({ sub }));
+        listEl.appendChild(swipeRow(card, {
+            onEdit: () => openTxModal({ sub }),
+            onDelete: () => {
                 pendingDeleteSubId = sub.id;
                 const descEl = document.getElementById('finance-sub-delete-desc');
                 if (descEl) descEl.textContent = `"${sub.title || 'Sabit Gider'}" için silme yöntemini seç.`;
                 openSheet('finance-sub-delete-modal');
-            };
-        }
-
-        listEl.appendChild(card);
+            }
+        }));
     });
 }
 
@@ -1422,19 +1384,14 @@ async function executeDeleteSubscription(deleteGeneratedTxs) {
     closeSheet('finance-sub-delete-modal');
 
     try {
-        if (!deleteGeneratedTxs) {
-            await deleteDoc(doc(db, "users", currentUid, "finance_subscriptions", subId));
-            return;
+        const uid = currentUid;
+        const refs = [doc(db, "users", uid, "finance_subscriptions", subId)];
+        if (deleteGeneratedTxs) {
+            const txSnap = await getDocs(query(collection(db, "users", uid, "finance_transactions"), where("subscriptionId", "==", subId)));
+            refs.push(...txSnap.docs);
         }
-
-        const txSnap = await getDocs(query(
-            collection(db, "users", currentUid, "finance_transactions"),
-            where("subscriptionId", "==", subId)
-        ));
-        const refsToDelete = [...txSnap.docs.map(d => d.ref), doc(db, "users", currentUid, "finance_subscriptions", subId)];
-
-        await commitInChunks(refsToDelete, (batch, ref) => batch.delete(ref));
-        await refreshMonthlyBalance(currentUid);
+        await deleteWithUndo(refs, { label: 'Sabit gider silindi', onUndo: () => { if (deleteGeneratedTxs) refreshBalanceQuietly(uid); } });
+        if (deleteGeneratedTxs) await refreshMonthlyBalance(uid);
     } catch (err) {
         console.error("Abonelik silme hatası:", err);
         alert("Sabit gider silinirken bir hata oluştu.");

@@ -1,10 +1,11 @@
 import { auth, db } from "./firebase-config.js";
-import { collection, doc, getDoc, setDoc, getDocs, query, orderBy, limit, onSnapshot, deleteDoc, deleteField, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, doc, getDoc, setDoc, getDocs, query, orderBy, limit, onSnapshot, deleteField } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, foldText, formatDate, formatLocalDateYMD, parseLocalDate } from "./utils.js";
 import { registerListener } from "./listenerManager.js";
 import { openActiveSession, closeActiveSession, getActiveSessionDayId } from "./activeSession.js";
 import { openSheet, closeSheet, showConfirm } from "./sheet.js";
-import { makeSwipeRow } from "./swipe.js";
+import { swipeRow } from "./swipe.js";
+import { deleteWithUndo, offerUndo } from "./undo.js";
 import { initExercises, clearExercises, ensureMuscleMap, exerciseNames, exerciseRegion, exerciseCategory, exerciseInCategory, markChip } from "./exercises.js";
 
 let currentUid = null;
@@ -20,30 +21,6 @@ const findSplit = (id) => splits.find(s => s.id === id);
 const daysOf = (split) => split?.days || [];
 const exercisesOf = (day) => day?.exercises || [];
 const newId = (prefix) => `${prefix}${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-
-// ==========================================
-// BİLDİRİM (alttan çıkan kısa mesaj)
-// ==========================================
-
-function showToast(message, actionLabel = '', onAction = null, durationMs = 3000) {
-    document.getElementById('app-toast')?.remove();
-    const toast = document.createElement('div');
-    toast.id = 'app-toast';
-    toast.className = 'mzr-toast';
-    toast.setAttribute('role', 'status');
-    toast.innerHTML = `<span>${escapeHtml(message)}</span>${actionLabel ? `<button type="button">${escapeHtml(actionLabel)}</button>` : ''}`;
-    document.body.appendChild(toast);
-    requestAnimationFrame(() => toast.classList.add('is-open'));
-
-    const close = () => {
-        clearTimeout(timer);
-        toast.classList.remove('is-open');
-        setTimeout(() => toast.remove(), 300);
-    };
-    const timer = setTimeout(close, durationMs);
-    const btn = toast.querySelector('button');
-    if (btn) btn.onclick = () => { close(); onAction(); };
-}
 
 document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-action]');
@@ -270,6 +247,27 @@ function dayInUse(dayId) {
         || (window._miz_last_workout_logs || []).some(l => l.status === 'in_progress' && l.dayId === dayId && l.dateStr === formatLocalDateYMD());
 }
 
+// Listede yoksa öğeyi eski sırasına koyar
+const insertAt = (list, i, item) => list.some(x => x.id === item.id) ? list : [...list.slice(0, i), item, ...list.slice(i)];
+
+// Anlık güncelleme listeyi yenilemiş olabilir; silinen parça güncel programa geri konur
+function offerRestore(label, splitId, restore) {
+    offerUndo(label, async () => {
+        const split = findSplit(splitId);
+        if (!split) return;
+        const before = daysOf(split);
+        split.days = restore(before);
+        renderSplitView();
+        if (!await saveSplit(split)) {
+            split.days = before;
+            renderSplitView();
+        }
+    });
+}
+
+const restoreExercise = (dayId, i, ex) => (days) =>
+    days.map(d => d.id === dayId ? { ...d, exercises: insertAt(exercisesOf(d), i, ex) } : d);
+
 async function removeDay(split, dayId) {
     if (dayInUse(dayId)) {
         alert("Bu günün antrenmanı sürüyor. Önce antrenmanı bitirmelisin.");
@@ -279,14 +277,7 @@ async function removeDay(split, dayId) {
     const before = split.days;
     split.days = before.filter(d => d.id !== dayId);
     renderSplitView();
-    showToast("Gün silindi", "Geri Al", () => {
-        // Anlık güncelleme listeyi yenilemiş olabilir; güncel kayda geri koy
-        const current = findSplit(split.id);
-        if (!current) return;
-        current.days = before;
-        renderSplitView();
-        saveSplit(current);
-    }, 5000);
+    offerRestore("Gün silindi", split.id, days => insertAt(days, before.findIndex(d => d.id === dayId), before.find(d => d.id === dayId)));
     if (!await saveSplit(split)) {
         split.days = before;
         renderSplitView();
@@ -326,15 +317,10 @@ function renderDayExercises(split, day) {
     }
 
     exercisesOf(day).forEach(ex => {
-        const row = document.createElement('div');
-        row.className = "relative mb-1 w-full mx-auto";
-        row.style.borderRadius = "24px";
-        row.innerHTML = `
-            <div class="absolute top-0 right-0 h-full flex items-center justify-end z-0" style="width: 100px;">
-                <button type="button" data-edit class="h-full w-[50px] flex items-center justify-center bg-blue" style="border-radius: 24px 0 0 24px;" aria-label="Hareketi düzenle"><span class="material-symbols-rounded text-white text-[20px]">edit</span></button>
-                <button type="button" data-del class="h-full w-[50px] flex items-center justify-center bg-red" style="border-radius: 0 24px 24px 0; clip-path: inset(1px 1px 1px 0 round 0 24px 24px 0);" aria-label="Hareketi sil"><span class="material-symbols-rounded text-white text-[20px]">delete</span></button>
-            </div>
-            <div data-card class="bg-page rounded-[24px] p-4 flex items-center gap-3 relative z-10 w-full" style="box-shadow: var(--raised);">
+        const card = document.createElement('div');
+        card.className = 'bg-page rounded-2xl p-4 flex items-center gap-3 w-full';
+        card.style.boxShadow = 'var(--raised)';
+        card.innerHTML = `
                 <div class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
                     <span class="material-symbols-rounded text-blue text-[20px]">fitness_center</span>
                 </div>
@@ -344,26 +330,26 @@ function renderDayExercises(split, day) {
                 </div>
                 <div class="shrink-0 rounded-full px-3 py-1.5 flex items-center justify-center" style="box-shadow: var(--inset);">
                     <span class="text-[11px] font-bold text-ink-2">${escapeHtml(exerciseRegion(ex.name))}</span>
-                </div>
-            </div>`;
-        const swipe = makeSwipeRow(row.querySelector('[data-card]'), 100);
-        row.querySelector('[data-edit]').onclick = () => {
-            swipe.close();
-            openExercisePicker(split.id, day.id, ex.id);
-        };
-        row.querySelector('[data-del]').onclick = () => removeExercise(split.id, day.id, ex.id);
+                </div>`;
+        const row = swipeRow(card, {
+            onEdit: () => openExercisePicker(split.id, day.id, ex.id),
+            onDelete: () => removeExercise(split.id, day.id, ex.id)
+        });
+        row.classList.add('mb-1');
         list.appendChild(row);
     });
 }
 
 async function removeExercise(splitId, dayId, exId) {
-    if (!await showConfirm('Bu hareket programdan silinecek.', { title: 'Hareketi sil' })) return;
     const split = findSplit(splitId);
     const day = daysOf(split).find(d => d.id === dayId);
     if (!day) return;
     const before = day.exercises;
+    const at = before.findIndex(e => e.id === exId);
+    if (at < 0) return;
     day.exercises = before.filter(e => e.id !== exId);
     renderSplitView();
+    offerRestore('Hareket silindi', splitId, restoreExercise(dayId, at, before[at]));
     if (!await saveSplit(split)) {
         day.exercises = before;
         renderSplitView();
@@ -652,12 +638,24 @@ async function deleteSplit(splitId) {
     const split = findSplit(splitId);
     if (!split) return;
     if (!await showConfirm("Bu program silinecek.", { title: "Programı sil" })) return;
+    const wasActive = activeSplitId === splitId;
+    const setActiveRemote = (id) => setDoc(doc(db, "users", currentUid), { activeSplitId: id || deleteField() }, { merge: true });
     try {
-        await deleteDoc(splitRef(splitId));
+        await deleteWithUndo([splitRef(splitId)], {
+            label: 'Program silindi',
+            onUndo: ([data]) => {
+                if (!findSplit(splitId)) splits = [...splits, { id: splitId, ...data }];
+                if (wasActive) {
+                    setActiveSplitLocal(splitId);
+                    setActiveRemote(splitId).catch(err => console.error("Aktif program yazılamadı:", err));
+                }
+                renderSplitView();
+            }
+        });
         splits = splits.filter(s => s.id !== splitId);
         if (activeSplitId === splitId) {
             setActiveSplitLocal(splits[0]?.id || null);
-            await setDoc(doc(db, "users", currentUid), { activeSplitId: activeSplitId || deleteField() }, { merge: true });
+            await setActiveRemote(activeSplitId);
         }
         renderSplitView();
     } catch (e) {
@@ -844,7 +842,7 @@ document.getElementById('btn-delete-progress')?.addEventListener('click', openDe
 document.getElementById('delete-progress-backdrop')?.addEventListener('click', () => closeSheet('deleteProgressModal'));
 document.getElementById('delete-progress-submit')?.addEventListener('click', async () => {
     if (!currentUid || !progressIndex || selectedProgress.size === 0) return;
-    if (!await showConfirm('Seçilen hareketlerin bütün ilerleme geçmişi silinecek. Bu işlem geri alınamaz.', { title: 'İlerlemeyi sil' })) return;
+    if (!await showConfirm('Seçilen hareketlerin bütün ilerleme geçmişi silinecek.', { title: 'İlerlemeyi sil' })) return;
     const btn = document.getElementById('delete-progress-submit');
     btn.disabled = true;
     try {
@@ -863,16 +861,22 @@ document.getElementById('delete-progress-submit')?.addEventListener('click', asy
             thisMonthVolume,
             volumeChangePercent: last > 0 ? Math.round(((thisMonthVolume - last) / last) * 100) : (thisMonthVolume > 0 ? 100 : 0)
         };
-        const batch = writeBatch(db);
-        selectedProgress.forEach(id => batch.delete(doc(db, 'users', currentUid, 'exerciseProgress', id)));
-        batch.set(indexRef(), changes, { merge: true });
-        await batch.commit();
+        const index = progressIndex;
+        const old = Object.fromEntries(Object.keys(changes).filter(key => index[key] !== undefined).map(key => [key, index[key]]));
+        await deleteWithUndo([...selectedProgress].map(id => doc(db, 'users', currentUid, 'exerciseProgress', id)), {
+            label: 'İlerleme silindi',
+            extra: batch => batch.set(indexRef(), changes, { merge: true }),
+            undoExtra: batch => batch.set(indexRef(), old, { merge: true }),
+            onUndo: () => {
+                if (progressIndex) Object.assign(progressIndex, old);
+                renderProgress();
+            }
+        });
 
         Object.assign(progressIndex, changes);
         selectedProgress.clear();
         closeSheet('deleteProgressModal');
         renderProgress();
-        showToast('İlerleme verileri silindi');
     } catch (error) {
         console.error("İlerleme silinemedi:", error);
         alert("İlerleme silinirken bir hata oluştu.");
@@ -964,13 +968,16 @@ export async function aiDeleteDay(splitId, dayIdx) {
     const { split, day } = aiDay(splitId, dayIdx);
     if (dayInUse(day.id)) throw new Error("Bu gün şu anda aktif antrenmanda kullanılıyor, silinemez.");
     await aiSaveDays(split, daysOf(split).filter(d => d !== day));
+    offerRestore('Gün silindi', splitId, days => insertAt(days, dayIdx, day));
     return day.name;
 }
 
 export async function aiRemoveExerciseFromDay(splitId, dayIdx, exerciseName) {
     const { split, day } = aiDay(splitId, dayIdx);
     const ex = aiFindExercise(day, exerciseName);
+    const at = exercisesOf(day).indexOf(ex);
     await aiSaveDays(split, daysOf(split).map(d => d === day ? { ...d, exercises: exercisesOf(d).filter(e => e !== ex) } : d));
+    offerRestore('Hareket silindi', splitId, restoreExercise(day.id, at, ex));
     return ex.name;
 }
 

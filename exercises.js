@@ -1,6 +1,7 @@
 // Hareket kütüphanesi: kas adları, kas haritası verisi, favoriler ve kullanıcının eklediği hareketler.
 import { escapeHtml, foldText } from "./utils.js";
-import { openSheet, closeSheet, showConfirm } from "./sheet.js";
+import { openSheet, closeSheet } from "./sheet.js";
+import { offerUndo } from "./undo.js";
 
 const MUSCLE_MAP_URL = 'assets/exercises/muscle-map.js';
 const PANZOOM_URL = 'https://cdn.jsdelivr.net/npm/@panzoom/panzoom@4.6.2/dist/panzoom.min.js';
@@ -272,11 +273,12 @@ window.saveNewExercise = () => {
     window.closeAddExerciseSheet();
 };
 
-window.deleteCurrentExercise = async () => {
+window.deleteCurrentExercise = () => {
     const item = openItem;
     if (!uid || !item || item.dataset.custom !== 'true') return;
-    if (!await showConfirm('Bu hareket kütüphaneden silinecek.', { title: 'Hareketi sil' })) return;
     const name = nameOf(item);
+    const deleted = customExercises().find(ex => ex.name === name);
+    const wasFav = readList(favKey()).includes(name);
     localStorage.setItem(customKey(), JSON.stringify(customExercises().filter(ex => ex.name !== name)));
     localStorage.setItem(favKey(), JSON.stringify(readList(favKey()).filter(f => f !== name)));
     unregisterCustom(name);
@@ -284,6 +286,15 @@ window.deleteCurrentExercise = async () => {
     openItem = null;
     window.closeExerciseSheet();
     applyFilters();
+    if (!deleted) return;
+    offerUndo('Hareket silindi', () => {
+        if (!customExercises().some(ex => ex.name === name)) localStorage.setItem(customKey(), JSON.stringify([...customExercises(), deleted]));
+        if (wasFav) localStorage.setItem(favKey(), JSON.stringify([...new Set([...readList(favKey()), name])]));
+        addToLibrary(deleted);
+        registerCustomMuscles();
+        syncFavorites();
+        applyFilters();
+    });
 };
 
 // ---------- Oturum ----------

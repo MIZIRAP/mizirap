@@ -3,8 +3,9 @@ import { collection, onSnapshot, serverTimestamp, doc, writeBatch, query, orderB
 import { escapeHtml, toMillisSafe, pickActiveBook, bookSummary, getLastActiveBookId, pendingEdit } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
-import { openSheet, closeSheet, showConfirm } from "./sheet.js";
-import { makeSwipeRow } from "./swipe.js";
+import { openSheet, closeSheet } from "./sheet.js";
+import { swipeRow } from "./swipe.js";
+import { deleteWithUndo } from "./undo.js";
 
 const RING = 314.159;           // ilerleme halkasının çevresi (yarıçap 50)
 const MAX_PAGES = 10000;
@@ -32,9 +33,13 @@ function setActive(id) {
 function commit(change, nextBooks) {
     const batch = writeBatch(db);
     change(batch);
+    writeSummary(batch, nextBooks);
+    return batch.commit();
+}
+
+function writeSummary(batch, nextBooks) {
     const shown = nextBooks.find(b => b.id === activeId) || pickActiveBook(nextBooks, activeId);
     batch.set(getDailySummaryRef(currentUid), bookSummary(shown), { merge: true });
-    return batch.commit();
 }
 
 const replaceBook = (id, data) => books.map(b => b.id === id ? { ...b, ...data } : b);
@@ -113,12 +118,18 @@ function saveEdit() {
     });
 }
 
-async function removeBook() {
-    const id = editId;
-    if (!id || !await showConfirm("Bu kitap ve okuma kaydı silinecek.", { title: "Kitabı sil" })) return;
-    return withBusy($('book-edit-delete'), "Kitap silinirken bir hata oluştu.", async () => {
-        closeSheet('book-edit-modal');
-        await commit(batch => batch.delete(bookRef(id)), books.filter(b => b.id !== id));
+function removeBook(id) {
+    pendingPages.flush();
+    const wasActive = id === activeId;
+    const others = () => books.filter(b => b.id !== id);
+    return deleteWithUndo([bookRef(id)], {
+        label: 'Kitap silindi',
+        errorText: 'Kitap silinirken bir hata oluştu.',
+        extra: batch => writeSummary(batch, others()),
+        undoExtra: (batch, [data]) => {
+            if (wasActive) setActive(id);
+            writeSummary(batch, [{ id, ...data }, ...others()]);
+        }
     });
 }
 
@@ -211,16 +222,10 @@ function renderList() {
     list.innerHTML = '';
     // Seçili kitap en üstte, kalanlar son güncellenene göre
     [...books].sort((a, b) => (b.id === activeId) - (a.id === activeId)).forEach(book => {
-        const row = document.createElement('div');
-        row.dataset.bookId = book.id;
-        row.className = "relative w-full overflow-hidden rounded-2xl mb-4 shadow-neo";
-        row.innerHTML = `
-            <div class="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2 z-0">
-                <button type="button" class="edit-book-btn w-12 h-12 rounded-2xl bg-blue text-white flex items-center justify-center" aria-label="Kitabı düzenle">
-                    <span class="material-symbols-rounded text-xl">edit</span>
-                </button>
-            </div>
-            <div class="card-content relative z-10 bg-page rounded-2xl p-4 flex gap-4 items-center cursor-pointer" style="box-shadow: var(--raised);">
+        const card = document.createElement('div');
+        card.className = 'bg-page rounded-2xl p-4 flex gap-4 items-center cursor-pointer';
+        card.style.boxShadow = 'var(--raised)';
+        card.innerHTML = `
                 <div class="w-12 h-12 shrink-0 rounded-xl flex items-center justify-center" style="box-shadow: var(--inset);">
                     <span class="material-symbols-rounded text-blue text-2xl">menu_book</span>
                 </div>
@@ -231,17 +236,18 @@ function renderList() {
                 <div class="shrink-0 flex flex-col items-end gap-1">
                     <span class="book-row-status"></span>
                     <span class="book-row-pages text-xs font-semibold text-ink"></span>
-                </div>
-            </div>`;
-        paintProgress(row, book);
-        const card = row.querySelector('.card-content');
-        const swipe = makeSwipeRow(card, 80);
+                </div>`;
+        paintProgress(card, book);
+        const row = swipeRow(card, {
+            onEdit: () => {
+                pendingPages.flush();
+                openEdit(books.find(b => b.id === book.id) || book);
+            },
+            onDelete: () => removeBook(book.id)
+        });
+        row.dataset.bookId = book.id;
+        row.classList.add('mb-4');
         card.addEventListener('click', () => selectBook(book));
-        row.querySelector('.edit-book-btn').onclick = () => {
-            swipe.close();
-            pendingPages.flush();
-            openEdit(books.find(b => b.id === book.id) || book);
-        };
         list.appendChild(row);
     });
 }
@@ -271,7 +277,7 @@ export function initBooks(uid) {
     $('book-edit-backdrop').onclick = () => closeSheet('book-edit-modal');
     $('book-add-save').onclick = saveNew;
     $('book-edit-save').onclick = saveEdit;
-    $('book-edit-delete').onclick = removeBook;
+    $('book-edit-delete').onclick = () => { closeSheet('book-edit-modal'); removeBook(editId); };
     $('book-active-minus').onclick = () => stepPages(-1);
     $('book-active-plus').onclick = () => stepPages(1);
     const pages = $('book-active-pages');

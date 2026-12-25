@@ -3,8 +3,9 @@ import { collection, onSnapshot, serverTimestamp, doc, writeBatch, query, orderB
 import { escapeHtml, foldText, toMillisSafe, pickActiveMovie, movieSummary, pendingEdit } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
-import { openSheet, closeSheet, showConfirm } from "./sheet.js";
-import { makeSwipeRow } from "./swipe.js";
+import { openSheet, closeSheet } from "./sheet.js";
+import { swipeRow } from "./swipe.js";
+import { deleteWithUndo } from "./undo.js";
 import { markChip } from "./exercises.js";
 
 const STATUS = {
@@ -45,8 +46,12 @@ window.filterMovies = (category, btn) => {
 function commit(change, nextMovies) {
     const batch = writeBatch(db);
     change(batch);
-    batch.set(getDailySummaryRef(currentUid), movieSummary(pickActiveMovie(nextMovies)), { merge: true });
+    writeSummary(batch, nextMovies);
     return batch.commit();
+}
+
+function writeSummary(batch, nextMovies) {
+    batch.set(getDailySummaryRef(currentUid), movieSummary(pickActiveMovie(nextMovies)), { merge: true });
 }
 
 // ---------- Sonraki bölüm ----------
@@ -163,16 +168,15 @@ async function saveEdit() {
     }
 }
 
-async function removeMovie() {
-    const id = editId;
-    if (!id || !await showConfirm("Bu içerik ve izleme kaydı silinecek.", { title: "İçeriği sil" })) return;
-    closeSheet('movie-edit-modal');
-    try {
-        await commit(batch => batch.delete(movieRef(id)), movies.filter(m => m.id !== id));
-    } catch (e) {
-        console.error(e);
-        alert("İçerik silinirken bir hata oluştu.");
-    }
+function removeMovie(id) {
+    pendingStep.flush();
+    const others = () => movies.filter(m => m.id !== id);
+    return deleteWithUndo([movieRef(id)], {
+        label: 'İçerik silindi',
+        errorText: 'İçerik silinirken bir hata oluştu.',
+        extra: batch => writeSummary(batch, others()),
+        undoExtra: (batch, [data]) => writeSummary(batch, [{ id, ...data }, ...others()])
+    });
 }
 
 // ---------- Görünüm ----------
@@ -191,15 +195,10 @@ function render() {
         const sub = isMovie ? 'Film'
             : `Sezon ${Number(movie.season) || 1} • Bölüm ${Number(movie.episode) || 1}${knownEpisodes(movie) ? ` / ${knownEpisodes(movie)}` : ''}`;
         const step = nextStep(movie);
-        const row = document.createElement('div');
-        row.className = "relative w-full overflow-hidden rounded-2xl mb-4 shadow-neo";
-        row.innerHTML = `
-            <div class="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2 z-0">
-                <button type="button" class="edit-movie-btn w-12 h-12 rounded-2xl bg-blue text-white flex items-center justify-center" aria-label="İçeriği düzenle">
-                    <span class="material-symbols-rounded text-xl">edit</span>
-                </button>
-            </div>
-            <div class="card-content relative z-10 bg-page rounded-2xl p-4 flex gap-4 items-center" style="box-shadow: var(--raised);">
+        const card = document.createElement('div');
+        card.className = 'bg-page rounded-2xl p-4 flex gap-4 items-center';
+        card.style.boxShadow = 'var(--raised)';
+        card.innerHTML = `
                 <div class="w-12 h-12 shrink-0 rounded-xl flex items-center justify-center" style="box-shadow: var(--inset);">
                     <span class="material-symbols-rounded text-blue text-2xl">${isMovie ? 'movie' : 'live_tv'}</span>
                 </div>
@@ -210,15 +209,16 @@ function render() {
                         ${step ? '' : `<span class="text-[10px] ${statusColor} font-bold ml-auto">${statusText}</span>`}
                     </div>
                 </div>
-                ${step ? `<button type="button" class="episode-next" aria-label="${escapeHtml(movie.title || 'İsimsiz')}: ${step.label}">${step.label}</button>` : ''}
-            </div>`;
-        const swipe = makeSwipeRow(row.querySelector('.card-content'), 80);
-        row.querySelector('.episode-next')?.addEventListener('click', () => advance(movie.id));
-        row.querySelector('.edit-movie-btn').onclick = () => {
-            swipe.close();
-            pendingStep.flush();
-            openEdit(movie);
-        };
+                ${step ? `<button type="button" class="episode-next" aria-label="${escapeHtml(movie.title || 'İsimsiz')}: ${step.label}">${step.label}</button>` : ''}`;
+        card.querySelector('.episode-next')?.addEventListener('click', () => advance(movie.id));
+        const row = swipeRow(card, {
+            onEdit: () => {
+                pendingStep.flush();
+                openEdit(movie);
+            },
+            onDelete: () => removeMovie(movie.id)
+        });
+        row.classList.add('mb-4');
         list.appendChild(row);
     });
 }
@@ -256,7 +256,7 @@ export function initMovies(uid) {
     $('movie-edit-backdrop').onclick = () => closeSheet('movie-edit-modal');
     $('movie-add-save').onclick = saveNew;
     $('movie-edit-save').onclick = saveEdit;
-    $('movie-edit-delete').onclick = removeMovie;
+    $('movie-edit-delete').onclick = () => { closeSheet('movie-edit-modal'); removeMovie(editId); };
     startListener();
 }
 

@@ -1,5 +1,5 @@
 import { db } from "./firebase-config.js";
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, serverTimestamp, getDocs, writeBatch, increment, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { doc, getDoc, setDoc, updateDoc, collection, addDoc, serverTimestamp, getDocs, writeBatch, increment, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getDailySummaryRef } from "./dashboard.js";
 import {
     escapeHtml, foldText, formatLocalDateYMD, parseLocalDate, calculateAgeFromDob, buildProfileContextLine,
@@ -12,6 +12,7 @@ import { aiCreateNewProgram, aiAddDayToProgram, aiAddExerciseToDay, aiDeleteDay,
 import { CHALLENGE_CONFIGS, generateDaySets, isChallengeFinished, withCompletedDay } from "./challenges.js";
 import { buildDoses, writeDose, normalizeTimes, hasStock, isLowStock } from "./meds.js";
 import { openSheet, closeSheet, isSheetOpen } from "./sheet.js";
+import { deleteWithUndo } from "./undo.js";
 
 // State
 let geminiApiKey = null;
@@ -1984,7 +1985,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 const different = [...new Set(candidates.map(describe))];
                 if (different.length > 1) throw new Error(`Birden fazla işlem eşleşti: ${different.slice(0, 6).join(' | ')}. Hangisinin silineceğini tutar ve tarihiyle sor.`);
 
-                await deleteDoc(doc(userCol("finance_transactions"), candidates[0].id));
+                await deleteWithUndo([doc(userCol("finance_transactions"), candidates[0].id)], { label: 'İşlem silindi', onUndo: () => refreshBalance() });
                 await refreshBalance();
                 message = `${describe(candidates[0])} işlemi silindi.`;
 
@@ -2004,7 +2005,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
 
             } else if (funcCall.name === "delete_finance_category") {
                 const target = findByName(await readAll("finance_categories"), funcCall.args.name, 'harcama türü');
-                await deleteDoc(doc(userCol("finance_categories"), target.id));
+                await deleteWithUndo([doc(userCol("finance_categories"), target.id)], { label: 'Harcama türü silindi' });
                 message = `'${target.name}' harcama türü silindi.`;
 
             } else if (funcCall.name === "list_payment_methods") {
@@ -2024,7 +2025,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
 
             } else if (funcCall.name === "delete_payment_method") {
                 const target = findByName(await readAll("finance_payment_methods"), funcCall.args.name, 'ödeme yöntemi');
-                await deleteDoc(doc(userCol("finance_payment_methods"), target.id));
+                await deleteWithUndo([doc(userCol("finance_payment_methods"), target.id)], { label: 'Ödeme yöntemi silindi' });
                 message = `'${target.name}' ödeme yöntemi silindi.`;
 
             } else if (funcCall.name === "list_subscriptions") {
@@ -2130,11 +2131,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     const txSnap = await getDocs(query(userCol("finance_transactions"), where("subscriptionId", "==", target.id)));
                     refs.push(...txSnap.docs.map(d => d.ref));
                 }
-                for (let i = 0; i < refs.length; i += 400) {
-                    const batch = writeBatch(db);
-                    refs.slice(i, i + 400).forEach(ref => batch.delete(ref));
-                    await batch.commit();
-                }
+                await deleteWithUndo(refs, { label: 'Sabit gider silindi', onUndo: () => { if (refs.length > 1) refreshBalance(); } });
                 if (refs.length > 1) await refreshBalance();
                 message = refs.length > 1
                     ? `'${target.title}' sabit gideri ve ürettiği ${refs.length - 1} işlem silindi.`
@@ -2582,7 +2579,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
 
             } else if (funcCall.name === "delete_med_item") {
                 const target = findByName(await readAll("meds_items"), funcCall.args.name, 'ilaç/takviye');
-                await deleteDoc(doc(userCol("meds_items"), target.id));
+                await deleteWithUndo([doc(userCol("meds_items"), target.id)], { label: 'Kayıt silindi' });
                 message = `'${target.name}' ilaç/takviye listesinden silindi.`;
 
             } else if (funcCall.name === "log_med_dose") {

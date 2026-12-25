@@ -1,7 +1,8 @@
 import { db } from "./firebase-config.js";
-import { doc, getDoc, setDoc, deleteDoc, serverTimestamp, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { doc, getDoc, setDoc, serverTimestamp, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, formatLocalDateYMD, settleSave, playBeep } from "./utils.js";
 import { showConfirm } from "./sheet.js";
+import { deleteWithUndo } from "./undo.js";
 
 // ==========================================
 // 100 ŞINAV / 100 MEKİK / 50 BARFİKS MODÜLÜ
@@ -729,8 +730,15 @@ window.resetChallengeHistory = async function() {
     stopRestTimer();
     session = null;
     try {
-        await deleteDoc(doc(db, "users", currentUid, "challenges", activeType));
-        challengeDataMap[activeType] = null;
+        const type = activeType;
+        await deleteWithUndo([doc(db, "users", currentUid, "challenges", type)], {
+            label: 'İlerleme sıfırlandı',
+            onUndo: ([data]) => {
+                challengeDataMap[type] = data || null;
+                if (activeType === type) { session = null; renderChallengeView(); }
+            }
+        });
+        challengeDataMap[type] = null;
         onboardingMaxInput = defaultMax();
         renderChallengeView();
     } catch (err) {
