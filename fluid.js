@@ -215,6 +215,11 @@ function bindHeader() {
     const sync = () => scroller.classList.toggle('is-scrolled', scroller.scrollTop > 6);
     scroller.addEventListener('scroll', sync, { passive: true });
     document.addEventListener('viewChanged', sync);
+    // Kendi içinde kayan tam ekran görünümler (egzersiz detayı)
+    document.addEventListener('scroll', (e) => {
+        const view = e.target !== scroller && e.target.closest?.('.view.fixed');
+        if (view && (e.target === view || e.target.matches('main'))) view.classList.toggle('is-scrolled', e.target.scrollTop > 6);
+    }, { passive: true, capture: true });
 }
 
 // ---------- Alt çubuk göstergesi ----------

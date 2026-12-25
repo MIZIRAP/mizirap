@@ -209,7 +209,8 @@ async function initWidgetSorting(uid) {
                     const el = grid.querySelector(`[data-widget-id="${id}"]`);
                     if (el) frag.appendChild(el);
                 });
-                grid.appendChild(frag);
+                // Kayıtlı sırada henüz olmayan (sonradan eklenen) kutular sonda kalır
+                grid.prepend(frag);
             }
         }
     } catch(err) {

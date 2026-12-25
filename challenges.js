@@ -238,7 +238,7 @@ function renderOnboarding(container, cfg) {
 
             <button type="button" onclick="window.saveChallengeOnboarding()" class="w-full py-4 px-6 rounded-full font-bold text-base text-ink gradient-border shadow-md active:scale-[0.98] transition-transform flex items-center justify-center gap-2">
                 <span class="material-symbols-rounded text-${cfg.color}">check_circle</span>
-                <span>5 Setlik Programımı Oluştur</span>
+                <span>Programımı Oluştur</span>
             </button>
         </div>
     `;

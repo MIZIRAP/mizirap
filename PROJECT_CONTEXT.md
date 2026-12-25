@@ -17,8 +17,8 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
   - İlgili sekmeye veya özelliğe ilk girildiğinde dinamik `import()` ile yüklenen modüller: `water.js`, `profile.js`, `calories.js` (+ `photoCaloriesCore.js`), `finance.js`, `books.js`, `movies.js`, `shopping.js`, `history.js`, `tools.js`, `meds.js`, `workout.js` (+ `activeSession.js`), `challenges.js`, `exerciseDetail.js`, `ai-chat.js`, `tour.js` (+ `tourCore.js`).
   - Çıkış (logout) akışında tüm dinleyiciler temizlenir ve yüklenmiş modüllerin `_clearHooks` temizleyicileri çalıştırılır.
 - **Veri Akışı ve Önbellek:** Firebase Firestore v10.14.1 (`persistentLocalCache` + `persistentMultipleTabManager`) ile çevrimdışı destek aktiftir. Dashboard (`users/{uid}/summary/daily-{YYYY-MM-DD}`) gerçek zamanlı `onSnapshot` ile dinlenir. Ortak profil/durum `sharedState.js`, dinleyici iptalleri `listenerManager.js` ile yönetilir.
-- **PWA / Service Worker (`sw.js`):** `mizirap-static-v40` önbelleği ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
-- **Koyu Tema & iOS PWA Uyumluluğu:** `index.html` içinde `window.toggleDarkTheme` ile açık/koyu tema geçişi ve çift `theme-color` desteği bulunur. `app.js` iOS Safari/PWA için `--app-vh` viewport senkronizasyonu, ilk açılış sticky/navbar repaint düzeltmesi ve `?debug=1` ölçüm paneli içerir. Durum çubuğu stili `default` (simge eklenirken okunur, değişirse simge yeniden eklenmeli); `black-translucent` iOS 26'da başlığı bulanıklaştırır ve altta boşluk bırakır. `#status-edge` durum çubuğuna tema rengini verir; iOS bunu yalnızca sabit öğe eklenip çıkınca okuduğu için `scheduleStatusEdge` (app.js) açılışta, öne dönünce ve tema değişince şeridi söküp takar; `html, body` yüksekliği ölçülen `--app-vh` değil tam ekran boyudur, yoksa iOS kısa açılan pencereyi uzatmaz.
+- **PWA / Service Worker (`sw.js`):** `mizirap-static-v41` önbelleği ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
+- **Koyu Tema & iOS PWA Uyumluluğu:** `index.html` içinde `window.toggleDarkTheme` ile açık/koyu tema geçişi ve çift `theme-color` desteği bulunur. Bütün ekranların üst çubuğu ortak `.page-bar` / `.page-btn` bileşenidir (style.css bölüm 6). `app.js` iOS Safari/PWA için `--app-vh` viewport senkronizasyonu, ilk açılış sticky/navbar repaint düzeltmesi ve `?debug=1` ölçüm paneli içerir. Durum çubuğu stili `default` (simge eklenirken okunur, değişirse simge yeniden eklenmeli); `black-translucent` iOS 26'da başlığı bulanıklaştırır ve altta boşluk bırakır. `#status-edge` durum çubuğuna tema rengini verir; iOS bunu yalnızca sabit öğe eklenip çıkınca okuduğu için `scheduleStatusEdge` (app.js) açılışta, öne dönünce ve tema değişince şeridi söküp takar; `html, body` yüksekliği ölçülen `--app-vh` değil tam ekran boyudur, yoksa iOS kısa açılan pencereyi uzatmaz.
 
 ---
 
@@ -26,24 +26,24 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 
 | Dosya | Satır | Sorumluluk |
 |---|---|---|
-| `index.html` | 5205 | Tüm görünümler, modallar, `importmap`, `modulepreload`, SRI script yükleyici, koyu tema geçişi |
+| `index.html` | 5138 | Tüm görünümler, modallar, `importmap`, `modulepreload`, SRI script yükleyici, koyu tema geçişi |
 | `workout.js` | 1035 | Antrenman programı (split) yönetimi, ilerleme ekranı, AI program yardımcıları |
 | `ai-chat.js` | 2630 | Gemini sohbet paneli, mobil `visualViewport` klavye uyumu, bağlam toplama (`buildAiContext`), 83 araçlı Function Calling, onay kartı, Vision, sesli komut, Markdown ve kalıcı sohbet geçmişi |
 | `ai-tools.js` | 887 | Asistanın ek araçları (tanım + onay metni + çalıştırma tek yerde). Yeni araç buraya eklenir; `ai-chat.js` kendiliğinden görür |
 | `finance.js` | 1698 | Gelir/gider, kategoriler, ödeme yöntemleri, para birimi/varsayılan ayarları, aylık sabit gider/abonelik motoru, Aylık Analiz arama/filtre/KPI ve CSV dışa aktarma |
 | `calories.js` | 678 | Günlük kalori/makro takibi, besin kütüphanesi (Firestore `foodLibrary`), fotoğraftan kalori akışı ve düzenlenebilir onay kartı |
-| `profile.js` | 1577 | Kategorili profil ana ekranı ve 7 alt ekran (`personal`, `body`, `ai`, `appearance`, `backup`, `security`, `danger`), anlık özetler, otomatik kaydetme durumu ve geri dönüşte flush, AI/Güvenlik kaydedilmemiş değişiklik uyarısı, seri rozetleri, JSON yedekleme/geri yükleme ve yeniden doğrulamalı hesap/veri silme akışı |
+| `profile.js` | 1579 | Kategorili profil ana ekranı ve 7 alt ekran (`personal`, `body`, `ai`, `appearance`, `backup`, `security`, `danger`), anlık özetler, otomatik kaydetme durumu ve geri dönüşte flush, AI/Güvenlik kaydedilmemiş değişiklik uyarısı, seri rozetleri, JSON yedekleme/geri yükleme ve yeniden doğrulamalı hesap/veri silme akışı |
 | `meds.js` | 1043 | İlaç, takviye ve vitamin takibi (Plan / Ürünler / Raporlar), 3 günlük yatay şerit, yuvarlak uyum barı, stok/belirti kaydı, bildirim/gizlilik/büyük yazı ayarları ve ana sayfa widgetı |
 | `activeSession.js` | 1169 | Aktif antrenman oturumu sayacı, set/ağırlık/RPE kayıtları (kilo ve tekrar elle de yazılır), setler arası dinlenme sayacı (süre `localStorage` `miz_rest_seconds`), e1RM hesabı |
 | `challenges.js` | 773 | 100 Şınav, 100 Mekik ve 50 Barfiks için 18 günlük 5 setlik progresif program ve tam ekran aktif seans yürütücüsü |
 | `tools.js` | 622 | 14 sağlık/performans hesaplayıcısı (anlık hesaplama, "Hesapla" düğmesi yok), sürükle-bırak sıralama |
-| `dashboard.js` | 539 | Günlük özet ekranı, migration/auto-heal, gece yarısı yenileme, SortableJS widget sıralama (ilaç widgetı dahil), başlangıç (onboarding) rehberi ve rehber tur tetikleyici |
+| `dashboard.js` | 540 | Günlük özet ekranı, migration/auto-heal, gece yarısı yenileme, SortableJS widget sıralama (ilaç widgetı dahil), başlangıç (onboarding) rehberi ve rehber tur tetikleyici |
 | `app.js` | 647 | Giriş noktası, `onAuthStateChanged`, History API yönlendirme (profil alt ekranları ve geri tuşu koruması dahil), merkezi lazy-load ve logout temizlik yöneticisi, iOS viewport senkronizasyonu |
 | `books.js` | 299 | Kitap okuma listesi, sayfa ilerlemesi (düğmeyle ya da halkaya yazarak) ve okuma kayıtları |
 | `water.js` | 196 | Günlük su takibi, ilerleme halkası ve hedef modalı |
 | `movies.js` | 272 | Film/dizi izleme listesi, anlık Film/Dizi geçişi ve sezon/bölüm takibi, satırdan "+1 bölüm" |
-| `style.css` | 1189 | Tasarım katmanı: renk/gölge değişkenleri (açık ve koyu), yazı ölçeği, kart/kontrol yüzeyleri, üst-alt çubuk, pencereler, erişilebilirlik tercihleri |
-| `fluid.js` | 276 | Akıcı etkileşim: elle sürüklenebilen pencereler, basma tepkisi, kaydırınca küçülen başlık, alt çubuk göstergesi, ekran geçişleri |
+| `style.css` | 1168 | Tasarım katmanı: renk/gölge değişkenleri (açık ve koyu), yazı ölçeği, kart/kontrol yüzeyleri, üst-alt çubuk, pencereler, erişilebilirlik tercihleri |
+| `fluid.js` | 281 | Akıcı etkileşim: elle sürüklenebilen pencereler, basma tepkisi, kaydırınca küçülen başlık, alt çubuk göstergesi, ekran geçişleri |
 | `sheet.js` | 197 | Ortak pencere motoru: `openSheet`/`closeSheet`, üst üste pencere sırası, Escape, klavye boşluğu, `showAlert`/`showConfirm`/`showPrompt` |
 | `exercises.js` | 336 | Egzersiz kütüphanesi: süzme, favori, özel hareket ekleme/silme, kas haritası penceresi, kas grubu eşlemesi, seçili süzgeç görünümü (`markChip`) |
 | `swipe.js` | 147 | Sola kaydırılan satır (`swipeRow(kart, { onCopy, onEdit, onDelete })`). Bütün listeler bunu kullanır; düğme yeri ve boyu `style.css` `.swipe-*` |
@@ -65,7 +65,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `stretch-figure.js` | 443 | Eklem açılarından gölgeli, giysili insan modeli çizer. `figureSvg` durağan çizim (önbellekli), `playFigure` canlandırma: saniyede en çok 30 kare, yalnızca görünürken, parçaların `transform` değeri değişir; oynatıcıda sayaçla aynı tempoda. Azaltılmış harekette durur |
 | `reminders.js` | 424 | Uygulama içi hatırlatıcılar: ekran, ekleme penceresi, üstte çıkan kart, 10 dk erteleme. Girişten 1,5 sn sonra her ekranda çalışır; uygulama kapalıyken uyarı veremez |
 | `sharedState.js` | 40 | Paylaşımlı profil önbelleği (`fetchSharedProfile`/`updateSharedProfile`) ve modüller arası state |
-| `sw.js` | 94 | PWA Service Worker (`mizirap-static-v40`) |
+| `sw.js` | 94 | PWA Service Worker (`mizirap-static-v41`) |
 | `listenerManager.js` | 58 | `activeListeners` ve `firestoreListeners` (Map) merkezi dinleyici yönetimi |
 | `firebase-config.js` | 17 | Firebase başlatma ve çoklu sekme kalıcı önbellek |
 | `tailwind.config.js` / `input.css` / `tailwind-build.css` | — | Statik Tailwind v3 derlemesi (`build-css.bat` / `tailwind3-cli.exe` v3.4.1) |

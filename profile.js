@@ -27,9 +27,9 @@ let _pendingLeaveConfirmCb = null;
 
 const PROFILE_SECTION_TITLES = {
     personal: 'Kişisel Bilgiler',
-    body: 'Vücut Ölçüleri ve Hedefler',
-    ai: 'AI Asistan (Gemini)',
-    appearance: 'Görünüm ve Rehber',
+    body: 'Ölçü ve Hedefler',
+    ai: 'AI Asistan',
+    appearance: 'Görünüm',
     backup: 'Veri Yedekleme',
     security: 'Güvenlik',
     danger: 'Hesap ve Gizlilik'
@@ -297,6 +297,7 @@ export function openProfileSection(sectionId, options = {}) {
 
     const titleEl = document.getElementById('profile-header-title');
     if (titleEl) titleEl.textContent = PROFILE_SECTION_TITLES[sectionId];
+    document.getElementById('profile-back-btn')?.classList.remove('hidden');
 
     const alreadySame = _activeProfileSection === sectionId;
     _activeProfileSection = sectionId;
@@ -328,6 +329,7 @@ export function closeProfileSectionToList({ restoreScroll = true } = {}) {
 
     const titleEl = document.getElementById('profile-header-title');
     if (titleEl) titleEl.textContent = 'Profil';
+    document.getElementById('profile-back-btn')?.classList.add('hidden');
 
     _activeProfileSection = null;
     watchAiNotes(false);

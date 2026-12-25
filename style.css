@@ -346,7 +346,7 @@ button:not(._), .nav-tab, .interactive-card, .tool-card-item, .profile-cat-row, 
 }
 .is-pressed.w-full.w-full { scale: 0.98; }
 /* Basılan kabartma içeri göçer */
-.is-pressed:not(#_):is([style*="--raised"], .shadow-neo, .shadow-neumorphic, .neo-surface, .neo-surface-small, .neo-button, .mzr-secondary, .mzr-chip, .mzr-round, .mzr-x, .episode-next, .mzr-tiles button) { box-shadow: var(--inset) !important; }
+.is-pressed:not(#_):is([style*="--raised"], .shadow-neo, .shadow-neumorphic, .neo-surface, .neo-surface-small, .neo-button, .mzr-secondary, .mzr-chip, .mzr-round, .page-btn, .mzr-x, .episode-next, .mzr-tiles button) { box-shadow: var(--inset) !important; }
 [class*="active:scale"]:active { --tw-scale-x: 1 !important; --tw-scale-y: 1 !important; }
 [class*="hover:scale"]:hover { --tw-scale-x: 1; --tw-scale-y: 1; }
 
@@ -363,67 +363,50 @@ input[type="checkbox"]:not(.sr-only):not(.hidden):not(.opacity-0):not(.mzr-switc
 input[type="checkbox"]:not(.sr-only):not(.hidden):not(.opacity-0):not(.mzr-switch):checked { background-color: var(--blue-fill); }
 
 /* ---------- 6. Üst ve alt çubuk ---------- */
-#app-screen .view header {
-    top: 0 !important;
-    padding-top: env(safe-area-inset-top, 20px) !important;
-    background-color: transparent;
-    transition: background-color 0.2s ease;
+/* Bütün ekranların üst çubuğu: düz sayfa zemini, solda başlık, sağda düğmeler.
+   Cam, bulanıklık ya da büyük parlak gölge yok; kaydırınca yalnızca ince bir çizgi belirir. */
+.page-bar {
+    position: sticky; top: 0; z-index: 40;
+    display: flex; align-items: center; gap: 12px;
+    width: 100%; max-width: 448px; min-height: 56px; margin: 0 auto;
+    padding: calc(env(safe-area-inset-top, 0px) + 6px) 24px 10px;
+    background: var(--bg);
 }
-#app-screen .view header::after {   /* düz çizgi yerine kaydırınca beliren kenar */
-    content: '';
-    position: absolute;
-    inset: auto 0 0 0;
-    height: 0.5px;
-    background: var(--sep);
-    opacity: 0;
-    transition: opacity 0.2s ease;
-    pointer-events: none;
+.page-bar.is-fixed { position: fixed; z-index: 50; max-width: 420px; }
+.page-bar::after {
+    content: ''; position: absolute; inset: auto 0 0 0; height: 0.5px;
+    background: var(--sep); opacity: 0; transition: opacity 0.2s ease; pointer-events: none;
 }
-/* Bulanıklık yalnızca içerik çubuğun altına girince açılır (iOS ilk açılış bulanıklığını önler) */
-#app-container.is-scrolled .view header {
-    background-color: var(--glass);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    backdrop-filter: blur(20px) saturate(180%);
+.is-scrolled .page-bar::after { opacity: 1; }
+.page-bar h1 {
+    flex: 1; min-width: 0; margin: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: clamp(22px, 7.2vw, 28px); line-height: 36px; font-weight: 700; letter-spacing: -0.024em;
+    color: var(--label); font-variant-numeric: tabular-nums;
+    transform-origin: 0 60%; transition: scale 0.32s var(--spring);
 }
-#app-container.is-scrolled .view header::after { opacity: 1; }
-
-#app-screen .view header h1.text-h1 {
-    font-size: clamp(22px, 7.2vw, 28px);
-    line-height: 36px;
-    font-weight: 700;
-    letter-spacing: -0.024em;
-    margin-right: auto;
-    white-space: nowrap;
-    transform-origin: 0 60%;
-    transition: scale 0.32s var(--spring);
+.is-scrolled .page-bar h1 { scale: 0.68; }
+/* İçerik her ekranda çubuğun 16px altında başlar */
+#app-screen .page-bar + main { margin-top: 0; padding-top: 16px; }
+#app-screen .page-bar.is-fixed + main { padding-top: calc(env(safe-area-inset-top, 0px) + 72px); }
+div:has(> [data-profile-save-status]):not(#_) { margin: -12px 0 -20px; }
+.page-btn {
+    position: relative; flex: none; width: 40px; height: 40px; padding: 0;
+    display: grid; place-items: center;
+    border: 0; border-radius: 50%; background: var(--card); color: var(--label);
+    box-shadow: 2px 2px 5px var(--lo), -1px -1px 3px var(--hi);
 }
-#app-container.is-scrolled .view header h1.text-h1 { scale: 0.68; }
-#app-screen .view header .w-10.h-10:empty:first-child { display: none; }
-
-/* Geri düğmeli başlıklar iOS'taki gibi ortada ve küçük */
-#app-screen :is(#view-profile, #view-challenge) header h1.text-h1 {
-    font-size: 17px; line-height: 22px; font-weight: 600; letter-spacing: -0.02em;
-    margin-inline: auto; scale: 1;
-}
-#view-dashboard header > div { gap: 12px; }
-#view-history header > div { padding: 0; min-height: 40px; }
+.page-btn.hidden { display: none; }
+.page-btn::after { content: ''; position: absolute; inset: -4px; }   /* dokunma alanı 48px */
+.page-btn .material-symbols-rounded { font-size: 21px; }
+.page-btn > img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.page-btn.is-wide { display: flex; align-items: center; gap: 6px; width: auto; padding: 0 16px; border-radius: 20px; font-size: 15px; font-weight: 600; }
+.page-btn.is-wide.text-red { color: var(--red); }
 /* Fotoğraf yoksa boş daire yerine kişi simgesi */
 #dashboard-photo, #profile-edit-photo {
     background: var(--track) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='%2385858B'%3E%3Ccircle cx='20' cy='15.5' r='6.5'/%3E%3Cpath d='M7 36c0-8 5.8-12 13-12s13 4 13 12z'/%3E%3C/svg%3E") center/cover !important;
     box-shadow: none;
 }
-#view-meds header > div { gap: 8px; }
-#view-meds header h1 { order: 0; }
-#view-meds header button { order: 1; }
-
-.glass-nav {
-    background: var(--glass);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    backdrop-filter: blur(20px) saturate(180%);
-    border-bottom: 0.5px solid var(--sep);
-    padding-top: env(safe-area-inset-top, 20px) !important;
-}
-
 #main-bottom-navbar {
     position: fixed !important;
     bottom: 10px !important;
@@ -649,10 +632,6 @@ main .mzr-chips.is-scroll { margin-inline: -24px; padding-inline: 24px; }
 
 /* Gruplu liste */
 .mzr-group { border-radius: 22px; background: var(--card) var(--sheen); box-shadow: var(--raised); overflow: hidden; }
-#dashboard-more { flex: none; }
-#dashboard-more .mzr-row { min-height: 64px; gap: 14px; }
-#dashboard-more strong { font-weight: 600; }
-#dashboard-more .mzr-icon .material-symbols-rounded { font-size: 20px; }
 .mzr-group > .mzr-note { padding: 16px; }
 .mzr-list { max-height: 292px; overflow-y: auto; overscroll-behavior: contain; }
 .mzr-results { max-height: 220px; overflow-y: auto; }
@@ -1176,14 +1155,14 @@ body.st-playing #main-bottom-navbar { visibility: hidden; opacity: 0; pointer-ev
     .mzr-spinner { animation-duration: 0.8s !important; animation-iteration-count: infinite !important; }
     .neon-box::before { animation: none !important; }
     .mzr-switch::before, .fin-donut circle { transition: none; }
-    #main-bottom-navbar .nav-indicator, #app-screen .view header h1.text-h1, .progress-ring__circle { transition: none; }
+    #main-bottom-navbar .nav-indicator, .page-bar h1, .progress-ring__circle { transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
     :root { --glass: var(--bg); }
-    #app-container.is-scrolled .view header, #main-bottom-navbar, .glass-nav { -webkit-backdrop-filter: none; backdrop-filter: none; }
+    #main-bottom-navbar { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
     :root { --label-2: #3A3E48; --label-3: #4A4F5B; --sep: rgba(0, 0, 0, 0.45); --glass: var(--bg); }
     html.dark-theme { --label-2: #D1D1D6; --label-3: #AEAEB2; --sep: rgba(255, 255, 255, 0.5); --glass: var(--bg); }
-    :is([style*="--raised"], .shadow-neo, .neo-surface, .mzr-card, .tool-card-item, .fin-card, .fin-kpi, .mzr-group, .mzr-input, .mzr-secondary, .mzr-chip, .mzr-seg, .mzr-round, .mzr-sheet, .session-num, #book-active-pages, .episode-next, #session-rest, .mzr-undo, .st-card, .st-item, .st-more, .st-pain button, .mzr-remind, #main-bottom-navbar) { outline: 1px solid var(--sep); }
+    :is([style*="--raised"], .shadow-neo, .neo-surface, .mzr-card, .tool-card-item, .fin-card, .fin-kpi, .mzr-group, .mzr-input, .mzr-secondary, .mzr-chip, .mzr-seg, .mzr-round, .page-btn, .mzr-sheet, .session-num, #book-active-pages, .episode-next, #session-rest, .mzr-undo, .st-card, .st-item, .st-more, .st-pain button, .mzr-remind, #main-bottom-navbar) { outline: 1px solid var(--sep); }
 }

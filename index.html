@@ -18,7 +18,7 @@
     {
       "imports": {
         "./app.js": "./app.js?v=20261225-23",
-        "./dashboard.js": "./dashboard.js?v=20261225-7",
+        "./dashboard.js": "./dashboard.js?v=20261225-24",
         "./calories.js": "./calories.js?v=20261225-15",
         "./water.js": "./water.js?v=20261225-15",
         "./workout.js": "./workout.js?v=20261225-21",
@@ -26,7 +26,7 @@
         "./listenerManager.js": "./listenerManager.js?v=20261208-1",
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
         "./auth.js": "./auth.js?v=20261225-3",
-        "./profile.js": "./profile.js?v=20261225-19",
+        "./profile.js": "./profile.js?v=20261225-24",
         "./finance.js": "./finance.js?v=20261225-15",
         "./tools.js": "./tools.js?v=20261225-3",
         "./ai-chat.js": "./ai-chat.js?v=20261225-20",
@@ -37,12 +37,12 @@
         "./history.js": "./history.js?v=20261225-3",
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261225-3",
         "./utils.js": "./utils.js?v=20261225-11",
-        "./challenges.js": "./challenges.js?v=20261225-15",
+        "./challenges.js": "./challenges.js?v=20261225-24",
         "./meds.js": "./meds.js?v=20261225-21",
         "./photoCaloriesCore.js": "./photoCaloriesCore.js?v=20261216-1",
-        "./tourCore.js": "./tourCore.js?v=20261225-21",
+        "./tourCore.js": "./tourCore.js?v=20261225-24",
         "./tour.js": "./tour.js?v=20261225-4",
-        "./fluid.js": "./fluid.js?v=20261225-4",
+        "./fluid.js": "./fluid.js?v=20261225-24",
         "./sheet.js": "./sheet.js?v=20261225-3",
         "./finance-charts.js": "./finance-charts.js?v=20261225-2",
         "./stretch.js": "./stretch.js?v=20261225-20",
@@ -59,7 +59,7 @@
     }
     </script>
     <link rel="modulepreload" href="app.js?v=20261225-23">
-    <link rel="modulepreload" href="dashboard.js?v=20261225-7">
+    <link rel="modulepreload" href="dashboard.js?v=20261225-24">
     <link rel="modulepreload" href="firebase-config.js?v=20261208-1">
     <link rel="modulepreload" href="auth.js?v=20261225-3">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&display=block" rel="stylesheet">
@@ -118,7 +118,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261225-23" rel="stylesheet" />
+    <link href="style.css?v=20261225-24" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -274,17 +274,11 @@
         <section id="view-dashboard" class="view active relative">
 
         <!-- TopAppBar -->
-        <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
-            <div class="flex justify-between items-center w-full">
-                <h1 class="text-h1 font-bold text-ink">My Life</h1>
-                <button type="button" class="nav-tab w-10 h-10 shrink-0 rounded-full neo-surface flex items-center justify-center text-ink active:scale-95 transition-transform relative" data-target="view-reminders" aria-label="Hatırlatıcılar" title="Hatırlatıcılar">
-                    <span class="material-symbols-rounded text-[20px]">notifications</span>
-                    <span id="reminders-badge" class="remind-badge hidden"></span>
-                </button>
-                <button type="button" id="dashboard-photo" class="nav-tab w-10 h-10 shrink-0 rounded-full overflow-hidden" data-target="view-profile" aria-label="Profil" title="Profil">
-                    <img class="user-profile-img w-full h-full rounded-full object-cover" width="40" height="40" alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=">
-                </button>
-            </div>
+        <header class="page-bar">
+            <h1>My Life</h1>
+            <button type="button" class="page-btn nav-tab" data-target="view-history" aria-label="Geçmiş" title="Geçmiş"><span class="material-symbols-rounded">history</span></button>
+            <button type="button" class="page-btn nav-tab" data-target="view-reminders" aria-label="Hatırlatıcılar" title="Hatırlatıcılar"><span class="material-symbols-rounded">notifications</span><span id="reminders-badge" class="remind-badge hidden"></span></button>
+            <button type="button" id="dashboard-photo" class="page-btn nav-tab" data-target="view-profile" aria-label="Profil" title="Profil"><img class="user-profile-img w-full h-full rounded-full object-cover" width="40" height="40" alt="" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="></button>
         </header>
 
         <main class="px-6 pt-4 pb-[100px] max-w-md mx-auto flex flex-col gap-6">
@@ -400,12 +394,20 @@
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <!-- Seyrek açılan ekranlar (üst çubuk sade kalsın diye burada) -->
-            <div class="mzr-group" id="dashboard-more">
-                <button type="button" class="mzr-row mzr-row-btn nav-tab" data-target="view-history"><span class="mzr-icon text-blue"><span class="material-symbols-rounded">history</span></span><span class="mzr-row-label"><strong>Geçmiş</strong><small>Gün gün bütün kayıtların</small></span><span class="material-symbols-rounded">chevron_right</span></button>
-                <button type="button" class="mzr-row mzr-row-btn nav-tab" data-target="view-tools"><span class="mzr-icon text-purple"><span class="material-symbols-rounded">build</span></span><span class="mzr-row-label"><strong>Araçlar</strong><small>Vücut, kalori ve antrenman hesapları</small></span><span class="material-symbols-rounded">chevron_right</span></button>
+                <!-- Araçlar -->
+                <div data-widget-id="tools" class="neon-box col-span-2 cursor-pointer nav-tab w-full" data-target="view-tools" role="button" aria-label="Araçlar">
+                    <div class="p-5 flex items-center justify-between gap-4 w-full">
+                        <div class="flex flex-col gap-1 min-w-0">
+                            <h2 class="text-ink-2 font-[600] text-[11px] leading-[16px] tracking-[0.7px] uppercase">Araçlar</h2>
+                            <h3 class="text-ink font-[700] text-[18px] leading-[24px] truncate">Hesaplayıcılar</h3>
+                            <p class="text-ink-2 font-[500] text-[12px] leading-[16px] truncate">Vücut, kalori ve antrenman hesapları</p>
+                        </div>
+                        <div class="w-12 h-12 rounded-[16px] bg-page flex items-center justify-center shrink-0" style="background-color: var(--bg); box-shadow: var(--inset);">
+                            <span class="material-symbols-rounded text-purple text-[22px]" style="font-variation-settings: 'FILL' 1;">build</span>
+                        </div>
+                    </div>
+                </div>
             </div>
 
         </main>
@@ -413,12 +415,9 @@
 
     <!-- ================= ESNEME VE FİZYOTERAPİ (stretch.js) ================= -->
     <section id="view-stretch" class="view hidden bg-page text-ink min-h-[100dvh]">
-        <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
-            <div class="flex items-center justify-between w-full">
-                <div class="w-10 h-10 shrink-0"></div>
-                <h1 class="text-h1 font-bold text-ink">Esneme</h1>
-                <button type="button" id="stretch-add" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" aria-label="Yeni seans"><span class="material-symbols-rounded text-ink">add</span></button>
-            </div>
+        <header class="page-bar">
+            <h1>Esneme</h1>
+            <button type="button" class="page-btn" id="stretch-add" aria-label="Yeni seans"><span class="material-symbols-rounded">add</span></button>
         </header>
 
         <main class="w-full max-w-md mx-auto px-6 pt-2 pb-32 st-main">
@@ -476,12 +475,9 @@
 
     <!-- ================= HATIRLATICILAR (reminders.js) ================= -->
     <section id="view-reminders" class="view hidden bg-page text-ink min-h-[100dvh]">
-        <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
-            <div class="flex items-center justify-between w-full">
-                <div class="w-10 h-10 shrink-0"></div>
-                <h1 class="text-h1 font-bold text-ink">Hatırlatıcılar</h1>
-                <button type="button" id="reminders-add" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" aria-label="Yeni hatırlatıcı"><span class="material-symbols-rounded text-ink">add</span></button>
-            </div>
+        <header class="page-bar">
+            <h1>Hatırlatıcılar</h1>
+            <button type="button" class="page-btn" id="reminders-add" aria-label="Yeni hatırlatıcı"><span class="material-symbols-rounded">add</span></button>
         </header>
 
         <main class="w-full max-w-md mx-auto px-6 pt-2 pb-32 st-main">
@@ -495,16 +491,10 @@
 
     <!-- ================= İLAÇ & TAKVİYE TAKİBİ ================= -->
     <section id="view-meds" class="view hidden bg-page text-ink min-h-[100dvh]">
-        <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
-            <div class="flex items-center justify-between w-full">
-                <button type="button" id="meds-privacy-btn" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-page text-ink active:scale-95 transition-transform" style="background-color:var(--bg); box-shadow: var(--raised);" aria-label="Gizlilik modu" title="Gizlilik modu">
-                    <span class="material-symbols-rounded text-[20px]">visibility</span>
-                </button>
-                <h1 class="text-h1 font-bold text-ink">İlaç &amp; Takviye</h1>
-                <button type="button" id="meds-settings-btn" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-page text-ink active:scale-95 transition-transform" style="background-color:var(--bg); box-shadow: var(--raised);" aria-label="Ayarlar ve yedekleme" title="Ayarlar, erişilebilirlik ve yedekleme">
-                    <span class="material-symbols-rounded text-[20px]">tune</span>
-                </button>
-            </div>
+        <header class="page-bar">
+            <h1>İlaç &amp; Takviye</h1>
+            <button type="button" class="page-btn" id="meds-privacy-btn" aria-label="Gizlilik modu" title="Gizlilik modu"><span class="material-symbols-rounded">visibility</span></button>
+            <button type="button" class="page-btn" id="meds-settings-btn" aria-label="Ayarlar ve yedekleme" title="Ayarlar, erişilebilirlik ve yedekleme"><span class="material-symbols-rounded">tune</span></button>
         </header>
 
         <main class="w-full max-w-md mx-auto px-6 pt-2 pb-32 flex flex-col gap-5">
@@ -630,14 +620,9 @@
     <!-- ================= ARAÇLAR ================= -->
     <section id="view-tools" class="view hidden bg-page text-ink min-h-[100dvh] pb-[128px]">
         <!-- Top App Bar -->
-        <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
-            <div class="flex items-center justify-between w-full">
-                <div class="w-10 h-10 shrink-0"></div>
-                <h1 class="text-h1 font-bold text-ink">Araçlar</h1>
-                <button type="button" class="nav-tab w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-page active:scale-95 transition-transform" data-target="view-profile" title="Ayarlar" style="background-color: var(--bg); box-shadow: var(--raised);">
-                    <span class="material-symbols-rounded text-ink text-[20px]">settings</span>
-                </button>
-            </div>
+        <header class="page-bar">
+            <h1>Araçlar</h1>
+            <button type="button" class="page-btn nav-tab" data-target="view-profile" title="Ayarlar" aria-label="Ayarlar"><span class="material-symbols-rounded">settings</span></button>
         </header>
 
         <main class="w-full max-w-md mx-auto px-6 mt-4 flex flex-col gap-6">
@@ -914,15 +899,10 @@
     <!-- ================= ALIŞVERİŞ LİSTESİ (Shopping) ================= -->
     <section id="view-shopping" class="view hidden bg-page text-ink min-h-[100dvh] pb-[128px]">
 <!-- Top App Bar -->
-<header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
-    <div class="flex items-center justify-between w-full gap-[53px]">
-        <div class="w-10 h-10 shrink-0"></div>
-        <h1 class="text-h1 font-bold text-ink">Alışveriş Listesi</h1>
-        <button class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" id="clear-shopping-btn">
-            <span class="material-symbols-rounded text-ink text-[20px]">delete</span>
-        </button>
-    </div>
-</header>
+<header class="page-bar">
+            <h1>Alışveriş Listesi</h1>
+            <button type="button" class="page-btn" id="clear-shopping-btn" aria-label="Listeyi temizle"><span class="material-symbols-rounded">delete</span></button>
+        </header>
 <!-- Main Content Container -->
 <main class="w-full max-w-md mx-auto px-6 flex flex-col gap-8 pt-4">
 
@@ -960,14 +940,9 @@
 
     <section id="view-workout" class="view hidden bg-page text-ink min-h-[100dvh] pb-32">
 <!-- Top App Bar -->
-<header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
-    <div class="flex items-center justify-between w-full">
-        <div class="w-10 h-10 shrink-0"></div>
-        <h1 class="text-h1 font-bold text-ink">Spor</h1>
-        <!-- Settings button removed per user request -->
-        <div class="w-10 h-10 shrink-0"></div>
-    </div>
-</header>
+<header class="page-bar">
+            <h1>Spor</h1>
+        </header>
 
 <!-- Main Content Container -->
 <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-6 pt-4">
@@ -1102,16 +1077,11 @@
     <!-- ================= HEDEF PROGRAMLAR (100 Şınav / 100 Mekik / 50 Barfiks) ================= -->
     <section id="view-challenge" class="view hidden bg-page min-h-[100dvh] text-ink antialiased">
         <div class="max-w-md mx-auto relative min-h-[100dvh] flex flex-col">
-            <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-3 bg-page">
-                <div class="flex items-center justify-between w-full">
-                    <div class="w-10 h-10 shrink-0"></div>
-                    <h1 id="challenge-view-title" class="text-h1 font-bold text-ink">100 Şınav</h1>
-                    <button type="button" id="challenge-reset-btn" onclick="if(window.resetChallengeHistory) window.resetChallengeHistory()" class="hidden w-10 h-10 flex items-center justify-center rounded-full bg-page text-red active:scale-95 transition-transform" aria-label="Geçmişi sıfırla" title="Modül geçmişini sıfırla" style="background-color: var(--bg); box-shadow: var(--raised);">
-                        <span class="material-symbols-rounded">restart_alt</span>
-                    </button>
-                </div>
-            </header>
-            <main id="challenge-view-body" class="flex-1 px-4 flex flex-col pt-1 gap-4" style="padding-bottom: 16px;">
+            <header class="page-bar">
+            <h1 id="challenge-view-title">100 Şınav</h1>
+            <button type="button" class="page-btn hidden" id="challenge-reset-btn" onclick="if(window.resetChallengeHistory) window.resetChallengeHistory()" aria-label="Geçmişi sıfırla" title="Modül geçmişini sıfırla"><span class="material-symbols-rounded">restart_alt</span></button>
+        </header>
+            <main id="challenge-view-body" class="flex-1 px-6 flex flex-col pt-1 gap-4" style="padding-bottom: 16px;">
                 <!-- Dynamic challenge content -->
             </main>
         </div>
@@ -1121,15 +1091,10 @@
     <section id="view-my-splits" class="view hidden bg-page min-h-[100dvh] text-ink antialiased font-body-lg pb-[100px]">
         <div class="max-w-md mx-auto relative h-full flex flex-col">
             <!-- Header -->
-            <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
-                <div class="flex items-center justify-between w-full">
-                    <div class="w-10 h-10 shrink-0"></div>
-                    <h1 class="text-h1 font-bold text-ink">Split Programlarım</h1>
-                    <button onclick="if(window.openNewSplitModal) window.openNewSplitModal()" class="w-10 h-10 flex items-center justify-center rounded-full bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);">
-                        <span class="material-symbols-rounded text-ink">add</span>
-                    </button>
-                </div>
-            </header>
+            <header class="page-bar">
+            <h1>Split Programlarım</h1>
+            <button type="button" class="page-btn" onclick="if(window.openNewSplitModal) window.openNewSplitModal()" aria-label="Ekle"><span class="material-symbols-rounded">add</span></button>
+        </header>
 
             <main class="flex-1 px-6 flex flex-col pt-4 gap-6 pb-24">
                 <section class="flex flex-col gap-4">
@@ -1219,15 +1184,10 @@
     <section id="view-progress" class="view hidden bg-page min-h-[100dvh] text-ink antialiased font-body-lg pb-[100px]">
         <div class="max-w-md mx-auto relative h-full flex flex-col">
             <!-- Header -->
-            <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
-                <div class="flex items-center justify-between w-full">
-                    <div class="w-10 h-10 shrink-0"></div>
-                    <h1 class="text-h1 font-bold text-ink">İlerleme</h1>
-                    <button class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-page text-ink active:scale-95 transition-transform" id="btn-delete-progress" aria-label="İlerleme Verimi Sil" style="background-color: var(--bg); box-shadow: var(--raised);">
-                        <span class="material-symbols-rounded" style="font-size: 20px;">delete_sweep</span>
-                    </button>
-                </div>
-            </header>
+            <header class="page-bar">
+            <h1>İlerleme</h1>
+            <button type="button" class="page-btn" id="btn-delete-progress" aria-label="İlerleme Verimi Sil"><span class="material-symbols-rounded">delete_sweep</span></button>
+        </header>
 
             <main class="flex-1 px-6 flex flex-col pt-4 gap-6 pb-24">
                 
@@ -1248,7 +1208,7 @@
                 </section>
 
                 <!-- Search Box -->
-                <section class="pt-2">
+                <section>
                     <div class="mzr-search">
                         <span class="material-symbols-rounded text-ink-2">search</span>
                         <input id="progress-search-input" class="bg-transparent border-none focus:ring-0 text-sm w-full p-0 text-ink" placeholder="Egzersiz ara" type="text" oninput="if(window.handleProgressSearch) window.handleProgressSearch(this.value)"/>
@@ -1286,19 +1246,15 @@
     <section id="view-exercise-detail" class="view hidden fixed inset-0 z-[100] bg-page min-h-[100dvh] text-ink antialiased font-body-lg pb-[100px] overflow-y-auto w-full h-[100dvh]">
         <div class="max-w-md mx-auto relative min-h-full flex flex-col bg-page shadow-2xl">
             <!-- Header -->
-            <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
-                <div class="flex items-center justify-between w-full">
-                    <div class="flex-1 flex flex-col min-w-0">
-                        <h1 id="ex-detail-name" class="text-xl font-bold text-ink truncate w-full">Egzersiz Adı</h1>
-                        <div class="flex items-center gap-2 mt-0.5">
-                            <span id="ex-detail-cat" class="bg-track text-ink text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider">Kategori</span>
-                            <span id="ex-detail-equip" class="bg-track text-ink text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider">Ekipman</span>
-                        </div>
-                    </div>
-                </div>
-            </header>
+            <header class="page-bar">
+            <h1 id="ex-detail-name">Egzersiz Adı</h1>
+        </header>
 
             <main class="flex-1 overflow-y-auto px-container-padding pb-6 space-y-6 mt-4">
+                <div class="flex items-center gap-2">
+                    <span id="ex-detail-cat" class="bg-track text-ink text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider">Kategori</span>
+                    <span id="ex-detail-equip" class="bg-track text-ink text-[10px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider">Ekipman</span>
+                </div>
                 
                 <!-- Summary 3-Grid -->
                 <div class="grid grid-cols-3 gap-3">
@@ -1353,19 +1309,14 @@
     <section id="view-exercise-library" class="view hidden bg-page min-h-[100dvh] text-ink antialiased font-body-lg pb-[100px]">
         <div class="max-w-md mx-auto relative h-full flex flex-col">
             <!-- Header -->
-            <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
-                <div class="flex items-center justify-between w-full">
-                    <div class="w-10 h-10 shrink-0"></div>
-                    <h1 class="text-h1 font-bold text-ink">Egzersiz Kütüphanesi</h1>
-                    <button onclick="openAddExerciseSheet()" class="w-10 h-10 flex items-center justify-center rounded-full bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);">
-                        <span class="material-symbols-rounded text-ink">add</span>
-                    </button>
-                </div>
-            </header>
+            <header class="page-bar">
+            <h1>Egzersiz Kütüphanesi</h1>
+            <button type="button" class="page-btn" onclick="openAddExerciseSheet()" aria-label="Ekle"><span class="material-symbols-rounded">add</span></button>
+        </header>
 
             <main class="flex-1 px-6 flex flex-col pt-4 gap-6 pb-24">
                 <!-- Search Box -->
-                <section class="pt-2">
+                <section>
                     <div class="mzr-search">
                         <span class="material-symbols-rounded text-ink-2">search</span>
                         <input id="exercise-search-input" oninput="handleExerciseSearch(this.value)" class="bg-transparent border-none focus:ring-0 text-sm w-full p-0 text-ink" placeholder="Egzersiz ara" type="text"/>
@@ -3024,14 +2975,9 @@
 
     <section id="view-books" class="view hidden">
         <!-- Top App Bar -->
-        <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
-            <div class="flex items-center justify-between w-full">
-                <div class="w-10 h-10 shrink-0"></div>
-                <h1 class="text-h1 font-bold text-ink">Kitap Takibi</h1>
-                <button type="button" class="nav-tab w-10 h-10 flex items-center justify-center rounded-full bg-page active:scale-95 transition-transform" data-target="view-profile" title="Ayarlar" style="background-color: var(--bg); box-shadow: var(--raised);">
-                    <span class="material-symbols-rounded text-ink">settings</span>
-                </button>
-            </div>
+        <header class="page-bar">
+            <h1>Kitap Takibi</h1>
+            <button type="button" class="page-btn nav-tab" data-target="view-profile" title="Ayarlar" aria-label="Ayarlar"><span class="material-symbols-rounded">settings</span></button>
         </header>
 
         <!-- Main Content Container -->
@@ -3093,15 +3039,10 @@
 
 <section id="view-water" class="view hidden">
     <!-- Top App Bar -->
-    <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
-        <div class="flex items-center justify-between w-full">
-            <div class="w-10 h-10 shrink-0"></div>
-            <h1 class="text-h1 font-bold text-ink">Su Takibi</h1>
-            <button type="button" onclick="document.getElementById('btn-edit-water-goal')?.click()" title="Su Hedefi" class="w-10 h-10 flex items-center justify-center rounded-full bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);">
-                <span class="material-symbols-rounded text-ink">settings</span>
-            </button>
-        </div>
-    </header>
+    <header class="page-bar">
+            <h1>Su Takibi</h1>
+            <button type="button" class="page-btn" onclick="document.getElementById('btn-edit-water-goal')?.click()" title="Su Hedefi" aria-label="Su Hedefi"><span class="material-symbols-rounded">settings</span></button>
+        </header>
 
     <!-- Main Content Container -->
     <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
@@ -3168,13 +3109,8 @@
 </section>
     <section id="view-history" class="view hidden bg-page text-ink font-sans antialiased min-h-[100dvh] pb-32">
         <!-- Top App Bar -->
-        <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
-            <div class="flex items-center justify-between px-container-padding py-4 w-full">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 shrink-0"></div>
-                    <h1 class="text-h1 font-bold text-ink">Geçmiş</h1>
-                </div>
-            </div>
+        <header class="page-bar">
+            <h1>Geçmiş</h1>
         </header>
 
         <main class="px-6 flex flex-col gap-4 max-w-md mx-auto mt-4">
@@ -3189,7 +3125,10 @@
 <!-- ================= DİZİ / FİLM ================= -->
     <section id="view-movies" class="view hidden">
     <!-- Top App Bar -->
-    <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page"><div class="flex items-center justify-between w-full"><div class="w-10 h-10 shrink-0"></div><h1 class="text-h1 font-bold text-ink">Film &amp; Dizi</h1><button type="button" class="nav-tab w-10 h-10 flex items-center justify-center rounded-full bg-page active:scale-[0.98] transition-transform" data-target="view-profile" style="background-color: var(--bg); box-shadow: var(--raised);" title="Ayarlar"><span class="material-symbols-rounded text-ink">settings</span></button></div></header>
+    <header class="page-bar">
+            <h1>Film &amp; Dizi</h1>
+            <button type="button" class="page-btn nav-tab" data-target="view-profile" title="Ayarlar" aria-label="Ayarlar"><span class="material-symbols-rounded">settings</span></button>
+        </header>
     <!-- Main Content Container -->
     <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
         <!-- Search Box -->
@@ -3230,7 +3169,10 @@
 <!-- ================= FİNANS ================= -->
 
 <section id="view-finance" class="view hidden bg-page text-ink min-h-[100dvh] flex flex-col font-inter">
-<header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page"><div class="flex items-center justify-between w-full"><div class="w-10 h-10 shrink-0"></div><h1 class="text-h1 font-bold text-ink">Finans</h1><button class="w-10 h-10 flex items-center justify-center rounded-full bg-page active:scale-[0.98] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" data-action="openFinanceSettingsModal" title="Ayarlar"><span class="material-symbols-rounded text-ink">settings</span></button></div></header>
+<header class="page-bar">
+            <h1>Finans</h1>
+            <button type="button" class="page-btn" data-action="openFinanceSettingsModal" title="Ayarlar" aria-label="Ayarlar"><span class="material-symbols-rounded">settings</span></button>
+        </header>
 <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
 
 <!-- Circular Progress Section -->
@@ -3284,14 +3226,9 @@
 
 <section id="view-profile" class="view hidden bg-page text-ink min-h-[100dvh] flex flex-col font-body-lg no-scrollbar">
         <!-- TopAppBar -->
-        <header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
-            <div class="flex items-center justify-between w-full gap-3">
-                <button type="button" id="profile-back-btn" class="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-page active:scale-[0.98] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" aria-label="Geri" title="Geri">
-                    <span class="material-symbols-rounded text-ink">arrow_back</span>
-                </button>
-                <h1 id="profile-header-title" class="text-h1 font-bold text-ink truncate flex-1 text-center">Profil</h1>
-                <div class="w-10 h-10 shrink-0"></div>
-            </div>
+        <header class="page-bar">
+            <button type="button" class="page-btn hidden" id="profile-back-btn" aria-label="Geri" title="Geri"><span class="material-symbols-rounded">arrow_back</span></button>
+            <h1 id="profile-header-title">Profil</h1>
         </header>
 
         <!-- Main Content Canvas -->
@@ -3833,15 +3770,10 @@
     </section>
 <section id="view-finance-detail" class="view hidden bg-page text-ink min-h-[100dvh] pb-32">
 <!-- Top App Bar -->
-<header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page">
-    <div class="flex items-center justify-between w-full">
-        <div class="w-10 h-10 shrink-0"></div>
-        <h1 class="text-h1 font-bold text-ink">Finans Detayı</h1>
-        <button type="button" onclick="window.exportFinanceCsv && window.exportFinanceCsv()" class="w-10 h-10 flex items-center justify-center rounded-full bg-page active:scale-[0.98] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" title="CSV Dışa Aktar" aria-label="CSV Dışa Aktar">
-            <span class="material-symbols-rounded text-ink">download</span>
-        </button>
-    </div>
-</header>
+<header class="page-bar">
+            <h1>Finans Detayı</h1>
+            <button type="button" class="page-btn" onclick="window.exportFinanceCsv && window.exportFinanceCsv()" title="CSV Dışa Aktar" aria-label="CSV Dışa Aktar"><span class="material-symbols-rounded">download</span></button>
+        </header>
 <!-- Main Content Container -->
 <main class="fin-main w-full max-w-md mx-auto px-container-padding pb-32 pt-4">
     <div id="fd-month-selector" class="fin-month"></div>
@@ -3896,7 +3828,10 @@
 
 <section id="view-calories" class="view hidden">
 <!-- Top App Bar -->
-<header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page"><div class="flex items-center justify-between w-full"><div class="w-10 h-10 shrink-0"></div><h1 class="text-h1 font-bold text-ink">Kalori Takibi</h1><button type="button" onclick="document.getElementById('calories-goal-btn')?.click()" class="w-10 h-10 flex items-center justify-center rounded-full bg-page active:scale-[0.98] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" title="Kalori Hedefi"><span class="material-symbols-rounded text-ink">settings</span></button></div></header>
+<header class="page-bar">
+            <h1>Kalori Takibi</h1>
+            <button type="button" class="page-btn" onclick="document.getElementById('calories-goal-btn')?.click()" title="Kalori Hedefi" aria-label="Kalori Hedefi"><span class="material-symbols-rounded">settings</span></button>
+        </header>
 <!-- Main Content Container -->
 <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
 <!-- Circular Progress Section -->
@@ -3947,7 +3882,10 @@
     <!-- ================= BESİNLERİM (Foods Library) ================= -->
     <section id="view-foods" class="view hidden">
 <!-- Top App Bar -->
-<header class="w-full top-0 sticky z-40 max-w-md mx-auto px-container-padding py-4 bg-page"><div class="flex items-center justify-between w-full"><div class="w-10 h-10 shrink-0"></div><h1 class="text-h1 font-bold text-ink">Öğün Ekle</h1><button type="button" class="nav-tab w-10 h-10 flex items-center justify-center rounded-full bg-page active:scale-[0.98] transition-transform" data-target="view-profile" style="background-color: var(--bg); box-shadow: var(--raised);" title="Ayarlar"><span class="material-symbols-rounded text-ink">settings</span></button></div></header>
+<header class="page-bar">
+            <h1>Öğün Ekle</h1>
+            <button type="button" class="page-btn nav-tab" data-target="view-profile" title="Ayarlar" aria-label="Ayarlar"><span class="material-symbols-rounded">settings</span></button>
+        </header>
 <!-- Main Content Container -->
 <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
 
@@ -3978,15 +3916,10 @@
     <section id="view-active-session" class="view hidden bg-page min-h-[100dvh] text-ink font-body-lg pb-[100px] overflow-y-auto">
         <h1 id="session-day-title" class="hidden">Antrenman</h1>
         <!-- 1. Top Bar -->
-        <header class="glass-nav fixed top-0 w-full max-w-[420px] z-50 flex justify-between items-center px-6 py-4 border-b border-sep">
-            <div class="flex items-center gap-2">
-                <span class="material-symbols-rounded text-blue font-bold" data-icon="timer">timer</span>
-                <h1 id="session-timer" class="text-h1 font-bold text-ink">00:00</h1>
-            </div>
-            <button id="session-finish-btn" class="flex items-center gap-1.5 px-4 py-2 rounded-full border border-red text-red hover:bg-red-soft transition-colors neo-surface-interactive">
-                <span class="material-symbols-rounded text-[18px]" data-icon="flag" style="font-variation-settings: 'FILL' 1;">flag</span>
-                <span class="font-title-sm text-title-sm">Bitir</span>
-            </button>
+        <header class="page-bar is-fixed">
+            <span class="material-symbols-rounded text-blue">timer</span>
+            <h1 id="session-timer">00:00</h1>
+            <button type="button" id="session-finish-btn" class="page-btn is-wide text-red"><span class="material-symbols-rounded">flag</span><span>Bitir</span></button>
         </header>
 
         <!-- Main Content Canvas -->
