@@ -137,8 +137,10 @@ html.dark-theme .mzr-modal { --bg: var(--bg-up); --card: var(--bg-up); }
 
 *, *::before, *::after { touch-action: manipulation; }
 
+/* Ana ekrana eklenmiş uygulama kısa açılırsa (durum çubuğu kadar) iOS onu ancak sayfa
+   tam boy istediğinde uzatır; ölçülen kısa boyu burada kullanma. */
 html, body {
-    height: var(--app-vh, 100dvh);
+    height: min(100vh, calc(100dvh + env(safe-area-inset-top, 0px)));
     min-height: -webkit-fill-available;
     margin: 0;
     padding: 0;
@@ -152,8 +154,16 @@ body {
     -webkit-tap-highlight-color: transparent;
     color: var(--label-2);
 }
+/* iOS 26 durum çubuğunun rengini üst kenardaki sabit öğeden alır; bulamazsa oraya
+   bulanıklık çizer. Şerit görünmez (zemin yalnızca yazıya boyanır, yazı da yok). */
+#status-edge {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 500; height: 12px;
+    background-color: var(--bg); -webkit-background-clip: text; background-clip: text;
+    pointer-events: none;
+}
+body.mzr-sheet-open #status-edge { background-color: color-mix(in srgb, #000 32%, var(--bg)); }
 #app-container {
-    height: 100% !important;
+    height: var(--app-vh, 100%) !important;
     overflow-x: hidden;
     background: var(--bg);
 }

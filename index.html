@@ -109,7 +109,8 @@
     <!-- PWA Settings -->
     <link rel="manifest" href="manifest.json">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <!-- "black-translucent" kullanma: iOS 26 başlığı bulanıklaştırıyor, altta da boşluk bırakıyor -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#E7EBF2">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#262A32">
@@ -117,7 +118,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261225-21" rel="stylesheet" />
+    <link href="style.css?v=20261225-22" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -186,6 +187,7 @@
 </head>
 <body class="relative overflow-hidden bg-page text-ink font-body-lg antialiased min-h-[100dvh] flex justify-center">
 
+<div id="status-edge" aria-hidden="true"></div>
 <!-- Tırnak içi mobil görünüm (Masaüstünde ortalanmış) -->
 <div id="app-container" class="w-full max-w-[420px] bg-page h-[100dvh] relative shadow-2xl overflow-y-auto pb-[88px] hidden">
 
