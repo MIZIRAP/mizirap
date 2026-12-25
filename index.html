@@ -30,14 +30,14 @@
         "./finance.js": "./finance.js?v=20261225-7",
         "./tools.js": "./tools.js?v=20261225-3",
         "./ai-chat.js": "./ai-chat.js?v=20261225-3",
-        "./activeSession.js": "./activeSession.js?v=20261225-7",
+        "./activeSession.js": "./activeSession.js?v=20261225-9",
         "./books.js": "./books.js?v=20261225-4",
         "./movies.js": "./movies.js?v=20261225-4",
         "./shopping.js": "./shopping.js?v=20261225-3",
         "./history.js": "./history.js?v=20261225-3",
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261225-3",
-        "./utils.js": "./utils.js?v=20261225-7",
-        "./challenges.js": "./challenges.js?v=20261225-3",
+        "./utils.js": "./utils.js?v=20261225-9",
+        "./challenges.js": "./challenges.js?v=20261225-9",
         "./meds.js": "./meds.js?v=20261225-3",
         "./photoCaloriesCore.js": "./photoCaloriesCore.js?v=20261216-1",
         "./tourCore.js": "./tourCore.js?v=20261217-1",
@@ -110,7 +110,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261225-6" rel="stylesheet" />
+    <link href="style.css?v=20261225-9" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -3869,6 +3869,18 @@
         <main class="flex-1 pt-24 pb-32 px-6 flex flex-col max-w-2xl mx-auto w-full gap-4" id="session-exercises-container">
             <!-- Populated by activeSession.js -->
         </main>
+
+        <!-- Setler arası dinlenme -->
+        <div id="session-rest" class="hidden" role="group" aria-label="Dinlenme sayacı">
+            <button type="button" class="mzr-secondary" data-action="restAdjust" data-delta="-15" aria-label="15 saniye azalt">−15</button>
+            <div class="session-rest-main">
+                <span id="session-rest-label" role="status">Dinlenme</span>
+                <strong id="session-rest-time">1:30</strong>
+                <span class="session-rest-track"><span id="session-rest-fill"></span></span>
+            </div>
+            <button type="button" class="mzr-secondary" data-action="restAdjust" data-delta="15" aria-label="15 saniye ekle">+15</button>
+            <button type="button" class="mzr-secondary" data-action="restSkip">Geç</button>
+        </div>
     </section>
 
 </div> <!-- /app-screen -->

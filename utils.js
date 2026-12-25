@@ -375,3 +375,39 @@ export function calcBalance(txs) {
         return acc + (tx.type === 'income' ? val : -val);
     }, 0);
 }
+
+// ---------- Uyarı sesi ----------
+let audioCtx = null;
+
+// iPhone sesi yalnızca bir dokunuşla açılan bağlamda çalar; sayaç başlarken dokunuş içinde çağrılır.
+// Aynı anda birkaç bağlama izin verildiği için tek bağlam hep yeniden kullanılır.
+export function unlockAudio() {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        audioCtx = audioCtx || new AudioCtx();
+        if (audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+        return audioCtx;
+    } catch {
+        return null;
+    }
+}
+
+export function playBeep() {
+    const ctx = unlockAudio();
+    if (!ctx) return;
+    try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.26);
+    } catch (e) {
+        console.warn('Uyarı sesi çalınamadı:', e);
+    }
+}

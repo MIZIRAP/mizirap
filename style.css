@@ -746,9 +746,40 @@ input.mzr-num:focus { outline: none; box-shadow: none; }
 #session-exercises-container .expandable-inner { padding: 0 12px 16px; }
 #session-exercises-container .expandable-inner .gap-4 { gap: 8px; }
 #session-exercises-container .expandable-inner .flex-1 > .gap-2 { gap: 2px; }
-#session-exercises-container :is([id^="weight-val"], [id^="reps-val"]) {
-    width: 44px; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+.session-num {
+    flex: 0 1 62px; width: 62px; min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 12px; text-align: center;
+    background: var(--card); box-shadow: var(--inset-sm);
+    font-size: 18px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
 }
+.session-num:focus { outline: none; box-shadow: var(--inset-sm), 0 0 0 2px var(--blue); }
+
+#session-exercises-container { padding-inline: 16px; }
+#session-exercises-container .expandable-inner .flex-1 { min-width: 0; }
+#session-exercises-container [data-action^="sessionStep"] { flex: none; }
+#session-exercises-container [id^="set-metrics-"], #session-exercises-container [id^="set-summary-"] { white-space: nowrap; }
+@media (max-width: 359px) {
+    #session-exercises-container { padding-inline: 8px; }
+    #session-exercises-container .expandable-inner { padding-inline: 8px; }
+    #session-exercises-container .expandable-inner .gap-4 { gap: 4px; }
+    #session-exercises-container [data-action="sessionToggleSet"] { font-size: 14px; }
+    #session-exercises-container [data-action^="sessionStep"] { width: 34px; }
+    .session-num { font-size: 16px; }
+}
+
+/* Dinlenme sayacı: alt çubuğun üstünde yüzen katman */
+#session-rest:not(.hidden) {
+    position: fixed; left: 0; right: 0; bottom: 84px; z-index: 60; margin: 0 auto; width: 90%; max-width: 380px;
+    display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 24px; background: var(--card); box-shadow: var(--float);
+}
+#session-rest button { flex: none; min-width: 46px; height: 46px; padding: 0 10px; border-radius: 16px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.session-rest-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+#session-rest-label { font-size: 12px; color: var(--label-2); }
+#session-rest-time { font-size: 20px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; color: var(--label); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.session-rest-track { width: 100%; height: 5px; margin-top: 3px; border-radius: 3px; background: var(--card); box-shadow: var(--inset-sm); overflow: hidden; }
+#session-rest-fill { display: block; height: 100%; border-radius: 3px; background: var(--blue-fill); transform-origin: left; transition: transform 0.25s linear; }
+#session-rest [data-action="restSkip"] { color: var(--blue); }
+#session-rest.is-done [data-action="restAdjust"] { display: none; }
+#session-rest.is-done #session-rest-time { font-size: 17px; color: var(--green); }
 #session-exercises-container .neo-surface .neo-surface { background-color: var(--card) !important; }
 #session-exercises-container article .rpe-btn-group button:is(.neo-surface, .neo-inset) { background-color: var(--card) !important; border-radius: 12px; }
 #session-exercises-container article .rpe-btn-group button.neo-inset.neo-inset { background-color: var(--blue-fill) !important; color: #fff; }
@@ -973,5 +1004,5 @@ body.ai-chat-open #main-bottom-navbar { opacity: 0 !important; visibility: hidde
 @media (prefers-contrast: more) {
     :root { --label-2: #3A3E48; --label-3: #4A4F5B; --sep: rgba(0, 0, 0, 0.45); --glass: var(--bg); }
     html.dark-theme { --label-2: #D1D1D6; --label-3: #AEAEB2; --sep: rgba(255, 255, 255, 0.5); --glass: var(--bg); }
-    :is([style*="--raised"], .shadow-neo, .neo-surface, .mzr-card, .tool-card-item, .fin-card, .fin-kpi, .mzr-group, .mzr-input, .mzr-secondary, .mzr-chip, .mzr-seg, .mzr-round, .mzr-sheet, #main-bottom-navbar) { outline: 1px solid var(--sep); }
+    :is([style*="--raised"], .shadow-neo, .neo-surface, .mzr-card, .tool-card-item, .fin-card, .fin-kpi, .mzr-group, .mzr-input, .mzr-secondary, .mzr-chip, .mzr-seg, .mzr-round, .mzr-sheet, .session-num, #session-rest, #main-bottom-navbar) { outline: 1px solid var(--sep); }
 }

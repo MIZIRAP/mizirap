@@ -1,6 +1,6 @@
 import { db } from "./firebase-config.js";
 import { doc, getDoc, setDoc, deleteDoc, serverTimestamp, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml, formatLocalDateYMD, settleSave } from "./utils.js";
+import { escapeHtml, formatLocalDateYMD, settleSave, playBeep } from "./utils.js";
 import { showConfirm } from "./sheet.js";
 
 // ==========================================
@@ -50,7 +50,6 @@ let onboardingMaxInput = 10;
 let session = null; // { sets: number[], currentSetIdx: number, remainingReps: number, completedReps: number[], skippedSets: boolean[], phase: 'reps'|'rest'|'done', restEndsAt: number, restLeftMs: number, restPaused: boolean }
 let restInterval = null;
 let saving = false;
-let audioCtx = null;
 
 // ==========================================
 // 5 SETLİK PROGRESİF PROGRAM ÜRETİCİ
@@ -76,29 +75,6 @@ function getLevelLabel(type, initialMax) {
     if (ratio < 0.35) return 'Orta';
     if (ratio < 0.65) return 'İleri';
     return 'Usta';
-}
-
-function playBeep() {
-    try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        // iPhone aynı anda birkaç ses bağlamına izin verir; tek bağlam hep yeniden kullanılır
-        audioCtx = audioCtx || new AudioCtx();
-        const ctx = audioCtx;
-        if (ctx.state === 'suspended') ctx.resume();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(880, ctx.currentTime);
-        gain.gain.setValueAtTime(0.12, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.26);
-    } catch (e) {
-        console.warn("Audio beep skipped:", e);
-    }
 }
 
 function stopRestTimer() {

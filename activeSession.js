@@ -18,7 +18,7 @@ import {
     serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { getDailySummaryRef } from './dashboard.js';
-import { formatLocalDateYMD, foldText } from './utils.js';
+import { formatLocalDateYMD, foldText, playBeep, unlockAudio } from './utils.js';
 import { ensureMuscleMap, exerciseCategory } from './exercises.js';
 
 // ─── Utilities ─────────────────────────────────────────────────────────────
@@ -49,6 +49,8 @@ document.addEventListener('click', (e) => {
     else if (action === 'sessionStepWeight') sessionStepWeight(actionBtn.getAttribute('data-ex-id'), parseInt(actionBtn.getAttribute('data-set-idx'), 10), parseFloat(actionBtn.getAttribute('data-delta')));
     else if (action === 'sessionStepReps') sessionStepReps(actionBtn.getAttribute('data-ex-id'), parseInt(actionBtn.getAttribute('data-set-idx'), 10), parseFloat(actionBtn.getAttribute('data-delta')));
     else if (action === 'sessionSetRPE') sessionSetRPE(actionBtn.getAttribute('data-ex-id'), parseInt(actionBtn.getAttribute('data-set-idx'), 10), parseInt(actionBtn.getAttribute('data-rpe'), 10));
+    else if (action === 'restAdjust') adjustRest(Number(actionBtn.getAttribute('data-delta')));
+    else if (action === 'restSkip') stopRest();
     else if (action === 'sessionToggleSet') toggleSet(actionBtn);
     else if (action === 'sessionCompleteSet') completeSet(actionBtn.getAttribute('data-ex-id'), parseInt(actionBtn.getAttribute('data-set-idx'), 10));
 });
@@ -171,6 +173,7 @@ async function _openSession(uid, splitId, dayId, dayObj) {
 
 export function closeActiveSession() {
     _stopTimer();
+    stopRest();
     if (_sessionSaveTimer) clearTimeout(_sessionSaveTimer);
     _sessionSaveTimer = null;
     _persistPending = false;
@@ -313,6 +316,62 @@ function _updateTimerDisplay() {
     el.textContent = `${m}:${s}`;
 }
 
+// ─── Setler arası dinlenme ─────────────────────────────────────────────────
+
+const REST_MIN = 15;
+const REST_MAX = 600;
+const REST_DONE_MS = 4000;      // "Dinlenme bitti" yazısı bu kadar kalır
+let _restSeconds = 90;          // ±15 ile değişir, uygulama açık kaldıkça sonraki setlerde de geçerli
+let _restEndsAt = 0;            // bitiş anı; ekran kilitlenip açılsa da süre kaymaz
+let _restInterval = null;
+
+function startRest() {
+    unlockAudio();
+    _restEndsAt = Date.now() + _restSeconds * 1000;
+    clearInterval(_restInterval);
+    _restInterval = setInterval(tickRest, 250);
+    const bar = document.getElementById('session-rest');
+    bar.classList.remove('hidden', 'is-done');
+    tickRest();
+}
+
+function stopRest() {
+    clearInterval(_restInterval);
+    _restInterval = null;
+    document.getElementById('session-rest')?.classList.add('hidden');
+}
+
+function adjustRest(delta) {
+    const next = Math.min(REST_MAX, Math.max(REST_MIN, _restSeconds + delta));
+    _restEndsAt += (next - _restSeconds) * 1000;
+    _restSeconds = next;
+    tickRest();
+}
+
+function tickRest() {
+    if (!_restInterval) return;
+    const bar = document.getElementById('session-rest');
+    const leftMs = _restEndsAt - Date.now();
+    if (leftMs <= 0) {
+        // Telefon kilitliyken bittiyse geç kalmış uyarı verilmez
+        if (leftMs < -REST_DONE_MS) return stopRest();
+        if (!bar.classList.contains('is-done')) {
+            bar.classList.add('is-done');
+            document.getElementById('session-rest-label').textContent = 'Dinlenme bitti';
+            document.getElementById('session-rest-time').textContent = 'Sıradaki set';
+            document.getElementById('session-rest-fill').style.transform = 'scaleX(0)';
+            playBeep();
+            navigator.vibrate?.([120, 60, 120]);
+        }
+        return;
+    }
+    bar.classList.remove('is-done');
+    const left = Math.ceil(leftMs / 1000);
+    document.getElementById('session-rest-label').textContent = 'Dinlenme';
+    document.getElementById('session-rest-time').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    document.getElementById('session-rest-fill').style.transform = `scaleX(${Math.min(1, leftMs / (_restSeconds * 1000))})`;
+}
+
 // ─── Render ────────────────────────────────────────────────────────────────
 
 // Track which exercise accordions are open
@@ -442,7 +501,7 @@ function _activeSetHTML(exId, setIdx, set, isCurrent = false, isCompleted = fals
                 ${rpeLabel}
             </div>
             <div class="flex items-center gap-2">
-                <span class="font-label-sm text-ink-2" id="set-metrics-${exId}-${setIdx}">${set.weight}kg × ${set.reps}</span>
+                <span class="font-label-sm text-ink-2" id="set-metrics-${exId}-${setIdx}">${formatWeight(set.weight)}kg × ${set.reps}</span>
                 <span class="material-symbols-rounded ${chevronColor} transition-transform duration-300 transform ${isExpanded ? 'rotate-180' : ''}" data-icon="expand_more">expand_more</span>
             </div>
         </button>
@@ -458,7 +517,7 @@ function _activeSetHTML(exId, setIdx, set, isCurrent = false, isCompleted = fals
                                 <button data-action="sessionStepWeight" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="-2.5" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
                                     <span class="material-symbols-rounded text-lg" data-icon="remove">remove</span>
                                 </button>
-                                <span class="font-title-lg text-title-lg w-12 text-center text-ink" id="weight-val-${exId}-${setIdx}">${set.weight}</span>
+                                <input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="6" class="session-num" aria-label="Ağırlık (kg)" id="weight-val-${exId}-${setIdx}" data-num="weight" data-ex-id="${exId}" data-set-idx="${setIdx}" value="${formatWeight(set.weight)}" ${isFuture ? 'disabled' : ''}>
                                 <button data-action="sessionStepWeight" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="2.5" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
                                     <span class="material-symbols-rounded text-lg" data-icon="add">add</span>
                                 </button>
@@ -473,7 +532,7 @@ function _activeSetHTML(exId, setIdx, set, isCurrent = false, isCompleted = fals
                                 <button data-action="sessionStepReps" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="-1" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
                                     <span class="material-symbols-rounded text-lg" data-icon="remove">remove</span>
                                 </button>
-                                <span class="font-title-lg text-title-lg w-12 text-center text-ink" id="reps-val-${exId}-${setIdx}">${set.reps}</span>
+                                <input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" class="session-num" aria-label="Tekrar" id="reps-val-${exId}-${setIdx}" data-num="reps" data-ex-id="${exId}" data-set-idx="${setIdx}" value="${set.reps}" ${isFuture ? 'disabled' : ''}>
                                 <button data-action="sessionStepReps" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="1" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
                                     <span class="material-symbols-rounded text-lg" data-icon="add">add</span>
                                 </button>
@@ -521,10 +580,50 @@ function sessionToggleExAccordion(exId, headerBtn) {
     }
 };
 
+const MAX_WEIGHT = 999;
+const MAX_REPS = 999;
+const formatWeight = (kg) => String(kg).replace('.', ',');
+
+// "62,5" ya da "62.5"; geçersizse null
+function parseSetNumber(kind, text) {
+    const raw = text.trim().replace(',', '.');
+    if (kind === 'reps') {
+        const reps = /^\d+$/.test(raw) ? Number(raw) : 0;
+        return reps >= 1 && reps <= MAX_REPS ? reps : null;
+    }
+    if (!/^\d+\.?\d*$/.test(raw)) return null;
+    const kg = Math.round(Number(raw) * 100) / 100;
+    return kg <= MAX_WEIGHT ? kg : null;
+}
+
+const numField = (e) => e.target.closest?.('#session-exercises-container [data-num]');
+
+// Yazarken kaydedilir; geçersiz ya da boş değer bırakılırsa alan son geçerli değere döner
+document.addEventListener('input', (e) => {
+    const field = numField(e);
+    const set = field && _exState[field.dataset.exId]?.sets[Number(field.dataset.setIdx)];
+    if (!set) return;
+    const value = parseSetNumber(field.dataset.num, field.value);
+    if (value === null) return;
+    set[field.dataset.num] = value;
+    _refreshWeightRepsDisplay(field.dataset.exId, field.dataset.setIdx, set);
+    _refreshE1RMDisplay(field.dataset.exId, field.dataset.setIdx, set);
+    _persistSessionState();
+});
+document.addEventListener('focusin', (e) => numField(e)?.select());
+document.addEventListener('focusout', (e) => {
+    const field = numField(e);
+    const set = field && _exState[field.dataset.exId]?.sets[Number(field.dataset.setIdx)];
+    if (set) field.value = field.dataset.num === 'weight' ? formatWeight(set.weight) : set.reps;
+});
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') numField(e)?.blur();
+});
+
 function sessionStepWeight(exId, setIdx, delta) {
     const set = _exState[exId]?.sets[setIdx];
     if (!set) return;
-    set.weight = Math.max(0, Math.round((set.weight + delta) * 10) / 10);
+    set.weight = Math.max(0, Math.min(MAX_WEIGHT, Math.round((set.weight + delta) * 100) / 100));
     _refreshWeightRepsDisplay(exId, setIdx, set);
     _refreshE1RMDisplay(exId, setIdx, set);
     _persistSessionState();
@@ -533,7 +632,7 @@ function sessionStepWeight(exId, setIdx, delta) {
 function sessionStepReps(exId, setIdx, delta) {
     const set = _exState[exId]?.sets[setIdx];
     if (!set) return;
-    set.reps = Math.max(1, set.reps + delta);
+    set.reps = Math.min(MAX_REPS, Math.max(1, set.reps + delta));
     _refreshWeightRepsDisplay(exId, setIdx, set);
     _refreshE1RMDisplay(exId, setIdx, set);
     _persistSessionState();
@@ -886,10 +985,11 @@ function _refreshWeightRepsDisplay(exId, setIdx, set) {
     const repsEl = document.getElementById(`reps-val-${exId}-${setIdx}`);
     const metricsEl = document.getElementById(`set-metrics-${exId}-${setIdx}`);
 
-    if (weightEl) weightEl.textContent = set.weight;
-    if (repsEl) repsEl.textContent = set.reps;
+    // Yazılmakta olan alan bozulmaz
+    if (weightEl && weightEl !== document.activeElement) weightEl.value = formatWeight(set.weight);
+    if (repsEl && repsEl !== document.activeElement) repsEl.value = set.reps;
 
-    if (metricsEl) metricsEl.textContent = `${set.weight}kg × ${set.reps}`;
+    if (metricsEl) metricsEl.textContent = `${formatWeight(set.weight)}kg × ${set.reps}`;
 }
 
 
@@ -1023,6 +1123,10 @@ function completeSet(exId, setIdx) {
     // Save IMMEDIATELY to Firestore — don't wait debounce
     _persistSessionState();
     flushPendingSessionState();
+
+    // Son setten sonra dinlenme başlamaz
+    if (Object.values(_exState).some(s => s.activeSetIdx < s.sets.length)) startRest();
+    else stopRest();
 
     // Check if all sets for this exercise are done
     const allDone = state.activeSetIdx >= state.sets.length;
