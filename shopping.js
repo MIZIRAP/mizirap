@@ -1,271 +1,98 @@
-import { auth, db } from "./firebase-config.js";
+import { db } from "./firebase-config.js";
 import { collection, onSnapshot, serverTimestamp, addDoc, updateDoc, deleteDoc, doc, query, orderBy, limit, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { showConfirm } from "./sheet.js";
+import { makeSwipeRow } from "./swipe.js";
 
-let allShopping = [];
+let items = [];
 let currentUid = null;
 
+const $ = (id) => document.getElementById(id);
+const itemRef = (id) => doc(db, "users", currentUid, "shoppingList", id);
+const failed = (text) => (err) => {
+    console.error(text, err);
+    alert(text);
+};
+
 export function initShopping(uid) {
-    if(!uid) return;
+    if (!uid) return;
     currentUid = uid;
-    
-    startShoppingListener(uid);
+    startListener();
 
-    const form = document.getElementById("shopping-form");
-    if(form) {
-        form.onsubmit = async (e) => {
-            e.preventDefault();
-            const input = document.getElementById("shopping-input");
-            const title = input.value.trim();
-            if (!title) return;
-            await addDoc(collection(db, "users", uid, "shoppingList"), {
-                title, done: false, createdAt: serverTimestamp()
+    $("shopping-form").onsubmit = (e) => {
+        e.preventDefault();
+        const input = $("shopping-input");
+        const title = input.value.trim();
+        if (!title) return;
+        // Alan hemen boşalır; art arda ürün yazılabilir ve çift dokunuş aynı ürünü iki kez eklemez
+        input.value = "";
+        addDoc(collection(db, "users", currentUid, "shoppingList"), { title, done: false, createdAt: serverTimestamp() })
+            .catch(err => {
+                if (!input.value) input.value = title;
+                failed("Ürün eklenemedi.")(err);
             });
-            input.value = "";
-        };
-    }
+    };
 
-    const clearBtn = document.getElementById("clear-shopping-btn");
-    if(clearBtn) {
-        clearBtn.onclick = async () => {
-            if(await showConfirm('Tamamlanan ürünler listeden silinecek.', { title: 'Listeyi temizle', ok: 'Temizle' })) {
-                const batch = writeBatch(db);
-                let count = 0;
-                allShopping.filter(item => item.done).forEach(item => {
-                    batch.delete(doc(db, "users", uid, "shoppingList", item.id));
-                    count++;
-                });
-                if (count > 0) {
-                    await batch.commit();
-                } else {
-                    alert('Silinecek tamamlanmış ürün bulunamadı.');
-                }
-            }
-        };
-    }
+    $("clear-shopping-btn").onclick = async () => {
+        const done = items.filter(item => item.done);
+        if (done.length === 0) return alert('Silinecek tamamlanmış ürün yok.');
+        if (!await showConfirm(`Tamamlanan ${done.length} ürün listeden silinecek.`, { title: 'Listeyi temizle', ok: 'Temizle' })) return;
+        const batch = writeBatch(db);
+        done.forEach(item => batch.delete(itemRef(item.id)));
+        batch.commit().catch(failed("Ürünler silinemedi."));
+    };
 }
 
-function startShoppingListener(uid) {
-    if (!uid) return;
-    const shoppingRef = query(collection(db, "users", uid, "shoppingList"), orderBy("createdAt", "desc"), limit(100));
-    registerFirestoreListener('shopping', onSnapshot(shoppingRef, snap => {
-        allShopping = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderShoppingList();
-    }));
+function startListener() {
+    if (!currentUid) return;
+    const q = query(collection(db, "users", currentUid, "shoppingList"), orderBy("createdAt", "desc"), limit(100));
+    registerFirestoreListener('shopping', onSnapshot(q, snap => {
+        items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        render();
+    }, err => console.error("Alışveriş listesi alınamadı:", err)));
 }
 
 document.addEventListener('viewChanged', (e) => {
-    if (e.detail.viewId === 'view-shopping') {
-        startShoppingListener(currentUid);
-    } else {
-        unregisterFirestoreListener('shopping');
-    }
+    if (e.detail.viewId === 'view-shopping') startListener();
+    else unregisterFirestoreListener('shopping');
 });
 
 export function clearShopping() {
     unregisterFirestoreListener('shopping');
-    allShopping = [];
+    items = [];
     currentUid = null;
 }
 
-function renderShoppingList() {
-    const activeList = document.getElementById("active-shopping-list");
-    const completedList = document.getElementById("completed-shopping-list");
+function render() {
+    fill("active-shopping-list", items.filter(i => !i.done), 'shopping_cart');
+    fill("completed-shopping-list", items.filter(i => i.done), 'check');
+    $("shopping-empty-hint")?.classList.toggle('hidden', items.length > 0);
+}
 
-    if(!activeList || !completedList) return;
-
-    activeList.innerHTML = "";
-    completedList.innerHTML = "";
-
-    const activeItems = allShopping.filter(i => !i.done);
-    const completedItems = allShopping.filter(i => i.done);
-
-    const activeSection = activeList.closest('section');
-    const completedSection = completedList.closest('section');
-    const emptyHint = document.getElementById('shopping-empty-hint');
-
-    if (activeSection) {
-        activeSection.style.display = activeItems.length > 0 ? '' : 'none';
-    }
-    
-    if (completedSection) {
-        completedSection.style.display = completedItems.length > 0 ? '' : 'none';
-    }
-
-    if (emptyHint) {
-        emptyHint.classList.toggle('hidden', allShopping.length > 0);
-    }
-
-    const dashboardCountLabel = document.getElementById("dashboard-shopping-count");
-    if(dashboardCountLabel) dashboardCountLabel.textContent = `${activeItems.length} Ürün`;
-
-    // ACTIVE ITEMS
-    activeItems.forEach(item => {
-        const wrapper = document.createElement('div');
-        wrapper.className = "relative w-full shrink-0 mb-4";
-
-        const delBtn = document.createElement('button');
-        delBtn.className = "absolute right-4 top-1/2 -translate-y-1/2 w-12 h-12 bg-red-500 rounded-2xl text-white flex items-center justify-center z-0 active:bg-red-600 transition-colors";
-        delBtn.innerHTML = `<span class="material-symbols-rounded text-xl">delete</span>`;
-        delBtn.onclick = async (e) => {
-            e.stopPropagation();
-            try {
-                await deleteDoc(doc(db, "users", auth.currentUser.uid, "shoppingList", item.id));
-            } catch(err) {
-                console.error("Silme Hatası:", err);
-            }
-        };
-
-        const itemDiv = document.createElement('div');
-        itemDiv.className = "relative flex items-center justify-between p-4 rounded-[24px] bg-[#F7F9FF] z-10 transition-transform cursor-pointer active:scale-[0.99] w-full h-[72px]";
-        itemDiv.style.boxShadow = "var(--raised)";
-        itemDiv.innerHTML = `
-            <div class="flex items-center gap-[16px] pointer-events-none">
-                <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
-                    <span class="material-symbols-rounded text-[#3B82F6] text-[20px]">shopping_cart</span>
+function fill(listId, rows, icon) {
+    const list = $(listId);
+    if (!list) return;
+    list.closest('section').style.display = rows.length ? '' : 'none';
+    list.replaceChildren(...rows.map(item => {
+        const row = document.createElement('div');
+        row.className = "relative w-full shrink-0";
+        row.innerHTML = `
+            <button type="button" class="absolute right-4 top-1/2 -translate-y-1/2 w-12 h-12 bg-red rounded-2xl text-white flex items-center justify-center z-0" aria-label="Sil">
+                <span class="material-symbols-rounded text-xl">delete</span>
+            </button>
+            <div class="relative flex items-center p-4 rounded-[24px] bg-page z-10 cursor-pointer w-full" style="box-shadow: var(--raised);" role="checkbox" aria-checked="${Boolean(item.done)}">
+                <div class="flex items-center gap-[16px] min-w-0">
+                    <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
+                        <span class="material-symbols-rounded ${item.done ? 'text-green' : 'text-blue'} text-[20px]">${icon}</span>
+                    </div>
+                    <p class="font-bold text-sm break-words min-w-0 ${item.done ? 'text-ink-2 line-through' : 'text-ink'}">${escapeHtml(item.title)}</p>
                 </div>
-                <div>
-                    <p class="font-[700] text-[14px] leading-[20px] text-[#1E293B]">${escapeHtml(item.title)}</p>
-                </div>
-            </div>
-        `;
-
-        let startX = 0;
-        let currentX = 0;
-        let isDragging = false;
-
-        itemDiv.addEventListener('touchstart', (e) => {
-            startX = e.touches[0].clientX;
-            currentX = startX;
-            isDragging = true;
-            itemDiv.style.transition = 'none';
-        }, {passive: true});
-
-        itemDiv.addEventListener('touchmove', (e) => {
-            if (!isDragging) return;
-            currentX = e.touches[0].clientX;
-            let diff = currentX - startX;
-            if (diff > 0) diff = 0;
-            if (diff < -80) diff = -80;
-            itemDiv.style.transform = `translateX(${diff}px)`;
-        }, {passive: true});
-
-        itemDiv.addEventListener('touchend', (e) => {
-            if (!isDragging) return;
-            isDragging = false;
-            itemDiv.style.transition = 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
-            let diff = currentX - startX;
-            if (diff < -40) {
-                itemDiv.style.transform = `translateX(-80px)`;
-                setTimeout(() => {
-                    document.addEventListener('touchstart', function closeSwipe(evt) {
-                        if (!wrapper.contains(evt.target)) {
-                            itemDiv.style.transform = `translateX(0px)`;
-                            document.removeEventListener('touchstart', closeSwipe);
-                        }
-                    }, {passive: true});
-                }, 100);
-            } else {
-                itemDiv.style.transform = `translateX(0px)`;
-            }
-        });
-
-        // Click to Complete
-        itemDiv.addEventListener('click', (e) => {
-            if (itemDiv.style.transform === 'translateX(-80px)') return;
-            if (Math.abs(currentX - startX) < 5) {
-                updateDoc(doc(db, "users", auth.currentUser.uid, "shoppingList", item.id), { done: true }).catch(err => console.error(err));
-            }
-        });
-
-        wrapper.appendChild(delBtn);
-        wrapper.appendChild(itemDiv);
-        activeList.appendChild(wrapper);
-    });
-
-    // COMPLETED ITEMS
-    completedItems.forEach(item => {
-        const wrapper = document.createElement('div');
-        wrapper.className = "relative w-full shrink-0 mb-4";
-
-        const delBtn = document.createElement('button');
-        delBtn.className = "absolute right-4 top-1/2 -translate-y-1/2 w-12 h-12 bg-red-500 rounded-2xl text-white flex items-center justify-center z-0 active:bg-red-600 transition-colors";
-        delBtn.innerHTML = `<span class="material-symbols-rounded text-xl">delete</span>`;
-        delBtn.onclick = async (e) => {
-            e.stopPropagation();
-            try {
-                await deleteDoc(doc(db, "users", auth.currentUser.uid, "shoppingList", item.id));
-            } catch(err) {
-                console.error("Silme Hatası:", err);
-            }
-        };
-
-        const itemDiv = document.createElement('div');
-        itemDiv.className = "relative flex items-center justify-between p-4 rounded-[24px] bg-[#F7F9FF] z-10 transition-transform cursor-pointer active:scale-[0.99] w-full h-[72px]";
-        itemDiv.style.boxShadow = "var(--raised)";
-        itemDiv.innerHTML = `
-            <div class="flex items-center gap-[16px] pointer-events-none">
-                <div class="w-10 h-10 rounded-full bg-[#F7F9FF] flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
-                    <span class="material-symbols-rounded text-[#3B82F6] text-[20px]">check</span>
-                </div>
-                <div>
-                    <p class="font-[700] text-[14px] leading-[20px] text-[#1E293B]">${escapeHtml(item.title)}</p>
-                </div>
-            </div>
-        `;
-
-        let startX = 0;
-        let currentX = 0;
-        let isDragging = false;
-
-        itemDiv.addEventListener('touchstart', (e) => {
-            startX = e.touches[0].clientX;
-            currentX = startX;
-            isDragging = true;
-            itemDiv.style.transition = 'none';
-        }, {passive: true});
-
-        itemDiv.addEventListener('touchmove', (e) => {
-            if (!isDragging) return;
-            currentX = e.touches[0].clientX;
-            let diff = currentX - startX;
-            if (diff > 0) diff = 0;
-            if (diff < -80) diff = -80;
-            itemDiv.style.transform = `translateX(${diff}px)`;
-        }, {passive: true});
-
-        itemDiv.addEventListener('touchend', (e) => {
-            if (!isDragging) return;
-            isDragging = false;
-            itemDiv.style.transition = 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
-            let diff = currentX - startX;
-            if (diff < -40) {
-                itemDiv.style.transform = `translateX(-80px)`;
-                setTimeout(() => {
-                    document.addEventListener('touchstart', function closeSwipe(evt) {
-                        if (!wrapper.contains(evt.target)) {
-                            itemDiv.style.transform = `translateX(0px)`;
-                            document.removeEventListener('touchstart', closeSwipe);
-                        }
-                    }, {passive: true});
-                }, 100);
-            } else {
-                itemDiv.style.transform = `translateX(0px)`;
-            }
-        });
-
-        // Click to Undo
-        itemDiv.addEventListener('click', (e) => {
-            if (itemDiv.style.transform === 'translateX(-80px)') return;
-            if (Math.abs(currentX - startX) < 5) {
-                updateDoc(doc(db, "users", auth.currentUser.uid, "shoppingList", item.id), { done: false }).catch(err => console.error(err));
-            }
-        });
-
-        wrapper.appendChild(delBtn);
-        wrapper.appendChild(itemDiv);
-        completedList.appendChild(wrapper);
-    });
+            </div>`;
+        const card = row.lastElementChild;
+        makeSwipeRow(card, 80);
+        card.addEventListener('click', () => updateDoc(itemRef(item.id), { done: !item.done }).catch(failed("Ürün güncellenemedi.")));
+        row.firstElementChild.onclick = () => deleteDoc(itemRef(item.id)).catch(failed("Ürün silinemedi."));
+        return row;
+    }));
 }

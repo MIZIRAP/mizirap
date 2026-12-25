@@ -280,16 +280,10 @@ function renderMuscleMap(exerciseName) {
     
     // Highlight muscles
     const svgEl = container.querySelector('svg');
-    const primaryColor = '#7ea18d'; // Sage green
-    const secondaryColor = '#c6ebd5'; // Light sage green
-    
-    mapping.primary.forEach(muscle => {
-        const paths = svgEl.querySelectorAll(`path[data-muscle="${muscle}"]`);
-        paths.forEach(p => p.setAttribute('fill', primaryColor));
+    // Renkler style.css'teki paletten gelir (data-level 1: ana kas, 2: yardımcı kas)
+    const mark = (muscles, level) => muscles.forEach(muscle => {
+        svgEl.querySelectorAll(`path[data-muscle="${muscle}"]`).forEach(p => p.setAttribute('data-level', level));
     });
-    
-    mapping.secondary.forEach(muscle => {
-        const paths = svgEl.querySelectorAll(`path[data-muscle="${muscle}"]`);
-        paths.forEach(p => p.setAttribute('fill', secondaryColor));
-    });
+    mark(mapping.secondary, 2);
+    mark(mapping.primary, 1);
 }

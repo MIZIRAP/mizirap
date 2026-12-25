@@ -3,7 +3,8 @@
    1. Değişkenler   2. Temel   3. Yazı   4. Yüzeyler
    5. Kontroller    6. Üst/alt çubuk   7. Pencereler
    8. Ekranlara özel   9. Hareket   10. Erişilebilirlik
-   Yeni bileşenlerde sabit renk/gölge yerine değişkenleri kullan.
+   RENK PALETİ: bütün renkler aşağıdaki değişkenlerden gelir. Başka yere
+   sabit renk yazma; HTML/JS'te paletin sınıflarını kullan (bkz. 3 ve 4).
    ========================================================= */
 
 /* ---------- 1. Değişkenler ---------- */
@@ -27,6 +28,15 @@
     --purple: #8944AB;
     --red: #D70015;
     --amber: #B25000;
+
+    /* Dolu zeminler (üstünde beyaz yazı/simge); iki temada aynı */
+    --blue-fill: #0071E3; --blue-fill-2: #005FC4;
+    --red-fill: #D70015;  --red-fill-2: #B80012;
+    --green-fill: #30B350;
+    --seg: var(--card);         /* bölümlü seçicide seçili parça */
+
+    /* Neon: yalnızca süs (dönen çerçeve, ilerleme halkası, asistan düğmesi) */
+    --neon-purple: #A855F7; --neon-blue: #3B82F6; --neon-green: #22C55E;
 
     /* Grafik renkleri: renk körlüğü ve karşıtlık için doğrulanmış sıra */
     --c1: #257DE0; --c2: #F47230; --c3: #00B894; --c4: #F2A600;
@@ -72,6 +82,7 @@ html.dark-theme {
     --purple: #C77DF3;
     --red: #FF6961;
     --amber: #FFB340;
+    --seg: #636366;
 
     --c1: #338CED; --c2: #E76624; --c3: #00A888; --c4: #D28E05;
     --c5: #E24D8B; --c6: #0AAC23; --c7: #9887EF; --c8: #EB6263;
@@ -121,11 +132,11 @@ body {
 }
 #app-screen, #app-screen > .view:not(.fixed) { background-color: transparent; }
 body:is([data-area*="finance"]) { --area: var(--green); --area-2: var(--blue); }
-body:is([data-area*="calories"], [data-area*="foods"]) { --area: #FF9500; --area-2: #FF2D55; }
-body:is([data-area*="water"]) { --area: #32ADE6; --area-2: var(--blue); }
-body:is([data-area*="workout"], [data-area*="split"], [data-area*="exercise"], [data-area*="progress"], [data-area*="history"], [data-area*="challenge"]) { --area: #FF2D55; --area-2: var(--purple); }
-body:is([data-area*="book"], [data-area*="movie"]) { --area: var(--purple); --area-2: #FF9500; }
-body:is([data-area*="meds"]) { --area: #00C7BE; --area-2: var(--blue); }
+body:is([data-area*="calories"], [data-area*="foods"]) { --area: var(--c2); --area-2: var(--c8); }
+body:is([data-area*="water"]) { --area: var(--c1); --area-2: var(--c3); }
+body:is([data-area*="workout"], [data-area*="split"], [data-area*="exercise"], [data-area*="progress"], [data-area*="history"], [data-area*="challenge"]) { --area: var(--c8); --area-2: var(--purple); }
+body:is([data-area*="book"], [data-area*="movie"]) { --area: var(--purple); --area-2: var(--c4); }
+body:is([data-area*="meds"]) { --area: var(--c3); --area-2: var(--blue); }
 
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -156,26 +167,17 @@ html, body, button, input, select, textarea,
 .text-h2 { font-size: 20px; line-height: 25px; font-weight: 700; letter-spacing: -0.016em; }
 button { letter-spacing: -0.005em; }
 
-/* Metin renkleri */
-.text-\[\#1E293B\], .text-\[\#181C20\], .text-\[\#1F2937\], .text-\[\#475569\],
-.text-gray-800, .text-gray-700, .text-slate-800, .text-slate-700,
-.text-on-surface, .text-on-background { color: var(--label); }
-
-.text-\[\#64748B\], .text-\[\#585A68\], .text-\[\#6B7280\],
-.text-gray-600, .text-gray-500, .text-slate-600, .text-slate-500,
-.text-on-surface-variant, .text-secondary, .text-text-secondary,
-.text-on-surface\/40, .text-on-surface\/50, .text-on-surface\/60, .text-on-surface\/70 { color: var(--label-2); }
-
-.text-\[\#94A3B8\], .text-\[\#C7C4D7\], .text-gray-400, .text-outline { color: var(--label-3); }
-
-.text-\[\#3B82F6\], .text-\[\#4A90E2\], .text-silk-blue, .text-neon-blue, .text-primary,
-.hover\:text-\[\#3B82F6\]:hover { color: var(--blue); }
-.text-\[\#22C55E\], .text-\[\#22c55e\], .text-\[\#50E3C2\], .text-silk-green, .text-neon-green, .text-accent-green { color: var(--green); }
-.text-\[\#A855F7\], .text-\[\#712AE2\], .text-neon-purple, .text-tertiary { color: var(--purple); }
-.text-\[\#EF4444\], .text-\[\#F43F5E\], .text-\[\#BA1A1A\], .text-red-500, .text-red-600, .text-error, .text-error\/80 { color: var(--red); }
-.text-\[\#F59E0B\], .text-amber-500 { color: var(--amber); }
-.peer:checked ~ .peer-checked\:text-\[\#EF4444\] { color: var(--red); }
-.peer:checked ~ .peer-checked\:text-\[\#22c55e\] { color: var(--green); }
+/* Palet: yazı ve simge */
+.text-ink, .hover\:text-ink:hover { color: var(--label); }
+.text-ink-2 { color: var(--label-2); }
+.text-ink-3 { color: var(--label-3); }
+.text-track { color: var(--track); }
+.text-blue, .hover\:text-blue:hover { color: var(--blue); }
+.text-green { color: var(--green); }
+.text-purple { color: var(--purple); }
+.text-red, .hover\:text-red:hover { color: var(--red); }
+.text-amber, .is-fav { color: var(--amber); }
+.is-fav .material-symbols-rounded { font-variation-settings: 'FILL' 1; }
 
 :where(h1, h2, h3, h4, input, select, textarea) { color: var(--label); }
 input, select, textarea { color: var(--label); caret-color: var(--blue); }
@@ -184,21 +186,32 @@ input::placeholder, textarea::placeholder { color: var(--label-3) !important; op
 /* ---------- 4. Yüzeyler ----------
    Sayfa gri, kart beyaz, kart içi kontroller dolgulu. Derinlik yalnızca
    gerçekten üstte duran öğelerde (çubuk, pencere) gölgeyle gösterilir. */
-.bg-\[\#F0F2F8\], .bg-\[\#F7F9FF\], .bg-\[\#F8FAFC\], .bg-background, .bg-surface, .bg-surface-light,
-.bg-surface-container-low, .challenge-active-overlay { background-color: var(--bg); }
-.bg-\[\#F0F2F8\]\/80 { background-color: var(--glass); }
-.bg-white, .bg-surface-container-lowest { background-color: var(--card); }
-.bg-\[\#E0E5EC\], .bg-\[\#E2E8F0\], .bg-\[\#D1D9E6\], .bg-surface-variant, .bg-surface-container-high,
-.bg-surface-container-highest, .bg-surface-container { background-color: var(--track); }
-.bg-surface-variant\/20, .bg-surface-variant\/30, .bg-surface-variant\/50 { background-color: var(--fill); }
-.bg-gray-300, .bg-\[\#CBD5E1\], .bg-\[\#D1D5DB\] { background-color: var(--track); }
-.border-surface-variant, .border-surface-variant\/30, .border-surface-variant\/50, .border-outline-variant,
-.border-outline-variant\/30, .border-surface-container-low, .border-surface-container, .border-surface-container-high, .border-surface-container-highest, .border-secondary-container, .border-gray-200 { border-color: var(--sep); }
-.from-\[\#F0F2F8\], .from-background { --tw-gradient-from: var(--bg) var(--tw-gradient-from-position); --tw-gradient-to: transparent var(--tw-gradient-to-position); }
-.text-surface-variant { color: var(--track); }
-[stroke="#E0E5EC"] { stroke: var(--track); }
+/* Palet: zemin, çizgi, odak halkası */
+.bg-page, .challenge-active-overlay { background-color: var(--bg); }
+.bg-card { background-color: var(--card); }
+.bg-track { background-color: var(--track); }
+.bg-fill, .hover\:bg-fill:hover { background-color: var(--fill); }
+.bg-blue { background-color: var(--blue-fill); }
+.bg-green { background-color: var(--green-fill); }
+.bg-purple { background-color: var(--purple); }
+.bg-red { background-color: var(--red-fill); }
+.bg-blue-soft { background-color: color-mix(in srgb, var(--blue) 13%, transparent); }
+.bg-green-soft { background-color: color-mix(in srgb, var(--green) 13%, transparent); }
+.bg-red-soft, .hover\:bg-red-soft:hover { background-color: color-mix(in srgb, var(--red) 12%, transparent); }
+.bg-amber-soft { background-color: color-mix(in srgb, var(--amber) 14%, transparent); }
+.border-sep { border-color: var(--sep); }
+.border-blue, .focus\:border-blue:focus { border-color: var(--blue); }
+.border-red { border-color: var(--red); }
+.border-t-blue { border-top-color: var(--blue); }
+.focus\:ring-blue:focus { --tw-ring-color: var(--blue); }
+.focus\:ring-purple:focus { --tw-ring-color: var(--purple); }
+.ring-page { --tw-ring-color: var(--bg); }
+.mzr-photo-hover { background-color: var(--scrim); }
+/* Yazı renginden ton alan simge yuvası */
+.mzr-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background-color: color-mix(in srgb, currentColor 12%, transparent); }
+.break-words { overflow-wrap: anywhere; }
 
-.shadow-neo, .shadow-neumorphic, .neo-surface, .neo-surface-small, .neo-button, .neon-card { box-shadow: var(--raised); }
+.shadow-neo, .shadow-neumorphic, .neo-surface, .neo-surface-small, .neo-button { box-shadow: var(--raised); }
 .shadow-neo-inset, .shadow-neumorphic-inset, .neo-inset, .neo-inset-small, .neo-inset-pill, .neo-inset-circle,
 .peer:checked ~ :is(.peer-checked\:shadow-neo-inset, .peer-checked\:shadow-neumorphic-inset) { box-shadow: none; }
 .shadow-sm, .shadow-md { box-shadow: var(--raised-sm); }
@@ -211,16 +224,16 @@ input::placeholder, textarea::placeholder { color: var(--label-3) !important; op
 .neo-inset-circle { border-radius: 50%; }
 
 /* Kart: yükseltilmiş ve zemini sayfa rengi olan her şey */
-:is([style*="--raised"], .shadow-neo, .shadow-neumorphic):is(.bg-\[\#F0F2F8\], .bg-\[\#F7F9FF\], .bg-background, .bg-surface-container-low, [style*="var(--bg)"]),
-:is(.neo-surface, .neo-surface-small, .neon-card) { background-color: var(--card) !important; }
-:is([style*="--raised)"], .shadow-neo, .shadow-neumorphic):not(button):is(.bg-\[\#F0F2F8\], .bg-\[\#F7F9FF\], .bg-background, .bg-surface-container-low, [style*="var(--bg)"]),
+:is([style*="--raised"], .shadow-neo, .shadow-neumorphic):is(.bg-page, [style*="var(--bg)"]),
+:is(.neo-surface, .neo-surface-small) { background-color: var(--card) !important; }
+:is([style*="--raised)"], .shadow-neo, .shadow-neumorphic):not(button):is(.bg-page, [style*="var(--bg)"]),
 .neo-surface:not(button) { background-image: var(--sheen); }
 
 /* Kart içindeki düz zeminler karta karışır */
-:is([style*="--raised"], .shadow-neo, .neon-card, .neo-surface) :is(.bg-\[\#F0F2F8\], .bg-\[\#F7F9FF\]):not([style*="--raised"]):not(.shadow-neo):not(.shadow-neumorphic) { background-color: transparent; }
+:is([style*="--raised"], .shadow-neo, .neon-box, .mzr-card, .tool-card-item, .neo-surface) .bg-page:not([style*="--raised"]):not(.shadow-neo):not(.shadow-neumorphic) { background-color: transparent; }
 
 /* Kart içindeki kart/düğme: dolgulu kontrol */
-:is([style*="--raised"], .shadow-neo, .shadow-neumorphic, .neon-card, .neo-surface) :is([style*="--raised"], .shadow-neo, .shadow-neumorphic, .neo-surface, .neo-surface-small, .neo-button):is(.bg-\[\#F0F2F8\], .bg-\[\#F7F9FF\], .bg-background, .bg-surface-container-low, [style*="var(--bg)"], .neo-surface, .neo-surface-small, .neo-button) {
+:is([style*="--raised"], .shadow-neo, .shadow-neumorphic, .neon-box, .mzr-card, .tool-card-item, .neo-surface) :is([style*="--raised"], .shadow-neo, .shadow-neumorphic, .neo-surface, .neo-surface-small, .neo-button):is(.bg-page, [style*="var(--bg)"], .neo-surface, .neo-surface-small, .neo-button) {
     background-color: var(--nest) !important;
     background-image: none;
     box-shadow: none !important;
@@ -231,11 +244,11 @@ input::placeholder, textarea::placeholder { color: var(--label-3) !important; op
     background-color: var(--fill) !important;
 }
 /* Simge yuvası, içindeki simgenin renginden ton alır */
-:is(div, span)[style*="--inset"]:has(> .material-symbols-rounded:only-child:is(.text-\[\#3B82F6\], .text-\[\#4A90E2\], .text-silk-blue, .text-neon-blue, .text-primary)) { background-color: color-mix(in srgb, var(--blue) 14%, transparent) !important; }
-:is(div, span)[style*="--inset"]:has(> .material-symbols-rounded:only-child:is(.text-\[\#22C55E\], .text-\[\#22c55e\], .text-silk-green, .text-neon-green)) { background-color: color-mix(in srgb, var(--green) 14%, transparent) !important; }
-:is(div, span)[style*="--inset"]:has(> .material-symbols-rounded:only-child:is(.text-\[\#A855F7\], .text-neon-purple, .text-tertiary)) { background-color: color-mix(in srgb, var(--purple) 14%, transparent) !important; }
-:is(div, span)[style*="--inset"]:has(> .material-symbols-rounded:only-child:is(.text-\[\#EF4444\], .text-red-500, .text-error)) { background-color: color-mix(in srgb, var(--red) 13%, transparent) !important; }
-:is(div, span)[style*="--inset"]:has(> .material-symbols-rounded:only-child:is(.text-\[\#F59E0B\], .text-amber-500)) { background-color: color-mix(in srgb, var(--amber) 14%, transparent) !important; }
+:is(div, span)[style*="--inset"]:has(> .material-symbols-rounded:only-child.text-blue) { background-color: color-mix(in srgb, var(--blue) 14%, transparent) !important; }
+:is(div, span)[style*="--inset"]:has(> .material-symbols-rounded:only-child.text-green) { background-color: color-mix(in srgb, var(--green) 14%, transparent) !important; }
+:is(div, span)[style*="--inset"]:has(> .material-symbols-rounded:only-child.text-purple) { background-color: color-mix(in srgb, var(--purple) 14%, transparent) !important; }
+:is(div, span)[style*="--inset"]:has(> .material-symbols-rounded:only-child.text-red) { background-color: color-mix(in srgb, var(--red) 14%, transparent) !important; }
+:is(div, span)[style*="--inset"]:has(> .material-symbols-rounded:only-child.text-amber) { background-color: color-mix(in srgb, var(--amber) 14%, transparent) !important; }
 /* Yuvanın içindeki düğme (ör. − / +) yeniden yükselir */
 :is([style*="--inset"], .shadow-neo-inset, .shadow-neumorphic-inset) :is([style*="--raised"], .shadow-neo, .shadow-neumorphic) {
     background-color: var(--card) !important;
@@ -249,45 +262,45 @@ html.dark-theme :is([style*="--inset"], .shadow-neo-inset, .shadow-neumorphic-in
 :is(button, a)[style*="--inset"],
 :is(.filter-chip, .movie-filter-chip).active.neo-inset,
 .peer:checked ~ :is(.peer-checked\:shadow-neo-inset, .peer-checked\:shadow-neumorphic-inset) {
-    background-color: rgba(0, 113, 227, 0.12) !important;
     background-color: color-mix(in srgb, currentColor 13%, transparent) !important;
 }
 
 :is(.filter-chip, .movie-filter-chip).active { color: var(--blue); }
 html.dark-theme :is(button, a)[style*="--inset"],
 html.dark-theme :is(.filter-chip, .movie-filter-chip).active.neo-inset {
-    background-color: rgba(41, 151, 255, 0.24) !important;
     background-color: color-mix(in srgb, currentColor 24%, transparent) !important;
 }
 
-.bg-primary { background-color: #0071E3; }
-.bg-primary\/5, .bg-primary\/10, .bg-primary\/20 { background-color: rgba(0, 113, 227, 0.14); }
-.border-primary { border-color: var(--blue); }
+/* Düz kart (araçlar, antrenman) */
+.mzr-card, .tool-card-item { border-radius: 24px; background: var(--card) var(--sheen); box-shadow: var(--raised); }
+.mzr-card { position: relative; border-radius: 28px; overflow: hidden; }
+.tool-card-item > :is(.bg-page):not(#_) { background-color: transparent; box-shadow: none !important; }
 
-/* Renkli çerçeveli kartlar sade karta döner */
-[class*="p-[1px]"].bg-gradient-to-br, [data-widget-id="meds"], .neon-card {
-    background-image: none !important;
-    padding: 0 !important;
+/* Ana ekran kutuları: çevresinde dönen neon. Işık, kutunun altında dönen
+   renk çarkının 2 px'lik kenar boşluğundan görünür. */
+.neon-box { position: relative; isolation: isolate; padding: 2px; border-radius: 24px; overflow: hidden; box-shadow: var(--raised); }
+.neon-box::before {
+    content: ''; position: absolute; z-index: -1;
+    top: 50%; left: 50%; width: 200%; min-width: 0; aspect-ratio: 1; translate: -50% -50%;
+    background: conic-gradient(transparent 0 6%, var(--neon-purple) 33%, var(--neon-green) 66%, var(--neon-blue) 94%, transparent);
+    animation: neon-spin 4s linear infinite;
 }
-[data-widget-id="meds"] { background: var(--card) !important; }
-:is([class*="p-[1px]"].bg-gradient-to-br, [data-widget-id="meds"], .neon-card):not(#_) > * {
-    background-color: transparent !important;
-    box-shadow: none !important;
-}
-.neon-card { position: relative; overflow: hidden; }
-.neon-card-inner { width: 100%; height: 100%; }
+.neon-box > div { border-radius: 22px; background: var(--card) var(--sheen); }
+@keyframes neon-spin { to { rotate: 360deg; } }
+/* Kutular farklı yerden başlar; hepsi aynı anda aynı köşede parlamaz */
+.neon-box:nth-child(even)::before { animation-delay: -2s; }
+.neon-box:nth-child(3n)::before { animation-delay: -1.1s; }
 
 /* ---------- 5. Kontroller ---------- */
 /* Ana eylem: ekranda tek ve dolu renk */
 .gradient-border:not(#_), .mzr-primary:not(#_),
-[data-action="startActiveSession"]:not(#_),
-button.bg-gradient-to-r.from-neon-purple, button.bg-gradient-to-r.from-neon-blue {
-    background: linear-gradient(180deg, #0072E5, #005FC4) !important;
+[data-action="startActiveSession"]:not(#_) {
+    background: linear-gradient(180deg, var(--blue-fill), var(--blue-fill-2)) !important;
     border: 0;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px -8px rgba(0, 99, 204, 0.7) !important;
-    color: #FFFFFF !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 20px -8px color-mix(in srgb, var(--blue-fill) 75%, transparent) !important;
+    color: #fff !important;
 }
-:is(.gradient-border, .mzr-primary, [data-action="startActiveSession"]) * { color: #FFFFFF !important; }
+:is(.gradient-border, .mzr-primary, [data-action="startActiveSession"]) * { color: #fff !important; }
 .gradient-border, .mzr-primary { font-weight: 600; font-size: 17px; letter-spacing: -0.02em; }
 .gradient-border:disabled, .mzr-primary:disabled { opacity: 0.5; }
 
@@ -310,15 +323,13 @@ button:not(._), .nav-tab, .interactive-card, .tool-card-item, .profile-cat-row, 
 :is(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 :is(input, textarea).bg-transparent:focus-visible { outline: none; }
 
-.bg-error-container { background-color: rgba(215, 0, 21, 0.10); background-color: color-mix(in srgb, var(--red) 13%, transparent); }
-.text-on-error-container { color: var(--red); }
 
 input[type="checkbox"]:not(.sr-only):not(.hidden):not(.opacity-0):not(.mzr-switch) {
     width: 22px; height: 22px;
     border: 0; border-radius: 7px;
     background-color: var(--track);
 }
-input[type="checkbox"]:not(.sr-only):not(.hidden):not(.opacity-0):not(.mzr-switch):checked { background-color: #0071E3; }
+input[type="checkbox"]:not(.sr-only):not(.hidden):not(.opacity-0):not(.mzr-switch):checked { background-color: var(--blue-fill); }
 
 /* ---------- 6. Üst ve alt çubuk ---------- */
 #app-screen .view header {
@@ -366,7 +377,7 @@ input[type="checkbox"]:not(.sr-only):not(.hidden):not(.opacity-0):not(.mzr-switc
 #view-dashboard header > div { gap: 8px; padding: 8px 0; }
 #view-history header > div { padding: 0; min-height: 40px; }
 /* Fotoğraf yoksa boş daire yerine kişi simgesi */
-#view-dashboard header > div > .nav-tab:first-child {
+#view-dashboard header > div > .nav-tab:first-child, #profile-edit-photo {
     background: var(--track) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='%2385858B'%3E%3Ccircle cx='20' cy='15.5' r='6.5'/%3E%3Cpath d='M7 36c0-8 5.8-12 13-12s13 4 13 12z'/%3E%3C/svg%3E") center/cover !important;
     box-shadow: none;
 }
@@ -413,7 +424,7 @@ html.dark-theme #main-bottom-navbar { box-shadow: inset 0 0.5px 0 rgba(255, 255,
     pointer-events: none;
     transition: translate 0.42s var(--spring), opacity 0.2s ease;
 }
-#ai-chat-fab { width: 52px !important; height: 52px !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 18px -8px rgba(112, 76, 230, 0.85) !important; }
+#ai-chat-fab { width: 52px; height: 52px; background: linear-gradient(135deg, var(--neon-purple), var(--neon-blue)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 18px -8px var(--neon-purple); }
 #ai-chat-fab .material-symbols-rounded { font-size: 26px !important; }
 
 /* ---------- 7. Pencereler ----------
@@ -473,7 +484,7 @@ html.dark-theme .mzr-sheet {
 .mzr-x::after { content: ''; position: absolute; inset: -6px -4px; }   /* 44 px dokunma alanı */
 .mzr-x .material-symbols-rounded { font-size: 18px; font-weight: 600; }
 .mzr-x.is-danger { color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
-.mzr-x.text-amber-500 { background: color-mix(in srgb, var(--amber) 14%, transparent); }
+.mzr-x.is-fav { background: color-mix(in srgb, var(--amber) 14%, transparent); }
 
 .mzr-body {
     flex: 0 1 auto; min-height: 0;
@@ -500,7 +511,7 @@ html.dark-theme .mzr-sheet {
 .mzr-btn:disabled { opacity: 0.45; }
 .mzr-secondary { background: var(--fill); color: var(--label); }
 .mzr-danger-soft { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
-.mzr-danger { background: linear-gradient(180deg, #E5122A, #C40013); color: #FFFFFF; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 20px -8px rgba(196, 0, 19, 0.7); }
+.mzr-danger { background: linear-gradient(180deg, var(--red-fill), var(--red-fill-2)); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 8px 20px -8px color-mix(in srgb, var(--red-fill) 75%, transparent); }
 .mzr-danger * { color: inherit; }
 .mzr-link { min-height: 36px; padding: 0 4px; border: 0; background: none; color: var(--blue); font-size: 15px; font-weight: 600; }
 .mzr-between { display: flex; align-items: center; justify-content: space-between; }
@@ -581,14 +592,14 @@ input.mzr-num:focus { outline: none; box-shadow: none; }
     transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, scale 0.36s var(--spring);
 }
 .mzr-seg :is(input:checked + span, button.is-on) { background: var(--card); color: var(--label); box-shadow: var(--raised-sm); }
-html.dark-theme .mzr-seg :is(input:checked + span, button.is-on) { background: #636366; color: #FFFFFF; }
+html.dark-theme .mzr-seg :is(input:checked + span, button.is-on) { background: var(--seg); }
 .mzr-seg input:focus-visible + span { outline: 2px solid var(--blue); }
 
 .mzr-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .mzr-days label { position: relative; }
 .mzr-days input[type="checkbox"]:not(#_) { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 .mzr-days span { display: grid; place-items: center; height: 42px; border-radius: 13px; background: var(--card); color: var(--label-2); font-size: 13px; font-weight: 600; box-shadow: var(--raised-sm); }
-.mzr-days input:checked + span { background: #0071E3; color: #FFFFFF; }
+.mzr-days input:checked + span { background: var(--blue-fill); color: #fff; }
 
 .mzr-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .mzr-chips.is-scroll { flex-wrap: nowrap; overflow-x: auto; margin: 0 -18px; padding: 2px 18px 6px; }
@@ -600,7 +611,7 @@ html.dark-theme .mzr-seg :is(input:checked + span, button.is-on) { background: #
     box-shadow: var(--raised-sm);
 }
 .mzr-chip input { position: absolute; opacity: 0; pointer-events: none; }
-.mzr-chip:is(.is-on, :has(input:checked)) { background: #0071E3; color: #FFFFFF; }
+.mzr-chip:is(.is-on, :has(input:checked)) { background: var(--blue-fill); color: #fff; }
 .mzr-chip:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
 .mzr-chip.has-remove { padding-right: 4px; }
 .mzr-chip .chip-del-btn { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--label-3); }
@@ -658,7 +669,7 @@ html.dark-theme .mzr-seg :is(input:checked + span, button.is-on) { background: #
     box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08), 0 3px 8px rgba(0, 0, 0, 0.18);
     transition: translate 0.36s var(--spring);
 }
-.mzr-switch:not(#_):checked { background: #30B350; }
+.mzr-switch:not(#_):checked { background: var(--green-fill); }
 .mzr-switch:checked::before { translate: 21px 0; }
 
 /* Durumlar ve özel içerik */
@@ -677,7 +688,13 @@ html.dark-theme .mzr-seg :is(input:checked + span, button.is-on) { background: #
 .mzr-zoom { position: absolute; right: 10px; bottom: 10px; display: grid; border-radius: 14px; background: var(--glass); box-shadow: var(--raised-sm); overflow: hidden; }
 .mzr-zoom button { display: grid; place-items: center; width: 40px; height: 38px; border: 0; background: none; color: var(--label); }
 .mzr-zoom .material-symbols-rounded { font-size: 20px; }
-.mzr-legend { display: flex; flex-wrap: wrap; gap: 8px; }
+.mzr-legend { display: flex; justify-content: center; gap: 18px; font-size: 13px; line-height: 18px; color: var(--label-2); }
+.mzr-legend span { display: flex; align-items: center; gap: 7px; }
+.mzr-legend i { width: 12px; height: 12px; border-radius: 4px; background: var(--blue); }
+.mzr-legend .is-second i { background: color-mix(in srgb, var(--blue) 45%, var(--card)); }
+#sheet-interactive-map path { fill: var(--track); stroke: var(--card); }
+#sheet-interactive-map path[data-level="1"] { fill: var(--blue); }
+#sheet-interactive-map path[data-level="2"] { fill: color-mix(in srgb, var(--blue) 45%, var(--card)); }
 
 /* Klavye yüksekliğini asistan paneli kendi hesaplar */
 #ai-chat-content { max-height: calc(var(--app-vh, 100dvh) - env(safe-area-inset-top, 0px) - 32px); }
@@ -698,8 +715,7 @@ html.dark-theme .mzr-seg :is(input:checked + span, button.is-on) { background: #
 .expandable-content:not(.expanded) .expandable-inner { padding-block: 0 !important; }
 .icon-md { font-size: 20px !important; }
 
-.auth-tab.active { background-color: var(--card); color: var(--label); font-weight: 600; box-shadow: var(--raised-sm); }
-html.dark-theme .auth-tab.active { background-color: #48484A; }
+.auth-tab.active { background-color: var(--seg); color: var(--label); font-weight: 600; box-shadow: var(--raised-sm); }
 #auth-screen h1 { font-size: 34px; line-height: 40px; font-weight: 700; letter-spacing: -0.028em; color: var(--label); }
 
 /* Ana ekranın halkalı kartları: içerik nefes alsın */
@@ -714,7 +730,7 @@ html.dark-theme .auth-tab.active { background-color: #48484A; }
 }
 #session-exercises-container .neo-surface .neo-surface { background-color: var(--card) !important; }
 #session-exercises-container article .rpe-btn-group button:is(.neo-surface, .neo-inset) { background-color: var(--fill) !important; border-radius: 12px; }
-#session-exercises-container article .rpe-btn-group button.neo-inset.neo-inset { background-color: #0071E3 !important; color: #FFFFFF; }
+#session-exercises-container article .rpe-btn-group button.neo-inset.neo-inset { background-color: var(--blue-fill) !important; color: #fff; }
 #session-exercises-container h3, #session-exercises-container button { letter-spacing: -0.01em; }
 
 /* Finans Detayı */
@@ -851,6 +867,28 @@ html.dark-theme .auth-tab.active { background-color: #48484A; }
 .ex-sortable-ghost, .day-sortable-ghost { opacity: 0 !important; visibility: hidden !important; }
 .ex-sortable-ghost *, .day-sortable-ghost * { opacity: 0 !important; box-shadow: none !important; background: transparent !important; }
 
+/* Kısa bildirim (geri al) */
+.mzr-toast {
+    position: fixed; z-index: 160; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    display: flex; align-items: center; gap: 14px; max-width: calc(100% - 40px); padding: 12px 18px;
+    border-radius: 22px; background: var(--glass); color: var(--label); font-size: 15px; line-height: 20px;
+    -webkit-backdrop-filter: blur(28px) saturate(190%); backdrop-filter: blur(28px) saturate(190%);
+    box-shadow: var(--float); opacity: 0; translate: -50% 20px; pointer-events: none;
+    transition: opacity 0.2s ease, translate 0.36s var(--spring);
+}
+.mzr-toast.is-open { opacity: 1; translate: -50% 0; pointer-events: auto; }
+.mzr-toast button { min-height: 32px; border: 0; background: none; color: var(--blue); font-weight: 600; }
+
+/* Günü/hareketi silmek için sürükleme hedefi */
+.mzr-drag-trash {
+    position: fixed; z-index: 160; left: 50%; top: 50%;
+    display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%;
+    background: var(--red-fill); color: #fff; box-shadow: var(--float);
+    opacity: 0; translate: -50% -50%; pointer-events: none; transition: opacity 0.2s ease;
+}
+
+.mzr-page-loader { background-color: var(--bg); }
+
 /* Egzersiz kütüphanesi satırları */
 #view-exercise-library .exercise-item {
     padding: 11px 14px !important;
@@ -896,6 +934,7 @@ body.ai-chat-open #main-bottom-navbar { opacity: 0 !important; visibility: hidde
     .mzr-modal.is-open > .mzr-sheet:not(#_) { opacity: 1; }
     .mzr-modal.is-behind > .mzr-sheet { scale: 1; }
     .mzr-spinner { animation-duration: 0.8s !important; animation-iteration-count: infinite !important; }
+    .neon-box::before { animation: none !important; }
     .mzr-switch::before, .fin-donut circle { transition: none; }
     #main-bottom-navbar .nav-indicator, #app-screen .view header h1.text-h1, .progress-ring__circle { transition: none; }
 }
@@ -907,5 +946,5 @@ body.ai-chat-open #main-bottom-navbar { opacity: 0 !important; visibility: hidde
 @media (prefers-contrast: more) {
     :root { --label-2: #48484A; --label-3: #636366; --sep: rgba(0, 0, 0, 0.45); --glass: #FFFFFF; }
     html.dark-theme { --label-2: #D1D1D6; --label-3: #AEAEB2; --sep: rgba(255, 255, 255, 0.5); --glass: #1C1C1E; }
-    :is([style*="--raised"], .shadow-neo, .neo-surface, .neon-card, .fin-card, .fin-kpi, .mzr-group, .mzr-input, .mzr-sheet, #main-bottom-navbar) { outline: 1px solid var(--sep); }
+    :is([style*="--raised"], .shadow-neo, .neo-surface, .mzr-card, .tool-card-item, .fin-card, .fin-kpi, .mzr-group, .mzr-input, .mzr-sheet, #main-bottom-navbar) { outline: 1px solid var(--sep); }
 }

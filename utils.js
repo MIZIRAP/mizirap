@@ -1,9 +1,46 @@
-export const formatCurrency = (n) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY" }).format(n);
+// Metin, Date veya Firestore Timestamp'i yerel tarihe çevirir. "YYYY-MM-DD" UTC değil, yerel gün sayılır.
+export function parseLocalDate(value) {
+    if (!value) return null;
+    if (typeof value.toDate === 'function') return value.toDate();
+    if (typeof value.seconds === 'number') return new Date(value.seconds * 1000);
+    const m = typeof value === 'string' ? value.match(/^(\d{4})-(\d{2})-(\d{2})$/) : null;
+    const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(value);
+    return Number.isNaN(d.getTime()) ? null : d;
+}
+
 export const formatDate = (d, options = {}) => {
-    if (!d) return "";
-    const dateObj = d.toDate ? d.toDate() : new Date(d);
-    return dateObj.toLocaleDateString("tr-TR", options);
+    const dateObj = parseLocalDate(d);
+    return dateObj ? dateObj.toLocaleDateString("tr-TR", options) : "";
 };
+
+// Türkçe harf ve büyük/küçük farkını yok sayan arama anahtarı: "İçecek" ve "icecek" aynı sayılır
+export function foldText(value) {
+    return String(value ?? '')
+        .toLocaleLowerCase('tr-TR')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/ı/g, 'i')
+        .trim();
+}
+
+export const CURRENCY_SYMBOLS = { TRY: '₺', USD: '$', EUR: '€', GBP: '£' };
+
+// Finans ekranında seçilen para birimi (yoksa TRY)
+export function getFinanceCurrency(uid) {
+    try {
+        const saved = (uid && localStorage.getItem(`miz_fin_currency_${uid}`)) || localStorage.getItem('miz_fin_currency');
+        return CURRENCY_SYMBOLS[saved] ? saved : 'TRY';
+    } catch {
+        return 'TRY';
+    }
+}
+
+export function formatMoney(value, currency = 'TRY', decimals = 2) {
+    return new Intl.NumberFormat('tr-TR', {
+        style: 'currency', currency, minimumFractionDigits: decimals, maximumFractionDigits: decimals
+    }).format(Number(value) || 0);
+}
+
 export function escapeHtml(str) {
   if (str === null || str === undefined) return "";
   return String(str)
@@ -21,85 +58,6 @@ export function validatePositiveNumber(value) {
     return true;
 }
 
-export async function handleFormSubmit(btn, inputs, submitAction) {
-    // 1. Clear previous errors
-    inputs.forEach(inputObj => {
-        if (!inputObj.el) return;
-        inputObj.el.classList.remove('border-error');
-        inputObj.el.classList.remove('ring-error');
-        // remove error text element if exists
-        const wrapper = inputObj.el.parentElement;
-        if (wrapper) {
-            const next = inputObj.el.nextElementSibling;
-            if(next && next.classList.contains('validation-error-text')) {
-                next.remove();
-            }
-        }
-    });
-
-    // 2. Validate
-    let isValid = true;
-    for (const inputObj of inputs) {
-        if (!inputObj.el) continue;
-        const val = inputObj.el.value.trim();
-        let errorMsg = null;
-
-        if (inputObj.required !== false && !val) {
-            errorMsg = "Bu alan zorunludur.";
-        } else if (inputObj.type === 'number' && val) {
-            const num = Number(val);
-            if (isNaN(num)) {
-                errorMsg = "Lütfen geçerli bir sayı girin.";
-            } else if (inputObj.min !== undefined && num < inputObj.min) {
-                errorMsg = `Değer ${inputObj.min} veya büyük olmalıdır.`;
-            }
-        }
-
-        if (errorMsg) {
-            inputObj.el.classList.add('border-error');
-            inputObj.el.classList.add('ring-error'); // tailwind ring color if defined
-            const errSpan = document.createElement('span');
-            errSpan.className = "text-error text-xs mt-1 validation-error-text block font-medium";
-            errSpan.textContent = errorMsg;
-            if (inputObj.el.parentElement) {
-                inputObj.el.parentElement.insertBefore(errSpan, inputObj.el.nextSibling);
-            }
-            isValid = false;
-        }
-    }
-
-    if (!isValid) return false;
-
-    // 3. Disable button
-    const originalText = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = `<span class="animate-spin material-symbols-rounded mr-2">sync</span> Bekleniyor...`;
-    btn.classList.add('opacity-70', 'cursor-not-allowed');
-
-    try {
-        await submitAction();
-        // Option to delay reset if submitAction handles it (e.g., shows success)
-        // If submitAction wants to keep button disabled, it can return a promise that resolves later, but let's just restore it.
-    } catch (err) {
-        console.error(err);
-        alert("İşlem sırasında bir hata oluştu: " + err.message);
-    } finally {
-        // If button text was changed by submitAction (e.g. to Success), don't immediately revert if it has bg-primary-container
-        if (!btn.classList.contains('bg-primary-container')) {
-            btn.disabled = false;
-            btn.innerHTML = originalText;
-            btn.classList.remove('opacity-70', 'cursor-not-allowed');
-        } else {
-            // Restore it after 1 second if it was marked as success
-            setTimeout(() => {
-                btn.disabled = false;
-                btn.innerHTML = originalText;
-                btn.classList.remove('opacity-70', 'cursor-not-allowed');
-            }, 1000);
-        }
-    }
-    return true;
-}
 
 // Firestore Timestamp, Date veya (eski yedeklerden gelen) ISO metnini güvenle milisaniyeye çevirir
 export function toMillisSafe(value) {
@@ -211,41 +169,44 @@ export function getNextSubscriptionDateStr({
     const todayStr = formatLocalDateYMD(today);
     const effectiveDay = Number(dayOfMonth) || sParts[2];
 
-    if (startDateStr > todayStr) return startDateStr;
+    let month = Math.max(today.getFullYear() * 12 + today.getMonth(), sParts[0] * 12 + sParts[1] - 1);
+    const last = String(lastGeneratedMonth || '').split('-').map(Number);
+    if (last.length === 2 && !last.some(isNaN)) month = Math.max(month, last[0] * 12 + last[1]);
 
-    let candidateTotalMonths = today.getFullYear() * 12 + today.getMonth();
-    if (lastGeneratedMonth && typeof lastGeneratedMonth === 'string') {
-        const lParts = lastGeneratedMonth.split('-').map(Number);
-        if (lParts.length === 2 && !lParts.some(isNaN)) {
-            const nextAfterLast = lParts[0] * 12 + (lParts[1] - 1) + 1;
-            if (nextAfterLast > candidateTotalMonths) {
-                candidateTotalMonths = nextAfterLast;
-            }
-        }
-    }
+    const dateAt = (m) => buildClampedDateStr(Math.floor(m / 12), m % 12, effectiveDay);
+    while (dateAt(month) < startDateStr || dateAt(month) < todayStr) month++;
+    return dateAt(month);
+}
 
-    let year = Math.floor(candidateTotalMonths / 12);
-    let month0 = candidateTotalMonths % 12;
-    let dateStr = buildClampedDateStr(year, month0, effectiveDay);
+/** Bu ay içinde ödemesi henüz gelmemiş etkin sabit giderler; her birine `dateStr` eklenir. */
+export function getUpcomingSubscriptions(subscriptions, todayDate = new Date()) {
+    const monthKey = formatLocalDateYMD(todayDate).slice(0, 7);
+    return subscriptions
+        .filter(s => s.active !== false)
+        .map(s => ({ ...s, dateStr: getNextSubscriptionDateStr({ ...s, todayDate }) }))
+        .filter(s => s.dateStr.startsWith(monthKey))
+        .sort((a, b) => a.dateStr.localeCompare(b.dateStr));
+}
 
-    if (dateStr <= todayStr && (!lastGeneratedMonth || lastGeneratedMonth >= `${year}-${String(month0 + 1).padStart(2, '0')}`)) {
-        candidateTotalMonths += 1;
-        year = Math.floor(candidateTotalMonths / 12);
-        month0 = candidateTotalMonths % 12;
-        dateStr = buildClampedDateStr(year, month0, effectiveDay);
-    }
-
-    return dateStr;
+/** Kapalı bir sabit gider yeniden açılınca kapalı kaldığı ayların gideri geriye dönük oluşturulmaz. */
+export function resumedGeneratedMonth(sub, todayDate = new Date()) {
+    const todayStr = formatLocalDateYMD(todayDate);
+    const year = todayDate.getFullYear();
+    const month = todayDate.getMonth();
+    const passed = buildClampedDateStr(year, month, sub.dayOfMonth) < todayStr;
+    const skipTo = formatLocalDateYMD(new Date(year, month - (passed ? 0 : 1), 1)).slice(0, 7);
+    return sub.lastGeneratedMonth && sub.lastGeneratedMonth > skipTo ? sub.lastGeneratedMonth : skipTo;
 }
 
 export function calculateAgeFromDob(dobStr, nowDate = new Date()) {
     if (typeof dobStr !== 'string') return null;
-    const m = dobStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (!m) return null;
-    const year = Number(m[1]);
-    const month = Number(m[2]);
-    const day = Number(m[3]);
-    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    // Profil ekranı "GG.AA.YYYY", asistan "YYYY-AA-GG" biçiminde kaydeder
+    const text = dobStr.trim();
+    const iso = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    const tr = text.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+    if (!iso && !tr) return null;
+    const [year, month, day] = (iso ? [iso[1], iso[2], iso[3]] : [tr[3], tr[2], tr[1]]).map(Number);
+    if (month < 1 || month > 12 || day < 1 || day > new Date(year, month, 0).getDate()) return null;
 
     const now = nowDate instanceof Date ? nowDate : new Date(nowDate);
     if (isNaN(now.getTime())) return null;
@@ -361,4 +322,47 @@ export function evaluateOnboardingProgress(input = {}) {
         total,
         allDone: doneCount === total
     };
+}
+
+// ---------- Ana sayfadaki "aktif kitap" ve "aktif film" ----------
+// Kitaplar, filmler, ana sayfa ve asistan aynı seçimi yapsın diye tek yerde durur.
+const newestFirst = (a, b) => toMillisSafe(b.updatedAt) - toMillisSafe(a.updatedAt);
+
+export function pickActiveBook(books, lastId = null) {
+    const last = books.find(b => b.id === lastId);
+    if (last && last.status !== 'finished') return last;
+    const sorted = [...books].sort(newestFirst);
+    return sorted.find(b => b.status === 'reading') || sorted.find(b => b.status === 'to_read') || null;
+}
+
+export function getLastActiveBookId(uid) {
+    try { return localStorage.getItem('lastActiveBookId_' + uid); } catch { return null; }
+}
+
+export const bookSummary = (book) => ({
+    activeBookRead: Number(book?.readPages) || 0,
+    activeBookTotal: Number(book?.totalPages) || 0
+});
+
+export function pickActiveMovie(movies) {
+    return [...movies].sort(newestFirst).find(m => m.status !== 'watchlist' && m.status !== 'completed') || null;
+}
+
+export function movieSummary(movie) {
+    const series = movie && movie.type !== 'movie';
+    return {
+        activeMovieTitle: movie ? (movie.title || 'İsimsiz') : 'YOK',
+        activeMovieType: movie ? (series ? 'series' : 'movie') : null,
+        activeMovieSeason: series ? (Number(movie.season) || 1) : null,
+        activeMovieEpisode: series ? (Number(movie.episode) || 1) : null
+    };
+}
+
+// Kayıt cihaza hemen yazılır; bağlantı yoksa sunucu yanıtı en çok 4 sn beklenir. Hata olursa fırlatır.
+export async function settleSave(saving) {
+    const late = new Promise(resolve => setTimeout(() => resolve('offline'), 4000));
+    const result = await Promise.race([saving, late]);
+    if (result !== 'offline') return;
+    saving.catch(err => console.error('Geciken kayıt başarısız:', err));
+    alert("Çevrimdışı görünüyorsun. Kayıt cihazda tutuldu, bağlantı gelince eşitlenecek.");
 }

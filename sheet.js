@@ -139,7 +139,7 @@ function alertTitle(message) {
     if (/başarıyla/.test(t)) return 'Tamamlandı';
     if (/çevrimdışı/.test(t)) return 'Çevrimdışı';
     if (/hata|başarısız|edilemedi|eklenemedi|kaydedilemedi|değiştirilemedi|oluşturulamadı|okunamadı|işlenemedi|bulunamadı|geçersiz|error/.test(t)) return 'Bir sorun var';
-    if (/^lütfen|girmelisin|eklemelisin|seçin|girin/.test(t)) return 'Eksik bilgi';
+    if (/^lütfen|girmelisin|eklemelisin|seç\b|gir\b/.test(t)) return 'Eksik bilgi';
     return 'Bilgi';
 }
 

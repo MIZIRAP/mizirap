@@ -1,6 +1,9 @@
 import { db } from "./firebase-config.js";
-import { collection, doc, updateDoc, setDoc, getDoc, getDocs, onSnapshot, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { formatCurrency, formatLocalDateYMD, escapeHtml, evaluateOnboardingProgress, toMillisSafe } from "./utils.js";
+import { collection, doc, setDoc, getDoc, getDocs, onSnapshot, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {
+    formatLocalDateYMD, escapeHtml, evaluateOnboardingProgress, formatMoney, getFinanceCurrency,
+    pickActiveBook, getLastActiveBookId, bookSummary, pickActiveMovie, movieSummary
+} from "./utils.js";
 import { shouldAutoStartTour } from "./tourCore.js";
 import { calcBalance } from "./finance.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
@@ -179,12 +182,11 @@ async function runDashboardMigration(uid, dailyRef, force = false) {
     let initialData = { ...currentDashboardData };
     
     const d = new Date();
-    const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     
     // 1. Water Settings
     const waterSettingsSnap = await getDoc(doc(db, "users", uid, "settings", "water"));
     if (waterSettingsSnap.exists()) {
-        initialData.waterGoal = waterSettingsSnap.data().dailyGoal || 2000;
+        initialData.waterGoal = Number(waterSettingsSnap.data().dailyGoal) || 2000;
     }
     
     // 2. Water Today's logs
@@ -206,7 +208,7 @@ async function runDashboardMigration(uid, dailyRef, force = false) {
     // 3. Calories Settings
     const calSettingsSnap = await getDoc(doc(db, "users", uid, "settings", "calories"));
     if (calSettingsSnap.exists()) {
-        initialData.caloriesGoal = calSettingsSnap.data().dailyCalorieGoal || 2000;
+        initialData.caloriesGoal = Number(calSettingsSnap.data().dailyCalorieGoal) || 2000;
     }
     
     // 4. Calories Today's logs
@@ -228,58 +230,18 @@ async function runDashboardMigration(uid, dailyRef, force = false) {
     initialData.caloriesConsumed = todayCals;
     
     // 5. Active Book
-    const booksQ = query(collection(db, "users", uid, "books"));
-    const booksSnap = await getDocs(booksQ);
-    let latestBook = null;
-    let latestTime = 0;
-    booksSnap.forEach(docSnap => {
-        const data = docSnap.data();
-        const time = toMillisSafe(data.updatedAt);
-        if (time > latestTime) {
-            latestTime = time;
-            latestBook = data;
-        }
-    });
-    if (latestBook) {
-        initialData.activeBookRead = latestBook.readPages || 0;
-        initialData.activeBookTotal = latestBook.totalPages || 0;
-    }
-    
+    const withId = (snap) => snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const books = withId(await getDocs(collection(db, "users", uid, "books")));
+    Object.assign(initialData, bookSummary(pickActiveBook(books, getLastActiveBookId(uid))));
+
     // 6. Active Movie
-    const moviesQ = query(collection(db, "users", uid, "movies"));
-    const moviesSnap = await getDocs(moviesQ);
-    let latestMovie = null;
-    let latestMovieTime = 0;
-    moviesSnap.forEach(docSnap => {
-        const data = docSnap.data();
-        const time = toMillisSafe(data.updatedAt);
-        if (time > latestMovieTime) {
-            latestMovieTime = time;
-            latestMovie = data;
-        }
-    });
-    if (latestMovie) {
-        initialData.activeMovieTitle = latestMovie.title || '';
-        initialData.activeMovieType = latestMovie.type || 'movie';
-        initialData.activeMovieSeason = latestMovie.season || null;
-        initialData.activeMovieEpisode = latestMovie.episode || null;
-    }
-    
+    const movies = withId(await getDocs(collection(db, "users", uid, "movies")));
+    Object.assign(initialData, movieSummary(pickActiveMovie(movies)));
+
     // 7. Finance Balance (Monthly)
-    const targetMonth = d.getMonth();
-    const targetYear = d.getFullYear();
-    const txQ = query(collection(db, "users", uid, "finance_transactions"));
-    const txSnap = await getDocs(txQ);
-    const monthTxs = [];
-    txSnap.forEach(docSnap => {
-        const tx = docSnap.data();
-        if (tx.dateStr) {
-            const tDate = new Date(tx.dateStr);
-            if (!isNaN(tDate.getTime()) && tDate.getMonth() === targetMonth && tDate.getFullYear() === targetYear) {
-                monthTxs.push(tx);
-            }
-        }
-    });
+    const monthPrefix = formatLocalDateYMD(d).slice(0, 7);
+    const txSnap = await getDocs(collection(db, "users", uid, "finance_transactions"));
+    const monthTxs = txSnap.docs.map(d => d.data()).filter(tx => String(tx.dateStr || '').startsWith(monthPrefix));
     initialData.monthlyBalance = calcBalance(monthTxs);
     
     // Save to Firestore
@@ -374,8 +336,8 @@ async function initWidgetSorting(uid) {
                         if (currentUid) {
                             try {
                                 const docRef = doc(db, "users", currentUid, "profile", "data");
-                                await updateDoc(docRef, updates);
                                 updateSharedProfile(updates);
+                                await setDoc(docRef, updates, { merge: true });
                             } catch(err) {
                                 console.error("Sıralama kaydedilemedi", err);
                             }
@@ -425,7 +387,7 @@ function renderDashboard() {
     const waterText = document.getElementById("dashboard-water-text");
     const waterProg = document.getElementById("dash-prog-water");
     if(waterText && waterProg) {
-        waterText.innerHTML = `${currentDashboardData.waterAmount}<span class="text-xs font-normal text-on-surface-variant">/${currentDashboardData.waterGoal}ml</span>`;
+        waterText.innerHTML = `${currentDashboardData.waterAmount}<span class="text-xs font-normal text-ink-2">/${currentDashboardData.waterGoal}ml</span>`;
         let percent = currentDashboardData.waterAmount / currentDashboardData.waterGoal * 100;
         if (percent > 100) percent = 100;
         if (isNaN(percent)) percent = 0;
@@ -436,7 +398,7 @@ function renderDashboard() {
     const calsText = document.getElementById("dashboard-calories-text");
     const calsProg = document.getElementById("dash-prog-cals");
     if(calsText && calsProg) {
-        calsText.innerHTML = `${currentDashboardData.caloriesConsumed || 0}<span class="text-xs font-normal text-on-surface-variant">/${currentDashboardData.caloriesGoal || 2000}</span>`;
+        calsText.innerHTML = `${currentDashboardData.caloriesConsumed || 0}<span class="text-xs font-normal text-ink-2">/${currentDashboardData.caloriesGoal || 2000}</span>`;
         let percent = (currentDashboardData.caloriesConsumed || 0) / (currentDashboardData.caloriesGoal || 2000) * 100;
         if (percent > 100) percent = 100;
         if (isNaN(percent)) percent = 0;
@@ -449,9 +411,9 @@ function renderDashboard() {
         if(currentDashboardData.activeBookTotal > 0) {
             const read = currentDashboardData.activeBookRead || 0;
             const total = currentDashboardData.activeBookTotal || 1;
-            dashBooksText.innerHTML = `<span class="text-2xl font-bold text-on-surface leading-none">${read}</span><span class="text-xs text-on-surface-variant mb-1">/${total} sf.</span>`;
+            dashBooksText.innerHTML = `<span class="text-2xl font-bold text-ink leading-none">${read}</span><span class="text-xs text-ink-2 mb-1">/${total} sf.</span>`;
         } else {
-            dashBooksText.innerHTML = `<span class="text-2xl font-bold text-on-surface leading-none">0</span><span class="text-xs text-on-surface-variant mb-1">/0 sf.</span>`;
+            dashBooksText.innerHTML = `<span class="text-2xl font-bold text-ink leading-none">0</span><span class="text-xs text-ink-2 mb-1">/0 sf.</span>`;
         }
     }
 
@@ -460,12 +422,12 @@ function renderDashboard() {
     if (dashMoviesText) {
         if (currentDashboardData.activeMovieTitle !== 'YOK' && currentDashboardData.activeMovieTitle !== '') {
             if (currentDashboardData.activeMovieType === 'series') {
-                dashMoviesText.innerHTML = `<span class="text-sm font-bold text-on-surface truncate block max-w-full">S${currentDashboardData.activeMovieSeason || 1} B${currentDashboardData.activeMovieEpisode || 1}</span>`;
+                dashMoviesText.innerHTML = `<span class="text-sm font-bold text-ink truncate block max-w-full">S${currentDashboardData.activeMovieSeason || 1} B${currentDashboardData.activeMovieEpisode || 1}</span>`;
             } else {
-                dashMoviesText.innerHTML = `<span class="text-sm font-bold text-on-surface truncate block max-w-full">${escapeHtml(currentDashboardData.activeMovieTitle)}</span>`;
+                dashMoviesText.innerHTML = `<span class="text-sm font-bold text-ink truncate block max-w-full">${escapeHtml(currentDashboardData.activeMovieTitle)}</span>`;
             }
         } else {
-            dashMoviesText.innerHTML = `<span class="text-sm font-bold text-on-surface-variant">İzlenmiyor</span>`;
+            dashMoviesText.innerHTML = `<span class="text-sm font-bold text-ink-2">İzlenmiyor</span>`;
         }
     }
 
@@ -476,7 +438,7 @@ function renderDashboard() {
     // Finans
     try {
         const statBalance = document.getElementById("stat-balance");
-        if(statBalance) statBalance.textContent = formatCurrency(Number(currentDashboardData.monthlyBalance) || 0);
+        if(statBalance) statBalance.textContent = formatMoney(currentDashboardData.monthlyBalance, getFinanceCurrency(currentUid));
     } catch(e) {
         console.error("Finance format error:", e);
     }
@@ -563,23 +525,23 @@ export async function refreshOnboardingChecklist(uid = currentUid) {
 
 function renderOnboardingCard(slot, uid, progress) {
     slot.innerHTML = `
-        <div class="w-full rounded-[24px] p-4 bg-[#F0F2F8] flex flex-col gap-3" style="box-shadow: var(--raised);">
+        <div class="w-full rounded-[24px] p-4 bg-page flex flex-col gap-3" style="box-shadow: var(--raised);">
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
-                    <span class="material-symbols-rounded text-[#3B82F6] text-[20px]">checklist</span>
-                    <h3 class="text-sm font-bold text-[#1E293B]">Başlangıç</h3>
-                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold text-[#3B82F6]" style="background-color:#3B82F61A;">${progress.doneCount}/${progress.total}</span>
+                    <span class="material-symbols-rounded text-blue text-[20px]">checklist</span>
+                    <h3 class="text-sm font-bold text-ink">Başlangıç</h3>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold text-blue bg-blue-soft">${progress.doneCount}/${progress.total}</span>
                 </div>
-                <button type="button" id="onboarding-dismiss-btn" class="px-2.5 py-1 rounded-full text-[11px] font-bold text-[#64748B] bg-[#F0F2F8] active:scale-95" style="box-shadow: var(--raised-sm);">Gizle</button>
+                <button type="button" id="onboarding-dismiss-btn" class="px-2.5 py-1 rounded-full text-[11px] font-bold text-ink-2 bg-page active:scale-95" style="box-shadow: var(--raised-sm);">Gizle</button>
             </div>
             <div class="flex flex-col gap-2">
                 ${progress.steps.map(s => `
-                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-[#F0F2F8] ${s.done ? 'opacity-60' : ''}" style="box-shadow: var(--inset);">
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-page ${s.done ? 'opacity-60' : ''}" style="box-shadow: var(--inset);">
                         <button type="button" data-ob-target="${escapeHtml(s.targetView)}" data-ob-section="${escapeHtml(s.profileSection || '')}" data-ob-apikey="${s.focusApiKey ? '1' : '0'}" class="ob-step-btn flex-1 flex items-center gap-2.5 text-left min-w-0">
-                            <span class="material-symbols-rounded text-[18px] shrink-0 ${s.done ? 'text-[#22C55E]' : 'text-[#64748B]'}">${s.done ? 'check_circle' : 'radio_button_unchecked'}</span>
-                            <span class="text-xs font-semibold ${s.done ? 'line-through text-[#64748B]' : 'text-[#1E293B]'} truncate">${escapeHtml(s.label)}</span>
+                            <span class="material-symbols-rounded text-[18px] shrink-0 ${s.done ? 'text-green' : 'text-ink-2'}">${s.done ? 'check_circle' : 'radio_button_unchecked'}</span>
+                            <span class="text-xs font-semibold ${s.done ? 'line-through text-ink-2' : 'text-ink'} truncate">${escapeHtml(s.label)}</span>
                         </button>
-                        ${s.focusApiKey && !s.done ? `<button type="button" class="ob-apikey-help-btn shrink-0 px-2 py-1 rounded-full text-[10px] font-bold text-[#A855F7] bg-[#F0F2F8] active:scale-95" style="box-shadow: var(--raised-sm);">Nasıl alırım?</button>` : ''}
+                        ${s.focusApiKey && !s.done ? `<button type="button" class="ob-apikey-help-btn shrink-0 px-2 py-1 rounded-full text-[10px] font-bold text-purple bg-page active:scale-95" style="box-shadow: var(--raised-sm);">Nasıl alırım?</button>` : ''}
                     </div>
                 `).join('')}
             </div>

@@ -4,7 +4,7 @@
 // - Network-first (with cache fallback) for same-origin HTML & JS so updates appear immediately
 // - Never intercept Firestore / Auth / Gemini API calls
 
-const CACHE_NAME = 'mizirap-static-v19';
+const CACHE_NAME = 'mizirap-static-v20';
 
 self.addEventListener('install', (event) => {
     self.skipWaiting();
@@ -81,4 +81,14 @@ self.addEventListener('fetch', (event) => {
                 .catch(() => caches.match(req))
         );
     }
+});
+
+// İlaç hatırlatmasına dokununca açık uygulama öne gelir, yoksa açılır
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) =>
+            list.length ? list[0].focus() : self.clients.openWindow('./')
+        )
+    );
 });

@@ -1,95 +1,40 @@
-// sharedState.js
+// Profil belgesinin ortak önbelleği: modüller aynı belgeyi tekrar tekrar okumasın
 import { db } from "./firebase-config.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-const state = {
-    calories: [],
-    water: [],
-    finance: []
-};
-
-const listeners = {
-    calories: [],
-    water: [],
-    finance: []
-};
-
-let currentProfileUid = null;
-let profileCache = null;
-let profilePromise = null;
+let currentUid = null;
+let cache = null;
+let pending = null;     // süren okuma
+let early = {};         // önbellek dolmadan yapılan değişiklikler; okuma bitince üstüne işlenir
 
 export async function fetchSharedProfile(uid) {
-    if (currentProfileUid !== uid) {
-        profileCache = null;
-        profilePromise = null;
-        currentProfileUid = uid;
+    if (currentUid !== uid) {
+        clearSharedState();
+        currentUid = uid;
     }
-
-    if (profileCache !== null) return profileCache;
-    if (profilePromise !== null) return profilePromise;
-    
-    profilePromise = (async () => {
+    if (cache) return cache;
+    pending ||= (async () => {
         try {
-            const docRef = doc(db, "users", uid, "profile", "data");
-            const snap = await getDoc(docRef);
-            
-            if (currentProfileUid !== uid) {
-                return {}; // Stale response, don't write to cache
-            }
-
-            profileCache = snap.exists() ? snap.data() : {};
-            return profileCache;
-        } catch(e) {
-            if (currentProfileUid === uid) {
-                profilePromise = null;
-            }
-            throw e;
+            const snap = await getDoc(doc(db, "users", uid, "profile", "data"));
+            if (currentUid !== uid) return {};      // bu arada başka hesaba geçildi
+            cache = { ...(snap.exists() ? snap.data() : {}), ...early };
+            return cache;
+        } finally {
+            if (currentUid === uid) pending = null;
         }
     })();
-    return profilePromise;
+    return pending;
 }
 
-export function updateSharedProfile(newData) {
-    if (profileCache !== null) {
-        profileCache = { ...profileCache, ...newData };
-    } else {
-        profileCache = { ...newData };
-    }
-}
-
-export function setSharedState(key, data) {
-    state[key] = data;
-    listeners[key].forEach(cb => cb(data));
-}
-
-export function getSharedState(key) {
-    return state[key];
-}
-
-export function subscribeSharedState(key, cb) {
-    listeners[key].push(cb);
-    return () => {
-        listeners[key] = listeners[key].filter(listener => listener !== cb);
-    };
+// Eksik bir önbelleği tam profil sanmamak için, okuma yapılmadıysa değişiklik kenarda bekler
+export function updateSharedProfile(changes) {
+    if (cache) cache = { ...cache, ...changes };
+    else early = { ...early, ...changes };
 }
 
 export function clearSharedState() {
-    // 1. Clear data in memory
-    state.calories = [];
-    state.water = [];
-    state.finance = [];
-    profileCache = null;
-    profilePromise = null;
-    currentProfileUid = null;
-    
-    // 2. Safely broadcast empty data to any active subscribers
-    Object.keys(listeners).forEach(key => {
-        listeners[key].forEach(cb => {
-            try {
-                cb([]);
-            } catch(e) {
-                console.error('Error clearing shared state for listener', e);
-            }
-        });
-    });
+    currentUid = null;
+    cache = null;
+    pending = null;
+    early = {};
 }

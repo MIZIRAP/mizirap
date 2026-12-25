@@ -1,17 +1,30 @@
 import { db } from "./firebase-config.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml } from "./utils.js";
+import { escapeHtml, formatDate } from "./utils.js";
+import { ensureMuscleMap, exerciseRegion } from "./exercises.js";
 
 let currentExerciseDetail = null;
 let currentChart = null;
 let visibleCount = 10;
 let currentFilter = 10;
+let openRequest = 0;
+
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const byDate = (a, b) => String(a.date).localeCompare(String(b.date));
+
+function destroyChart() {
+    currentChart?.destroy();
+    currentChart = null;
+}
 
 export async function openProgressDetail(exerciseId, exerciseName, category) {
     const uid = localStorage.getItem('uid');
     if (!uid) return;
 
-    // Reset state
+    // Önceki hareketin grafiği ve kayıtları ekranda kalmasın
+    const request = ++openRequest;
+    destroyChart();
+    document.getElementById('ex-detail-load-more').classList.add('hidden');
     currentExerciseDetail = null;
     visibleCount = 10;
     currentFilter = 10;
@@ -23,7 +36,7 @@ export async function openProgressDetail(exerciseId, exerciseName, category) {
     document.getElementById('ex-detail-pr').textContent = "-";
     document.getElementById('ex-detail-max-vol').textContent = "-";
     document.getElementById('ex-detail-total-sessions').textContent = "-";
-    document.getElementById('ex-detail-history-list').innerHTML = `<div class="flex justify-center py-8"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div>`;
+    document.getElementById('ex-detail-history-list').innerHTML = `<div class="flex justify-center py-8"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue"></div></div>`;
     
     window.showView('view-exercise-detail');
     history.pushState({view: 'view-exercise-detail'}, "", "?view=view-exercise-detail");
@@ -34,17 +47,18 @@ export async function openProgressDetail(exerciseId, exerciseName, category) {
 
     try {
         const docRef = doc(db, 'users', uid, 'exerciseProgress', exerciseId);
-        const docSnap = await getDoc(docRef);
-        
+        const [docSnap] = await Promise.all([getDoc(docRef), ensureMuscleMap().catch(() => {})]);
+        if (request !== openRequest) return;
+
         if (docSnap.exists()) {
             currentExerciseDetail = docSnap.data();
             renderExerciseDetail();
         } else {
-            document.getElementById('ex-detail-history-list').innerHTML = `<div class="text-center text-sm text-[#64748B] py-8">Kayıt bulunamadı.</div>`;
+            document.getElementById('ex-detail-history-list').innerHTML = `<div class="text-center text-sm text-ink-2 py-8">Kayıt bulunamadı.</div>`;
         }
     } catch (e) {
         console.error("Detay yüklenemedi:", e);
-        document.getElementById('ex-detail-history-list').innerHTML = `<div class="text-center text-sm text-red-500 py-8">Hata oluştu.</div>`;
+        document.getElementById('ex-detail-history-list').innerHTML = `<div class="text-center text-sm text-red py-8">Hata oluştu.</div>`;
     }
 };
 
@@ -54,29 +68,20 @@ function renderExerciseDetail() {
     const data = currentExerciseDetail;
     
     // 1. Header
-    const catMap = {
-        'chest': 'Göğüs', 'upper-back': 'Sırt', 'lower-back': 'Bel', 'deltoids': 'Omuz', 
-        'biceps': 'Biceps', 'triceps': 'Triceps', 'quadriceps': 'Bacak', 'hamstrings': 'Arka Bacak',
-        'calves': 'Kalf', 'glutes': 'Kalça', 'core': 'Karın'
-    };
-    
-    let catText = "Diğer";
-    if (data.category && data.category[0]) {
-        catText = catMap[data.category[0]] || data.category[0];
-    }
-    
-    document.getElementById('ex-detail-cat').textContent = catText;
+    // Eski kayıtlarda kategori ya metin ("Göğüs") ya da dizi olabilir
+    const saved = Array.isArray(data.category) ? data.category[0] : data.category;
+    document.getElementById('ex-detail-cat').textContent = exerciseRegion(data.exerciseName, saved || "Diğer");
     document.getElementById('ex-detail-equip').textContent = data.equipment || "Serbest Ağırlık";
     
     // 2. Stats
     if (data.personalRecord && data.personalRecord.weight) {
-        document.getElementById('ex-detail-pr').innerHTML = `${data.personalRecord.weight}<span class="text-[10px]">kg</span> <span class="text-xs text-slate-500 font-normal ml-1">x${data.personalRecord.reps}</span>`;
+        document.getElementById('ex-detail-pr').innerHTML = `${Number(data.personalRecord.weight)}<span class="text-[10px]">kg</span> <span class="text-xs text-ink-2 font-normal ml-1">x${Number(data.personalRecord.reps) || 0}</span>`;
     } else {
         document.getElementById('ex-detail-pr').textContent = "-";
     }
     
     if (data.maxVolume && data.maxVolume.value) {
-        document.getElementById('ex-detail-max-vol').innerHTML = `${data.maxVolume.value}<span class="text-[10px]">kg</span>`;
+        document.getElementById('ex-detail-max-vol').innerHTML = `${Number(data.maxVolume.value)}<span class="text-[10px]">kg</span>`;
     } else {
         document.getElementById('ex-detail-max-vol').textContent = "-";
     }
@@ -98,7 +103,7 @@ window.updateExChartFilter = function(filterVal, skipRender = false) {
     btnIds.forEach(id => {
         const el = document.getElementById(id);
         if (el) {
-            el.className = "px-3 py-1 rounded-lg text-xs font-semibold text-[#64748B] transition-all";
+            el.className = "px-3 py-1 rounded-lg text-xs font-semibold text-ink-2 transition-all";
             el.style.boxShadow = "none";
         }
     });
@@ -109,7 +114,7 @@ window.updateExChartFilter = function(filterVal, skipRender = false) {
     
     const activeEl = document.getElementById(activeId);
     if (activeEl) {
-        activeEl.className = "px-3 py-1 rounded-lg text-xs font-semibold text-[#1E293B] bg-[#F0F2F8] transition-all";
+        activeEl.className = "px-3 py-1 rounded-lg text-xs font-semibold text-ink bg-page transition-all";
         activeEl.style.boxShadow = "var(--raised-sm)";
     }
     
@@ -130,26 +135,21 @@ async function renderChart() {
     }
     
     // Sort chronological for chart
-    const entries = [...currentExerciseDetail.entries].sort((a,b) => new Date(a.date) - new Date(b.date));
+    const entries = [...currentExerciseDetail.entries].sort(byDate);
     
     let chartData = entries;
     if (currentFilter !== 'all') {
         chartData = entries.slice(-currentFilter);
     }
     
-    const labels = chartData.map(e => {
-        const d = new Date(e.date);
-        return !isNaN(d) ? d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) : e.date;
-    });
+    const labels = chartData.map(e => formatDate(e.date, { day: 'numeric', month: 'short' }) || e.date);
     const values = chartData.map(e => e.totalVolume);
     const prPointRadius = chartData.map(e => e.isPR ? 6 : 0);
-    const prPointColors = chartData.map(e => e.isPR ? '#F59E0B' : 'transparent');
+    const prPointColors = chartData.map(e => e.isPR ? css('--amber') : 'transparent');
     
     const ctx = document.getElementById('ex-detail-chart').getContext('2d');
     
-    if (currentChart) {
-        currentChart.destroy();
-    }
+    destroyChart();
     
     if (!window.Chart) {
         console.warn("Chart.js is not loaded yet.");
@@ -163,9 +163,9 @@ async function renderChart() {
             datasets: [{
                 label: 'Toplam Hacim (kg)',
                 data: values,
-                borderColor: '#3B82F6',
+                borderColor: css('--blue'),
                 borderWidth: 2,
-                backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                backgroundColor: `color-mix(in srgb, ${css('--blue')} 12%, transparent)`,
                 fill: true,
                 tension: 0.4,
                 pointRadius: prPointRadius,
@@ -181,8 +181,8 @@ async function renderChart() {
                 legend: { display: false }
             },
             scales: {
-                x: { display: true, grid: { display: false }, ticks: { font: { size: 10 } } },
-                y: { display: true, grid: { color: '#E2E8F0', drawBorder: false }, ticks: { font: { size: 10 }, maxTicksLimit: 5 } }
+                x: { display: true, grid: { display: false }, ticks: { color: css('--label-2'), font: { size: 10 } } },
+                y: { display: true, border: { display: false }, grid: { color: css('--sep') }, ticks: { color: css('--label-2'), font: { size: 10 }, maxTicksLimit: 5 } }
             },
             layout: {
                 padding: { left: -5, right: 10, top: 10, bottom: 0 }
@@ -196,50 +196,46 @@ function renderHistoryList() {
     const entries = currentExerciseDetail.entries || [];
     
     if (entries.length === 0) {
-        container.innerHTML = `<div class="text-center text-sm text-[#64748B] py-8">Kayıt bulunamadı.</div>`;
+        container.innerHTML = `<div class="text-center text-sm text-ink-2 py-8">Kayıt bulunamadı.</div>`;
         document.getElementById('ex-detail-load-more').classList.add('hidden');
         return;
     }
 
     // Descending for list
-    const sorted = [...entries].sort((a,b) => new Date(b.date) - new Date(a.date));
+    const sorted = [...entries].sort((a, b) => byDate(b, a));
     const visibleEntries = sorted.slice(0, visibleCount);
     
     let html = '';
     
-    visibleEntries.forEach(entry => {
-        let chgHtml = '';
-        if (entry.changePercent > 0) {
-            chgHtml = `<div class="text-[#22C55E] text-xs font-bold flex items-center"><span class="material-symbols-rounded text-[14px]">trending_up</span>%${entry.changePercent}</div>`;
-        } else if (entry.changePercent < 0) {
-            chgHtml = `<div class="text-[#EF4444] text-xs font-bold flex items-center"><span class="material-symbols-rounded text-[14px]">trending_down</span>%${Math.abs(entry.changePercent)}</div>`;
-        } else {
-            chgHtml = `<div class="text-[#64748B] text-xs font-bold flex items-center"><span class="material-symbols-rounded text-[14px]">trending_flat</span>%0</div>`;
-        }
+    visibleEntries.forEach((entry, i) => {
+        // Değişim, bir önceki antrenmanın hacmine göre
+        const prevVolume = Number(sorted[i + 1]?.totalVolume) || 0;
+        const change = prevVolume > 0 ? Math.round(((entry.totalVolume - prevVolume) / prevVolume) * 100) : null;
+        const [chgColor, chgIcon] = change > 0 ? ['text-green', 'trending_up'] : change < 0 ? ['text-red', 'trending_down'] : ['text-ink-2', 'trending_flat'];
+        const chgHtml = change === null ? '' : `<div class="${chgColor} text-xs font-bold flex items-center"><span class="material-symbols-rounded text-[14px]">${chgIcon}</span>%${Math.abs(change)}</div>`;
+
+        const dateStr = formatDate(entry.date, { day: 'numeric', month: 'long', year: 'numeric' }) || entry.date;
         
-        const dateObj = new Date(entry.date);
-        const dateStr = !isNaN(dateObj) ? dateObj.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : entry.date;
-        
-        const splitText = entry.splitName ? `<span class="bg-[#E2E8F0] text-[#475569] text-[10px] font-bold px-2 py-0.5 rounded-md">${escapeHtml(entry.splitName)}</span>` : '';
-        const prBadge = entry.isPR ? `<span class="text-amber-500 material-symbols-rounded text-lg drop-shadow-md" title="Yeni PR!">workspace_premium</span>` : '';
+        const splitText = entry.sessionName ? `<span class="bg-track text-ink-2 text-[10px] font-bold px-2 py-0.5 rounded-md">${escapeHtml(entry.sessionName)}</span>` : '';
+        const prBadge = entry.isPR ? `<span class="text-amber material-symbols-rounded text-lg drop-shadow-md" title="Yeni PR!">workspace_premium</span>` : '';
         
         let setsHtml = '';
         if (entry.sets && entry.sets.length > 0) {
-            setsHtml = `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-200">`;
+            setsHtml = `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3 pt-3 border-t border-sep">`;
             entry.sets.forEach((set, idx) => {
-                setsHtml += `<div class="bg-[#F8FAFC] px-2 py-1.5 rounded-lg flex justify-between items-center text-xs" style="box-shadow: var(--inset);">
-                    <span class="font-semibold text-slate-500">${idx+1}. Set</span>
-                    <span class="font-bold text-slate-700">${set.reps} <span class="text-[10px] font-normal">x</span> ${set.weight}kg</span>
+                setsHtml += `<div class="bg-page px-2 py-1.5 rounded-lg flex justify-between items-center text-xs" style="box-shadow: var(--inset);">
+                    <span class="font-semibold text-ink-2">${idx+1}. Set</span>
+                    <span class="font-bold text-ink">${set.reps} <span class="text-[10px] font-normal">x</span> ${set.weight}kg</span>
                 </div>`;
             });
             setsHtml += `</div>`;
         }
         
         html += `
-        <div class="bg-[#F0F2F8] p-4 rounded-2xl flex flex-col gap-2" style="box-shadow: var(--raised);">
+        <div class="bg-page p-4 rounded-2xl flex flex-col gap-2" style="box-shadow: var(--raised);">
             <div class="flex justify-between items-start">
                 <div class="flex flex-col gap-1">
-                    <span class="text-sm font-bold text-slate-800">${escapeHtml(dateStr)}</span>
+                    <span class="text-sm font-bold text-ink">${escapeHtml(dateStr)}</span>
                     <div class="flex gap-2">${splitText}</div>
                 </div>
                 <div class="flex items-center gap-2">
@@ -247,8 +243,8 @@ function renderHistoryList() {
                     ${prBadge}
                 </div>
             </div>
-            <div class="text-sm text-slate-600 mt-1">
-                Toplam Hacim: <span class="font-bold text-slate-800">${entry.totalVolume} kg</span>
+            <div class="text-sm text-ink-2 mt-1">
+                Toplam Hacim: <span class="font-bold text-ink">${entry.totalVolume} kg</span>
             </div>
             ${setsHtml}
         </div>

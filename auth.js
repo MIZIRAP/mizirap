@@ -17,9 +17,9 @@ function turkceHataMesaji(code) {
     "auth/weak-password": "Şifre en az 6 karakter olmalı.",
     "auth/popup-closed-by-user": "Giriş işlemi iptal edildi.",
     "auth/cancelled-popup-request": "Zaten bir giriş penceresi açık.",
-    "auth/operation-not-allowed": "Google girişi aktif değil (Firebase panelinden açın).",
-    "auth/network-request-failed": "Ağ bağlantısı hatası, internetinizi kontrol edin.",
-    "auth/unauthorized-domain": "Bu alan adı yetkisiz. Firebase panelinden yetkilendirin."
+    "auth/operation-not-allowed": "Google girişi aktif değil (Firebase panelinden açılmalı).",
+    "auth/network-request-failed": "Ağ bağlantısı hatası, internetini kontrol et.",
+    "auth/unauthorized-domain": "Bu alan adı yetkisiz. Firebase panelinden yetkilendirilmeli."
   };
   return map[code] || "Bir hata oluştu (" + code + "), tekrar dener misin?";
 }
@@ -29,11 +29,11 @@ export function setupAuthUI() {
     document.querySelectorAll(".auth-tab").forEach(btn => {
         btn.addEventListener("click", () => {
             document.querySelectorAll(".auth-tab").forEach(b => {
-                b.classList.remove("active", "text-on-surface");
-                b.classList.add("text-on-surface-variant");
+                b.classList.remove("active", "text-ink");
+                b.classList.add("text-ink-2");
             });
-            btn.classList.add("active", "text-on-surface");
-            btn.classList.remove("text-on-surface-variant");
+            btn.classList.add("active", "text-ink");
+            btn.classList.remove("text-ink-2");
 
             const target = btn.dataset.auth;
             if(loginForm && registerForm) {
@@ -119,8 +119,8 @@ export function setupAuthUI() {
             forgotSend.addEventListener("click", async () => {
                 const email = forgotEmail.value.trim();
                 if (!email) {
-                    forgotMsg.textContent = "Lütfen e-posta adresinizi girin.";
-                    forgotMsg.className = "font-label-sm min-h-[20px] mb-4 text-error";
+                    forgotMsg.textContent = "Lütfen e-posta adresini gir.";
+                    forgotMsg.className = "font-label-sm min-h-[20px] mb-4 text-red";
                     return;
                 }
 
@@ -129,12 +129,12 @@ export function setupAuthUI() {
 
                 try {
                     await sendPasswordResetEmail(auth, email);
-                    forgotMsg.textContent = "Şifre sıfırlama bağlantısı gönderildi! Lütfen e-postanızı kontrol edin.";
-                    forgotMsg.className = "font-label-sm min-h-[20px] mb-4 text-primary";
+                    forgotMsg.textContent = "Şifre sıfırlama bağlantısı gönderildi! E-postanı kontrol et.";
+                    forgotMsg.className = "font-label-sm min-h-[20px] mb-4 text-blue";
                     setTimeout(closeForgotModal, 3000);
                 } catch (err) {
                     forgotMsg.textContent = turkceHataMesaji(err.code);
-                    forgotMsg.className = "font-label-sm min-h-[20px] mb-4 text-error";
+                    forgotMsg.className = "font-label-sm min-h-[20px] mb-4 text-red";
                 } finally {
                     forgotSend.disabled = false;
                     forgotSend.textContent = "Gönder";
@@ -163,17 +163,19 @@ export function setupAuthUI() {
                     btnCheck.innerHTML = '<span class="material-symbols-rounded animate-spin">refresh</span> Kontrol ediliyor...';
                     await auth.currentUser.reload();
                     if (auth.currentUser.emailVerified) {
+                        // Veri kuralları doğrulamayı oturum anahtarından okur; eski anahtar yenilenmezse kayıtlar açılmaz
+                        await auth.currentUser.getIdToken(true);
                         window.location.reload();
                     } else {
                         if(verificationMsg) {
                             verificationMsg.textContent = "Henüz doğrulanmamış. Lütfen e-postanı kontrol et.";
-                            verificationMsg.className = "text-error font-label-sm mt-4 min-h-[14px]";
+                            verificationMsg.className = "text-red font-label-sm mt-4 min-h-[14px]";
                         }
                     }
                 } catch (err) {
                     if(verificationMsg) {
                         verificationMsg.textContent = turkceHataMesaji(err.code);
-                        verificationMsg.className = "text-error font-label-sm mt-4 min-h-[14px]";
+                        verificationMsg.className = "text-red font-label-sm mt-4 min-h-[14px]";
                     }
                 } finally {
                     btnCheck.disabled = false;
@@ -192,12 +194,12 @@ export function setupAuthUI() {
                     await sendEmailVerification(auth.currentUser);
                     if(verificationMsg) {
                         verificationMsg.textContent = "Doğrulama e-postası tekrar gönderildi. Lütfen gelen kutunu kontrol et.";
-                        verificationMsg.className = "text-neon-blue font-label-sm mt-4 min-h-[14px]";
+                        verificationMsg.className = "text-blue font-label-sm mt-4 min-h-[14px]";
                     }
                 } catch (err) {
                     if(verificationMsg) {
                         verificationMsg.textContent = turkceHataMesaji(err.code);
-                        verificationMsg.className = "text-error font-label-sm mt-4 min-h-[14px]";
+                        verificationMsg.className = "text-red font-label-sm mt-4 min-h-[14px]";
                     }
                 } finally {
                     btnResend.disabled = false;

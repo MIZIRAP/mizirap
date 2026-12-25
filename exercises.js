@@ -1,0 +1,304 @@
+// Hareket kütüphanesi: kas adları, kas haritası verisi, favoriler ve kullanıcının eklediği hareketler.
+import { escapeHtml, foldText } from "./utils.js";
+import { openSheet, closeSheet, showConfirm } from "./sheet.js";
+
+const MUSCLE_MAP_URL = 'assets/exercises/muscle-map.js';
+const PANZOOM_URL = 'https://cdn.jsdelivr.net/npm/@panzoom/panzoom@4.6.2/dist/panzoom.min.js';
+
+// Kas haritasındaki her kasın Türkçe adı ve uygulamadaki kategorisi
+const MUSCLES = {
+    chest: ['Göğüs', 'Göğüs'],
+    'upper-back': ['Sırt', 'Sırt'],
+    'lower-back': ['Bel', 'Sırt'],
+    trapezius: ['Trapez', 'Sırt'],
+    deltoids: ['Omuz', 'Omuz'],
+    neck: ['Boyun', 'Omuz'],
+    biceps: ['Biceps', 'Biceps'],
+    forearm: ['Ön Kol', 'Biceps'],
+    triceps: ['Triceps', 'Triceps'],
+    abs: ['Karın', 'Karın'],
+    obliques: ['Yan Karın', 'Karın'],
+    quadriceps: ['Ön Bacak', 'Bacak'],
+    hamstring: ['Arka Bacak', 'Bacak'],
+    adductors: ['İç Bacak', 'Bacak'],
+    calves: ['Kalf', 'Bacak'],
+    tibialis: ['Kaval', 'Bacak'],
+    gluteal: ['Kalça', 'Kalça']
+};
+
+const CUSTOM_MUSCLES = {
+    'Göğüs': ['chest'],
+    'Sırt': ['upper-back'],
+    'Omuz': ['deltoids'],
+    'Bacak': ['quadriceps', 'hamstring'],
+    'Biceps': ['biceps'],
+    'Triceps': ['triceps'],
+    'Karın': ['abs'],
+    'Kalça': ['gluteal']
+};
+
+let uid = null;
+let mapPromise = null;
+let category = 'Tümü';
+let searchTerm = '';
+let openItem = null;          // penceresi açık olan liste satırı
+let panzoom = null;
+let onWheel = null;
+
+const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+// ---------- Kas bilgisi ----------
+function musclesOf(name) {
+    const map = window.EXERCISE_MUSCLE_MAPPING;
+    return map && hasOwn(map, name) ? map[name] : null;
+}
+
+// Hareketin ana kasının Türkçe adı ("Arka Bacak")
+export function exerciseRegion(name, fallback = 'Tüm Vücut') {
+    const key = musclesOf(name)?.primary?.[0];
+    return key ? (MUSCLES[key]?.[0] || fallback) : fallback;
+}
+
+// Ana kasın filtrelerdeki kategorisi ("Bacak")
+export function exerciseCategory(name, fallback = 'Diğer') {
+    const key = musclesOf(name)?.primary?.[0];
+    return key ? (MUSCLES[key]?.[1] || fallback) : fallback;
+}
+
+export function exerciseInCategory(name, cat) {
+    if (cat === 'Tümü') return true;
+    const m = musclesOf(name);
+    if (!m) return false;
+    return [...(m.primary || []), ...(m.secondary || [])].some(key => {
+        const c = MUSCLES[key]?.[1];
+        return c === cat || (cat === 'Bacak' && c === 'Kalça');
+    });
+}
+
+export const exerciseNames = () => Object.keys(window.EXERCISE_MUSCLE_MAPPING || {});
+
+// Kas haritası büyük olduğu için ilk ihtiyaçta yüklenir; özel hareketler yüklenince eklenir
+export function ensureMuscleMap() {
+    if (window.EXERCISE_MUSCLE_MAPPING) return Promise.resolve();
+    if (!mapPromise) {
+        mapPromise = window.__loadScript(MUSCLE_MAP_URL)
+            .then(registerCustomMuscles)
+            .catch((err) => { mapPromise = null; throw err; });
+    }
+    return mapPromise;
+}
+
+// ---------- Kullanıcının eklediği hareketler ----------
+const customKey = () => `miz_custom_exercises_${uid}`;
+
+function readList(key) {
+    try {
+        const list = JSON.parse(localStorage.getItem(key) || '[]');
+        return Array.isArray(list) ? list : [];
+    } catch {
+        return [];
+    }
+}
+
+const registered = new Set();   // haritaya bizim eklediğimiz adlar (hazır kayıtlara dokunma)
+const customExercises = () => (uid ? readList(customKey()) : []);
+
+function registerCustomMuscles() {
+    const map = window.EXERCISE_MUSCLE_MAPPING;
+    if (!map) return;
+    customExercises().forEach(ex => {
+        if (hasOwn(map, ex.name)) return;
+        map[ex.name] = { primary: CUSTOM_MUSCLES[ex.muscleGroup] || [], secondary: [] };
+        registered.add(ex.name);
+    });
+}
+
+function unregisterCustom(name) {
+    if (registered.delete(name) && window.EXERCISE_MUSCLE_MAPPING) delete window.EXERCISE_MUSCLE_MAPPING[name];
+}
+
+const items = () => Array.from(document.querySelectorAll('#exercise-list-container .exercise-item'));
+const nameOf = (item) => item.querySelector('h4').textContent.trim();
+
+function addToLibrary({ name, muscleGroup }) {
+    const group = Array.from(document.querySelectorAll('#exercise-list-container .exercise-category'))
+        .find(g => g.dataset.category === muscleGroup);
+    if (!group || items().some(i => nameOf(i) === name)) return;
+    group.querySelector('.flex.flex-col.gap-2').insertAdjacentHTML('beforeend', `
+        <div data-custom="true" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform exercise-item mb-3 cursor-pointer" style="box-shadow: var(--raised);">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-full bg-page flex items-center justify-center text-ink font-bold" style="box-shadow: var(--inset);">${escapeHtml(name.charAt(0).toLocaleUpperCase('tr-TR'))}</div>
+                <div>
+                    <h4 class="font-semibold text-body-md text-ink tracking-tight">${escapeHtml(name)}</h4>
+                    <p class="text-xs text-ink-2 capitalize">Ana Kas: ${escapeHtml(muscleGroup)}</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" class="p-2 transition-colors exercise-fav-btn flex items-center justify-center" data-action="toggleFav" aria-label="Favori">
+                    <span class="material-symbols-rounded text-xl">star</span>
+                </button>
+                <span class="material-symbols-rounded text-ink-2">chevron_right</span>
+            </div>
+        </div>`);
+}
+
+// ---------- Favoriler ----------
+const favKey = () => `miz_fav_exercises_${uid}`;
+
+function paintStar(btn, on) {
+    if (!btn) return;
+    btn.classList.toggle('is-fav', on);
+    btn.setAttribute('aria-pressed', String(on));
+}
+
+function syncFavorites() {
+    const favs = new Set(uid ? readList(favKey()) : []);
+    items().forEach(item => {
+        const on = favs.has(nameOf(item));
+        item.dataset.fav = String(on);
+        paintStar(item.querySelector('.exercise-fav-btn'), on);
+    });
+    if (openItem) paintStar(document.getElementById('sheet-fav-btn'), openItem.dataset.fav === 'true');
+}
+
+function toggleFavorite(item) {
+    if (!uid || !item) return;
+    const name = nameOf(item);
+    const favs = readList(favKey());
+    const next = favs.includes(name) ? favs.filter(f => f !== name) : [...favs, name];
+    localStorage.setItem(favKey(), JSON.stringify(next));
+    syncFavorites();
+    applyFilters();
+}
+
+// ---------- Filtre ----------
+function applyFilters() {
+    document.querySelectorAll('#exercise-list-container .exercise-category').forEach(group => {
+        let any = false;
+        group.querySelectorAll('.exercise-item').forEach(item => {
+            const inTab = category === 'Tümü'
+                || (category === 'Favoriler' ? item.dataset.fav === 'true' : group.dataset.category === category);
+            const show = inTab && (!searchTerm || foldText(nameOf(item)).includes(searchTerm));
+            item.classList.toggle('hidden', !show);
+            any = any || show;
+        });
+        group.classList.toggle('hidden', !any);
+    });
+}
+
+window.handleExerciseSearch = (value) => {
+    searchTerm = foldText(value);
+    applyFilters();
+};
+
+window.filterExercises = (cat, btn) => {
+    category = cat;
+    markChip(btn);
+    applyFilters();
+};
+
+// Seçili filtre düğmesinin görünümü (kütüphane, ilerleme ve film listesi)
+export function markChip(btn) {
+    if (!btn) return;
+    btn.parentElement.querySelectorAll('button').forEach(b => {
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.classList.toggle('neo-inset', on);
+        b.classList.toggle('neo-surface', !on);
+        b.classList.toggle('text-ink', on);
+        b.classList.toggle('text-ink-2', !on);
+        b.setAttribute('aria-pressed', String(on));
+    });
+}
+
+// ---------- Hareket penceresi ----------
+function showExercise(item) {
+    openItem = item;
+    const name = nameOf(item);
+    document.getElementById('sheet-exercise-name').textContent = name;
+    // Hazır hareketler kütüphanenin parçasıdır; yalnızca kullanıcının ekledikleri silinebilir
+    document.getElementById('sheet-delete-btn').classList.toggle('hidden', item.dataset.custom !== 'true');
+    paintStar(document.getElementById('sheet-fav-btn'), item.dataset.fav === 'true');
+    openSheet('exercise-bottom-sheet');
+
+    Promise.all([ensureMuscleMap(), window.__loadScript(PANZOOM_URL)]).then(() => {
+        if (openItem !== item) return;
+        window.renderMuscleMap(name);
+        const map = document.getElementById('sheet-interactive-map');
+        const wrap = map.parentElement;
+        if (panzoom) panzoom.destroy();
+        if (onWheel) wrap.removeEventListener('wheel', onWheel);
+        panzoom = window.Panzoom(map, { maxScale: 4, minScale: 0.8, contain: 'outside', step: 0.2 });
+        onWheel = panzoom.zoomWithWheel;
+        wrap.addEventListener('wheel', onWheel);
+        document.getElementById('zoom-in').onclick = () => panzoom.zoomIn();
+        document.getElementById('zoom-out').onclick = () => panzoom.zoomOut();
+        document.getElementById('zoom-reset').onclick = () => panzoom.reset();
+    }).catch(err => console.warn('Kas haritası yüklenemedi:', err));
+}
+
+document.addEventListener('click', (e) => {
+    const item = e.target.closest('#exercise-list-container .exercise-item');
+    if (!item) return;
+    if (e.target.closest('.exercise-fav-btn')) toggleFavorite(item);
+    else showExercise(item);
+});
+
+window.toggleSheetFav = () => toggleFavorite(openItem);
+window.closeExerciseSheet = () => closeSheet('exercise-bottom-sheet');
+window.closeAddExerciseSheet = () => closeSheet('add-exercise-bottom-sheet');
+window.openAddExerciseSheet = () => {
+    document.getElementById('newExerciseName').value = '';
+    openSheet('add-exercise-bottom-sheet');
+};
+
+window.saveNewExercise = () => {
+    if (!uid) return;
+    const name = document.getElementById('newExerciseName').value.trim();
+    if (!name) {
+        alert('Lütfen hareket adını gir.');
+        return;
+    }
+    if (items().some(i => foldText(nameOf(i)) === foldText(name))) {
+        alert('Bu adda bir hareket zaten var.');
+        return;
+    }
+    const ex = { name, muscleGroup: document.querySelector('input[name="newExerciseMuscle"]:checked').value };
+    localStorage.setItem(customKey(), JSON.stringify([...customExercises(), ex]));
+    registerCustomMuscles();
+    addToLibrary(ex);
+    syncFavorites();
+    applyFilters();
+    window.closeAddExerciseSheet();
+};
+
+window.deleteCurrentExercise = async () => {
+    const item = openItem;
+    if (!uid || !item || item.dataset.custom !== 'true') return;
+    if (!await showConfirm('Bu hareket kütüphaneden silinecek.', { title: 'Hareketi sil' })) return;
+    const name = nameOf(item);
+    localStorage.setItem(customKey(), JSON.stringify(customExercises().filter(ex => ex.name !== name)));
+    localStorage.setItem(favKey(), JSON.stringify(readList(favKey()).filter(f => f !== name)));
+    unregisterCustom(name);
+    item.remove();
+    openItem = null;
+    window.closeExerciseSheet();
+    applyFilters();
+};
+
+// ---------- Oturum ----------
+export function initExercises(userId) {
+    clearExercises();
+    uid = userId;
+    customExercises().forEach(addToLibrary);
+    registerCustomMuscles();
+    syncFavorites();
+    applyFilters();
+}
+
+export function clearExercises() {
+    [...registered].forEach(unregisterCustom);
+    items().forEach(i => { if (i.dataset.custom === 'true') i.remove(); });
+    openItem = null;
+    uid = null;
+}

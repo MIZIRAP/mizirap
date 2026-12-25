@@ -64,7 +64,7 @@ export function stopGuidedTour() {
     }
 }
 
-export async function startGuidedTour(uid, { manual = false } = {}) {
+export async function startGuidedTour(uid) {
     stopGuidedTour();
 
     // Ensure Dashboard is active (without pushing history during tour steps)
@@ -80,7 +80,6 @@ export async function startGuidedTour(uid, { manual = false } = {}) {
     if (activeSteps.length === 0) return false;
 
     const state = createTourState(activeSteps);
-    const isDark = document.documentElement.classList.contains('dark-theme');
 
     // Create full-screen blocking overlay (z-index 300: above navbar 70, AI 150, modals 170, loader 200)
     const root = document.createElement('div');
@@ -92,17 +91,15 @@ export async function startGuidedTour(uid, { manual = false } = {}) {
 
     const backdrop = document.createElement('div');
     backdrop.id = 'miz-tour-backdrop';
-    backdrop.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.58);transition:opacity 0.2s ease;';
+    backdrop.style.cssText = 'position:fixed;inset:0;background:var(--scrim);transition:opacity 0.2s ease;';
 
     const spotlight = document.createElement('div');
     spotlight.id = 'miz-tour-spotlight';
-    spotlight.style.cssText = 'position:fixed;pointer-events:none;border-radius:18px;box-shadow:0 0 0 9999px rgba(15,23,42,0.62), 0 0 0 2px rgba(59,130,246,0.9);transition:top 0.22s ease,left 0.22s ease,width 0.22s ease,height 0.22s ease;display:none;';
+    spotlight.style.cssText = 'position:fixed;pointer-events:none;border-radius:18px;box-shadow:0 0 0 9999px var(--scrim), 0 0 0 2px var(--blue);transition:top 0.22s ease,left 0.22s ease,width 0.22s ease,height 0.22s ease;display:none;';
 
     const card = document.createElement('div');
     card.id = 'miz-tour-card';
-    card.style.cssText = isDark
-        ? 'position:fixed;z-index:302;border-radius:24px;padding:18px;background:#1C1C1E;color:var(--label);box-shadow:var(--float);transition:top 0.22s ease,left 0.22s ease;'
-        : 'position:fixed;z-index:302;border-radius:24px;padding:18px;background:var(--card);color:var(--label);box-shadow:var(--float);transition:top 0.22s ease,left 0.22s ease;';
+    card.style.cssText = 'position:fixed;z-index:302;border-radius:24px;padding:18px;background:var(--card);color:var(--label);box-shadow:var(--float);transition:top 0.22s ease,left 0.22s ease;';
 
     root.appendChild(backdrop);
     root.appendChild(spotlight);
@@ -211,21 +208,17 @@ export async function startGuidedTour(uid, { manual = false } = {}) {
         const step = state.getCurrent();
         if (!step) return;
 
-        const mutedColor = 'var(--label-2)';
-        const btnBg = 'var(--nest)';
-        const btnShadow = 'none';
-
         card.innerHTML = `
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
                 <span style="font-size:15px;font-weight:700;">${escapeHtml(step.title)}</span>
-                <span style="font-size:11px;font-weight:700;color:#3B82F6;background:rgba(59,130,246,0.12);padding:3px 9px;border-radius:9999px;">${escapeHtml(state.getProgressText())}</span>
+                <span style="font-size:11px;font-weight:700;color:var(--blue);background:color-mix(in srgb, var(--blue) 12%, transparent);padding:3px 9px;border-radius:9999px;">${escapeHtml(state.getProgressText())}</span>
             </div>
-            <p style="font-size:13px;line-height:1.45;color:${mutedColor};margin:0 0 14px 0;">${escapeHtml(step.text)}</p>
+            <p style="font-size:13px;line-height:1.45;color:var(--label-2);margin:0 0 14px 0;">${escapeHtml(step.text)}</p>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <button type="button" id="miz-tour-skip" style="min-height:44px;padding:0 14px;border-radius:9999px;font-size:12px;font-weight:700;color:${mutedColor};background:${btnBg};box-shadow:${btnShadow};">Atla</button>
+                <button type="button" id="miz-tour-skip" style="min-height:44px;padding:0 14px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--label-2);background:var(--nest);">Atla</button>
                 <div style="display:flex;align-items:center;gap:8px;">
-                    ${!state.isFirst() ? `<button type="button" id="miz-tour-prev" style="min-height:44px;padding:0 16px;border-radius:9999px;font-size:12px;font-weight:700;color:${'var(--label)'};background:${btnBg};box-shadow:${btnShadow};">Geri</button>` : ''}
-                    <button type="button" id="miz-tour-next" style="min-height:44px;padding:0 18px;border-radius:9999px;font-size:12px;font-weight:700;color:#FFFFFF;background:#0071E3;">${state.isLast() ? 'Bitir' : 'İleri'}</button>
+                    ${!state.isFirst() ? `<button type="button" id="miz-tour-prev" style="min-height:44px;padding:0 16px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--label);background:var(--nest);">Geri</button>` : ''}
+                    <button type="button" id="miz-tour-next" style="min-height:44px;padding:0 18px;border-radius:9999px;font-size:12px;font-weight:700;color:#fff;background:var(--blue-fill);">${state.isLast() ? 'Bitir' : 'İleri'}</button>
                 </div>
             </div>
         `;

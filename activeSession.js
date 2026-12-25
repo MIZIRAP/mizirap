@@ -18,11 +18,14 @@ import {
     serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { getDailySummaryRef } from './dashboard.js';
-import { formatLocalDateYMD } from './utils.js';
+import { formatLocalDateYMD, foldText } from './utils.js';
+import { ensureMuscleMap, exerciseCategory } from './exercises.js';
 
 // ─── Utilities ─────────────────────────────────────────────────────────────
 export function calculateE1RM(weight, reps, rpe) {
     if (!weight || !reps) return 0;
+    // Tek tekrar ve tam efor zaten en yüksek ağırlığın kendisidir
+    if (reps === 1 && (rpe === null || rpe === undefined || rpe === 10)) return Math.round(weight * 10) / 10;
     const effectiveRpe = (rpe === null || rpe === undefined) ? 10 : rpe;
     const rm = weight * (1 + (reps + (10 - effectiveRpe)) / 30);
     return Math.round(rm * 10) / 10;
@@ -57,15 +60,40 @@ let _sessionStartTs = null; // JS Date, derived from Firestore startedAt
 // Per-exercise local state: { [exerciseId]: { sets: [{weight,reps,rpe,status,e1rm,delta}], prevBest: {weight,reps} } }
 let _exState = {};
 
-// Debounce timers keyed by `${exId}_${setIdx}`
-const _debounceTimers = {};
-
 // Bu süreden eski yarım seanslar devam ettirilirken süre ve tarih bugünden başlar
 const STALE_SESSION_MS = 6 * 60 * 60 * 1000;
 
 // ─── Init / Destroy ────────────────────────────────────────────────────────
 
+function showWorkoutHome() {
+    document.getElementById('view-active-session').classList.add('hidden');
+    document.getElementById('view-workout').classList.remove('hidden');
+    window.renderSplitView?.();
+}
+
+function resetFinishButton() {
+    const btn = document.getElementById('session-finish-btn');
+    if (!btn) return;
+    btn.disabled = false;
+    btn.innerHTML = `<span class="material-symbols-rounded" style="font-size:16px">flag</span> Bitir`;
+}
+
 export async function openActiveSession(uid, splitId, dayId, dayObj) {
+    try {
+        await _openSession(uid, splitId, dayId, dayObj);
+    } catch (e) {
+        console.error('[activeSession] open error:', e);
+        closeActiveSession();
+        showWorkoutHome();
+        alert('Antrenman başlatılamadı. Bağlantını kontrol edip yeniden dene.');
+    }
+}
+
+async function _openSession(uid, splitId, dayId, dayObj) {
+    closeActiveSession();
+    resetFinishButton();
+    // Kategori bilgisi antrenman bitince gerekir; beklemeden yüklenir
+    ensureMuscleMap().catch(() => {});
     _uid = uid;
     _splitId = splitId;
     _dayId = dayId;
@@ -84,7 +112,8 @@ export async function openActiveSession(uid, splitId, dayId, dayObj) {
     // Try to resume an existing in-progress session for this specific day
     const logsRef = collection(db, 'users', uid, 'workout_logs');
     const q = query(logsRef, where('status', '==', 'in_progress'), where('dayId', '==', dayId));
-    const querySnap = await getDocs(q).catch(e => { console.error('DB Error:', e); alert('Veritabanı işlemi sırasında bir hata oluştu.'); throw e; });
+    const querySnap = await getDocs(q);
+    if (_uid !== uid || _dayId !== dayId) return;   // beklerken ekrandan çıkıldı
 
     if (!querySnap.empty) {
         const docSnap = querySnap.docs[0];
@@ -104,7 +133,7 @@ export async function openActiveSession(uid, splitId, dayId, dayObj) {
         }
     } else {
         // Create a fresh session document with a unique ID so we don't overwrite completed ones
-        const todayStr = new Date().toLocaleDateString('en-CA');
+        const todayStr = formatLocalDateYMD();
         _sessionId = `${splitId}_${dayId}_${todayStr}_${Date.now()}`;
         _sessionDoc = {
             splitId,
@@ -116,14 +145,15 @@ export async function openActiveSession(uid, splitId, dayId, dayObj) {
             exercises: {}
         };
         const newRef = doc(db, 'users', uid, 'workout_logs', _sessionId);
-        await setDoc(newRef, _sessionDoc).catch(e => { console.error('DB Error:', e); alert('Veritabanı işlemi sırasında bir hata oluştu.'); throw e; });
+        // Beklenmez: çevrimdışıyken de seans hemen açılır, kayıt bağlantı gelince gider
+        setDoc(newRef, _sessionDoc).catch(e => console.error('[activeSession] session create error:', e));
 
         // Reset timer explicitly to now
         _sessionStartTs = new Date();
     }
 
     // Load previous session data for delta calculations
-    await _loadPreviousSessionData();
+    _loadPreviousSessionData();
 
     // Build initial per-exercise state
     _buildExState();
@@ -137,26 +167,33 @@ export async function openActiveSession(uid, splitId, dayId, dayObj) {
 
 export function closeActiveSession() {
     _stopTimer();
+    if (_sessionSaveTimer) clearTimeout(_sessionSaveTimer);
+    _sessionSaveTimer = null;
+    _persistPending = false;
     _uid = null;
-    _sessionId = null;
+    _splitId = null;
+    _dayId = null;
     _day = null;
+    _sessionId = null;
+    _sessionDoc = null;
+    _sessionStartTs = null;
     _exState = {};
-    Object.values(_debounceTimers).forEach(t => clearTimeout(t));
+    _openExAccordions.clear();
 }
 
 // Go back without finishing — session stays as in_progress in Firestore
 function sessionGoBack() {
+    flushPendingSessionState();
     _stopTimer();
-    document.getElementById('view-active-session').classList.add('hidden');
-    document.getElementById('view-workout').classList.remove('hidden');
-};
+    showWorkoutHome();
+}
 
 // ─── Previous session data ─────────────────────────────────────────────────
 
 // Map: exerciseId → { weight, reps, e1rm, sets[] }
 let _prevData = {};
 
-async function _loadPreviousSessionData() {
+function _loadPreviousSessionData() {
     if (!_uid || !_splitId || !_dayId) return;
     _prevData = {};
 
@@ -192,7 +229,6 @@ async function _loadPreviousSessionData() {
         }
     } catch (e) {
         console.error('[activeSession] Could not load previous session from memory:', e);
-        alert('Aktif seans yüklenirken hata oluştu. İndeks gerekiyor olabilir: ' + e.message);
     }
 }
 
@@ -296,20 +332,20 @@ function _renderSessionExercises() {
             card.innerHTML = `
                 <button class="w-full p-4 flex items-center justify-between focus:outline-none" data-action="sessionToggleExAccordion" data-ex-id="${ex.id}">
                     <div class="flex items-center gap-4">
-                        <div class="w-12 h-12 rounded-full bg-[#F0F2F8] flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
-                            <span class="material-symbols-rounded text-[#1E293B] text-xl">fitness_center</span>
+                        <div class="w-12 h-12 rounded-full bg-page flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
+                            <span class="material-symbols-rounded text-ink text-xl">fitness_center</span>
                         </div>
                         <div class="text-left min-w-0">
-                            <h3 class="font-title-sm text-title-sm text-on-surface mb-1 truncate">${escHtml(ex.name)}</h3>
-                            <p class="font-body-sm text-body-sm text-text-secondary truncate">${prevLine}</p>
+                            <h3 class="font-title-sm text-title-sm text-ink mb-1 truncate">${escHtml(ex.name)}</h3>
+                            <p class="font-body-sm text-body-sm text-ink-2 truncate">${prevLine}</p>
                         </div>
                     </div>
                     <div class="flex items-center gap-3 shrink-0">
-                        <span class="material-symbols-rounded text-outline transition-transform duration-300 transform ${isOpen ? 'rotate-180' : ''}" id="chevron-${ex.id}">expand_more</span>
+                        <span class="material-symbols-rounded text-ink-3 transition-transform duration-300 transform ${isOpen ? 'rotate-180' : ''}" id="chevron-${ex.id}">expand_more</span>
                     </div>
                 </button>
-                <div id="accordion-body-${ex.id}" class="${isOpen ? '' : 'hidden'} border-t border-surface-variant/50">
-                    <div class="flex flex-col gap-3 p-4 bg-surface-container-low" id="sets-container-${ex.id}"></div>
+                <div id="accordion-body-${ex.id}" class="${isOpen ? '' : 'hidden'} border-t border-sep">
+                    <div class="flex flex-col gap-3 p-4 bg-page" id="sets-container-${ex.id}"></div>
                 </div>
             `;
 
@@ -361,20 +397,20 @@ function _activeSetHTML(exId, setIdx, set, isCurrent = false, isCompleted = fals
     const rpeButtons = [6, 7, 8, 9, 10].map(r => {
         const isSelected = set.rpe === r;
         const btnClass = isSelected
-            ? 'flex-1 py-3 neo-inset rounded-xl font-body-md text-body-md text-primary font-bold bg-primary/5'
-            : 'flex-1 py-3 neo-surface rounded-xl font-body-md text-body-md text-text-secondary neo-surface-interactive';
+            ? 'flex-1 py-3 neo-inset rounded-xl font-body-md text-body-md text-blue font-bold bg-blue-soft'
+            : 'flex-1 py-3 neo-surface rounded-xl font-body-md text-body-md text-ink-2 neo-surface-interactive';
         return `<button data-action="sessionSetRPE" data-ex-id="${exId}" data-set-idx="${setIdx}" data-rpe="${r}" class="${btnClass}">${r}</button>`;
     }).join('');
 
     const titleText = isCompleted ? 'Tamamlandı' : (isCurrent ? 'Şu anki set' : 'Bekliyor');
-    const titleClass = isCompleted ? 'text-accent-green font-semibold' : (isCurrent ? 'text-primary font-semibold' : 'text-text-secondary');
+    const titleClass = isCompleted ? 'text-green font-semibold' : (isCurrent ? 'text-blue font-semibold' : 'text-ink-2');
 
-    let numBgClass = 'bg-surface-container-high text-outline';
-    if (isCurrent) numBgClass = 'bg-primary/10 text-primary';
-    if (isCompleted) numBgClass = 'bg-accent-green/10 text-accent-green';
+    let numBgClass = 'bg-track text-ink-3';
+    if (isCurrent) numBgClass = 'bg-blue-soft text-blue';
+    if (isCompleted) numBgClass = 'bg-green-soft text-green';
 
-    const rpeLabel = (set.rpe && isCompleted) ? `<span class="font-label-sm text-label-sm text-outline ml-2" id="rpe-summary-${exId}-${setIdx}">RPE ${set.rpe}</span>` : `<span class="font-label-sm text-label-sm text-outline ml-2" id="rpe-summary-${exId}-${setIdx}"></span>`;
-    const chevronColor = 'text-outline';
+    const rpeLabel = (set.rpe && isCompleted) ? `<span class="font-label-sm text-label-sm text-ink-3 ml-2" id="rpe-summary-${exId}-${setIdx}">RPE ${set.rpe}</span>` : `<span class="font-label-sm text-label-sm text-ink-3 ml-2" id="rpe-summary-${exId}-${setIdx}"></span>`;
+    const chevronColor = 'text-ink-3';
 
     // Auto-expand the current set. Users can toggle freely.
     const isExpanded = isCurrent;
@@ -393,7 +429,7 @@ function _activeSetHTML(exId, setIdx, set, isCurrent = false, isCompleted = fals
                 ${rpeLabel}
             </div>
             <div class="flex items-center gap-2">
-                <span class="font-label-sm text-text-secondary">${set.weight}kg × ${set.reps}</span>
+                <span class="font-label-sm text-ink-2">${set.weight}kg × ${set.reps}</span>
                 <span class="material-symbols-rounded ${chevronColor} transition-transform duration-300 transform ${isExpanded ? 'rotate-180' : ''}" data-icon="expand_more">expand_more</span>
             </div>
         </button>
@@ -404,48 +440,48 @@ function _activeSetHTML(exId, setIdx, set, isCurrent = false, isCompleted = fals
                     <div class="flex items-center justify-between gap-4 mb-4 pt-2">
                         <!-- Weight -->
                         <div class="flex-1 flex flex-col items-center">
-                            <span class="font-label-sm text-label-sm text-text-secondary mb-2">Ağırlık (kg)</span>
+                            <span class="font-label-sm text-label-sm text-ink-2 mb-2">Ağırlık (kg)</span>
                             <div class="flex items-center justify-center gap-2 w-full">
-                                <button data-action="sessionStepWeight" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="-2.5" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-secondary neo-surface-interactive hover:text-primary transition-colors">
+                                <button data-action="sessionStepWeight" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="-2.5" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
                                     <span class="material-symbols-rounded text-lg" data-icon="remove">remove</span>
                                 </button>
-                                <span class="font-title-lg text-title-lg w-12 text-center text-on-surface" id="weight-val-${exId}-${setIdx}">${set.weight}</span>
-                                <button data-action="sessionStepWeight" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="2.5" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-secondary neo-surface-interactive hover:text-primary transition-colors">
+                                <span class="font-title-lg text-title-lg w-12 text-center text-ink" id="weight-val-${exId}-${setIdx}">${set.weight}</span>
+                                <button data-action="sessionStepWeight" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="2.5" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
                                     <span class="material-symbols-rounded text-lg" data-icon="add">add</span>
                                 </button>
                             </div>
                         </div>
                         <!-- Divider -->
-                        <div class="w-px h-12 bg-surface-variant"></div>
+                        <div class="w-px h-12 bg-track"></div>
                         <!-- Reps -->
                         <div class="flex-1 flex flex-col items-center">
-                            <span class="font-label-sm text-label-sm text-text-secondary mb-2">Tekrar</span>
+                            <span class="font-label-sm text-label-sm text-ink-2 mb-2">Tekrar</span>
                             <div class="flex items-center justify-center gap-2 w-full">
-                                <button data-action="sessionStepReps" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="-1" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-secondary neo-surface-interactive hover:text-primary transition-colors">
+                                <button data-action="sessionStepReps" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="-1" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
                                     <span class="material-symbols-rounded text-lg" data-icon="remove">remove</span>
                                 </button>
-                                <span class="font-title-lg text-title-lg w-12 text-center text-on-surface" id="reps-val-${exId}-${setIdx}">${set.reps}</span>
-                                <button data-action="sessionStepReps" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="1" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-secondary neo-surface-interactive hover:text-primary transition-colors">
+                                <span class="font-title-lg text-title-lg w-12 text-center text-ink" id="reps-val-${exId}-${setIdx}">${set.reps}</span>
+                                <button data-action="sessionStepReps" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="1" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
                                     <span class="material-symbols-rounded text-lg" data-icon="add">add</span>
                                 </button>
                             </div>
                         </div>
                     </div>
 
-                    <hr class="border-surface-variant mb-4 mx-2">
+                    <hr class="border-sep mb-4 mx-2">
 
                     <!-- RPE Selection -->
                     <div class="mb-4">
-                        <p class="font-label-sm text-label-sm text-text-secondary mb-2 text-center">RPE (Zorluk) — opsiyonel</p>
+                        <p class="font-label-sm text-label-sm text-ink-2 mb-2 text-center">RPE (Zorluk) — opsiyonel</p>
                         <div class="rpe-btn-group flex justify-between gap-2">${rpeButtons}</div>
                     </div>
 
                     <!-- Actions & e1RM -->
                     <div class="flex justify-between items-center mt-4">
                         <div class="neo-inset-pill px-4 py-2 inline-flex items-center">
-                            <span class="font-label-sm text-label-sm font-bold text-tertiary" id="e1rm-display-${exId}-${setIdx}">Tahmini e1RM: ${e1rmDisplay}</span>
+                            <span class="font-label-sm text-label-sm font-bold text-purple" id="e1rm-display-${exId}-${setIdx}">Tahmini e1RM: ${e1rmDisplay}</span>
                         </div>
-                        ${isCurrent ? `<button class="px-5 py-2 rounded-full bg-primary text-white font-title-sm text-title-sm shadow-sm active:scale-95 transition-transform" data-action="sessionCompleteSet" data-ex-id="${exId}" data-set-idx="${setIdx}">Tamamla</button>` : ''}
+                        ${isCurrent ? `<button class="px-5 py-2 rounded-full bg-blue text-white font-title-sm text-title-sm shadow-sm active:scale-95 transition-transform" data-action="sessionCompleteSet" data-ex-id="${exId}" data-set-idx="${setIdx}">Tamamla</button>` : ''}
                     </div>
                 </div>
             </div>
@@ -501,28 +537,7 @@ function sessionSetRPE(exId, setIdx, rpe) {
 
 
 function getCategoryAndEquipment(exName) {
-    const data = window.EXERCISE_MUSCLE_MAPPING ? window.EXERCISE_MUSCLE_MAPPING[exName] : null;
-    let category = "Diğer";
-    if (data && data.primary && data.primary.length > 0) {
-        const catMapReverse = {
-            'chest': 'Göğüs',
-            'upper-back': 'Sırt',
-            'lower-back': 'Sırt',
-            'triceps': 'Triceps',
-            'abs': 'Karın',
-            'obliques': 'Karın',
-            'shoulders': 'Omuz',
-            'deltoids': 'Omuz',
-            'biceps': 'Biceps',
-            'legs': 'Bacak',
-            'quadriceps': 'Bacak',
-            'hamstrings': 'Bacak',
-            'glutes': 'Bacak',
-            'calves': 'Bacak'
-        };
-        category = catMapReverse[data.primary[0].toLowerCase()] || "Diğer";
-    }
-
+    const category = exerciseCategory(exName);
     let equipment = "Belirtilmedi";
     const nameLower = exName.toLowerCase();
     if (nameLower.includes("dumbbell")) equipment = "Dumbbell";
@@ -537,11 +552,13 @@ function getCategoryAndEquipment(exName) {
 }
 
 function getSafeExerciseId(exName) {
-    return exName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    const slug = (text) => text.replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    // Yalnızca Türkçe harflerden oluşan adlarda kimlik boş kalmasın (eski kimlikler değişmez)
+    return slug(exName.toLowerCase()) || slug(foldText(exName)) || 'hareket';
 }
 
 async function finishSession() {
-    if (!auth.currentUser) return;
+    if (!auth.currentUser || !_uid || !_sessionId) return;
     
     // Clear any pending debounced save since we are saving everything now
     if (_sessionSaveTimer) {
@@ -654,6 +671,8 @@ async function finishSession() {
             }
         }
 
+        await ensureMuscleMap().catch(() => {});
+
         // PRE-READ PHASE
         const indexRef = doc(db, 'users', _uid, 'summary', 'exerciseProgressIndex');
         const indexSnap = await getDoc(indexRef);
@@ -689,18 +708,11 @@ async function finishSession() {
         
         if (Object.keys(exercises).length === 0) {
             batch.delete(sessionRef);
-            
-            // Navigate back to workout home
-            _stopTimer();
-            if (btn) {
-                btn.disabled = false;
-                btn.innerHTML = `<span class="material-symbols-rounded" style="font-size:16px">flag</span> Bitir`;
-            }
-            document.getElementById('view-active-session').classList.add('hidden');
-            document.getElementById('view-workout').classList.remove('hidden');
-            if (typeof renderSplitView === 'function') renderSplitView();
-            
-            await batch.commit();
+            const saving = batch.commit();
+            closeActiveSession();
+            resetFinishButton();
+            showWorkoutHome();
+            await saving;
             return; // EXIT EARLY! No progress/index updates.
         }
 
@@ -708,8 +720,8 @@ async function finishSession() {
         
         // Month transition logic
         if (indexData.lastMonthStr !== currentMonthStr) {
-            const lastDateObj = new Date(indexData.lastMonthStr + "-01");
-            const currDateObj = new Date(currentMonthStr + "-01");
+            const lastDateObj = new Date(indexData.lastMonthStr + "-01T00:00:00");
+            const currDateObj = new Date(currentMonthStr + "-01T00:00:00");
             const monthDiff = (currDateObj.getFullYear() - lastDateObj.getFullYear()) * 12 + (currDateObj.getMonth() - lastDateObj.getMonth());
             
             if (monthDiff === 1) {
@@ -805,14 +817,14 @@ async function finishSession() {
                 
                 if (idxEx.sparkline.length > 1) {
                     const prevVol = idxEx.sparkline[idxEx.sparkline.length - 2];
-                    idxEx.changePercent = prevVol > 0 ? ((idxEx.lastVolume - prevVol) / prevVol) * 100 : 0;
+                    idxEx.changePercent = prevVol > 0 ? Math.round(((idxEx.lastVolume - prevVol) / prevVol) * 100) : 0;
                 } else {
                     idxEx.changePercent = 0;
                 }
                 idxEx.isNewPR = idxEx.isNewPR || isPR;
             } else {
                 const lastVol = idxEx.lastVolume || 0;
-                idxEx.changePercent = lastVol > 0 ? ((update.totalVolume - lastVol) / lastVol) * 100 : 0;
+                idxEx.changePercent = lastVol > 0 ? Math.round(((update.totalVolume - lastVol) / lastVol) * 100) : 0;
                 idxEx.lastVolume = update.totalVolume;
                 idxEx.isNewPR = isPR;
                 
@@ -830,7 +842,7 @@ async function finishSession() {
         indexData.totalSessions++;
         indexData.thisMonthVolume += sessionTotalVolume;
         if (indexData.lastMonthVolume > 0) {
-            indexData.volumeChangePercent = ((indexData.thisMonthVolume - indexData.lastMonthVolume) / indexData.lastMonthVolume) * 100;
+            indexData.volumeChangePercent = Math.round(((indexData.thisMonthVolume - indexData.lastMonthVolume) / indexData.lastMonthVolume) * 100);
         } else {
             indexData.volumeChangePercent = indexData.thisMonthVolume > 0 ? 100 : 0;
         }
@@ -841,32 +853,17 @@ async function finishSession() {
             activeSplitName: sessionName
         }, { merge: true });
         
-        // OPTIMISTIC UI
-        _stopTimer();
-
-        // Reset button
-        if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = `<span class="material-symbols-rounded" style="font-size:16px">flag</span> Bitir`;
-        }
-
-        // Navigate back to workout home
-        document.getElementById('view-active-session').classList.add('hidden');
-        document.getElementById('view-workout').classList.remove('hidden');
-
-        // Trigger a re-render of the workout summary
-        if (typeof renderSplitView === 'function') renderSplitView();
-
-        // COMMIT BATCH IN BACKGROUND
-        await batch.commit();
+        // Yerel kayıt hemen işlenir; ekran sunucu yanıtını beklemeden kapanır
+        const saving = batch.commit();
+        closeActiveSession();
+        resetFinishButton();
+        showWorkoutHome();
+        await saving;
 
     } catch (e) {
         console.error('[activeSession] finishSession error:', e);
-        alert('Antrenman kaydedilemedi: ' + e.message);
-        if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = `<span class="material-symbols-rounded" style="font-size:16px">flag</span> Bitir`;
-        }
+        alert('Antrenman kaydedilemedi. Bağlantını kontrol edip günü yeniden açarak tekrar bitir.');
+        resetFinishButton();
     }
 };
 
@@ -892,7 +889,7 @@ function _refreshE1RMDisplay(exId, setIdx, set) {
     const isRough = set.rpe === null;
     const val = calculateE1RM(set.weight, set.reps, set.rpe);
     el.innerHTML = isRough
-        ? `Tahmini e1RM: <span class="italic text-on-surface-variant/60">~${val}kg</span>`
+        ? `Tahmini e1RM: <span class="italic text-ink-3">~${val}kg</span>`
         : `Tahmini e1RM: <span>${val}kg</span>`;
 }
 
@@ -905,8 +902,8 @@ function _refreshRPEButtons(exId, setIdx, set) {
     rpeGroup.innerHTML = [6, 7, 8, 9, 10].map(r => {
         const isSelected = set.rpe === r;
         const btnClass = isSelected
-            ? 'flex-1 py-3 neo-inset rounded-xl font-body-md text-body-md text-primary font-bold bg-primary/5'
-            : 'flex-1 py-3 neo-surface rounded-xl font-body-md text-body-md text-text-secondary neo-surface-interactive';
+            ? 'flex-1 py-3 neo-inset rounded-xl font-body-md text-body-md text-blue font-bold bg-blue-soft'
+            : 'flex-1 py-3 neo-surface rounded-xl font-body-md text-body-md text-ink-2 neo-surface-interactive';
         return `<button data-action="sessionSetRPE" data-ex-id="${exId}" data-set-idx="${setIdx}" data-rpe="${r}" class="${btnClass}">${r}</button>`;
     }).join('');
 

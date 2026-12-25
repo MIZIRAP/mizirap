@@ -73,7 +73,7 @@ if (new URLSearchParams(window.location.search).get('debug') === '1') {
 
         const box = document.createElement('pre');
         box.id = 'ios-viewport-debug-box';
-        box.style.cssText = 'position:fixed;left:8px;bottom:88px;z-index:9999;max-width:260px;padding:8px 10px;margin:0;border-radius:12px;background:rgba(15,23,42,0.88);color:#F8FAFC;font:10px/1.35 ui-monospace,monospace;white-space:pre-wrap;pointer-events:auto;';
+        box.style.cssText = 'position:fixed;left:8px;bottom:88px;z-index:9999;max-width:260px;padding:8px 10px;margin:0;border-radius:12px;background:var(--card);color:var(--label);box-shadow:var(--float);font:10px/1.35 ui-monospace,monospace;white-space:pre-wrap;pointer-events:auto;';
         document.body.appendChild(box);
 
         const updateBox = () => {
@@ -156,16 +156,6 @@ onAuthStateChanged(auth, async (user) => {
             }
             localStorage.setItem('uid', user.uid);
 
-            // Eğer isimsiz (anonim) girişse test kullanıcısı yaz, yoksa normal adı al
-            const name = user.isAnonymous ? "Test Kullanıcısı" : (user.displayName || (user.email ? user.email.split('@')[0] : "Kullanıcı"));
-            const dsName = document.getElementById("dashboard-user-name");
-            if(dsName) dsName.textContent = name;
-
-            const today = new Date();
-            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-            const dsDate = document.getElementById("dashboard-date");
-            if(dsDate) dsDate.textContent = today.toLocaleDateString('tr-TR', options);
-
             // Yalnızca Dashboard + hafif profil fotoğrafı başlar; diğer tüm modüller sekme açılınca lazy-load edilir
             setTimeout(() => initDashboard(user.uid), 0);
             try {
@@ -226,11 +216,11 @@ onAuthStateChanged(auth, async (user) => {
             loginForm.classList.remove("hidden");
             registerForm.classList.add("hidden");
             document.querySelectorAll(".auth-tab").forEach(b => {
-                b.classList.remove("active", "text-on-surface");
-                b.classList.add("text-on-surface-variant");
+                b.classList.remove("active", "text-ink");
+                b.classList.add("text-ink-2");
                 if (b.dataset.auth === "login") {
-                    b.classList.add("active", "text-on-surface");
-                    b.classList.remove("text-on-surface-variant");
+                    b.classList.add("active", "text-ink");
+                    b.classList.remove("text-ink-2");
                 }
             });
         }
@@ -243,14 +233,10 @@ onAuthStateChanged(auth, async (user) => {
         Object.values(_clearHooks).forEach(fn => {
             try { if (typeof fn === 'function') fn(); } catch {}
         });
-        if (loadedModules['view-challenge']) {
-            import('./challenges.js').then(m => m.clearChallenges && m.clearChallenges());
-        }
     }
 });
 
 // ---------- Lazy Load State ----------
-const loadedModules = {};
 const _clearHooks = {};
 let _renderSplitView = null;
 
@@ -271,7 +257,7 @@ window.openChallenge = async function(type) {
     await window.showView('view-challenge');
     try {
         const mod = await import('./challenges.js');
-        loadedModules['view-challenge'] = true;
+        _clearHooks.challenges = mod.clearChallenges;
         await mod.initChallengeView(uid, type);
     } catch (err) {
         console.error("challenges modülü yüklenemedi:", err);
@@ -286,7 +272,7 @@ window.openProfileSection = async function(sectionId, options = {}) {
     if (!alreadyOnProfile) {
         history.pushState({ view: 'view-profile' }, "", "?view=view-profile");
         await window.showView('view-profile');
-    } else if (!loadedModules['profile']) {
+    } else if (!_modulePromises.profile) {
         await window.showView('view-profile');
     }
     if (typeof window.openProfileSectionImpl === 'function') {
@@ -315,126 +301,85 @@ async function lazyToggleAiChatPanel() {
 window.toggleAiChatPanel = lazyToggleAiChatPanel;
 
 // ---------- Sekme (view) geçişleri (Uygulama İçi, History API Destekli) ----------
+// Her ekranın modülü ilk açılışta yüklenir
+const VIEW_MODULES = {
+    'view-water': 'water',
+    'view-profile': 'profile',
+    'view-calories': 'calories',
+    'view-foods': 'calories',
+    'view-finance': 'finance',
+    'view-finance-detail': 'finance',
+    'view-books': 'books',
+    'view-movies': 'movies',
+    'view-shopping': 'shopping',
+    'view-history': 'history',
+    'view-tools': 'tools',
+    'view-meds': 'meds',
+    'view-workout': 'workout',
+    'view-my-splits': 'workout',
+    'view-exercise-library': 'workout',
+    'view-progress': 'workout'
+};
+const MODULE_LOADERS = {
+    water: async (uid) => { const m = await import('./water.js'); _clearHooks.water = m.clearWater; m.initWater(uid); },
+    profile: async (uid) => { const m = await import('./profile.js'); _clearHooks.profile = m.clearProfile; m.initProfile(uid); },
+    calories: async (uid) => { const m = await import('./calories.js'); _clearHooks.calories = m.clearCalories; m.initCalories(uid); },
+    finance: async (uid) => { const m = await import('./finance.js'); _clearHooks.finance = m.clearFinance; m.initFinance(uid); },
+    books: async (uid) => { const m = await import('./books.js'); _clearHooks.books = m.clearBooks; m.initBooks(uid); },
+    movies: async (uid) => { const m = await import('./movies.js'); _clearHooks.movies = m.clearMovies; m.initMovies(uid); },
+    shopping: async (uid) => { const m = await import('./shopping.js'); _clearHooks.shopping = m.clearShopping; m.initShopping(uid); },
+    history: async (uid) => { const m = await import('./history.js'); _clearHooks.history = m.clearHistory; m.initHistory(uid); },
+    tools: async (uid) => { const m = await import('./tools.js'); _clearHooks.tools = m.clearTools; m.initTools(uid); },
+    meds: async (uid) => { const m = await import('./meds.js'); _clearHooks.meds = m.clearMeds; m.initMeds(uid); },
+    workout: async (uid) => {
+        window.__loadScript?.(window.__SORTABLE_URL).catch(() => {});
+        const m = await import('./workout.js');
+        _clearHooks.workout = m.clearWorkout;
+        _renderSplitView = m.renderSplitView;
+        m.initWorkout(uid);
+    }
+};
+const _modulePromises = {};
+let _viewRequest = 0;
+
+// Aynı modül hızlı dokunuşlarda iki kez başlatılmaz; yükleme 180 ms'yi aşarsa dönen simge görünür
+async function ensureModule(key, uid) {
+    if (!_modulePromises[key]) {
+        _modulePromises[key] = MODULE_LOADERS[key](uid).catch(err => {
+            delete _modulePromises[key];
+            throw err;
+        });
+    }
+    let loader = null;
+    const timer = setTimeout(() => {
+        loader = document.createElement('div');
+        loader.className = 'mzr-page-loader fixed inset-0 z-[200] flex items-center justify-center';
+        loader.innerHTML = '<div class="w-9 h-9 rounded-full border-4 border-sep border-t-blue animate-spin"></div>';
+        document.body.appendChild(loader);
+    }, 180);
+    try {
+        await _modulePromises[key];
+    } finally {
+        clearTimeout(timer);
+        loader?.remove();
+    }
+}
+
 window.showView = async function(viewId) {
-    // Dinleyiciler artık her modülün kendi viewChanged eventi içinde yönetiliyor (Zombie Listener Hijyeni).
-
+    // Dinleyiciler her modülün kendi viewChanged olayında yönetilir
     const uid = localStorage.getItem('uid');
-    
-    // Lazy Load logic (yalnızca ilk açılışta ilgili modülü yükle; >180ms sürerse spinner göster)
-    const moduleKeyMap = {
-        'view-water': 'water',
-        'view-profile': 'profile',
-        'view-calories': 'calories',
-        'view-foods': 'calories',
-        'view-finance': 'finance',
-        'view-finance-detail': 'finance',
-        'view-books': 'books',
-        'view-movies': 'movies',
-        'view-shopping': 'shopping',
-        'view-history': 'history',
-        'view-tools': 'tools',
-        'view-meds': 'meds',
-        'view-workout': 'workout',
-        'view-my-splits': 'workout',
-        'view-exercise-library': 'workout',
-        'view-progress': 'workout'
-    };
-    const modKey = moduleKeyMap[viewId];
+    const modKey = VIEW_MODULES[viewId];
+    const request = ++_viewRequest;
 
-    if (uid && modKey && !loadedModules[modKey]) {
-        let loader = null;
-        const loaderTimer = setTimeout(() => {
-            if (!document.getElementById('lazy-loader')) {
-                loader = document.createElement('div');
-                loader.id = 'lazy-loader';
-                loader.className = 'fixed inset-0 z-[200] flex items-center justify-center bg-[#F0F2F8]/80';
-                loader.innerHTML = '<div class="w-9 h-9 rounded-full border-4 border-[#D1D9E6] border-t-[#3B82F6] animate-spin"></div>';
-                document.body.appendChild(loader);
-            }
-        }, 180);
-
+    if (uid && modKey) {
         try {
-            switch (modKey) {
-                case 'water': {
-                    const mod = await import('./water.js');
-                    _clearHooks.water = mod.clearWater;
-                    mod.initWater(uid);
-                    break;
-                }
-                case 'profile': {
-                    const mod = await import('./profile.js');
-                    _clearHooks.profile = mod.clearProfile;
-                    mod.initProfile(uid);
-                    break;
-                }
-                case 'calories': {
-                    const mod = await import('./calories.js');
-                    _clearHooks.calories = mod.clearCalories;
-                    mod.initCalories(uid);
-                    break;
-                }
-                case 'finance': {
-                    const mod = await import('./finance.js');
-                    _clearHooks.finance = mod.clearFinance;
-                    mod.initFinance(uid);
-                    break;
-                }
-                case 'books': {
-                    const mod = await import('./books.js');
-                    _clearHooks.books = mod.clearBooks;
-                    mod.initBooks(uid);
-                    break;
-                }
-                case 'movies': {
-                    const mod = await import('./movies.js');
-                    _clearHooks.movies = mod.clearMovies;
-                    mod.initMovies(uid);
-                    break;
-                }
-                case 'shopping': {
-                    const mod = await import('./shopping.js');
-                    _clearHooks.shopping = mod.clearShopping;
-                    mod.initShopping(uid);
-                    break;
-                }
-                case 'history': {
-                    const mod = await import('./history.js');
-                    _clearHooks.history = mod.clearHistory;
-                    mod.initHistory(uid);
-                    break;
-                }
-                case 'tools': {
-                    const mod = await import('./tools.js');
-                    _clearHooks.tools = mod.clearTools;
-                    mod.initTools(uid);
-                    break;
-                }
-                case 'meds': {
-                    const mod = await import('./meds.js');
-                    _clearHooks.meds = mod.clearMeds;
-                    mod.initMeds(uid);
-                    break;
-                }
-                case 'workout': {
-                    if (window.__loadScript) {
-                        window.__loadScript(window.__SORTABLE_URL || 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js').catch(() => {});
-                    }
-                    const workoutMod = await import('./workout.js');
-                    _clearHooks.workout = workoutMod.clearWorkout;
-                    _renderSplitView = workoutMod.renderSplitView;
-                    workoutMod.initWorkout(uid);
-                    break;
-                }
-            }
-            loadedModules[modKey] = true;
-            loadedModules[viewId] = true;
+            await ensureModule(modKey, uid);
         } catch (err) {
             console.error(viewId, "lazy load hatası:", err);
-        } finally {
-            clearTimeout(loaderTimer);
-            const existingLoader = document.getElementById('lazy-loader');
-            if (existingLoader) existingLoader.remove();
+            alert('Bu bölüm yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.');
         }
+        // Yükleme sürerken başka bir ekrana geçildiyse o ekran kalsın
+        if (request !== _viewRequest) return;
     }
 
     document.querySelectorAll(".view").forEach(v => {
@@ -576,7 +521,7 @@ document.addEventListener("click", (e) => {
         // Check if we are currently on a sub-page of the Workout tab, and the user clicked the Workout tab.
         // If so, act as a "Back" button instead of pushing a duplicate state.
         const currentView = document.querySelector('.view:not(.hidden)');
-        const isWorkoutSubPage = currentView && (currentView.id === 'view-exercise-library' || currentView.id === 'view-split-edit' || currentView.id === 'view-challenge');
+        const isWorkoutSubPage = currentView && (currentView.id === 'view-exercise-library' || currentView.id === 'view-challenge');
         if (targetId === 'view-workout' && isWorkoutSubPage) {
             history.back();
             return;

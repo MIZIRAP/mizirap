@@ -1,9 +1,9 @@
 import { db, auth } from "./firebase-config.js";
-import { doc, setDoc, getDoc, getDocs, getDocFromServer, getDocsFromServer, collection, query, orderBy, limit, writeBatch, Timestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { updatePassword, EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, updateProfile, deleteUser } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { doc, setDoc, getDoc, getDocs, getDocFromServer, getDocsFromServer, collection, query, where, documentId, writeBatch, Timestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { updatePassword, EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, deleteUser } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { CalculatorEngine } from './tools.js';
 import { fetchSharedProfile, updateSharedProfile } from './sharedState.js';
-import { formatLocalDateYMD } from './utils.js';
+import { formatLocalDateYMD, calculateAgeFromDob, settleSave } from './utils.js';
 import { rebuildTodaySummary } from './dashboard.js';
 import { openSheet, closeSheet, showConfirm, showPrompt } from "./sheet.js";
 
@@ -76,17 +76,17 @@ function setSaveStatus(section, state) {
     el.onclick = null;
     if (state === 'saving') {
         el.textContent = 'Kaydediliyor';
-        el.className = 'flex text-xs font-semibold text-[#64748B] items-center gap-1';
+        el.className = 'flex text-xs font-semibold text-ink-2 items-center gap-1';
     } else if (state === 'saved') {
         el.textContent = 'Kaydedildi';
-        el.className = 'flex text-xs font-semibold text-[#22C55E] items-center gap-1';
+        el.className = 'flex text-xs font-semibold text-green items-center gap-1';
     } else if (state === 'error') {
         el.textContent = 'Kaydedilemedi, tekrar dene';
-        el.className = 'flex text-xs font-semibold text-[#F43F5E] underline cursor-pointer items-center gap-1';
+        el.className = 'flex text-xs font-semibold text-red underline cursor-pointer items-center gap-1';
         el.onclick = () => { autoSaveProfile({ section }); };
     } else {
         el.textContent = '';
-        el.className = 'hidden text-xs font-semibold text-[#64748B] items-center gap-1';
+        el.className = 'hidden text-xs font-semibold text-ink-2 items-center gap-1';
     }
 }
 
@@ -373,13 +373,15 @@ async function loadProfile() {
         if (data && Object.keys(data).length > 0) {
             const resolvedName = data.name || (auth.currentUser ? auth.currentUser.displayName : "") || "";
             if (nameEl) nameEl.value = resolvedName;
-            if (dobEl) dobEl.value = data.dob || "";
+            // Asistanın kaydettiği YYYY-AA-GG tarih de GG.AA.YYYY görünür
+            const dob = String(data.dob || "").trim().replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3.$2.$1');
+            if (dobEl) dobEl.value = dob;
 
             // Fiziksel Bilgiler
             if (document.getElementById('profile-height')) document.getElementById('profile-height').value = data.height || "";
             if (document.getElementById('profile-weight')) document.getElementById('profile-weight').value = data.weight || "";
             _profileHasSavedGender = Boolean(data.gender);
-            if (document.getElementById('profile-gender')) document.getElementById('profile-gender').value = data.gender || "m";
+            if (document.getElementById('profile-gender')) document.getElementById('profile-gender').value = data.gender || "";
             if (document.getElementById('profile-activity')) document.getElementById('profile-activity').value = data.activity || "1.2";
             let loadGoal = data.goal || "";
             if (loadGoal === 'lose') loadGoal = 'kilo_verme';
@@ -396,8 +398,8 @@ async function loadProfile() {
 
             _lastSavedProfile = {
                 name: resolvedName,
-                dob: data.dob || "",
-                gender: data.gender || "m",
+                dob,
+                gender: data.gender || "",
                 height: Number(data.height) || 0,
                 weight: Number(data.weight) || 0,
                 activity: String(data.activity || "1.2"),
@@ -426,7 +428,7 @@ async function loadProfile() {
             _lastSavedProfile = {
                 name: fallbackName,
                 dob: "",
-                gender: "m",
+                gender: "",
                 height: 0,
                 weight: 0,
                 activity: "1.2",
@@ -487,7 +489,7 @@ function readCurrentProfileFormValues() {
     return {
         name: (document.getElementById('profile-name')?.value || '').trim(),
         dob: (document.getElementById('profile-dob')?.value || '').trim(),
-        gender: document.getElementById('profile-gender')?.value || 'm',
+        gender: document.getElementById('profile-gender')?.value || '',
         height: Number(document.getElementById('profile-height')?.value) || 0,
         weight: Number(document.getElementById('profile-weight')?.value) || 0,
         activity: String(document.getElementById('profile-activity')?.value || '1.2'),
@@ -500,27 +502,21 @@ function readCurrentProfileFormValues() {
     };
 }
 
-function hasSectionPendingDiff(section) {
-    const cur = readCurrentProfileFormValues();
-    const prev = _lastSavedProfile || {};
-    if (section === 'personal') {
-        return cur.name !== (prev.name || '') || cur.dob !== (prev.dob || '') || cur.gender !== (prev.gender || 'm');
-    }
-    if (section === 'body') {
-        return (
-            cur.height !== (Number(prev.height) || 0) ||
-            cur.weight !== (Number(prev.weight) || 0) ||
-            cur.activity !== String(prev.activity || '1.2') ||
-            cur.goal !== (prev.goal || '') ||
-            cur.neck !== (Number(prev.neck) || 0) ||
-            cur.waist !== (Number(prev.waist) || 0) ||
-            cur.hip !== (Number(prev.hip) || 0) ||
-            cur.wrist !== (Number(prev.wrist) || 0) ||
-            cur.restingHr !== (Number(prev.restingHr) || 0)
-        );
-    }
-    return false;
+// Yalnızca değişen alanlar kaydedilir: dokunulmayan alan (ör. seçilmemiş cinsiyet) yazılmaz,
+// profil yüklenemediyse boş form eski kayıtları silmez
+const SECTION_FIELDS = {
+    personal: { name: '', dob: '', gender: '' },
+    body: { height: 0, weight: 0, activity: '1.2', goal: '', neck: 0, waist: 0, hip: 0, wrist: 0, restingHr: 0 }
+};
+
+function changedFields(section, cur) {
+    const defaults = SECTION_FIELDS[section] || {};
+    return Object.fromEntries(Object.keys(defaults)
+        .filter(key => cur[key] !== (_lastSavedProfile[key] ?? defaults[key]))
+        .map(key => [key, cur[key]]));
 }
+
+const hasSectionPendingDiff = (section) => Object.keys(changedFields(section, readCurrentProfileFormValues())).length > 0;
 
 function validateBodySection(cur) {
     const checks = [
@@ -556,16 +552,14 @@ async function autoSaveProfile({ section = null } = {}) {
     const targetSection = section || _pendingAutoSaveSection || (_activeProfileSection === 'personal' || _activeProfileSection === 'body' ? _activeProfileSection : 'body');
     const cur = readCurrentProfileFormValues();
 
-    let updates = null;
-
     if (targetSection === 'personal') {
-        updates = {
-            name: cur.name,
-            dob: cur.dob,
-            gender: cur.gender,
-            photoUrl: currentPhotoUrl,
-            updatedAt: new Date()
-        };
+        const ageOk = !cur.dob || cur.dob === (_lastSavedProfile.dob ?? '') || calculateAgeFromDob(cur.dob) !== null;
+        document.getElementById('profile-dob-error')?.classList.toggle('hidden', ageOk);
+        if (!ageOk) {
+            _pendingAutoSave = false;
+            setSaveStatus('personal', 'idle');
+            return { ok: false, invalid: true, firstInvalidId: 'profile-dob' };
+        }
     } else {
         const validation = validateBodySection(cur);
         generateHealthSummary({
@@ -588,19 +582,13 @@ async function autoSaveProfile({ section = null } = {}) {
             return { ok: false, invalid: true, firstInvalidId: validation.firstInvalidId };
         }
 
-        updates = {
-            height: cur.height,
-            weight: cur.weight,
-            activity: cur.activity,
-            goal: cur.goal,
-            neck: cur.neck,
-            waist: cur.waist,
-            hip: cur.hip,
-            wrist: cur.wrist,
-            restingHr: cur.restingHr,
-            photoUrl: currentPhotoUrl,
-            updatedAt: new Date()
-        };
+    }
+
+    const updates = changedFields(targetSection, cur);
+    if (Object.keys(updates).length === 0) {
+        _pendingAutoSave = false;
+        setSaveStatus(targetSection, 'idle');
+        return { ok: true };
     }
 
     setSaveStatus(targetSection, 'saving');
@@ -609,28 +597,12 @@ async function autoSaveProfile({ section = null } = {}) {
 
     const savePromise = (async () => {
         try {
-            await setDoc(doc(db, "users", currentUid, "profile", "data"), updates, { merge: true });
+            const uid = currentUid;
+            await settleSave(setDoc(doc(db, "users", uid, "profile", "data"), { ...updates, updatedAt: new Date() }, { merge: true }));
+            if (currentUid !== uid) return { ok: true };
             updateSharedProfile(updates);
-
-            if (targetSection === 'personal') {
-                _profileHasSavedGender = true;
-                _lastSavedProfile = { ..._lastSavedProfile, name: cur.name, dob: cur.dob, gender: cur.gender };
-                const dsName = document.getElementById('dashboard-user-name');
-                if (dsName && cur.name) dsName.textContent = cur.name;
-            } else {
-                _lastSavedProfile = {
-                    ..._lastSavedProfile,
-                    height: cur.height,
-                    weight: cur.weight,
-                    activity: cur.activity,
-                    goal: cur.goal,
-                    neck: cur.neck,
-                    waist: cur.waist,
-                    hip: cur.hip,
-                    wrist: cur.wrist,
-                    restingHr: cur.restingHr
-                };
-            }
+            _lastSavedProfile = { ..._lastSavedProfile, ...updates };
+            if (updates.gender) _profileHasSavedGender = true;
 
             generateHealthSummary({
                 ...cur,
@@ -727,7 +699,7 @@ function setupProfileEvents() {
 
             // 1. Validation (size & type)
             if (!file.type.startsWith('image/')) {
-                alert('Lütfen geçerli bir resim dosyası seçin.');
+                alert('Lütfen bir resim dosyası seç.');
                 return;
             }
             if (file.size > 5 * 1024 * 1024) { // 5MB
@@ -736,15 +708,15 @@ function setupProfileEvents() {
             }
 
             if (!currentUid) {
-                alert('Oturum açmadınız.');
+                alert('Oturumun açık değil.');
                 return;
             }
 
             // 2. Loading UI
             const loadingOverlay = document.createElement('div');
-            loadingOverlay.className = "absolute inset-0 bg-background shadow-neo/70 flex flex-col items-center justify-center z-10 backdrop-blur-sm rounded-full";
+            loadingOverlay.className = "absolute inset-0 bg-page flex flex-col items-center justify-center z-10 backdrop-blur-sm rounded-full";
             loadingOverlay.innerHTML = `
-                <div class="animate-spin rounded-full h-5 w-5 border-2 border-primary border-t-transparent"></div>
+                <div class="animate-spin rounded-full h-5 w-5 border-2 border-blue border-t-transparent"></div>
             `;
             const wrapper = photoInput.closest('.relative') || photoInput.parentElement;
             if (wrapper) wrapper.appendChild(loadingOverlay);
@@ -789,25 +761,14 @@ function setupProfileEvents() {
                     reader.readAsDataURL(file);
                 });
 
+                const updates = { photoUrl: base64Url, updatedAt: new Date() };
+                await settleSave(setDoc(doc(db, "users", currentUid, "profile", "data"), updates, { merge: true }));
                 currentPhotoUrl = base64Url;
-
-                const updates = { photoUrl: currentPhotoUrl, updatedAt: new Date() };
-                await setDoc(doc(db, "users", currentUid, "profile", "data"), updates, { merge: true });
                 updateSharedProfile(updates);
-
-                // 5. Update Auth
-                if (auth.currentUser) {
-                    await updateProfile(auth.currentUser, {
-                        photoURL: currentPhotoUrl
-                    });
-                }
-
-                // 6. Update UI
                 updateAllProfileImages(currentPhotoUrl);
-
             } catch (err) {
                 console.error('Fotoğraf yükleme hatası:', err);
-                alert('Fotoğraf yüklenirken bir hata oluştu: ' + err.message);
+                alert('Fotoğraf yüklenemedi: ' + err.message);
             } finally {
                 if (wrapper && loadingOverlay.parentNode === wrapper) {
                     wrapper.removeChild(loadingOverlay);
@@ -858,12 +819,20 @@ function setupProfileEvents() {
         if (el.tagName === 'INPUT') {
             el.addEventListener('input', schedule);
             el.addEventListener('blur', () => {
-                if (_pendingAutoSave || hasSectionPendingDiff(section)) {
+                if (_pendingAutoSave || (!_inFlightSavePromise && hasSectionPendingDiff(section))) {
                     autoSaveProfile({ section });
                 }
             });
         }
     };
+
+    // Rakam yazıldıkça noktalar kendiliğinden gelir: 05031998 → 05.03.1998
+    const dobInput = document.getElementById('profile-dob');
+    dobInput?.addEventListener('input', (e) => {
+        if (e.inputType?.startsWith('delete')) return;
+        const d = dobInput.value.replace(/\D/g, '').slice(0, 8);
+        dobInput.value = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('.');
+    });
 
     personalFields.forEach(id => bindAutoSaveField(id, 'personal'));
     bodyFields.forEach(id => bindAutoSaveField(id, 'body'));
@@ -877,8 +846,8 @@ function setupProfileEvents() {
             const uid = currentUid || localStorage.getItem('uid');
             if (!uid) {
                 if (aiMsg) {
-                    aiMsg.textContent = "Oturum açmadınız.";
-                    aiMsg.className = "text-sm text-center min-h-[20px] text-error";
+                    aiMsg.textContent = "Oturumun açık değil.";
+                    aiMsg.className = "text-sm text-center min-h-[20px] text-red";
                 }
                 return;
             }
@@ -900,13 +869,13 @@ function setupProfileEvents() {
 
                 if (aiMsg) {
                     aiMsg.textContent = newKey ? "API Anahtarı başarıyla kaydedildi." : "API Anahtarı kaldırıldı.";
-                    aiMsg.className = "text-sm text-center min-h-[20px] text-neon-blue";
+                    aiMsg.className = "text-sm text-center min-h-[20px] text-blue";
                 }
             } catch (err) {
                 console.error("Error saving API Key:", err);
                 if (aiMsg) {
                     aiMsg.textContent = "Kaydedilirken hata oluştu: " + err.message;
-                    aiMsg.className = "text-sm text-center min-h-[20px] text-error";
+                    aiMsg.className = "text-sm text-center min-h-[20px] text-red";
                 }
             } finally {
                 saveAiBtn.disabled = false;
@@ -930,20 +899,20 @@ function setupProfileEvents() {
             msgEl.className = "text-sm text-center mt-2";
 
             if (!currentPassword || !newPassword || !confirmPassword) {
-                msgEl.textContent = "Lütfen tüm alanları doldurun.";
-                msgEl.classList.add("text-error");
+                msgEl.textContent = "Lütfen tüm alanları doldur.";
+                msgEl.classList.add("text-red");
                 return;
             }
 
             if (newPassword !== confirmPassword) {
                 msgEl.textContent = "Yeni şifreler eşleşmiyor.";
-                msgEl.classList.add("text-error");
+                msgEl.classList.add("text-red");
                 return;
             }
 
             if (newPassword.length < 6) {
                 msgEl.textContent = "Şifre en az 6 karakter olmalıdır.";
-                msgEl.classList.add("text-error");
+                msgEl.classList.add("text-red");
                 return;
             }
 
@@ -961,8 +930,8 @@ function setupProfileEvents() {
                 // Update password
                 await updatePassword(user, newPassword);
 
-                msgEl.textContent = "Şifreniz başarıyla güncellendi.";
-                msgEl.classList.add("text-neon-blue");
+                msgEl.textContent = "Şifren güncellendi.";
+                msgEl.classList.add("text-blue");
 
                 // Clear fields
                 document.getElementById('profile-current-password').value = "";
@@ -971,11 +940,11 @@ function setupProfileEvents() {
 
             } catch (err) {
                 console.error("Password update error:", err);
-                msgEl.classList.add("text-error");
+                msgEl.classList.add("text-red");
                 if (err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
                     msgEl.textContent = "Mevcut şifre hatalı.";
                 } else if (err.code === 'auth/too-many-requests') {
-                    msgEl.textContent = "Çok fazla deneme yaptınız, lütfen daha sonra tekrar deneyin.";
+                    msgEl.textContent = "Çok fazla deneme yaptın, lütfen daha sonra tekrar dene.";
                 } else {
                     msgEl.textContent = "Bir hata oluştu: " + err.message;
                 }
@@ -1026,7 +995,7 @@ export function clearProfile() {
     
     if (document.getElementById('profile-height')) document.getElementById('profile-height').value = "";
     if (document.getElementById('profile-weight')) document.getElementById('profile-weight').value = "";
-    if (document.getElementById('profile-gender')) document.getElementById('profile-gender').value = "m";
+    if (document.getElementById('profile-gender')) document.getElementById('profile-gender').value = "";
     if (document.getElementById('profile-activity')) document.getElementById('profile-activity').value = "1.2";
     if (document.getElementById('profile-goal')) document.getElementById('profile-goal').value = "";
     if (document.getElementById('profile-neck')) document.getElementById('profile-neck').value = "";
@@ -1040,8 +1009,6 @@ export function clearProfile() {
     generateHealthSummary({});
     refreshProfileCategorySummaries();
     
-    const dsName = document.getElementById("dashboard-user-name");
-    if(dsName) dsName.textContent = "";
 }
 
 export function generateHealthSummary(data) {
@@ -1050,7 +1017,7 @@ export function generateHealthSummary(data) {
     if (!data.weight || !data.height || !data.goal) {
         if (gridEl) {
             const firstMissing = !data.height ? 'profile-height' : (!data.weight ? 'profile-weight' : 'profile-goal');
-            gridEl.innerHTML = `<div class="col-span-2 text-center p-4 bg-surface-variant/20 shadow-neo-inset rounded-2xl cursor-pointer hover:bg-surface-variant/30 transition-colors" onclick="window.focusProfileField && window.focusProfileField('${firstMissing}')"><span class="text-sm font-semibold text-neon-blue">Sağlık özetini görmek için Boy, Kilo ve Hedefini gir →</span></div>`;
+            gridEl.innerHTML = `<div class="col-span-2 text-center p-4 bg-fill shadow-neo-inset rounded-2xl cursor-pointer hover:bg-fill transition-colors" onclick="window.focusProfileField && window.focusProfileField('${firstMissing}')"><span class="text-sm font-semibold text-blue">Sağlık özetini görmek için Boy, Kilo ve Hedefini gir →</span></div>`;
         }
         return;
     }
@@ -1058,61 +1025,48 @@ export function generateHealthSummary(data) {
     if (gridEl && !document.getElementById('summary-calorie')) {
         gridEl.innerHTML = `
             <div class="grid grid-cols-2 gap-4">
-                <div class="flex flex-col gap-1 p-3 rounded-2xl bg-surface-variant/20 shadow-neo-inset">
-                    <span class="text-xs text-on-surface-variant uppercase tracking-wider font-semibold">Hedef Kalori</span>
-                    <span id="summary-calorie" class="text-lg font-bold text-neon-blue">-- kcal</span>
-                    <span id="summary-goal-text" class="text-[10px] text-on-surface-variant font-medium mt-auto"></span>
+                <div class="flex flex-col gap-1 p-3 rounded-2xl bg-fill shadow-neo-inset">
+                    <span class="text-xs text-ink-2 uppercase tracking-wider font-semibold">Hedef Kalori</span>
+                    <span id="summary-calorie" class="text-lg font-bold text-blue">-- kcal</span>
+                    <span id="summary-goal-text" class="text-[10px] text-ink-2 font-medium mt-auto"></span>
                 </div>
-                <div class="flex flex-col gap-1 p-3 rounded-2xl bg-surface-variant/20 shadow-neo-inset">
-                    <span class="text-xs text-on-surface-variant uppercase tracking-wider font-semibold">Su İhtiyacı</span>
-                    <span id="summary-water" class="text-lg font-bold text-neon-blue">-- L</span>
+                <div class="flex flex-col gap-1 p-3 rounded-2xl bg-fill shadow-neo-inset">
+                    <span class="text-xs text-ink-2 uppercase tracking-wider font-semibold">Su İhtiyacı</span>
+                    <span id="summary-water" class="text-lg font-bold text-blue">-- L</span>
                 </div>
-                <div class="flex flex-col gap-1 p-3 rounded-2xl bg-surface-variant/20 shadow-neo-inset">
-                    <span class="text-xs text-on-surface-variant uppercase tracking-wider font-semibold">VKİ</span>
-                    <span id="summary-bmi" class="text-lg font-bold text-on-surface">--</span>
+                <div class="flex flex-col gap-1 p-3 rounded-2xl bg-fill shadow-neo-inset">
+                    <span class="text-xs text-ink-2 uppercase tracking-wider font-semibold">VKİ</span>
+                    <span id="summary-bmi" class="text-lg font-bold text-ink">--</span>
                 </div>
-                <div class="flex flex-col gap-1 p-3 rounded-2xl bg-surface-variant/20 shadow-neo-inset">
-                    <span class="text-xs text-on-surface-variant uppercase tracking-wider font-semibold">Vücut Tipi</span>
-                    <span id="summary-bodytype" class="text-lg font-bold text-neon-purple cursor-pointer transition-colors hover:text-neon-blue" onclick="window.focusProfileField && window.focusProfileField('profile-wrist')">--</span>
+                <div class="flex flex-col gap-1 p-3 rounded-2xl bg-fill shadow-neo-inset">
+                    <span class="text-xs text-ink-2 uppercase tracking-wider font-semibold">Vücut Tipi</span>
+                    <span id="summary-bodytype" class="text-lg font-bold text-purple cursor-pointer transition-colors hover:text-blue" onclick="window.focusProfileField && window.focusProfileField('profile-wrist')">--</span>
                 </div>
             </div>
-            <div class="flex flex-col gap-2 p-3 rounded-2xl bg-surface-variant/20 shadow-neo-inset">
-                <span class="text-xs text-on-surface-variant uppercase tracking-wider font-semibold">Günlük Makrolar</span>
+            <div class="flex flex-col gap-2 p-3 rounded-2xl bg-fill shadow-neo-inset">
+                <span class="text-xs text-ink-2 uppercase tracking-wider font-semibold">Günlük Makrolar</span>
                 <div class="flex items-center justify-between mt-1">
                     <div class="flex flex-col items-center flex-1">
-                        <span class="text-sm font-bold text-neon-blue" id="summary-carb">-- g</span>
-                        <span class="text-[10px] text-on-surface-variant uppercase font-medium mt-1">Karb</span>
+                        <span class="text-sm font-bold text-blue" id="summary-carb">-- g</span>
+                        <span class="text-[10px] text-ink-2 uppercase font-medium mt-1">Karb</span>
                     </div>
-                    <div class="w-px h-6 bg-outline-variant/30"></div>
+                    <div class="w-px h-6 bg-track"></div>
                     <div class="flex flex-col items-center flex-1">
-                        <span class="text-sm font-bold text-neon-blue" id="summary-protein">-- g</span>
-                        <span class="text-[10px] text-on-surface-variant uppercase font-medium mt-1">Pro</span>
+                        <span class="text-sm font-bold text-blue" id="summary-protein">-- g</span>
+                        <span class="text-[10px] text-ink-2 uppercase font-medium mt-1">Pro</span>
                     </div>
-                    <div class="w-px h-6 bg-outline-variant/30"></div>
+                    <div class="w-px h-6 bg-track"></div>
                     <div class="flex flex-col items-center flex-1">
-                        <span class="text-sm font-bold text-neon-blue" id="summary-fat">-- g</span>
-                        <span class="text-[10px] text-on-surface-variant uppercase font-medium mt-1">Yağ</span>
+                        <span class="text-sm font-bold text-blue" id="summary-fat">-- g</span>
+                        <span class="text-[10px] text-ink-2 uppercase font-medium mt-1">Yağ</span>
                     </div>
                 </div>
             </div>
         `;
     }
 
-    const defaultAge = 25;
-    let age = defaultAge;
-    if (data.dob) {
-        const parts = data.dob.split('.');
-        if (parts.length === 3) {
-            age = new Date().getFullYear() - parseInt(parts[2], 10);
-            if(isNaN(age)) age = defaultAge;
-        } else {
-            const dateObj = new Date(data.dob);
-            if(!isNaN(dateObj.getTime())) {
-                 age = new Date().getFullYear() - dateObj.getFullYear();
-            }
-        }
-    }
-    
+    const age = calculateAgeFromDob(data.dob) ?? (Number(data.age) || 25);
+
     // TDEE & Hedef Kalori
     const tdeeResult = CalculatorEngine.calculateTDEE(data.weight, data.height, age, data.gender || 'm', parseFloat(data.activity || "1.2"));
     const calResult = CalculatorEngine.calculateCalorie(tdeeResult.value, data.goal);
@@ -1132,7 +1086,7 @@ export function generateHealthSummary(data) {
 
     if (!data.wrist) {
         if (document.getElementById('summary-bodytype')) {
-            document.getElementById('summary-bodytype').innerHTML = `<span class="text-sm text-outline cursor-pointer hover:text-neon-blue transition-colors" onclick="window.focusProfileField && window.focusProfileField('profile-wrist')">Bilek ölçünü gir →</span>`;
+            document.getElementById('summary-bodytype').innerHTML = `<span class="text-sm text-ink-3 cursor-pointer hover:text-blue transition-colors" onclick="window.focusProfileField && window.focusProfileField('profile-wrist')">Bilek ölçünü gir →</span>`;
         }
     } else {
         const bodyTypeResult = CalculatorEngine.calculateBodyType(data.wrist, data.height, data.gender || 'm');
@@ -1140,8 +1094,8 @@ export function generateHealthSummary(data) {
     }
 
     // Makrolar
-    CalculatorEngine.calculateProtein(data.weight, data.goal, parseFloat(data.activity || "1.2")); // internal state'i günceller
-    const macroResult = CalculatorEngine.calculateMacro(calResult.value, data.weight);
+    const proteinGrams = CalculatorEngine.calculateProtein(data.weight, data.goal, parseFloat(data.activity || "1.2")).value;
+    const macroResult = CalculatorEngine.calculateMacro(calResult.value, proteinGrams);
     
     if (macroResult.raw) {
         if (document.getElementById('summary-carb')) document.getElementById('summary-carb').textContent = `${macroResult.raw.c}g`;
@@ -1153,7 +1107,7 @@ export function generateHealthSummary(data) {
     if (gridEl) {
         const oldHint = document.getElementById('summary-missing-personal-hint');
         if (oldHint) oldHint.remove();
-        const missingDob = !data.dob || !String(data.dob).trim();
+        const missingDob = calculateAgeFromDob(data.dob) === null;
         const missingGender = !data.gender;
         if (missingDob || missingGender) {
             const targetField = missingDob ? 'profile-dob' : 'profile-gender';
@@ -1163,7 +1117,7 @@ export function generateHealthSummary(data) {
             const hintBtn = document.createElement('button');
             hintBtn.type = 'button';
             hintBtn.id = 'summary-missing-personal-hint';
-            hintBtn.className = 'w-full text-center px-3 py-2.5 rounded-2xl bg-surface-variant/20 shadow-neo-inset text-xs font-semibold text-neon-blue active:scale-[0.99] transition-transform';
+            hintBtn.className = 'w-full text-center px-3 py-2.5 rounded-2xl bg-fill shadow-neo-inset text-xs font-semibold text-blue active:scale-[0.99] transition-transform';
             hintBtn.textContent = label;
             hintBtn.addEventListener('click', () => { focusProfileField(targetField); });
             gridEl.appendChild(hintBtn);
@@ -1212,52 +1166,37 @@ async function loadProfileStreaks(uid, force = false) {
 
     try {
         const now = new Date();
-        const dayStrs = [];
-        for (let i = 0; i < 14; i++) {
-            const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-            dayStrs.push(formatLocalDateYMD(d));
-        }
+        const dayAgo = (n) => formatLocalDateYMD(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
+        const challengeDates = new Set();
+        const challengeSnap = await getDocs(collection(db, "users", uid, "challenges")).catch(() => null);
+        challengeSnap?.forEach(d => (d.data().history || []).forEach(h => { if (h?.dateStr) challengeDates.add(h.dateStr); }));
 
-        const [summarySnaps, workoutSnap, challengeSnap] = await Promise.all([
-            Promise.all(dayStrs.map(ds => getDoc(doc(db, "users", uid, "summary", `daily-${ds}`)).catch(() => null))),
-            getDocs(query(collection(db, "users", uid, "workout_logs"), orderBy("dateStr", "desc"), limit(20))).catch(() => null),
-            getDocs(collection(db, "users", uid, "challenges")).catch(() => null)
-        ]);
-
-        const calFlags = [];
-        const waterFlags = [];
-        summarySnaps.forEach(snap => {
-            if (!snap || !snap.exists()) {
-                calFlags.push(false);
-                waterFlags.push(false);
-                return;
+        const calFlags = [], waterFlags = [], workoutFlags = [];
+        const unbroken = (flags) => countConsecutiveDays(flags) >= flags.length - 1;
+        // Seri pencerenin sonuna dayanıyorsa bir önceki 30 gün de okunur
+        const WINDOW = 30;
+        for (let start = 0; start < 730; start += WINDOW) {
+            const newest = dayAgo(start);
+            const oldest = dayAgo(start + WINDOW - 1);
+            const [summarySnap, workoutSnap] = await Promise.all([
+                getDocs(query(collection(db, "users", uid, "summary"), where(documentId(), ">=", `daily-${oldest}`), where(documentId(), "<=", `daily-${newest}`))),
+                getDocs(query(collection(db, "users", uid, "workout_logs"), where("dateStr", ">=", oldest), where("dateStr", "<=", newest)))
+            ]);
+            const summaries = new Map(summarySnap.docs.map(d => [d.id, d.data()]));
+            const workoutDates = new Set(workoutSnap.docs.map(d => d.data()).filter(w => w.status === 'completed').map(w => w.dateStr));
+            for (let i = start; i < start + WINDOW; i++) {
+                const ds = dayAgo(i);
+                const d = summaries.get(`daily-${ds}`) || {};
+                const cal = Number(d.caloriesConsumed || d.consumedCalories || 0);
+                const calGoal = Number(d.caloriesGoal || 2000);
+                const water = Number(d.waterAmount || 0);
+                calFlags.push(cal > 0 && cal >= calGoal * 0.70 && cal <= calGoal * 1.15);
+                waterFlags.push(water > 0 && water >= Number(d.waterGoal || 2000) * 0.90);
+                workoutFlags.push(workoutDates.has(ds) || challengeDates.has(ds));
             }
-            const d = snap.data();
-            const cal = Number(d.caloriesConsumed || d.consumedCalories || 0);
-            const calGoal = Number(d.caloriesGoal || 2000);
-            const w = Number(d.waterAmount || 0);
-            const wGoal = Number(d.waterGoal || 2000);
-
-            calFlags.push(cal > 0 && calGoal > 0 && cal >= calGoal * 0.70 && cal <= calGoal * 1.15);
-            waterFlags.push(w > 0 && wGoal > 0 && w >= wGoal * 0.90);
-        });
-
-        const workoutDates = new Set();
-        if (workoutSnap) {
-            workoutSnap.forEach(d => {
-                const ds = d.data().dateStr;
-                if (ds) workoutDates.add(ds);
-            });
+            if (![calFlags, waterFlags, workoutFlags].some(unbroken)) break;
         }
-        if (challengeSnap) {
-            challengeSnap.forEach(d => {
-                const hist = d.data().history;
-                if (Array.isArray(hist)) {
-                    hist.forEach(h => { if (h && h.dateStr) workoutDates.add(h.dateStr); });
-                }
-            });
-        }
-        const workoutFlags = dayStrs.map(ds => workoutDates.has(ds));
+        if (currentUid !== uid) return;
 
         const calStreak = countConsecutiveDays(calFlags);
         const waterStreak = countConsecutiveDays(waterFlags);
@@ -1277,6 +1216,8 @@ async function loadProfileStreaks(uid, force = false) {
 document.addEventListener('viewChanged', (e) => {
     if (e.detail && e.detail.viewId === 'view-profile' && currentUid) {
         loadProfileStreaks(currentUid, true);
+        // Asistan ya da başka bir ekran profili değiştirmiş olabilir; yazılmakta olan alan bozulmaz
+        if (!_pendingAutoSave && !_inFlightSavePromise) loadProfile();
         refreshProfileCategorySummaries();
     }
 });
@@ -1419,7 +1360,7 @@ async function importUserDataJson(file) {
         return;
     }
 
-    if (!await showConfirm('Yedekteki veriler hesabınıza birleştirilerek (merge) geri yüklenecek. Yedekte de bulunan kayıtlar yedekteki hâline döner. Devam edilsin mi?', { title: 'Yedeği geri yükle', ok: 'Geri Yükle', danger: false })) {
+    if (!await showConfirm('Yedekteki veriler hesabındaki kayıtlarla birleştirilecek. Yedekte de bulunan kayıtlar yedekteki hâline döner. Devam edilsin mi?', { title: 'Yedeği geri yükle', ok: 'Geri Yükle', danger: false })) {
         return;
     }
 
@@ -1477,7 +1418,7 @@ async function importUserDataJson(file) {
         }
         if (count > 0) await batch.commit();
         await rebuildTodaySummary(currentUid).catch(err => console.warn('Günlük özet yenilenemedi:', err));
-        if (msgEl) msgEl.textContent = `${ops.length} kayıt başarıyla geri yüklendi. Sayfayı yenileyebilirsiniz.`;
+        if (msgEl) msgEl.textContent = `${ops.length} kayıt başarıyla geri yüklendi. Sayfayı yenileyebilirsin.`;
         loadProfile();
     } catch (err) {
         console.error('JSON import error:', err);
@@ -1495,12 +1436,12 @@ async function deleteAccountAndAllData() {
     const msgEl = document.getElementById('profile-delete-msg');
     const btn = document.getElementById('profile-delete-account-btn');
 
-    if (!await showConfirm('Hesabınız ve tüm kişisel verileriniz (profil, finans, kalori, su, antrenman, ilaç, kitap, film) KALICI olarak silinecek. Bu işlem geri alınamaz. Devam etmek istiyor musunuz?', { title: 'Hesabı sil', ok: 'Devam' })) {
+    if (!await showConfirm('Hesabın ve tüm kişisel verilerin (profil, finans, kalori, su, antrenman, ilaç, kitap, film) KALICI olarak silinecek. Bu işlem geri alınamaz. Devam etmek istiyor musun?', { title: 'Hesabı sil', ok: 'Devam' })) {
         return;
     }
 
     const confirmText = await showPrompt('Onaylamak için büyük harfle SİL yaz.', { title: 'Hesabı sil', ok: 'Hesabı Sil', danger: true });
-    if (!confirmText || confirmText.trim().toUpperCase() !== 'SİL') {
+    if (!confirmText || confirmText.trim().toLocaleUpperCase('tr-TR') !== 'SİL') {
         if (msgEl) msgEl.textContent = 'Hesap silme işlemi iptal edildi.';
         return;
     }
@@ -1524,7 +1465,7 @@ async function deleteAccountAndAllData() {
         }
 
         // 2. Delete all user Firestore subcollections + root doc in 400-op batches
-        if (msgEl) msgEl.textContent = 'Verileriniz siliniyor...';
+        if (msgEl) msgEl.textContent = 'Verilerin siliniyor...';
         const subcollections = [
             'profile', 'settings', 'summary', 'calorieLogs', 'foodLibrary', 'waterLogs',
             'finance_categories', 'finance_payment_methods', 'finance_transactions', 'finance_subscriptions',
@@ -1535,10 +1476,10 @@ async function deleteAccountAndAllData() {
 
         const refsToDelete = [];
         const colSnaps = await Promise.all(
-            subcollections.map(colName => getDocs(collection(db, 'users', currentUid, colName)).catch(() => null))
+            subcollections.map(colName => getDocsFromServer(collection(db, 'users', currentUid, colName)))
         );
         colSnaps.forEach(snap => {
-            if (snap) snap.forEach(d => refsToDelete.push(d.ref));
+            snap.forEach(d => refsToDelete.push(d.ref));
         });
         refsToDelete.push(doc(db, 'users', currentUid));
 
@@ -1551,7 +1492,9 @@ async function deleteAccountAndAllData() {
 
         // 3. Clear user-scoped localStorage entries
         const uid = currentUid;
-        ['uid', `miz_ai_chat_${uid}`, `miz_activeSplit_${uid}`, `miz_activeDay_${uid}`, `miz_fav_exercises_${uid}`, `lastActiveBookId_${uid}`]
+        // "uid" anahtarı kalır: çıkış algılanınca app.js sayfayı yenileyip onu da siler
+        Object.keys(localStorage)
+            .filter(k => (k.startsWith('miz_') || k.startsWith('lastActiveBookId_')) && k.includes(uid))
             .forEach(k => { try { localStorage.removeItem(k); } catch {} });
 
         // 4. Delete Firebase Auth account
@@ -1562,7 +1505,7 @@ async function deleteAccountAndAllData() {
         if (err && (err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential')) {
             if (msgEl) msgEl.textContent = 'Şifre hatalı. Hesap silinmedi.';
         } else if (err && err.code === 'auth/requires-recent-login') {
-            if (msgEl) msgEl.textContent = 'Lütfen çıkış yapıp tekrar giriş yaptıktan sonra deneyin.';
+            if (msgEl) msgEl.textContent = 'Lütfen çıkış yapıp tekrar giriş yaptıktan sonra dene.';
         } else if (err && err.code === 'auth/popup-closed-by-user') {
             if (msgEl) msgEl.textContent = 'Google doğrulaması iptal edildi.';
         } else {

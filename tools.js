@@ -3,6 +3,7 @@ import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { calculateE1RM } from './activeSession.js';
 import { openSheet, closeSheet } from "./sheet.js";
+import { calculateAgeFromDob } from "./utils.js";
 
 // ==========================================
 // CALCULATOR ENGINE
@@ -11,7 +12,7 @@ export const CalculatorEngine = {
     calculateBMI: (weight, heightCm) => {
         const heightM = heightCm / 100;
         const bmi = weight / (heightM * heightM);
-        let category = '';
+        let category;
         if (bmi < 18.5) category = 'Zayıf';
         else if (bmi >= 18.5 && bmi < 25) category = 'Normal';
         else if (bmi >= 25 && bmi < 30) category = 'Fazla Kilolu';
@@ -21,7 +22,7 @@ export const CalculatorEngine = {
 
     calculateBroca: (heightCm, gender) => {
         const base = heightCm - 100;
-        let ideal = 0;
+        let ideal;
         if (gender === 'm') ideal = base - (base * 0.10);
         else ideal = base - (base * 0.15);
         
@@ -56,7 +57,7 @@ export const CalculatorEngine = {
 
     calculateWHR: (waist, hip, gender) => {
         const whr = waist / hip;
-        let risk = '';
+        let risk;
         if (gender === 'm') {
             if (whr < 0.90) risk = 'Düşük Risk';
             else if (whr <= 0.99) risk = 'Orta Risk';
@@ -87,19 +88,19 @@ export const CalculatorEngine = {
 
     calculateBodyFat: (waist, neck, height, hip, gender) => {
         if ((gender === 'm' && waist - neck <= 0) || (gender !== 'm' && waist + hip - neck <= 0)) {
-            return { value: '--', unit: '', text: 'Geçerli ölçüm girin' };
+            return { value: '--', unit: '', text: 'Geçerli ölçüm gir' };
         }
-        let bodyFat = 0;
+        let bodyFat;
         if (gender === 'm') {
             bodyFat = 495 / (1.0324 - 0.19077 * Math.log10(waist - neck) + 0.15456 * Math.log10(height)) - 450;
         } else {
             bodyFat = 495 / (1.29579 - 0.35004 * Math.log10(waist + hip - neck) + 0.22100 * Math.log10(height)) - 450;
         }
         if (!Number.isFinite(bodyFat)) {
-            return { value: '--', unit: '', text: 'Geçerli ölçüm girin' };
+            return { value: '--', unit: '', text: 'Geçerli ölçüm gir' };
         }
         
-        let category = '';
+        let category;
         if (gender === 'm') {
             if(bodyFat < 6) category = 'Tehlikeli (Düşük)';
             else if(bodyFat < 14) category = 'Atletik';
@@ -117,14 +118,13 @@ export const CalculatorEngine = {
     },
 
     calculateTDEE: (weight, height, age, gender, activityLevel) => {
-        let bmr = 0;
+        let bmr;
         if (gender === 'm') {
             bmr = 10 * weight + 6.25 * height - 5 * age + 5;
         } else {
             bmr = 10 * weight + 6.25 * height - 5 * age - 161;
         }
         const tdee = Math.round(bmr * activityLevel);
-        inputs.tdee = tdee; // Downstream veri akışı için
         return { value: tdee, unit: 'kcal', text: `BMR (Bazal Met.): ${Math.round(bmr)} kcal` };
     },
 
@@ -138,7 +138,6 @@ export const CalculatorEngine = {
             target += 500;
             text = 'Haftada ~0.5kg kas/kilo alımı';
         }
-        inputs.targetCalorie = target; // Downstream Makro için
         return { value: target, unit: 'kcal', text: text };
     },
 
@@ -153,29 +152,20 @@ export const CalculatorEngine = {
             if (goal === 'gain' || goal === 'kilo_alma') multiplier = 1.5;
         }
         const protein = Math.round(weight * multiplier);
-        inputs.proteinGrams = protein; // Makro için kaydet
         return { value: protein, unit: 'g', text: `Tavsiye: ${multiplier.toFixed(1)}g / kg başına` };
     },
 
-    calculateMacro: (targetCalorie, weight) => {
-        let pGrams = inputs.proteinGrams;
-        if (!pGrams) {
-            pGrams = Math.round(weight * 1.6); // Varsayılan
-        }
-        
+    calculateMacro: (targetCalorie, pGrams) => {
         const fKcal = targetCalorie * 0.25;
         const fGrams = Math.round(fKcal / 9);
         
         const pKcal = pGrams * 4;
         const remainingKcal = targetCalorie - fKcal - pKcal;
         
-        let cGrams = Math.round(remainingKcal / 4);
-        
-        let warningText = '';
-        if (remainingKcal < 0) {
-            warningText = ' (⚠️ Kalan kalori negatif!)';
-        }
-        
+        // Kalori yağ ve proteine bile yetmiyorsa karbonhidrat eksiye düşmez
+        const cGrams = Math.max(0, Math.round(remainingKcal / 4));
+        const warningText = remainingKcal < 0 ? ' (kalori bu protein için düşük)' : '';
+
         return { 
             value: targetCalorie, 
             unit: 'kcal', 
@@ -193,8 +183,8 @@ export const CalculatorEngine = {
 
     calculateBodyType: (wrist, height, gender) => {
         const ratio = height / wrist;
-        let type = '';
-        let desc = '';
+        let type;
+        let desc;
         
         if (gender === 'm') {
             if (ratio > 10.4) { type = 'Ektomorf'; desc = 'İnce yapı, zor kilo alır'; }
@@ -213,7 +203,7 @@ export const CalculatorEngine = {
 // ==========================================
 // UI STATE & LOGIC
 // ==========================================
-let inputs = {
+const DEFAULT_INPUTS = {
     height: 170,
     weight: 70,
     waist: 80,
@@ -225,14 +215,21 @@ let inputs = {
     reps: 8,
     training_time: 0,
     activity_level: 1.2,
-    goal: 'maintain',
+    goal: 'koruma',
     workout_type: 'hypertrophy',
-    gender: 'm',
-    tdee: 0, // dynamic
-    targetCalorie: 0 // dynamic
+    gender: 'm'
 };
 
+let inputs = { ...DEFAULT_INPUTS };
 let currentActiveTool = null;
+
+// Artı/eksi düğmelerinin izin verdiği aralıklar
+const INPUT_LIMITS = {
+    height: [100, 250], weight: [30, 250], age: [10, 120], neck: [20, 80], wrist: [10, 30],
+    weight_lifted: [1, 500], reps: [1, 100], waist: [40, 200], hip: [40, 200], training_time: [0, 300]
+};
+
+const currentTDEE = () => CalculatorEngine.calculateTDEE(inputs.weight, inputs.height, inputs.age, inputs.gender, inputs.activity_level);
 
 const TOOLS_CONFIG = {
     'vki': {
@@ -273,15 +270,12 @@ const TOOLS_CONFIG = {
     'tdee': {
         title: 'TDEE Hesaplama',
         fields: ['weight', 'height', 'age', 'gender', 'activity_level'],
-        calc: () => CalculatorEngine.calculateTDEE(inputs.weight, inputs.height, inputs.age, inputs.gender, inputs.activity_level)
+        calc: currentTDEE
     },
     'calorie': {
         title: 'Günlük Kalori İhtiyacı',
         fields: ['weight', 'height', 'age', 'gender', 'activity_level', 'goal'],
-        calc: () => {
-            CalculatorEngine.calculateTDEE(inputs.weight, inputs.height, inputs.age, inputs.gender, inputs.activity_level);
-            return CalculatorEngine.calculateCalorie(inputs.tdee, inputs.goal);
-        }
+        calc: () => CalculatorEngine.calculateCalorie(currentTDEE().value, inputs.goal)
     },
     'protein': {
         title: 'Günlük Protein İhtiyacı',
@@ -292,9 +286,9 @@ const TOOLS_CONFIG = {
         title: 'Makro Dağılımı',
         fields: ['weight', 'height', 'age', 'gender', 'activity_level', 'goal'],
         calc: () => {
-            CalculatorEngine.calculateTDEE(inputs.weight, inputs.height, inputs.age, inputs.gender, inputs.activity_level);
-            CalculatorEngine.calculateCalorie(inputs.tdee, inputs.goal);
-            return CalculatorEngine.calculateMacro(inputs.targetCalorie, inputs.weight);
+            const target = CalculatorEngine.calculateCalorie(currentTDEE().value, inputs.goal).value;
+            const protein = CalculatorEngine.calculateProtein(inputs.weight, inputs.goal, inputs.activity_level).value;
+            return CalculatorEngine.calculateMacro(target, protein);
         }
     },
     'rest_time': {
@@ -365,26 +359,12 @@ export function initTools(uid) {
             console.error("Could not load cached profile for tools:", e);
         }
         
-        // Handle age from dob
-        const dobEl = document.getElementById('profile-dob');
-        const dobVal = inputs.dob || (dobEl ? dobEl.value : null);
-        if (dobVal) {
-            const parts = dobVal.split('.');
-            let ageVal = 25;
-            if (parts.length === 3) {
-                ageVal = new Date().getFullYear() - parseInt(parts[2], 10);
-            } else {
-                const dateObj = new Date(dobVal);
-                if(!isNaN(dateObj.getTime())) {
-                     ageVal = new Date().getFullYear() - dateObj.getFullYear();
-                }
-            }
-            if(!isNaN(ageVal) && ageVal > 0) {
-                inputs.age = ageVal;
-                if(document.getElementById('tool-age-display')) document.getElementById('tool-age-display').textContent = ageVal;
-            }
+        const age = calculateAgeFromDob(inputs.dob) ?? Number(cachedProfile?.age);
+        if (age > 0) {
+            inputs.age = age;
+            document.getElementById('tool-age-display').textContent = age;
         }
-        
+
         // Handle gender, goal, activity
         // Kayıtlı profil esas alınır; Profil ekranı açılmadan form alanları varsayılan değerdedir
         const genderVal = cachedProfile?.gender || document.getElementById('profile-gender')?.value;
@@ -395,8 +375,6 @@ export function initTools(uid) {
             if (sel) {
                 sel.value = goalVal;
                 if(window.setToolGoal) window.setToolGoal(goalVal);
-                const textEl = document.getElementById('tool-goal-text');
-                if(textEl) textEl.textContent = sel.options[sel.selectedIndex].text;
             }
         }
         const activityVal = cachedProfile?.activity || document.getElementById('profile-activity')?.value;
@@ -405,8 +383,6 @@ export function initTools(uid) {
             if (sel) {
                 sel.value = String(activityVal);
                 if(window.setToolActivity) window.setToolActivity(activityVal);
-                const textEl = document.getElementById('tool-activity-text');
-                if(textEl) textEl.textContent = sel.options[sel.selectedIndex].text;
             }
         }
 
@@ -417,12 +393,7 @@ export function initTools(uid) {
             if (el) {
                 if (config.fields.includes(f)) {
                     el.classList.remove('hidden');
-                    // select elements and gender row have different default flex classes
-                    if(f === 'gender' || f === 'activity_level' || f === 'goal' || f === 'workout_type') {
-                        el.classList.add('flex');
-                    } else {
-                        el.classList.add('flex');
-                    }
+                    el.classList.add('flex');
                 } else {
                     el.classList.add('hidden');
                     el.classList.remove('flex');
@@ -458,38 +429,8 @@ export function initTools(uid) {
     };
 
     window.adjustToolInput = (type, amount) => {
-        inputs[type] += amount;
-        
-        // Boundaries
-        if (type === 'height' && inputs[type] < 100) inputs[type] = 100;
-        if (type === 'height' && inputs[type] > 250) inputs[type] = 250;
-        
-        if (type === 'weight' && inputs[type] < 30) inputs[type] = 30;
-        if (type === 'weight' && inputs[type] > 250) inputs[type] = 250;
-        
-        if (type === 'age' && inputs[type] < 10) inputs[type] = 10;
-        if (type === 'age' && inputs[type] > 120) inputs[type] = 120;
-        
-        if (type === 'neck' && inputs[type] < 20) inputs[type] = 20;
-        if (type === 'neck' && inputs[type] > 80) inputs[type] = 80;
-        
-        if (type === 'wrist' && inputs[type] < 10) inputs[type] = 10;
-        if (type === 'wrist' && inputs[type] > 30) inputs[type] = 30;
-        
-        if (type === 'weight_lifted' && inputs[type] < 1) inputs[type] = 1;
-        if (type === 'weight_lifted' && inputs[type] > 500) inputs[type] = 500;
-        
-        if (type === 'reps' && inputs[type] < 1) inputs[type] = 1;
-        if (type === 'reps' && inputs[type] > 100) inputs[type] = 100;
-        
-        if (type === 'waist' && inputs[type] < 40) inputs[type] = 40;
-        if (type === 'waist' && inputs[type] > 200) inputs[type] = 200;
-        
-        if (type === 'hip' && inputs[type] < 40) inputs[type] = 40;
-        if (type === 'hip' && inputs[type] > 200) inputs[type] = 200;
-        
-        if (type === 'training_time' && inputs[type] < 0) inputs[type] = 0;
-        if (type === 'training_time' && inputs[type] > 300) inputs[type] = 300;
+        const [min, max] = INPUT_LIMITS[type];
+        inputs[type] = Math.min(max, Math.max(min, Math.round((inputs[type] + amount) * 10) / 10));
 
         document.getElementById(`tool-${type}-display`).textContent = inputs[type];
         
@@ -576,16 +517,11 @@ export function initTools(uid) {
 }
 
 export function clearTools() {
-    inputs = { 
-        height: 170, weight: 70, waist: 80, hip: 100, 
-        neck: 40, age: 25, wrist: 17, weight_lifted: 60, reps: 8,
-        training_time: 0, activity_level: 1.2, goal: 'maintain', 
-        workout_type: 'hypertrophy', gender: 'm',
-        tdee: 0, targetCalorie: 0
-    };
+    inputs = { ...DEFAULT_INPUTS };
     ['height', 'weight', 'waist', 'hip', 'neck', 'age', 'wrist', 'weight_lifted', 'reps', 'training_time'].forEach(k => {
         if(document.getElementById(`tool-${k}-display`)) document.getElementById(`tool-${k}-display`).textContent = inputs[k];
     });
+    currentActiveTool = null;
     if(window.setToolGender) window.setToolGender('m');
     if(document.getElementById('tool-activity-select')) document.getElementById('tool-activity-select').value = "1.2";
     if(document.getElementById('tool-goal-select')) document.getElementById('tool-goal-select').value = "koruma";

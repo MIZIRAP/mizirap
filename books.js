@@ -1,561 +1,250 @@
 import { db } from "./firebase-config.js";
 import { collection, onSnapshot, serverTimestamp, doc, writeBatch, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml, toMillisSafe } from "./utils.js";
+import { escapeHtml, toMillisSafe, pickActiveBook, bookSummary, getLastActiveBookId } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
 import { openSheet, closeSheet, showConfirm } from "./sheet.js";
+import { makeSwipeRow } from "./swipe.js";
 
-let booksUnsubscribe = null;
-let currentBooks = [];
+const RING = 314.159;           // ilerleme halkasının çevresi (yarıçap 50)
+const MAX_PAGES = 10000;
+const STATUS = {
+    to_read: ['Okunacak', 'text-ink-2'],
+    reading: ['Okuyorum', 'text-blue'],
+    finished: ['Bitti', 'text-green']
+};
+
 let currentUid = null;
-let activeBook = null;
+let books = [];
+let activeId = null;            // üstteki halkada gösterilen kitap
+let editId = null;
 
-// DOM Elements - Main Screen
-const activePagesEl = document.getElementById("book-active-pages");
-const activeTotalEl = document.getElementById("book-active-total");
-const activeMinusBtn = document.getElementById("book-active-minus");
-const activePlusBtn = document.getElementById("book-active-plus");
-const progressCircle = document.getElementById("book-progress-circle");
-const activeTitleEl = document.getElementById("book-active-title");
+const $ = (id) => document.getElementById(id);
+const activeBook = () => books.find(b => b.id === activeId) || null;
+const bookRef = (id) => doc(db, "users", currentUid, "books", id);
 
-const addBookBtn = document.getElementById("add-book-btn-new");
-const allListEl = document.getElementById("books-all-list-new");
-
-// DOM Elements - Add Modal
-const addModal = document.getElementById("book-add-modal");
-const addModalBackdrop = document.getElementById("book-add-backdrop");
-const addModalContent = document.getElementById("book-add-modal-content");
-const addSaveBtn = document.getElementById("book-add-save");
-const titleInput = document.getElementById("book-add-title");
-const authorInput = document.getElementById("book-add-author");
-const pagesInput = document.getElementById("book-add-pages");
-const addStatusRadios = document.querySelectorAll(".book-add-status-radio");
-const closeAddHandle = document.getElementById("close-book-add-handle");
-
-// DOM Elements - Edit Modal
-const editModal = document.getElementById("book-edit-modal");
-const editModalBackdrop = document.getElementById("book-edit-backdrop");
-const editModalContent = document.getElementById("book-edit-modal-content");
-const editSaveBtn = document.getElementById("book-edit-save");
-const editDeleteBtn = document.getElementById("book-edit-delete");
-const editTitleInput = document.getElementById("book-edit-title");
-const editAuthorInput = document.getElementById("book-edit-author");
-const editPagesInput = document.getElementById("book-edit-pages");
-const editStatusRadios = document.querySelectorAll(".book-edit-status-radio");
-const closeEditHandle = document.getElementById("close-book-edit-handle");
-
-let currentEditId = null;
-
-function openAddModal() {
-    titleInput.value = "";
-    authorInput.value = "";
-    pagesInput.value = "";
-    addStatusRadios.forEach(radio => {
-        if(radio.value === "to_read") radio.checked = true;
-    });
-    openSheet(addModal);
+function setActive(id) {
+    activeId = id;
+    if (id) localStorage.setItem('lastActiveBookId_' + currentUid, id);
 }
 
-function openEditModal(book) {
-    currentEditId = book.id;
-    editTitleInput.value = book.title || "";
-    editAuthorInput.value = book.author || "";
-    editPagesInput.value = book.totalPages || "";
-
-    editStatusRadios.forEach(radio => {
-        if(radio.value === book.status) radio.checked = true;
-    });
-    openSheet(editModal);
+// Kitaptaki değişiklik ile ana sayfadaki özet aynı anda yazılır
+function commit(change, nextBooks) {
+    const batch = writeBatch(db);
+    change(batch);
+    const shown = nextBooks.find(b => b.id === activeId) || pickActiveBook(nextBooks, activeId);
+    batch.set(getDailySummaryRef(currentUid), bookSummary(shown), { merge: true });
+    return batch.commit();
 }
 
-export function initBooks(uid) {
-    currentUid = uid;
+const replaceBook = (id, data) => books.map(b => b.id === id ? { ...b, ...data } : b);
 
-    // Bind Add Quick Button
-    if(addBookBtn) addBookBtn.onclick = openAddModal;
-
-    // Close handles
-    if(closeAddHandle) closeAddHandle.onclick = () => closeSheet(addModal);
-    if(closeEditHandle) closeEditHandle.onclick = () => closeSheet(editModal);
-
-    // Close on backdrop click
-    if(addModalBackdrop) {
-        addModalBackdrop.onclick = () => closeSheet(addModal);
+// ---------- Form ----------
+function readForm(mode) {
+    const title = $(`book-${mode}-title`).value.trim();
+    const author = $(`book-${mode}-author`).value.trim();
+    const totalPages = parseInt($(`book-${mode}-pages`).value, 10) || 0;
+    if (!title || !author || totalPages <= 0 || totalPages > MAX_PAGES) {
+        alert("Lütfen tüm alanları geçerli şekilde doldur (en fazla 10.000 sayfa).");
+        return null;
     }
-    if(editModalBackdrop) {
-        editModalBackdrop.onclick = () => closeSheet(editModal);
-    }
-
-    // Add Book Save
-    if(addSaveBtn) {
-        addSaveBtn.onclick = async () => {
-            const title = titleInput.value.trim();
-            const author = authorInput.value.trim();
-            const totalPages = parseInt(pagesInput.value) || 0;
-
-            let status = "to_read";
-            addStatusRadios.forEach(radio => { if(radio.checked) status = radio.value; });
-
-            if(!title || !author || totalPages <= 0 || totalPages > 10000) {
-                alert("Lütfen tüm alanları geçerli şekilde doldurun (En fazla 10.000 sayfa).");
-                return;
-            }
-
-            try {
-                addSaveBtn.textContent = "...";
-                const booksRef = collection(db, "users", currentUid, "books");
-                const batch = writeBatch(db);
-                const newDocRef = doc(booksRef);
-                batch.set(newDocRef, {
-                    title,
-                    author,
-                    totalPages,
-                    readPages: 0,
-                    status,
-                    createdAt: serverTimestamp(),
-                    updatedAt: serverTimestamp()
-                });
-                batch.set(getDailySummaryRef(currentUid), {
-                    activeBookRead: 0,
-                    activeBookTotal: totalPages
-                }, { merge: true });
-                await batch.commit();
-                closeSheet(addModal);
-            } catch(e) {
-                console.error(e);
-                alert("Eklenirken hata oluştu!");
-            } finally {
-                addSaveBtn.textContent = "Ekle";
-            }
-        };
-    }
-
-    // Edit Book Save
-    if(editSaveBtn) {
-        editSaveBtn.onclick = async () => {
-            if(!currentEditId) return;
-            const title = editTitleInput.value.trim();
-            const author = editAuthorInput.value.trim();
-            const totalPages = parseInt(editPagesInput.value) || 0;
-
-            let status = "to_read";
-            editStatusRadios.forEach(radio => { if(radio.checked) status = radio.value; });
-
-            if(!title || !author || totalPages <= 0 || totalPages > 10000) {
-                alert("Lütfen tüm alanları geçerli şekilde doldurun (En fazla 10.000 sayfa).");
-                return;
-            }
-
-            // Validate readPages vs new totalPages
-            const currentBook = currentBooks.find(b => b.id === currentEditId);
-            let safeReadPages = currentBook ? currentBook.readPages : 0;
-            if(safeReadPages > totalPages) safeReadPages = totalPages;
-
-            try {
-                editSaveBtn.textContent = "...";
-                const docRef = doc(db, "users", currentUid, "books", currentEditId);
-                const batch = writeBatch(db);
-                batch.update(docRef, {
-                    title,
-                    author,
-                    totalPages,
-                    readPages: safeReadPages,
-                    status,
-                    updatedAt: serverTimestamp()
-                });
-                // If it was the active book, update daily summary total
-                if (currentBooks[0] && currentBooks[0].id === currentEditId) {
-                    batch.set(getDailySummaryRef(currentUid), {
-                        activeBookTotal: totalPages
-                    }, { merge: true });
-                }
-                await batch.commit();
-                closeSheet(editModal);
-            } catch(e) {
-                console.error(e);
-                alert("Güncellenirken hata oluştu!");
-            } finally {
-                editSaveBtn.textContent = "Güncelle";
-            }
-        };
-    }
-
-    // Delete Book
-    if(editDeleteBtn) {
-        editDeleteBtn.onclick = async () => {
-            if(!currentEditId) return;
-            if(!await showConfirm("Bu kitap ve okuma kaydı silinecek.", { title: "Kitabı sil" })) return;
-            try {
-                editDeleteBtn.innerHTML = "...";
-                const docRef = doc(db, "users", currentUid, "books", currentEditId);
-                const batch = writeBatch(db);
-                batch.delete(docRef);
-                
-                // If it was the active book, revert the active book to the next one if it exists
-                if (currentBooks[0] && currentBooks[0].id === currentEditId) {
-                    if (currentBooks[1]) {
-                        batch.set(getDailySummaryRef(currentUid), {
-                            activeBookRead: currentBooks[1].readPages || 0,
-                            activeBookTotal: currentBooks[1].totalPages || 1
-                        }, { merge: true });
-                    } else {
-                        batch.set(getDailySummaryRef(currentUid), {
-                            activeBookRead: 0,
-                            activeBookTotal: 0
-                        }, { merge: true });
-                    }
-                }
-                await batch.commit();
-                closeSheet(editModal);
-            } catch(e) {
-                console.error(e);
-                alert("Silinirken hata oluştu!");
-            } finally {
-                editDeleteBtn.innerHTML = `<span class="material-symbols-rounded text-lg">delete</span> Sil`;
-            }
-        };
-    }
-
-    // Active Book Controls (+ / -)
-    if(activeMinusBtn) {
-        activeMinusBtn.onclick = async () => {
-            if(!activeBook) return;
-            if(activeBook.readPages <= 0) return;
-            const newPages = activeBook.readPages - 1;
-            await updateActiveBookPages(newPages);
-        };
-    }
-
-    if(activePlusBtn) {
-        activePlusBtn.onclick = async () => {
-            if(!activeBook) return;
-            if(activeBook.readPages >= activeBook.totalPages) return;
-            const newPages = activeBook.readPages + 1;
-            await updateActiveBookPages(newPages);
-        };
-    }
-
-    // Setup listener
-    startBooksListener();
-
+    const status = document.querySelector(`input[name="book-${mode}-status"]:checked`)?.value || 'to_read';
+    return { title, author, totalPages, status };
 }
 
-function startBooksListener() {
-    if (!currentUid) return;
-    const booksRef = query(collection(db, "users", currentUid, "books"), orderBy("updatedAt", "desc"), limit(100));
-    booksUnsubscribe = registerFirestoreListener('books', onSnapshot(booksRef, (snapshot) => {
-        currentBooks = [];
-        snapshot.forEach(docSnap => {
-            currentBooks.push({ id: docSnap.id, ...docSnap.data() });
-        });
-
-        // Sort by updatedAt descending
-        currentBooks.sort((a, b) => {
-            const timeA = toMillisSafe(a.updatedAt);
-            const timeB = toMillisSafe(b.updatedAt);
-            return timeB - timeA;
-        });
-
-        renderBooksView();
-
-
-    }, (error) => {
-        console.error("Books Snapshot Error:", error);
-    }));
+function fillForm(mode, book) {
+    $(`book-${mode}-title`).value = book?.title || '';
+    $(`book-${mode}-author`).value = book?.author || '';
+    $(`book-${mode}-pages`).value = book?.totalPages || '';
+    const status = STATUS[book?.status] ? book.status : 'to_read';
+    document.querySelectorAll(`input[name="book-${mode}-status"]`).forEach(r => { r.checked = r.value === status; });
 }
 
-document.addEventListener('viewChanged', (e) => {
-    if (e.detail.viewId === 'view-books' || e.detail.viewId === 'view-dashboard') {
-        startBooksListener();
-    } else {
-        unregisterFirestoreListener('books');
-    }
-});
+function openAdd() {
+    fillForm('add', null);
+    openSheet('book-add-modal');
+}
 
-async function updateActiveBookPages(newPages) {
-    if(!activeBook) return;
+function openEdit(book) {
+    editId = book.id;
+    fillForm('edit', book);
+    openSheet('book-edit-modal');
+}
+
+async function withBusy(btn, errorText, work) {
+    if (btn.disabled) return;
+    btn.disabled = true;
     try {
-        const docRef = doc(db, "users", currentUid, "books", activeBook.id);
-
-        // Also auto-update status if completed
-        let newStatus = activeBook.status;
-        if(newPages >= activeBook.totalPages && activeBook.status !== "finished") {
-            newStatus = "finished";
-        } else if (newPages > 0 && activeBook.status === "to_read") {
-            newStatus = "reading";
-        }
-
-        const batch = writeBatch(db);
-        batch.update(docRef, {
-            readPages: newPages,
-            status: newStatus,
-            updatedAt: serverTimestamp()
-        });
-        batch.set(getDailySummaryRef(currentUid), {
-            activeBookRead: newPages,
-            activeBookTotal: activeBook.totalPages || 1
-        }, { merge: true });
-        await batch.commit();
-    } catch(e) {
+        await work();
+    } catch (e) {
         console.error(e);
+        alert(errorText);
+    } finally {
+        btn.disabled = false;
     }
 }
 
-function renderBooksView() {
-    let savedId = localStorage.getItem('lastActiveBookId_' + currentUid);
-    if (!activeBook && savedId) {
-        activeBook = currentBooks.find(b => b.id === savedId) || null;
-    }
-
-    if (activeBook) {
-        const found = currentBooks.find(b => b.id === activeBook.id);
-        if (found) activeBook = found;
-        else activeBook = null;
-    }
-
-    if (!activeBook) {
-        let candidates = currentBooks.filter(b => b.status === "reading");
-        if(candidates.length === 0) {
-            candidates = currentBooks.filter(b => b.status === "to_read");
-        }
-        activeBook = candidates.length > 0 ? candidates[0] : null;
-    }
-
-    if (activeBook) {
-        localStorage.setItem('lastActiveBookId_' + currentUid, activeBook.id);
-
-        currentBooks.sort((a, b) => {
-            if (a.id === activeBook.id) return -1;
-            if (b.id === activeBook.id) return 1;
-            return 0;
-        });
-    }
-
-    updateActiveBookUI();
-    renderAllBooksList();
+function saveNew() {
+    const form = readForm('add');
+    if (!form || !currentUid) return;
+    return withBusy($('book-add-save'), "Kitap eklenirken bir hata oluştu.", async () => {
+        const ref = doc(collection(db, "users", currentUid, "books"));
+        const data = { ...form, readPages: form.status === 'finished' ? form.totalPages : 0 };
+        closeSheet('book-add-modal');
+        await commit(
+            batch => batch.set(ref, { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }),
+            [{ id: ref.id, ...data, updatedAt: new Date() }, ...books.filter(b => b.id !== ref.id)]
+        );
+    });
 }
 
-function updateActiveBookUI() {
-    if(!activePagesEl || !activeTotalEl || !progressCircle || !activeTitleEl) return;
+function saveEdit() {
+    const book = books.find(b => b.id === editId);
+    const form = readForm('edit');
+    if (!book || !form) return;
+    return withBusy($('book-edit-save'), "Kitap güncellenirken bir hata oluştu.", async () => {
+        const read = Math.min(Number(book.readPages) || 0, form.totalPages);
+        const data = { ...form, readPages: form.status === 'finished' ? form.totalPages : read };
+        closeSheet('book-edit-modal');
+        await commit(
+            batch => batch.update(bookRef(book.id), { ...data, updatedAt: serverTimestamp() }),
+            replaceBook(book.id, data)
+        );
+    });
+}
 
-    if(!activeBook) {
-        activePagesEl.textContent = "0";
-        activeTotalEl.textContent = "/ 0 sayfa";
-        activeTitleEl.textContent = "Aktif Kitap Yok";
-        progressCircle.style.strokeDashoffset = "314.159"; // Empty
-        activeMinusBtn.style.opacity = "0.5";
-        activePlusBtn.style.opacity = "0.5";
+async function removeBook() {
+    const id = editId;
+    if (!id || !await showConfirm("Bu kitap ve okuma kaydı silinecek.", { title: "Kitabı sil" })) return;
+    return withBusy($('book-edit-delete'), "Kitap silinirken bir hata oluştu.", async () => {
+        closeSheet('book-edit-modal');
+        await commit(batch => batch.delete(bookRef(id)), books.filter(b => b.id !== id));
+    });
+}
+
+// ---------- Sayfa sayacı ----------
+function stepPages(delta) {
+    const book = activeBook();
+    if (!book) return;
+    const total = Number(book.totalPages) || 0;
+    const now = Number(book.readPages) || 0;
+    const readPages = Math.max(0, total ? Math.min(total, now + delta) : now + delta);
+    if (readPages === now) return;
+    const status = total && readPages >= total ? 'finished'
+        : (readPages > 0 || book.status === 'finished') ? 'reading' : book.status;
+    commit(
+        batch => batch.update(bookRef(book.id), { readPages, status, updatedAt: serverTimestamp() }),
+        replaceBook(book.id, { readPages, status })
+    ).catch(e => {
+        console.error(e);
+        alert("Sayfa kaydedilemedi.");
+    });
+}
+
+function selectBook(book) {
+    if (book.id === activeId) return;
+    setActive(book.id);
+    render();
+    commit(() => {}, books).catch(e => console.error(e));
+}
+
+// ---------- Görünüm ----------
+function render() {
+    if (!activeBook()) setActive(pickActiveBook(books, getLastActiveBookId(currentUid))?.id || null);
+    renderActive();
+    renderList();
+}
+
+function renderActive() {
+    const book = activeBook();
+    const read = Number(book?.readPages) || 0;
+    const total = Number(book?.totalPages) || 0;
+    $('book-active-pages').textContent = read;
+    $('book-active-total').textContent = `/ ${total} sayfa`;
+    $('book-active-title').textContent = book ? (book.title || "İsimsiz") : "Aktif Kitap Yok";
+    $('book-progress-circle').style.strokeDashoffset = RING * (1 - (total ? Math.min(1, read / total) : 0));
+    $('book-active-minus').style.opacity = book && read > 0 ? "1" : "0.5";
+    $('book-active-plus').style.opacity = book && (!total || read < total) ? "1" : "0.5";
+}
+
+function renderList() {
+    const list = $('books-all-list-new');
+    if (!list) return;
+    if (books.length === 0) {
+        list.innerHTML = `<p class="text-sm text-ink-2 text-center py-4">Henüz kitap eklemedin.</p>`;
         return;
     }
-
-    const read = activeBook.readPages || 0;
-    const total = activeBook.totalPages || 1;
-    activePagesEl.textContent = read;
-    activeTotalEl.textContent = `/ ${total} sayfa`;
-    activeTitleEl.textContent = activeBook.title || "İsimsiz";
-
-    // Calculate stroke dashoffset for circumference 314.159 (radius 50)
-    // Formula: circumference - (percentage * circumference)
-    const percentage = Math.min(1, Math.max(0, read / total));
-    const circumference = 314.159;
-    const offset = circumference - (percentage * circumference);
-    progressCircle.style.strokeDashoffset = offset;
-
-    activeMinusBtn.style.opacity = read <= 0 ? "0.5" : "1";
-    activePlusBtn.style.opacity = read >= total ? "0.5" : "1";
-}
-
-
-function renderAllBooksList() {
-    if(!allListEl) return;
-
-    allListEl.innerHTML = "";
-
-    if(currentBooks.length === 0) {
-        allListEl.innerHTML = `<p class="text-sm text-gray-400 text-center py-4">Henüz kitap eklemedin.</p>`;
-        return;
-    }
-
-    currentBooks.forEach(book => {
-        const safeTitle = escapeHtml(book.title || "İsimsiz");
-        const safeAuthor = escapeHtml(book.author || "Yazar Yok");
-
-        let statusColor = "text-[#64748B]";
-        let statusText = "Okunacak";
-
-        if(book.status === "reading") {
-            statusColor = "text-[#3B82F6]";
-            statusText = "Okuyorum";
-        } else if (book.status === "finished") {
-            statusColor = "text-[#22C55E]";
-            statusText = "Bitti";
-        }
-
-        const wrapper = document.createElement("div");
-        wrapper.className = "relative w-full overflow-hidden rounded-2xl mb-4";
-        // removed wrapper box shadow since the card inside has it
-
-        // Background Actions (Edit & Delete) - Matching Calories Style
-        const actionsHtml = `
+    list.innerHTML = '';
+    // Seçili kitap en üstte, kalanlar son güncellenene göre
+    [...books].sort((a, b) => (b.id === activeId) - (a.id === activeId)).forEach(book => {
+        const [statusText, statusColor] = STATUS[book.status] || STATUS.to_read;
+        const row = document.createElement('div');
+        row.className = "relative w-full overflow-hidden rounded-2xl mb-4";
+        row.innerHTML = `
             <div class="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2 z-0">
-                <button class="edit-book-btn w-12 h-12 rounded-2xl bg-silk-blue text-white flex items-center justify-center active:bg-blue-600 transition-colors" data-id="${book.id}">
+                <button type="button" class="edit-book-btn w-12 h-12 rounded-2xl bg-blue text-white flex items-center justify-center" aria-label="Kitabı düzenle">
                     <span class="material-symbols-rounded text-xl">edit</span>
                 </button>
             </div>
-        `;
-
-        // Foreground Card
-        const cardHtml = `
-            <div class="card-content relative z-10 bg-[#F7F9FF] rounded-2xl p-4 flex gap-4 items-center cursor-pointer transition-transform" style="touch-action: pan-y; box-shadow: var(--raised);" data-swiped="false">
-                <div class="w-12 h-12 shrink-0 rounded-xl bg-white flex items-center justify-center shadow-sm">
-                    <span class="material-symbols-rounded text-[#3B82F6] text-2xl">menu_book</span>
+            <div class="card-content relative z-10 bg-page rounded-2xl p-4 flex gap-4 items-center cursor-pointer" style="box-shadow: var(--raised);">
+                <div class="w-12 h-12 shrink-0 rounded-xl flex items-center justify-center" style="box-shadow: var(--inset);">
+                    <span class="material-symbols-rounded text-blue text-2xl">menu_book</span>
                 </div>
                 <div class="flex-1 min-w-0">
-                    <h4 class="font-bold text-[#1E293B] truncate">${safeTitle}</h4>
-                    <p class="text-xs text-[#64748B] truncate">${safeAuthor}</p>
+                    <h4 class="font-bold text-ink truncate">${escapeHtml(book.title || "İsimsiz")}</h4>
+                    <p class="text-xs text-ink-2 truncate">${escapeHtml(book.author || "Yazar Yok")}</p>
                 </div>
                 <div class="shrink-0 flex flex-col items-end gap-1">
                     <span class="text-xs font-bold ${statusColor}">${statusText}</span>
-                    <span class="text-xs font-semibold text-[#1E293B]">${book.readPages || 0} / ${book.totalPages || 0}</span>
+                    <span class="text-xs font-semibold text-ink">${Number(book.readPages) || 0} / ${Number(book.totalPages) || 0}</span>
                 </div>
-            </div>
-        `;
-
-        wrapper.innerHTML = actionsHtml + cardHtml;
-
-        const cardContent = wrapper.querySelector('.card-content');
-        const editBtn = wrapper.querySelector('.edit-book-btn');
-
-        // --- Swipe Logic ---
-        let startX = 0;
-        let currentX = 0;
-        let isDragging = false;
-        const threshold = -80; // One button of 48px + gap
-        let isSwiped = false;
-
-        cardContent.addEventListener('touchstart', (e) => {
-            startX = e.touches[0].clientX;
-            currentX = startX;
-            isDragging = true;
-            cardContent.style.transition = 'none';
-        }, { passive: true });
-
-        cardContent.addEventListener('touchmove', (e) => {
-            if (!isDragging) return;
-            currentX = e.touches[0].clientX;
-            let diffX = currentX - startX;
-
-            // Allow swiping left (negative diff) and right (if already swiped)
-            if (!isSwiped && diffX < 0) {
-                // Dragging left from neutral
-                const moveX = Math.max(diffX, -120);
-                cardContent.style.transform = `translateX(${moveX}px)`;
-            } else if (isSwiped && diffX > 0) {
-                // Dragging right from swiped
-                const moveX = Math.min(threshold + diffX, 0);
-                cardContent.style.transform = `translateX(${moveX}px)`;
-            }
-        }, { passive: true });
-
-        cardContent.addEventListener('touchend', (e) => {
-            if (!isDragging) return;
-            isDragging = false;
-            cardContent.style.transition = 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
-
-            let diffX = currentX - startX;
-            if (!isSwiped && diffX < -40) {
-                // Trigger swipe open
-                isSwiped = true;
-                cardContent.style.transform = `translateX(${threshold}px)`;
-            } else if (isSwiped && diffX > 40) {
-                // Trigger swipe close
-                isSwiped = false;
-                cardContent.style.transform = 'translateX(0px)';
-            } else {
-                // Snap back to current state
-                cardContent.style.transform = isSwiped ? `translateX(${threshold}px)` : 'translateX(0px)';
-
-                // If it was a tap (very small movement), trigger click
-                if (Math.abs(diffX) < 10) {
-                    activeBook = book;
-                    localStorage.setItem('lastActiveBookId_' + currentUid, activeBook.id);
-                    renderBooksView();
-            
-
-                    document.querySelectorAll('.card-content').forEach(el => {
-                        el.style.transform = 'translateX(0px)';
-                    });
-                    isSwiped = false;
-                }
-            }
-        });
-
-        // Desktop click fallback (if touch is not used)
-        cardContent.addEventListener('mousedown', (e) => {
-            startX = e.clientX;
-            isDragging = true;
-            cardContent.style.transition = 'none';
-        });
-        cardContent.addEventListener('mousemove', (e) => {
-            if (!isDragging) return;
-            currentX = e.clientX;
-            let diffX = currentX - startX;
-            if (!isSwiped && diffX < 0) {
-                cardContent.style.transform = `translateX(${Math.max(diffX, -120)}px)`;
-            } else if (isSwiped && diffX > 0) {
-                cardContent.style.transform = `translateX(${Math.min(threshold + diffX, 0)}px)`;
-            }
-        });
-        cardContent.addEventListener('mouseup', (e) => {
-            if (!isDragging) return;
-            isDragging = false;
-            cardContent.style.transition = 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
-            let diffX = currentX - startX;
-            if (!isSwiped && diffX < -40) {
-                isSwiped = true;
-                cardContent.style.transform = `translateX(${threshold}px)`;
-            } else if (isSwiped && diffX > 40) {
-                isSwiped = false;
-                cardContent.style.transform = 'translateX(0px)';
-            } else {
-                cardContent.style.transform = isSwiped ? `translateX(${threshold}px)` : 'translateX(0px)';
-                if (Math.abs(diffX) < 10) {
-                    activeBook = book;
-                    localStorage.setItem('lastActiveBookId_' + currentUid, activeBook.id);
-                    renderBooksView();
-            
-
-                    document.querySelectorAll('.card-content').forEach(el => {
-                        el.style.transform = 'translateX(0px)';
-                    });
-                    isSwiped = false;
-                }
-            }
-        });
-        cardContent.addEventListener('mouseleave', () => {
-             if(isDragging) {
-                isDragging = false;
-                cardContent.style.transition = 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
-                cardContent.style.transform = isSwiped ? `translateX(${threshold}px)` : 'translateX(0px)';
-             }
-        });
-
-        // Actions
-        editBtn.onclick = () => {
-            openEditModal(book);
-            cardContent.style.transform = 'translateX(0px)';
-            isSwiped = false;
+            </div>`;
+        const card = row.querySelector('.card-content');
+        const swipe = makeSwipeRow(card, 80);
+        card.addEventListener('click', () => selectBook(book));
+        row.querySelector('.edit-book-btn').onclick = () => {
+            swipe.close();
+            openEdit(book);
         };
-
-        allListEl.appendChild(wrapper);
+        list.appendChild(row);
     });
 }
 
+// ---------- Oturum ----------
+function startListener() {
+    if (!currentUid) return;
+    const q = query(collection(db, "users", currentUid, "books"), orderBy("updatedAt", "desc"), limit(100));
+    registerFirestoreListener('books', onSnapshot(q, (snap) => {
+        books = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))
+            .sort((a, b) => toMillisSafe(b.updatedAt) - toMillisSafe(a.updatedAt));
+        render();
+    }, (error) => console.error("Kitaplar alınamadı:", error)));
+}
+
+document.addEventListener('viewChanged', (e) => {
+    if (e.detail.viewId === 'view-books') startListener();
+    else unregisterFirestoreListener('books');
+});
+
+export function initBooks(uid) {
+    currentUid = uid;
+    $('add-book-btn-new').onclick = openAdd;
+    $('book-add-backdrop').onclick = () => closeSheet('book-add-modal');
+    $('book-edit-backdrop').onclick = () => closeSheet('book-edit-modal');
+    $('book-add-save').onclick = saveNew;
+    $('book-edit-save').onclick = saveEdit;
+    $('book-edit-delete').onclick = removeBook;
+    $('book-active-minus').onclick = () => stepPages(-1);
+    $('book-active-plus').onclick = () => stepPages(1);
+    startListener();
+}
+
 export function clearBooks() {
-    if (booksUnsubscribe) {
-        booksUnsubscribe();
-        booksUnsubscribe = null;
-    }
-    currentBooks = [];
-    if(allListEl) allListEl.innerHTML = "";
+    unregisterFirestoreListener('books');
+    currentUid = null;
+    books = [];
+    activeId = null;
+    editId = null;
+    const list = $('books-all-list-new');
+    if (list) list.innerHTML = "";
 }

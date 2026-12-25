@@ -1,9 +1,16 @@
 import { db } from "./firebase-config.js";
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, serverTimestamp, getDocs, writeBatch, increment, query, where, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, serverTimestamp, getDocs, writeBatch, increment, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getDailySummaryRef } from "./dashboard.js";
-import { escapeHtml, formatLocalDateYMD, getPendingSubscriptionOccurrences, buildProfileContextLine } from "./utils.js";
+import {
+    escapeHtml, foldText, formatLocalDateYMD, parseLocalDate, calculateAgeFromDob, buildProfileContextLine,
+    CURRENCY_SYMBOLS, getFinanceCurrency, formatMoney,
+    getPendingSubscriptionOccurrences, getUpcomingSubscriptions, resumedGeneratedMonth,
+    pickActiveBook, getLastActiveBookId, bookSummary, pickActiveMovie, movieSummary
+} from "./utils.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { aiCreateNewProgram, aiAddDayToProgram, aiAddExerciseToDay, aiDeleteDay, aiGetSplits, aiGetUserWorkoutContext, aiRemoveExerciseFromDay, aiUpdateExerciseSets, aiEnsureWorkoutLoaded } from "./workout.js";
+import { CHALLENGE_CONFIGS, generateDaySets, isChallengeFinished, withCompletedDay } from "./challenges.js";
+import { buildDoses, writeDose, normalizeTimes, hasStock, isLowStock } from "./meds.js";
 import { openSheet, closeSheet, isSheetOpen } from "./sheet.js";
 
 // State
@@ -11,6 +18,7 @@ let geminiApiKey = null;
 let apiKeyLoaded = false;
 let apiKeyLoadPromise = null;
 let chatHistory = [];
+let chatEpoch = 0;
 let currentUid = null;
 let pendingImageBase64 = null;
 let pendingImagePreviewUrl = null;
@@ -63,16 +71,14 @@ const chatImagePreview = document.getElementById('ai-image-preview');
 const chatImagePreviewThumb = document.getElementById('ai-image-preview-thumb');
 const chatMicBtn = document.getElementById('ai-chat-mic-btn');
 
-const profileAiMsg = document.getElementById('profile-ai-msg');
 const profileApiKeyInput = document.getElementById('profile-gemini-apikey');
-const profileSaveAiBtn = document.getElementById('profile-save-ai-btn');
 
 // Safe lightweight Markdown formatter (XSS-safe)
 function formatAiMarkdown(rawText) {
     let safe = escapeHtml(String(rawText || ''));
     safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
     safe = safe.replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>');
-    safe = safe.replace(/`([^`\n]+?)`/g, '<code class="px-1 py-0.5 rounded bg-[#E0E5EC] text-xs">$1</code>');
+    safe = safe.replace(/`([^`\n]+?)`/g, '<code class="px-1 py-0.5 rounded bg-track text-xs">$1</code>');
     safe = safe.replace(/^(?:[-*])\s+/gm, '• ');
     return safe.replace(/\n/g, '<br>');
 }
@@ -82,23 +88,41 @@ export function isReadOnlyAiToolCall(fc) {
     return name.startsWith("get_") || name.startsWith("list_");
 }
 
-const AI_CURRENCY_SYMBOLS = { TRY: '₺', USD: '$', EUR: '€', GBP: '£' };
+const formatAiMoney = (val) => formatMoney(val, getFinanceCurrency(currentUid));
+const userCol = (name) => collection(db, "users", currentUid, name);
+const monthKey = (date = new Date()) => formatLocalDateYMD(date).slice(0, 7);
+const readAll = async (name) => (await getDocs(userCol(name))).docs.map(d => ({ id: d.id, ...d.data() }));
+const readMonthTxs = async (ym) => (await getDocs(query(userCol("finance_transactions"),
+    where("dateStr", ">=", `${ym}-01`), where("dateStr", "<=", `${ym}-31`)))).docs.map(d => ({ id: d.id, ...d.data() }));
 
-function getAiFinCurrency() {
-    try {
-        const saved = (currentUid && localStorage.getItem(`miz_fin_currency_${currentUid}`)) || localStorage.getItem('miz_fin_currency');
-        return AI_CURRENCY_SYMBOLS[saved] ? saved : 'TRY';
-    } catch {
-        return 'TRY';
-    }
+// Asistanın verdiği tarih gerçek bir gün değilse (ör. 2026-02-31) kullanılmaz
+function validDateStr(value) {
+    const text = typeof value === 'string' ? value.trim() : '';
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(text) ? parseLocalDate(text) : null;
+    return d && formatLocalDateYMD(d) === text ? text : null;
 }
 
-function formatAiMoney(val) {
-    const num = Number(val) || 0;
-    const cur = getAiFinCurrency();
-    const sym = AI_CURRENCY_SYMBOLS[cur] || '₺';
-    const formatted = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 }).format(num);
-    return `${formatted} ${sym}`;
+// Ada göre tek kayıt bulur: önce birebir ad, sonra içinde geçen. Belirsizse yanlış kaydı seçmek yerine sorar.
+function findByName(list, name, what, field = 'name') {
+    const q = foldText(String(name || '').trim());
+    if (!q) throw new Error(`${what} adı belirtilmedi.`);
+    const nameOf = (item) => foldText(String(item[field] || '').trim());
+    const exact = list.filter(item => nameOf(item) === q);
+    const found = exact.length ? exact : list.filter(item => nameOf(item).includes(q));
+    if (found.length === 0) {
+        const names = list.map(item => item[field]).filter(Boolean).slice(0, 15).join(', ');
+        throw new Error(`'${name}' adlı ${what} bulunamadı.${names ? ` Mevcut olanlar: ${names}` : ''}`);
+    }
+    if (found.length > 1 && !exact.length) throw new Error(`Birden fazla ${what} eşleşti: ${found.map(item => item[field]).join(', ')}. Hangisi olduğunu sor.`);
+    return found[0];
+}
+
+const nameExists = (list, name) => list.some(item => foldText(String(item.name || '').trim()) === foldText(name));
+
+// Bakiye her zaman ayın kayıtlarından yeniden hesaplanır
+async function refreshBalance() {
+    const { refreshMonthlyBalance } = await import('./finance.js');
+    await refreshMonthlyBalance(currentUid);
 }
 
 function invalidateAiContextCache() {
@@ -226,8 +250,11 @@ window.clearAiPendingImage = function() {
 };
 
 window.clearAiChat = function() {
+    chatEpoch++;   // süren isteğin yanıtı temizlenen sohbete yazılmasın
     chatHistory = [];
     pendingFunctionCalls = [];
+    _isRequestInFlight = false;
+    setChatInputEnabled(true);
     window.clearAiPendingImage();
     const key = getChatStorageKey();
     if (key) {
@@ -257,11 +284,6 @@ window.fillAiPrompt = function(text) {
     }
 };
 
-window.sendAiQuickPrompt = function(text) {
-    if (!text || _isRequestInFlight) return;
-    if (chatInput) chatInput.value = text;
-    window.sendAiMessage();
-};
 
 // ==========================================
 // Mobil Klavye / Visual Viewport Uyumu (iOS & Android, Tarayıcı & PWA)
@@ -457,7 +479,7 @@ function setupChatInputEnhancements() {
                 _safeFocusChatInput();
             } catch (err) {
                 console.error("Image compress error:", err);
-                alert("Fotoğraf işlenemedi, lütfen başka bir görsel deneyin.");
+                alert("Fotoğraf işlenemedi, başka bir görsel dene.");
                 window.clearAiPendingImage();
             }
         });
@@ -474,7 +496,7 @@ function setupChatInputEnhancements() {
 
         const setMicVisual = (active) => {
             isListeningVoice = active;
-            chatMicBtn.style.color = active ? '#EF4444' : '';
+            chatMicBtn.style.color = active ? 'var(--red)' : '';
             chatMicBtn.style.boxShadow = active
                 ? 'var(--inset)'
                 : 'var(--raised-sm)';
@@ -515,6 +537,7 @@ export async function initAiChat(uid) {
     
     // Reset state on login
     currentUid = uid;
+    chatEpoch++;
     chatHistory = [];
     geminiApiKey = null;
     apiKeyLoaded = false;
@@ -621,12 +644,12 @@ function appendMessage(role, text, isWarning = false, imageUrl = null) {
     if (role === 'model') {
         avatar = `
             <div class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center neo-surface-small mt-1" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
-                <span class="material-symbols-rounded text-neon-purple text-sm">smart_toy</span>
+                <span class="material-symbols-rounded text-purple text-sm">smart_toy</span>
             </div>
         `;
     }
 
-    let bubbleClasses = `p-3 rounded-2xl text-sm ${role === 'user' ? 'bg-gradient-to-r from-neon-purple to-neon-blue text-white rounded-tr-sm shadow-sm font-medium' : 'bg-[#F0F2F8] text-on-surface rounded-tl-sm'}`;
+    let bubbleClasses = `p-3 rounded-2xl text-sm ${role === 'user' ? 'bg-gradient-to-r from-purple to-blue text-white rounded-tr-sm shadow-sm font-medium' : 'bg-page text-ink rounded-tl-sm'}`;
     let bubbleStyle = role === 'model' ? `box-shadow: var(--inset);` : '';
 
     if (isWarning) {
@@ -636,8 +659,8 @@ function appendMessage(role, text, isWarning = false, imageUrl = null) {
             <div class="${bubbleClasses}" style="${bubbleStyle}">
                 <p class="mb-2">${escapeHtml(text)}</p>
                 <div class="flex flex-wrap gap-2">
-                    <button onclick="window.toggleAiChatPanel(); if(typeof window.openProfileSection==='function'){ window.openProfileSection('ai', { focusField: 'profile-gemini-apikey' }); } else { window.showView('view-profile'); }" class="px-3 py-1 bg-background text-neon-blue rounded-full text-xs font-bold neo-surface-small">Ayarlar'a Git</button>
-                    <button onclick="if(typeof window.openGeminiKeyHelp==='function') window.openGeminiKeyHelp();" class="px-3 py-1 bg-background text-neon-purple rounded-full text-xs font-bold neo-surface-small">Nasıl alırım?</button>
+                    <button onclick="window.toggleAiChatPanel(); if(typeof window.openProfileSection==='function'){ window.openProfileSection('ai', { focusField: 'profile-gemini-apikey' }); } else { window.showView('view-profile'); }" class="px-3 py-1 bg-page text-blue rounded-full text-xs font-bold neo-surface-small">Ayarlar'a Git</button>
+                    <button onclick="if(typeof window.openGeminiKeyHelp==='function') window.openGeminiKeyHelp();" class="px-3 py-1 bg-page text-purple rounded-full text-xs font-bold neo-surface-small">Nasıl alırım?</button>
                 </div>
             </div>
         `;
@@ -671,12 +694,12 @@ function appendLoading() {
     msgDiv.className = `flex items-start gap-2 max-w-[85%]`;
     msgDiv.innerHTML = `
         <div class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center neo-surface-small mt-1" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
-            <span class="material-symbols-rounded text-neon-purple text-sm">smart_toy</span>
+            <span class="material-symbols-rounded text-purple text-sm">smart_toy</span>
         </div>
-        <div class="bg-[#F0F2F8] p-3 rounded-2xl rounded-tl-sm text-sm text-on-surface flex items-center gap-1 h-[44px]" style="box-shadow: var(--inset);">
-            <div class="w-2 h-2 bg-neon-purple rounded-full animate-bounce"></div>
-            <div class="w-2 h-2 bg-neon-purple rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
-            <div class="w-2 h-2 bg-neon-purple rounded-full animate-bounce" style="animation-delay: 0.4s"></div>
+        <div class="bg-page p-3 rounded-2xl rounded-tl-sm text-sm text-ink flex items-center gap-1 h-[44px]" style="box-shadow: var(--inset);">
+            <div class="w-2 h-2 bg-purple rounded-full animate-bounce"></div>
+            <div class="w-2 h-2 bg-purple rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+            <div class="w-2 h-2 bg-purple rounded-full animate-bounce" style="animation-delay: 0.4s"></div>
         </div>
     `;
     chatMessages.appendChild(msgDiv);
@@ -700,7 +723,8 @@ async function buildAiContext() {
         return _cachedContext;
     }
 
-    let ctx = "CTX:\n";
+    const today = new Date();
+    let ctx = `CTX:\nŞu an: ${formatLocalDateYMD(today)} ${today.toLocaleDateString('tr-TR', { weekday: 'long' })}, saat ${today.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}\n`;
     try {
         const todayStart = new Date();
         todayStart.setHours(0,0,0,0);
@@ -762,9 +786,9 @@ async function buildAiContext() {
             const mb = sum.monthlyBalance;
             ctx += `Today: ${cal}kcal, ${w}ml, P:${Math.round(p)}g C:${Math.round(c)}g F:${Math.round(f)}g\n`;
             if (foods.length > 0) ctx += `Food: [${foods.join(',')}]\n`;
-            ctx += `FinCurrency: ${getAiFinCurrency()}${typeof mb === 'number' ? `, MonthlyBalance: ${formatAiMoney(mb)}` : ''}\n`;
+            ctx += `FinCurrency: ${getFinanceCurrency(currentUid)}${typeof mb === 'number' ? `, MonthlyBalance: ${formatAiMoney(mb)}` : ''}\n`;
         } else {
-            ctx += `FinCurrency: ${getAiFinCurrency()}\n`;
+            ctx += `FinCurrency: ${getFinanceCurrency(currentUid)}\n`;
         }
 
         if (catSnap && !catSnap.empty) {
@@ -788,16 +812,13 @@ async function buildAiContext() {
             }
         }
 
-        // Hedef Programlar (100 Şınav / 100 Mekik / 50 Barfiks)
-        const challengeMeta = { pushup: '100 Şınav', situp: '100 Mekik', pullup: '50 Barfiks' };
         const challengeDocs = {};
-        if (challengesSnap && !challengesSnap.empty) {
-            challengesSnap.forEach(d => { challengeDocs[d.id] = d.data(); });
-        }
-        const challengeSummary = Object.entries(challengeMeta).map(([id, label]) => {
-            const c = challengeDocs[id];
-            if (!c) return `${label}[${id}](başlanmadı)`;
-            return `${label}[${id}](Gün ${c.currentDay || 1}/18, max:${c.initialMax || '?'}, toplam:${c.totalReps || 0})`;
+        challengesSnap?.forEach(d => { challengeDocs[d.id] = d.data(); });
+        const challengeSummary = Object.values(CHALLENGE_CONFIGS).map(cfg => {
+            const c = challengeDocs[cfg.id];
+            if (!c) return `${cfg.title}[${cfg.id}](başlanmadı)`;
+            const day = isChallengeFinished(cfg, c) ? 'tamamlandı' : `Gün ${c.currentDay || 1}/${cfg.totalDays}`;
+            return `${cfg.title}[${cfg.id}](${day}, max:${c.initialMax || '?'}, toplam:${c.totalReps || 0})`;
         });
         ctx += `Challenges: ${challengeSummary.join(', ')}\n`;
     } catch(err) {
@@ -1408,10 +1429,10 @@ function _showRetryToast(attempt) {
     if (!el) {
         el = document.createElement('div');
         el.id = 'ai-retry-toast';
-        el.className = 'text-xs text-center text-on-surface-variant py-1 italic';
+        el.className = 'text-xs text-center text-ink-2 py-1 italic';
         chatMessages.appendChild(el);
     }
-    el.textContent = `Asistan şu an yoğun, tekrar deniyorum... (${attempt}/${_MAX_RETRIES})`;
+    el.textContent = `Asistan şu an yoğun, tekrar deniyorum...${attempt ? ` (${attempt}/${_MAX_RETRIES})` : ''}`;
     chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
@@ -1426,24 +1447,22 @@ function _appendErrorWithRetry(onRetry) {
     msgDiv.className = 'flex items-start gap-2 max-w-[85%]';
     msgDiv.innerHTML = `
         <div class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center neo-surface-small mt-1" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
-            <span class="material-symbols-rounded text-neon-purple text-sm">smart_toy</span>
+            <span class="material-symbols-rounded text-purple text-sm">smart_toy</span>
         </div>
-        <div class="bg-[#F0F2F8] p-3 rounded-2xl rounded-tl-sm text-sm text-on-surface" style="box-shadow: var(--inset);">
+        <div class="bg-page p-3 rounded-2xl rounded-tl-sm text-sm text-ink" style="box-shadow: var(--inset);">
             <p class="mb-2">Asistan şu an yanıt veremiyor, biraz sonra tekrar dene.</p>
-            <button id="ai-retry-btn" class="px-3 py-1 bg-background text-neon-purple rounded-full text-xs font-bold neo-surface-small">Tekrar dene</button>
+            <button type="button" class="px-3 py-1 bg-page text-purple rounded-full text-xs font-bold neo-surface-small">Tekrar dene</button>
         </div>
     `;
     chatMessages.appendChild(msgDiv);
     chatMessages.scrollTop = chatMessages.scrollHeight;
-    const btn = document.getElementById('ai-retry-btn');
-    if (btn) btn.addEventListener('click', () => { msgDiv.remove(); onRetry(); });
+    msgDiv.querySelector('button').addEventListener('click', () => { msgDiv.remove(); onRetry(); });
 }
 
 // Ana retry döngüsü: PRIMARY ile 3 deneme, sonra FALLBACK ile 1 deneme
 // _TOTAL_DEADLINE_MS: tüm denemeleri (istek + backoff + fallback) kapsayan sert sınır
 async function _geminiRequestWithRetry(payload) {
     let lastErr  = null;
-    let lastData = null;
 
     const deadline = Date.now() + _TOTAL_DEADLINE_MS; // mutlak bitiş zamanı
 
@@ -1461,8 +1480,6 @@ async function _geminiRequestWithRetry(payload) {
             const { res, data } = await _fetchOnce(_PRIMARY_MODEL, payload, cappedTimeout());
             if (res.ok) return data; // başarı
 
-            lastData = data;
-
             // Kalıcı hata — doğrudan fırlat
             if (_isPermanentError(res.status)) {
                 const err = new Error(data?.error?.message || 'Kalıcı API hatası');
@@ -1475,9 +1492,9 @@ async function _geminiRequestWithRetry(payload) {
             // Geçici hata — deadline kalıyorsa bekle ve tekrar dene
             if (_isTransientError(res.status, data) && attempt < _MAX_RETRIES) {
                 _showRetryToast(attempt);
-                const retryAfterHeader = res.headers?.get?.('Retry-After');
-                const wantedDelay = retryAfterHeader
-                    ? parseInt(retryAfterHeader, 10) * 1000
+                const retryAfter = parseInt(res.headers?.get?.('Retry-After'), 10);
+                const wantedDelay = retryAfter > 0
+                    ? retryAfter * 1000
                     : _RETRY_DELAYS[attempt - 1] + Math.random() * 500;
                 const actualDelay = Math.min(wantedDelay, remaining());
                 if (actualDelay <= 0) break; // süre kalmadı, döngüden çık
@@ -1501,10 +1518,9 @@ async function _geminiRequestWithRetry(payload) {
     // Yeterli süre: en az 2 sn (bağlantı kurma payı)
     if (remaining() >= 2_000) {
         try {
-            _showRetryToast('fallback');
+            _showRetryToast();
             const { res: fbRes, data: fbData } = await _fetchOnce(_FALLBACK_MODEL, payload, cappedTimeout());
             if (fbRes.ok) return fbData;
-            lastData = fbData;
         } catch (fbErr) {
             lastErr = fbErr;
         }
@@ -1518,157 +1534,140 @@ async function _geminiRequestWithRetry(payload) {
 // ──────────────────────────────────────────────────────────────────────────
 
 // Send Message logic
-window.sendAiMessage = async function(isSystemResponse = false) {
+window.sendAiMessage = async function() {
     // Çift istek koruması: bir istek sürerken yenisini başlatma
-    if (_isRequestInFlight) return;
+    if (_isRequestInFlight || pendingFunctionCalls.length > 0) return;
 
-    if (!isSystemResponse) {
-        const rawText = chatInput.value.trim();
-        const hasImage = Boolean(pendingImageBase64);
-        if (!rawText && !hasImage) return;
-        
-        if (!apiKeyLoaded && apiKeyLoadPromise) {
-            await apiKeyLoadPromise;
+    const rawText = chatInput.value.trim();
+    const hasImage = Boolean(pendingImageBase64);
+    if (!rawText && !hasImage) return;
+    
+    if (!apiKeyLoaded && apiKeyLoadPromise) {
+        await apiKeyLoadPromise;
+    }
+    if (!geminiApiKey) {
+        if (!chatMessages.querySelector('[data-apikey-warning]')) {
+            appendMessage('model', 'Sohbeti kullanmak için önce Profil\'den Gemini anahtarı ekle.', true);
         }
-        if (!geminiApiKey) {
-            if (!chatMessages.querySelector('[data-apikey-warning]')) {
-                appendMessage('model', 'Sohbeti kullanmak için önce Ayarlar\'dan bir Gemini API anahtarı ekleyin.', true);
-            }
-            return;
-        }
-
-        const displayText = rawText || 'Bu fotoğraftaki yemeğin kalori ve makrolarını tahmin et.';
-        const promptText = hasImage && !rawText
-            ? 'Bu fotoğraftaki yemeği tanı; yaklaşık gramaj, kalori, protein, karbonhidrat ve yağ değerlerini tahmin et ve kullanıcı onaylarsa kaydetmek için addCalorieLog aracını çağır.'
-            : displayText;
-
-        const imgBase64 = pendingImageBase64;
-        const imgUrl = pendingImagePreviewUrl;
-
-        // Add user message to UI
-        appendMessage('user', displayText, false, imgUrl);
-        chatInput.value = '';
-        window.clearAiPendingImage();
-        
-        // Add to history
-        if (hasImage) {
-            chatHistory.push({
-                role: "user",
-                parts: [
-                    { text: promptText },
-                    { inline_data: { mime_type: "image/jpeg", data: imgBase64 } }
-                ]
-            });
-        } else if (chatHistory.length > 0 && chatHistory[chatHistory.length - 1].role === "user" && !chatHistory[chatHistory.length - 1].parts[0].functionResponse && !chatHistory[chatHistory.length - 1].parts.some(p => p.inline_data)) {
-            chatHistory[chatHistory.length - 1].parts[0].text += "\n" + promptText;
-        } else {
-            chatHistory.push({ role: "user", parts: [{ text: promptText }] });
-        }
-        saveChatHistory();
-        syncAiQuickChipsVisibility();
+        return;
     }
 
-    // Show loading
+    const displayText = rawText || 'Bu fotoğraftaki yemeğin kalori ve makrolarını tahmin et.';
+    const promptText = hasImage && !rawText
+        ? 'Bu fotoğraftaki yemeği tanı; yaklaşık gramaj, kalori, protein, karbonhidrat ve yağ değerlerini tahmin et ve kullanıcı onaylarsa kaydetmek için addCalorieLog aracını çağır.'
+        : displayText;
+
+    const imgBase64 = pendingImageBase64;
+    const imgUrl = pendingImagePreviewUrl;
+
+    // Add user message to UI
+    appendMessage('user', displayText, false, imgUrl);
+    chatInput.value = '';
+    window.clearAiPendingImage();
+    
+    // Add to history
+    if (hasImage) {
+        chatHistory.push({
+            role: "user",
+            parts: [
+                { text: promptText },
+                { inline_data: { mime_type: "image/jpeg", data: imgBase64 } }
+            ]
+        });
+    } else if (chatHistory.length > 0 && chatHistory[chatHistory.length - 1].role === "user" && !chatHistory[chatHistory.length - 1].parts[0].functionResponse && !chatHistory[chatHistory.length - 1].parts.some(p => p.inline_data)) {
+        chatHistory[chatHistory.length - 1].parts[0].text += "\n" + promptText;
+    } else {
+        chatHistory.push({ role: "user", parts: [{ text: promptText }] });
+    }
+    saveChatHistory();
+    syncAiQuickChipsVisibility();
+
+    await runModelTurn();
+};
+
+function setChatInputEnabled(on) {
+    chatSendBtn.disabled = !on;
+    chatInput.disabled = !on;
+}
+
+// Sohbeti modele gönderir; yanıtı yazar, onay ister ya da okuma aracını çalıştırır
+async function runModelTurn() {
+    const epoch = chatEpoch;
     appendLoading();
-    chatSendBtn.disabled = true;
-    chatInput.disabled = true;
+    setChatInputEnabled(false);
     _isRequestInFlight = true;
 
     try {
-        const dynamicInstruction = await buildAiContext();
-        
-        // Truncate history safely so we never orphan a functionResponse turn
-        const trimmedHistory = getSafeTrimmedHistory(10);
-
         const payload = {
-            system_instruction: {
-                parts: { text: dynamicInstruction }
-            },
-            contents: trimmedHistory,
+            system_instruction: { parts: { text: await buildAiContext() } },
+            // Geçmiş, bir functionResponse sahipsiz kalmayacak biçimde kısaltılır
+            contents: getSafeTrimmedHistory(10),
             tools: aiTools,
-            generationConfig: {
-                maxOutputTokens: 2048,
-                temperature: 0.7
-            }
+            generationConfig: { maxOutputTokens: 2048, temperature: 0.7 }
         };
 
-        let data = await _geminiRequestWithRetry(payload);
+        const data = await _geminiRequestWithRetry(payload);
         let candidate = data.candidates?.[0];
-        let functionCallParts = candidate?.content?.parts?.filter(p => p.functionCall) || [];
-        let modelText = extractCandidateText(candidate);
+        const callsOf = (c) => c?.content?.parts?.filter(p => p.functionCall) || [];
 
-        if (_isAbnormalFinish(candidate, functionCallParts, modelText)) {
-            console.warn("Gemini abnormal finishReason on primary, retrying fallback:", candidate?.finishReason, modelText);
+        if (_isAbnormalFinish(candidate, callsOf(candidate), extractCandidateText(candidate))) {
+            console.warn("Gemini abnormal finishReason, retrying fallback:", candidate?.finishReason);
             try {
                 const fb = await _fetchOnce(_FALLBACK_MODEL, payload, _REQUEST_TIMEOUT_MS);
-                if (fb.res.ok && fb.data?.candidates?.[0]) {
-                    data = fb.data;
-                    candidate = data.candidates[0];
-                    functionCallParts = candidate?.content?.parts?.filter(p => p.functionCall) || [];
-                    modelText = extractCandidateText(candidate);
-                }
+                if (fb.res.ok && fb.data?.candidates?.[0]) candidate = fb.data.candidates[0];
             } catch (fbErr) {
                 console.warn("Fallback after abnormal finish failed:", fbErr);
             }
         }
-        
-        _removeRetryToast();
-        removeLoading();
+        if (epoch !== chatEpoch) return;
 
-        if (functionCallParts.length > 0) {
-            // Kaydet ki response dönebilelim
-            pendingFunctionCalls = functionCallParts.map(p => p.functionCall);
-            // Modele ait çağrıyı history'ye olduğu gibi ekle (Gemini şartı)
+        const calls = callsOf(candidate);
+        const text = extractCandidateText(candidate);
+        if (calls.length > 0) {
+            pendingFunctionCalls = calls.map(p => p.functionCall);
+            // Modelin çağrısı geçmişe olduğu gibi eklenir (Gemini şartı)
             chatHistory.push({ role: "model", parts: candidate.content.parts });
-            
-            const isReadOnly = pendingFunctionCalls.every(isReadOnlyAiToolCall);
-            
-            if (isReadOnly) {
-                window.confirmFunctionCall(true);
-            } else {
-                showFunctionConfirmation(pendingFunctionCalls);
-            }
-        } else if (modelText) {
-            appendMessage('model', modelText);
-            chatHistory.push({ role: "model", parts: [{ text: modelText }] });
+            if (pendingFunctionCalls.every(isReadOnlyAiToolCall)) window.confirmFunctionCall(true);
+            else showFunctionConfirmation(pendingFunctionCalls);
+        } else if (text) {
+            appendMessage('model', text);
+            chatHistory.push({ role: "model", parts: [{ text }] });
             saveChatHistory();
         } else {
-            appendMessage('model', 'Üzgünüm, cevap oluşturulamadı.');
+            const afterTool = chatHistory[chatHistory.length - 1]?.parts?.some(p => p.functionResponse);
+            appendMessage('model', afterTool ? 'İşlem tamamlandı.' : 'Üzgünüm, cevap oluşturulamadı.');
         }
-
     } catch (err) {
-        _removeRetryToast();
-        removeLoading();
+        if (epoch !== chatEpoch) return;
         console.error("Gemini request failed:", err);
-
-        // API anahtarı geçersiz (kalıcı 400)
-        if (err.isPermanent && err.status === 400 &&
-            (err.apiErrorData?.error?.message || '').includes('API key not valid')) {
-            appendMessage('model', 'API anahtarınız geçersiz görünüyor, Ayarlar\'dan kontrol edin.', true);
-        } else if (err.allRetriesExhausted || err.isPermanent) {
-            // Tüm denemeler veya kalıcı hata — Tekrar dene butonu
-            _appendErrorWithRetry(() => window.sendAiMessage(true));
+        if (err.isPermanent && err.status === 400 && (err.apiErrorData?.error?.message || '').includes('API key not valid')) {
+            appendMessage('model', 'API anahtarın geçersiz görünüyor, Profil\'den kontrol et.', true);
         } else {
-            _appendErrorWithRetry(() => window.sendAiMessage(true));
+            _appendErrorWithRetry(() => { if (!_isRequestInFlight) runModelTurn(); });
         }
     } finally {
-        _isRequestInFlight = false;
-        if (!pendingFunctionCalls || pendingFunctionCalls.length === 0) {
-            chatSendBtn.disabled = false;
-            chatInput.disabled = false;
-            _safeFocusChatInput();
+        if (epoch === chatEpoch) {
+            _removeRetryToast();
+            removeLoading();
+            _isRequestInFlight = false;
+            // Onay bekleyen işlem varken yeni mesaj yazılırsa sohbet sırası bozulur
+            if (pendingFunctionCalls.length === 0) {
+                setChatInputEnabled(true);
+                _safeFocusChatInput();
+            }
         }
     }
-};
+}
 
-window.showFunctionConfirmation = function(funcCalls) {
+function showFunctionConfirmation(funcCalls) {
     let combinedTitle = "Çoklu İşlem Onayı";
     if (funcCalls.length === 1) combinedTitle = "İşlem Onayı";
     let descriptions = [];
     
     funcCalls.forEach((funcCall, index) => {
-        const args = funcCall.args;
-        let desc = "";
+        // Eksik alanlar kartta "undefined" yerine boş görünür
+        const args = new Proxy(funcCall.args || {}, { get: (o, k) => o[k] ?? '' });
+        let desc;
 
         if (funcCall.name === "addShoppingItems") {
             const itemsList = args.items || [];
@@ -1729,12 +1728,10 @@ window.showFunctionConfirmation = function(funcCalls) {
                 .map(([k, v]) => `${labels[k]}: ${v}`);
             desc = `👤 Profil Güncelle: ${parts.join(', ') || 'Bilgiler'}`;
         } else if (funcCall.name === "start_challenge") {
-            const cNames = { pushup: '100 Şınav', situp: '100 Mekik', pullup: '50 Barfiks' };
-            desc = `💪 Hedef Program Başlat: ${cNames[args.type] || args.type} (Başlangıç max: ${args.initialMax})`;
+            desc = `💪 Hedef Program Başlat: ${CHALLENGE_CONFIGS[args.type]?.title || args.type} (Başlangıç max: ${args.initialMax})`;
         } else if (funcCall.name === "log_challenge_day") {
-            const cNames = { pushup: '100 Şınav', situp: '100 Mekik', pullup: '50 Barfiks' };
             const setsInfo = Array.isArray(args.sets) && args.sets.length ? ` (${args.sets.join('-')})` : ' (hedef setler)';
-            desc = `✅ Hedef Gün Kaydet: ${cNames[args.type] || args.type}${setsInfo}`;
+            desc = `✅ Hedef Gün Kaydet: ${CHALLENGE_CONFIGS[args.type]?.title || args.type}${setsInfo}`;
         } else if (funcCall.name === "create_new_program") {
             desc = `🏋️ Yeni Program: ${args.name || 'Program'}`;
         } else if (funcCall.name === "add_day_to_program") {
@@ -1769,38 +1766,45 @@ window.showFunctionConfirmation = function(funcCalls) {
 
     const msgDiv = document.createElement('div');
     msgDiv.id = "pending-func-card";
-    msgDiv.className = `flex flex-col gap-2 p-4 rounded-2xl bg-[#F7F9FF] border border-outline-variant/30 w-[85%] mx-auto my-2`;
+    msgDiv.className = `flex flex-col gap-2 p-4 rounded-2xl bg-page border border-sep w-[85%] mx-auto my-2`;
     msgDiv.style.boxShadow = "var(--raised)";
     
     msgDiv.innerHTML = `
         <div class="flex items-center gap-2 mb-1">
-            <span class="material-symbols-rounded text-neon-purple text-lg">psychology</span>
-            <span class="font-bold text-sm text-[#1E293B]">${combinedTitle}</span>
+            <span class="material-symbols-rounded text-purple text-lg">psychology</span>
+            <span class="font-bold text-sm text-ink">${combinedTitle}</span>
         </div>
-        <p class="text-sm text-[#64748B] mb-2 whitespace-pre-wrap">Şunlar eklensin mi?\n${escapeHtml(descriptions.join('\n'))}</p>
+        <p class="text-sm text-ink-2 mb-2 whitespace-pre-wrap">Bu işlemler yapılsın mı?\n${escapeHtml(descriptions.join('\n'))}</p>
         <div class="flex gap-3">
-            <button onclick="window.confirmFunctionCall()" class="flex-1 py-2 rounded-xl bg-neon-purple text-white text-xs font-bold transition-transform active:scale-95" style="box-shadow: var(--raised-sm);">Evet</button>
-            <button onclick="window.rejectFunctionCall()" class="flex-1 py-2 rounded-xl bg-background text-[#64748B] text-xs font-bold transition-transform active:scale-95" style="box-shadow: var(--inset);">Hayır</button>
+            <button onclick="window.confirmFunctionCall()" class="flex-1 py-2 rounded-xl bg-purple text-white text-xs font-bold transition-transform active:scale-95" style="box-shadow: var(--raised-sm);">Evet</button>
+            <button onclick="window.rejectFunctionCall()" class="flex-1 py-2 rounded-xl bg-page text-ink-2 text-xs font-bold transition-transform active:scale-95" style="box-shadow: var(--inset);">Hayır</button>
         </div>
     `;
 
     chatMessages.appendChild(msgDiv);
     setTimeout(() => { chatMessages.scrollTop = chatMessages.scrollHeight; }, 50);
-};
+}
+
+let executingCalls = null;
 
 window.confirmFunctionCall = async function(isSilent = false) {
+    // Çift dokunuş aynı işlemi iki kez yapmasın
+    if (pendingFunctionCalls.length === 0 || executingCalls === pendingFunctionCalls) return;
+    const calls = executingCalls = pendingFunctionCalls;
     if (!isSilent) {
         const card = document.getElementById("pending-func-card");
-        if (card) card.innerHTML = `<p class="text-xs text-neon-purple font-bold text-center py-2">Onaylandı, işleniyor...</p>`;
+        if (card) card.innerHTML = `<p class="text-xs text-purple font-bold text-center py-2">Onaylandı, işleniyor...</p>`;
     }
     
-    let allResponses = [];
+    const epoch = chatEpoch;
+    const allResponses = [];
 
-    for (const funcCall of pendingFunctionCalls) {
+    for (const funcCall of calls) {
         let status = "success";
         let message = "İşlem başarıyla tamamlandı.";
 
         try {
+            funcCall.args = funcCall.args || {};
             if (funcCall.name === "addShoppingItems") {
                 let items = funcCall.args.items || [];
                 
@@ -1817,6 +1821,8 @@ window.confirmFunctionCall = async function(isSilent = false) {
                         finalItems.push(i.trim());
                     }
                 });
+                finalItems = finalItems.filter(Boolean);
+                if (finalItems.length === 0) throw new Error("Eklenecek ürün bulunamadı.");
                 
                 const promises = finalItems.map(itemName => {
                     return addDoc(collection(db, "users", currentUid, "shoppingList"), {
@@ -1846,12 +1852,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     }
                 }
 
-                // Yerel tarih kullan (opsiyonel YYYY-MM-DD desteği)
-                const now = new Date();
-                const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-                const reqDate = typeof funcCall.args.dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(funcCall.args.dateStr.trim())
-                    ? funcCall.args.dateStr.trim()
-                    : formatLocalDateYMD(now);
+                const reqDate = validDateStr(funcCall.args.dateStr) || formatLocalDateYMD();
                 const noteStr = typeof funcCall.args.note === 'string' ? funcCall.args.note.trim().slice(0, 200) : '';
 
                 const txData = {
@@ -1866,356 +1867,165 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 };
                 if (noteStr) txData.note = noteStr;
 
-                const batch = writeBatch(db);
-                const newTxRef = doc(collection(db, "users", currentUid, "finance_transactions"));
-                batch.set(newTxRef, txData);
-
-                if (reqDate.startsWith(curYm)) {
-                    const sumSnap = await getDoc(getDailySummaryRef(currentUid));
-                    const currentBalance = sumSnap.exists() ? (sumSnap.data().monthlyBalance || 0) : 0;
-                    const delta = txType === 'income' ? amount : -amount;
-                    batch.set(getDailySummaryRef(currentUid), {
-                        monthlyBalance: currentBalance + delta
-                    }, { merge: true });
-                }
-                await batch.commit();
-                invalidateAiContextCache();
+                await addDoc(userCol("finance_transactions"), txData);
+                await refreshBalance();
                 message = `${formatAiMoney(amount)} ${txType === 'income' ? 'gelir' : 'gider'} (${txData.title}, ${reqDate}) eklendi.`;
 
             } else if (funcCall.name === "get_finance_summary") {
                 const now = new Date();
-                const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-                const reqMonth = (funcCall.args?.month && /^\d{4}-\d{2}$/.test(funcCall.args.month))
-                    ? funcCall.args.month
-                    : curYm;
-
+                const curYm = monthKey(now);
+                const reqMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(funcCall.args.month || '') ? funcCall.args.month : curYm;
                 const [reqY, reqM] = reqMonth.split('-').map(Number);
-                const prevDate = new Date(reqY, reqM - 2, 1);
-                const prevMonth = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+                const prevMonth = monthKey(new Date(reqY, reqM - 2, 1));
 
-                const [txSnap, prevTxSnap, catSnap, pmSnap, subsSnap] = await Promise.all([
-                    getDocs(query(
-                        collection(db, "users", currentUid, "finance_transactions"),
-                        where("dateStr", ">=", `${reqMonth}-01`),
-                        where("dateStr", "<=", `${reqMonth}-31`),
-                        limit(500)
-                    )),
-                    getDocs(query(
-                        collection(db, "users", currentUid, "finance_transactions"),
-                        where("dateStr", ">=", `${prevMonth}-01`),
-                        where("dateStr", "<=", `${prevMonth}-31`),
-                        limit(500)
-                    )).catch(() => null),
-                    getDocs(query(collection(db, "users", currentUid, "finance_categories"), limit(50))),
-                    getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(50))),
-                    getDocs(query(collection(db, "users", currentUid, "finance_subscriptions"), limit(50)))
+                const [txs, prevTxs, categories, methods, subs] = await Promise.all([
+                    readMonthTxs(reqMonth), readMonthTxs(prevMonth),
+                    readAll("finance_categories"), readAll("finance_payment_methods"), readAll("finance_subscriptions")
                 ]);
+                const catNames = new Map(categories.map(c => [c.id, c.name]));
+                const pmNames = new Map(methods.map(m => [m.id, m.name]));
+                const amountOf = (tx) => parseFloat(tx.amount) || 0;
+                const total = (list) => list.reduce((sum, tx) => sum + amountOf(tx), 0);
+                const breakdown = (list, nameOf) => {
+                    const sums = {};
+                    list.forEach(tx => { sums[nameOf(tx)] = (sums[nameOf(tx)] || 0) + amountOf(tx); });
+                    return Object.entries(sums).sort((a, b) => b[1] - a[1]);
+                };
+                const catOf = (tx) => catNames.get(tx.categoryId) || 'Diğer';
 
-                const catMap = {};
-                catSnap.forEach(d => { catMap[d.id] = d.data().name || 'Diğer'; });
-                const pmMap = {};
-                pmSnap.forEach(d => { pmMap[d.id] = d.data().name || 'Diğer'; });
-
-                let totalIncome = 0;
-                let totalExpense = 0;
-                let fixedExpense = 0;
-                let variableExpense = 0;
-                const byCategory = {};
-                const byPaymentMethod = {};
-                const expenses = [];
-                const recent = [];
-
-                txSnap.forEach(d => {
-                    const tx = d.data();
-                    const amt = parseFloat(tx.amount) || 0;
-                    if (tx.type === 'income') {
-                        totalIncome += amt;
-                    } else if (tx.type === 'expense') {
-                        totalExpense += amt;
-                        if (tx.subscriptionId) fixedExpense += amt;
-                        else variableExpense += amt;
-                        const cName = (tx.categoryId && catMap[tx.categoryId]) ? catMap[tx.categoryId] : 'Diğer';
-                        byCategory[cName] = (byCategory[cName] || 0) + amt;
-                        const pName = (tx.paymentMethodId && pmMap[tx.paymentMethodId]) ? pmMap[tx.paymentMethodId] : 'Belirtilmemiş';
-                        byPaymentMethod[pName] = (byPaymentMethod[pName] || 0) + amt;
-                        expenses.push({ title: tx.title || 'Gider', amount: amt, dateStr: tx.dateStr || '', category: cName });
-                    }
-                    recent.push({ dateStr: tx.dateStr || '', title: tx.title || '', type: tx.type, amount: amt });
-                });
-
+                const expenses = txs.filter(tx => tx.type === 'expense');
+                const totalIncome = total(txs.filter(tx => tx.type === 'income'));
+                const totalExpense = total(expenses);
+                const fixedExpense = total(expenses.filter(tx => tx.subscriptionId));
                 const net = totalIncome - totalExpense;
-                const savingsRate = totalIncome > 0 ? Math.round((net / totalIncome) * 100) : null;
-                const daysInReqMonth = new Date(reqY, reqM, 0).getDate();
-                const elapsedDays = reqMonth === curYm ? Math.max(1, now.getDate()) : daysInReqMonth;
-                const dailyAvg = totalExpense / elapsedDays;
-
-                let prevExpense = 0;
-                let prevIncome = 0;
-                if (prevTxSnap) {
-                    prevTxSnap.forEach(d => {
-                        const tx = d.data();
-                        const amt = parseFloat(tx.amount) || 0;
-                        if (tx.type === 'income') prevIncome += amt;
-                        else if (tx.type === 'expense') prevExpense += amt;
-                    });
-                }
-
-                let upcomingSubs = [];
-                let upcomingTotal = 0;
-                if (reqMonth === curYm) {
-                    const todayDay = now.getDate();
-                    subsSnap.forEach(d => {
-                        const s = d.data();
-                        const amt = parseFloat(s.amount) || 0;
-                        if (s.active !== false && (s.dayOfMonth || 1) > todayDay) {
-                            upcomingTotal += amt;
-                            upcomingSubs.push(`${s.title || 'Sabit Gider'} (${formatAiMoney(amt)}, ayın ${s.dayOfMonth}. günü)`);
-                        }
-                    });
-                }
-
-                recent.sort((a, b) => (b.dateStr || '').localeCompare(a.dateStr || ''));
-                expenses.sort((a, b) => b.amount - a.amount);
-
-                const catBreakdown = Object.entries(byCategory)
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([k, v]) => `${k}: ${formatAiMoney(v)} (%${totalExpense > 0 ? Math.round((v / totalExpense) * 100) : 0})`)
-                    .join(', ');
-                const pmBreakdown = Object.entries(byPaymentMethod)
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([k, v]) => `${k}: ${formatAiMoney(v)}`)
-                    .join(', ');
-                const top3Str = expenses.slice(0, 3)
-                    .map(e => `${e.title} (${formatAiMoney(e.amount)}, ${e.category}, ${e.dateStr})`)
-                    .join(' | ');
-                const recentStr = recent.slice(0, 5)
-                    .map(r => `${r.dateStr} ${r.title} (${r.type === 'income' ? '+' : '-'}${formatAiMoney(r.amount)})`)
-                    .join(' | ');
+                const elapsedDays = reqMonth === curYm ? now.getDate() : new Date(reqY, reqM, 0).getDate();
+                const pct = (part, whole) => Math.round((part / whole) * 100);
 
                 const parts = [
-                    `${reqMonth} Aylık Analiz (${getAiFinCurrency()}) -> Gelir: ${formatAiMoney(totalIncome)}, Gider: ${formatAiMoney(totalExpense)}, Net: ${formatAiMoney(net)} (${txSnap.size} işlem).`,
-                    `Günlük Ort. Harcama: ${formatAiMoney(Math.round(dailyAvg))} (${elapsedDays} gün).`
+                    `${reqMonth} Aylık Analiz (${getFinanceCurrency(currentUid)}) -> Gelir: ${formatAiMoney(totalIncome)}, Gider: ${formatAiMoney(totalExpense)}, Net: ${formatAiMoney(net)} (${txs.length} işlem).`,
+                    `Günlük Ort. Harcama: ${formatAiMoney(Math.round(totalExpense / elapsedDays))} (${elapsedDays} gün).`
                 ];
-                if (savingsRate !== null) parts.push(`Tasarruf Oranı: %${savingsRate}.`);
+                if (totalIncome > 0) parts.push(`Tasarruf Oranı: %${pct(net, totalIncome)}.`);
                 if (totalExpense > 0) {
-                    const fixedPct = Math.round((fixedExpense / totalExpense) * 100);
-                    parts.push(`Sabit/Değişken Gider: Sabit ${formatAiMoney(fixedExpense)} (%${fixedPct}), Değişken ${formatAiMoney(variableExpense)} (%${100 - fixedPct}).`);
+                    const fixedPct = pct(fixedExpense, totalExpense);
+                    parts.push(`Sabit/Değişken Gider: Sabit ${formatAiMoney(fixedExpense)} (%${fixedPct}), Değişken ${formatAiMoney(totalExpense - fixedExpense)} (%${100 - fixedPct}).`);
                 }
                 if (reqMonth === curYm) {
-                    parts.push(`Ay Sonu Tahmini Bakiye: ${formatAiMoney(net - upcomingTotal)} (kalan ${upcomingSubs.length} sabit gider: ${formatAiMoney(upcomingTotal)}).`);
+                    const upcoming = getUpcomingSubscriptions(subs, now);
+                    parts.push(`Ay Sonu Tahmini Bakiye: ${formatAiMoney(net - total(upcoming))} (kalan ${upcoming.length} sabit gider: ${formatAiMoney(total(upcoming))}).`);
+                    if (upcoming.length) parts.push(`Yaklaşan Sabit Giderler: ${upcoming.map(sub => `${sub.title || 'Sabit Gider'} (${formatAiMoney(sub.amount)}, ${sub.dateStr})`).join(' | ')}.`);
                 }
+                const prevExpense = total(prevTxs.filter(tx => tx.type === 'expense'));
                 if (prevExpense > 0) {
-                    const diffPct = Math.round(((totalExpense - prevExpense) / prevExpense) * 100);
-                    parts.push(`Önceki Ay (${prevMonth}): Gider ${formatAiMoney(prevExpense)} (${diffPct >= 0 ? '+' : ''}%${diffPct} değişim), Gelir ${formatAiMoney(prevIncome)}.`);
+                    const diff = pct(totalExpense - prevExpense, prevExpense);
+                    parts.push(`Önceki Ay (${prevMonth}): Gider ${formatAiMoney(prevExpense)} (${diff >= 0 ? '+' : ''}%${diff} değişim), Gelir ${formatAiMoney(total(prevTxs.filter(tx => tx.type === 'income')))}.`);
                 }
-                if (catBreakdown) parts.push(`Kategori Dağılımı: ${catBreakdown}.`);
-                if (pmBreakdown) parts.push(`Ödeme Yöntemi Dağılımı: ${pmBreakdown}.`);
-                if (top3Str) parts.push(`En Yüksek 3 Harcama: ${top3Str}.`);
-                if (upcomingSubs.length > 0) parts.push(`Yaklaşan Sabit Giderler: ${upcomingSubs.join(' | ')}.`);
-                if (recentStr) parts.push(`Son 5 İşlem: ${recentStr}.`);
-
+                if (totalExpense > 0) {
+                    parts.push(`Kategori Dağılımı: ${breakdown(expenses, catOf).map(([k, v]) => `${k}: ${formatAiMoney(v)} (%${pct(v, totalExpense)})`).join(', ')}.`);
+                    parts.push(`Ödeme Yöntemi Dağılımı: ${breakdown(expenses, tx => pmNames.get(tx.paymentMethodId) || 'Belirtilmemiş').map(([k, v]) => `${k}: ${formatAiMoney(v)}`).join(', ')}.`);
+                    parts.push(`En Yüksek 3 Harcama: ${[...expenses].sort((a, b) => amountOf(b) - amountOf(a)).slice(0, 3).map(tx => `${tx.title || 'Gider'} (${formatAiMoney(tx.amount)}, ${catOf(tx)}, ${tx.dateStr})`).join(' | ')}.`);
+                }
+                if (txs.length) {
+                    const recent = [...txs].sort((a, b) => String(b.dateStr).localeCompare(String(a.dateStr))).slice(0, 5);
+                    parts.push(`Son 5 İşlem: ${recent.map(tx => `${tx.dateStr} ${tx.title || ''} (${tx.type === 'income' ? '+' : '-'}${formatAiMoney(tx.amount)})`).join(' | ')}.`);
+                }
                 message = parts.join(' ');
 
             } else if (funcCall.name === "get_finance_transactions") {
-                const args = funcCall.args || {};
-                const now = new Date();
-                const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+                const args = funcCall.args;
                 const monthArg = typeof args.month === 'string' ? args.month.trim() : '';
                 const maxRes = Math.min(30, Math.max(1, parseInt(args.maxResults, 10) || 15));
-
-                let txQuery;
-                if (monthArg === 'all') {
-                    txQuery = query(collection(db, "users", currentUid, "finance_transactions"), limit(250));
-                } else {
-                    const targetMonth = /^\d{4}-\d{2}$/.test(monthArg) ? monthArg : curYm;
-                    txQuery = query(
-                        collection(db, "users", currentUid, "finance_transactions"),
-                        where("dateStr", ">=", `${targetMonth}-01`),
-                        where("dateStr", "<=", `${targetMonth}-31`),
-                        limit(500)
-                    );
-                }
-
-                const [txSnap, catSnap, pmSnap] = await Promise.all([
-                    getDocs(txQuery),
-                    getDocs(query(collection(db, "users", currentUid, "finance_categories"), limit(50))),
-                    getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(50)))
+                const [txs, categories, methods] = await Promise.all([
+                    monthArg === 'all'
+                        ? getDocs(query(userCol("finance_transactions"), orderBy("dateStr", "desc"), limit(1000))).then(snap => snap.docs.map(d => d.data()))
+                        : readMonthTxs(/^\d{4}-\d{2}$/.test(monthArg) ? monthArg : monthKey()),
+                    readAll("finance_categories"),
+                    readAll("finance_payment_methods")
                 ]);
+                const catNames = new Map(categories.map(c => [c.id, c.name]));
+                const pmNames = new Map(methods.map(m => [m.id, m.name]));
+                const text = foldText(String(args.queryText || '').trim());
+                const catFilter = foldText(String(args.categoryName || '').trim());
 
-                const catMap = {};
-                catSnap.forEach(d => { catMap[d.id] = d.data().name || 'Diğer'; });
-                const pmMap = {};
-                pmSnap.forEach(d => { pmMap[d.id] = d.data().name || ''; });
+                const matched = txs.filter(tx =>
+                    (!['expense', 'income'].includes(args.type) || tx.type === args.type) &&
+                    (!catFilter || foldText(catNames.get(tx.categoryId) || '').includes(catFilter)) &&
+                    (!text || foldText(`${tx.title || ''} ${tx.note || ''}`).includes(text))
+                ).sort((a, b) => String(b.dateStr).localeCompare(String(a.dateStr)));
+                const total = (type) => matched.filter(tx => tx.type === type).reduce((sum, tx) => sum + (parseFloat(tx.amount) || 0), 0);
 
-                const qText = (args.queryText || '').trim().toLowerCase();
-                const catFilter = (args.categoryName || '').trim().toLowerCase();
-                const typeFilter = (args.type === 'expense' || args.type === 'income') ? args.type : '';
-
-                const matched = [];
-                let sumIncome = 0;
-                let sumExpense = 0;
-
-                txSnap.forEach(d => {
-                    const tx = d.data();
-                    if (typeFilter && tx.type !== typeFilter) return;
-                    const cName = (tx.categoryId && catMap[tx.categoryId]) ? catMap[tx.categoryId] : '';
-                    if (catFilter && !cName.toLowerCase().includes(catFilter)) return;
-                    const hay = `${tx.title || ''} ${tx.note || ''}`.toLowerCase();
-                    if (qText && !hay.includes(qText)) return;
-
-                    const amt = parseFloat(tx.amount) || 0;
-                    if (tx.type === 'income') sumIncome += amt;
-                    else sumExpense += amt;
-
-                    matched.push({
-                        dateStr: tx.dateStr || '',
-                        title: tx.title || 'İşlem',
-                        type: tx.type,
-                        amount: amt,
-                        cat: cName,
-                        pm: (tx.paymentMethodId && pmMap[tx.paymentMethodId]) ? pmMap[tx.paymentMethodId] : '',
-                        note: tx.note || ''
-                    });
-                });
-
-                matched.sort((a, b) => (b.dateStr || '').localeCompare(a.dateStr || ''));
                 if (matched.length === 0) {
                     message = "Bu kriterlere uyan finans işlemi bulunamadı.";
                 } else {
-                    const lines = matched.slice(0, maxRes).map(m => {
-                        const sign = m.type === 'income' ? '+' : '-';
-                        const extra = [m.cat, m.pm, m.note].filter(Boolean).join(', ');
-                        return `${m.dateStr} | ${m.title}: ${sign}${formatAiMoney(m.amount)}${extra ? ` (${extra})` : ''}`;
+                    const lines = matched.slice(0, maxRes).map(tx => {
+                        const extra = [catNames.get(tx.categoryId), pmNames.get(tx.paymentMethodId), tx.note].filter(Boolean).join(', ');
+                        return `${tx.dateStr} | ${tx.title || 'İşlem'}: ${tx.type === 'income' ? '+' : '-'}${formatAiMoney(tx.amount)}${extra ? ` (${extra})` : ''}`;
                     });
-                    message = `${matched.length} işlem bulundu (Gelir: ${formatAiMoney(sumIncome)}, Gider: ${formatAiMoney(sumExpense)}). Liste: ${lines.join(' ; ')}`;
+                    message = `${matched.length} işlem bulundu (Gelir: ${formatAiMoney(total('income'))}, Gider: ${formatAiMoney(total('expense'))}). Liste: ${lines.join(' ; ')}`;
                 }
 
             } else if (funcCall.name === "delete_finance_transaction") {
-                const titleQuery = (funcCall.args?.title || '').trim().toLowerCase();
-                if (!titleQuery) throw new Error("Silinecek işlem başlığı belirtilmedi.");
-                const targetAmt = funcCall.args?.amount !== undefined && funcCall.args?.amount !== null && funcCall.args?.amount !== ''
-                    ? parseFloat(funcCall.args.amount) : null;
-                const targetDate = typeof funcCall.args?.dateStr === 'string' ? funcCall.args.dateStr.trim() : '';
-
-                const txSnap = await getDocs(query(collection(db, "users", currentUid, "finance_transactions"), limit(200)));
-                const candidates = [];
-                txSnap.forEach(d => {
-                    const data = d.data();
-                    const t = (data.title || '').trim().toLowerCase();
-                    if (!t.includes(titleQuery)) return;
-                    if (targetDate && data.dateStr !== targetDate) return;
-                    if (targetAmt !== null && !isNaN(targetAmt) && Math.abs((parseFloat(data.amount) || 0) - targetAmt) > 0.01) return;
-                    candidates.push({ id: d.id, exact: t === titleQuery, ...data });
-                });
-
+                const title = foldText(String(funcCall.args.title || '').trim());
+                if (!title) throw new Error("Silinecek işlem başlığı belirtilmedi.");
+                const targetAmt = parseFloat(funcCall.args.amount);
+                const targetDate = validDateStr(funcCall.args.dateStr);
+                const snap = await getDocs(targetDate
+                    ? query(userCol("finance_transactions"), where("dateStr", "==", targetDate))
+                    : query(userCol("finance_transactions"), orderBy("dateStr", "desc"), limit(1000)));
+                const titleOf = (tx) => foldText(String(tx.title || '').trim());
+                const similar = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                    .filter(tx => titleOf(tx).includes(title) && (!(targetAmt > 0) || Math.abs((parseFloat(tx.amount) || 0) - targetAmt) <= 0.01));
+                const exact = similar.filter(tx => titleOf(tx) === title);
+                const candidates = exact.length ? exact : similar;
                 if (candidates.length === 0) throw new Error(`'${funcCall.args.title}' ile eşleşen bir işlem bulunamadı.`);
-                candidates.sort((a, b) => {
-                    if (a.exact !== b.exact) return a.exact ? -1 : 1;
-                    return (b.dateStr || '').localeCompare(a.dateStr || '');
-                });
-                const chosen = candidates[0];
-                const amt = parseFloat(chosen.amount) || 0;
-                const now = new Date();
-                const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
-                const batch = writeBatch(db);
-                batch.delete(doc(db, "users", currentUid, "finance_transactions", chosen.id));
-                if (chosen.dateStr && chosen.dateStr.startsWith(curYm)) {
-                    const sumSnap = await getDoc(getDailySummaryRef(currentUid));
-                    const currentBalance = sumSnap.exists() ? (sumSnap.data().monthlyBalance || 0) : 0;
-                    const reverseDelta = chosen.type === 'income' ? -amt : amt;
-                    batch.set(getDailySummaryRef(currentUid), {
-                        monthlyBalance: currentBalance + reverseDelta
-                    }, { merge: true });
-                }
-                await batch.commit();
-                invalidateAiContextCache();
-                message = `'${chosen.title}' (${formatAiMoney(amt)}, ${chosen.dateStr || ''}) işlemi silindi.`;
+                // Yanlış kaydı silmektense hangisi olduğu sorulur
+                const describe = (tx) => `${tx.title} (${formatAiMoney(tx.amount)}, ${tx.dateStr || ''})`;
+                const different = [...new Set(candidates.map(describe))];
+                if (different.length > 1) throw new Error(`Birden fazla işlem eşleşti: ${different.slice(0, 6).join(' | ')}. Hangisinin silineceğini tutar ve tarihiyle sor.`);
+
+                await deleteDoc(doc(userCol("finance_transactions"), candidates[0].id));
+                await refreshBalance();
+                message = `${describe(candidates[0])} işlemi silindi.`;
 
             } else if (funcCall.name === "list_finance_categories") {
-                const catSnap = await getDocs(query(collection(db, "users", currentUid, "finance_categories"), limit(50)));
-                if (catSnap.empty) {
-                    message = "Kayıtlı harcama türü bulunmuyor.";
-                } else {
-                    const names = catSnap.docs.map(d => d.data().name || 'İsimsiz');
-                    message = `Harcama Türleri (${names.length} adet): ${names.join(', ')}`;
-                }
+                const names = (await readAll("finance_categories")).map(c => c.name || 'İsimsiz');
+                message = names.length ? `Harcama Türleri (${names.length} adet): ${names.join(', ')}` : "Kayıtlı harcama türü bulunmuyor.";
 
             } else if (funcCall.name === "add_finance_category") {
-                const name = (funcCall.args?.name || '').trim().slice(0, 40);
+                const name = String(funcCall.args.name || '').trim().slice(0, 40);
                 if (!name) throw new Error("Harcama türü adı boş olamaz.");
-                const catSnap = await getDocs(query(collection(db, "users", currentUid, "finance_categories"), limit(50)));
-                const exists = catSnap.docs.some(d => (d.data().name || '').trim().toLowerCase() === name.toLowerCase());
-                if (exists) {
+                if (nameExists(await readAll("finance_categories"), name)) {
                     message = `'${name}' harcama türü zaten mevcut.`;
                 } else {
-                    await addDoc(collection(db, "users", currentUid, "finance_categories"), {
-                        name,
-                        icon: 'category',
-                        createdAt: serverTimestamp()
-                    });
-                    invalidateAiContextCache();
+                    await addDoc(userCol("finance_categories"), { name, icon: 'category', createdAt: serverTimestamp() });
                     message = `'${name}' harcama türü eklendi.`;
                 }
 
             } else if (funcCall.name === "delete_finance_category") {
-                const nameQuery = (funcCall.args?.name || '').trim().toLowerCase();
-                if (!nameQuery) throw new Error("Silinecek harcama türü adı belirtilmedi.");
-                const catSnap = await getDocs(query(collection(db, "users", currentUid, "finance_categories"), limit(50)));
-                const target = catSnap.docs.find(d => (d.data().name || '').trim().toLowerCase() === nameQuery)
-                    || catSnap.docs.find(d => (d.data().name || '').trim().toLowerCase().includes(nameQuery));
-                if (!target) throw new Error(`'${funcCall.args.name}' adlı harcama türü bulunamadı.`);
-                const deletedName = target.data().name || funcCall.args.name;
-                await deleteDoc(doc(db, "users", currentUid, "finance_categories", target.id));
-                invalidateAiContextCache();
-                message = `'${deletedName}' harcama türü silindi.`;
+                const target = findByName(await readAll("finance_categories"), funcCall.args.name, 'harcama türü');
+                await deleteDoc(doc(userCol("finance_categories"), target.id));
+                message = `'${target.name}' harcama türü silindi.`;
 
             } else if (funcCall.name === "list_payment_methods") {
-                const pmSnap = await getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(50)));
-                if (pmSnap.empty) {
-                    message = "Kayıtlı ödeme yöntemi bulunmuyor.";
-                } else {
-                    const list = pmSnap.docs.map(d => {
-                        const p = d.data();
-                        return `${p.name || 'İsimsiz'}${p.type ? ` (${p.type})` : ''}`;
-                    });
-                    message = `Ödeme Yöntemleri (${list.length} adet): ${list.join(', ')}`;
-                }
+                const list = (await readAll("finance_payment_methods")).map(p => `${p.name || 'İsimsiz'}${p.type ? ` (${p.type})` : ''}`);
+                message = list.length ? `Ödeme Yöntemleri (${list.length} adet): ${list.join(', ')}` : "Kayıtlı ödeme yöntemi bulunmuyor.";
 
             } else if (funcCall.name === "add_payment_method") {
-                const name = (funcCall.args?.name || '').trim().slice(0, 40);
+                const name = String(funcCall.args.name || '').trim().slice(0, 40);
                 if (!name) throw new Error("Ödeme yöntemi adı boş olamaz.");
-                const rawType = (funcCall.args?.type || '').trim();
-                const pmType = (rawType === 'Nakit' || rawType === 'Kart')
-                    ? rawType
-                    : (name.toLowerCase().includes('nakit') ? 'Nakit' : 'Kart');
-
-                const pmSnap = await getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(50)));
-                const exists = pmSnap.docs.some(d => (d.data().name || '').trim().toLowerCase() === name.toLowerCase());
-                if (exists) {
+                const pmType = ['Nakit', 'Kart'].includes(funcCall.args.type) ? funcCall.args.type : foldText(name).includes('nakit') ? 'Nakit' : 'Kart';
+                if (nameExists(await readAll("finance_payment_methods"), name)) {
                     message = `'${name}' ödeme yöntemi zaten mevcut.`;
                 } else {
-                    await addDoc(collection(db, "users", currentUid, "finance_payment_methods"), {
-                        name,
-                        type: pmType,
-                        icon: 'credit_card',
-                        createdAt: serverTimestamp()
-                    });
-                    invalidateAiContextCache();
+                    await addDoc(userCol("finance_payment_methods"), { name, type: pmType, icon: 'credit_card', createdAt: serverTimestamp() });
                     message = `'${name}' (${pmType}) ödeme yöntemi eklendi.`;
                 }
 
             } else if (funcCall.name === "delete_payment_method") {
-                const nameQuery = (funcCall.args?.name || '').trim().toLowerCase();
-                if (!nameQuery) throw new Error("Silinecek ödeme yöntemi adı belirtilmedi.");
-                const pmSnap = await getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(50)));
-                const target = pmSnap.docs.find(d => (d.data().name || '').trim().toLowerCase() === nameQuery)
-                    || pmSnap.docs.find(d => (d.data().name || '').trim().toLowerCase().includes(nameQuery));
-                if (!target) throw new Error(`'${funcCall.args.name}' adlı ödeme yöntemi bulunamadı.`);
-                const deletedName = target.data().name || funcCall.args.name;
-                await deleteDoc(doc(db, "users", currentUid, "finance_payment_methods", target.id));
-                invalidateAiContextCache();
-                message = `'${deletedName}' ödeme yöntemi silindi.`;
+                const target = findByName(await readAll("finance_payment_methods"), funcCall.args.name, 'ödeme yöntemi');
+                await deleteDoc(doc(userCol("finance_payment_methods"), target.id));
+                message = `'${target.name}' ödeme yöntemi silindi.`;
 
             } else if (funcCall.name === "list_subscriptions") {
                 const [subsSnap, catSnap] = await Promise.all([
@@ -2282,8 +2092,6 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     updatedAt: serverTimestamp()
                 });
 
-                let currentMonthAddedExpense = 0;
-                const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
                 occurrences.forEach(occ => {
                     const txId = `sub_${subId}_${occ.monthKey}`;
                     batch.set(doc(db, "users", currentUid, "finance_transactions", txId), {
@@ -2298,85 +2106,43 @@ window.confirmFunctionCall = async function(isSilent = false) {
                         createdAt: serverTimestamp(),
                         updatedAt: serverTimestamp()
                     });
-                    if (occ.monthKey === curYm) currentMonthAddedExpense += amount;
                 });
 
-                if (currentMonthAddedExpense > 0) {
-                    const sumSnap = await getDoc(getDailySummaryRef(currentUid));
-                    const currentBalance = sumSnap.exists() ? (sumSnap.data().monthlyBalance || 0) : 0;
-                    batch.set(getDailySummaryRef(currentUid), {
-                        monthlyBalance: currentBalance - currentMonthAddedExpense
-                    }, { merge: true });
-                }
-
                 await batch.commit();
-                invalidateAiContextCache();
+                await refreshBalance();
                 message = `'${title}' (${formatAiMoney(amount)}, her ayın ${dayOfMonth}. günü) aylık sabit gider olarak eklendi.`;
 
             } else if (funcCall.name === "toggle_subscription") {
-                const titleQuery = (funcCall.args?.title || '').trim().toLowerCase();
-                if (!titleQuery) throw new Error("Sabit gider adı belirtilmedi.");
-                const nextActive = Boolean(funcCall.args?.active);
-                const subsSnap = await getDocs(query(collection(db, "users", currentUid, "finance_subscriptions"), limit(50)));
-                const target = subsSnap.docs.find(d => (d.data().title || '').trim().toLowerCase() === titleQuery)
-                    || subsSnap.docs.find(d => (d.data().title || '').trim().toLowerCase().includes(titleQuery));
-                if (!target) throw new Error(`'${funcCall.args.title}' adlı sabit gider bulunamadı.`);
-                const subTitle = target.data().title || funcCall.args.title;
-                await updateDoc(doc(db, "users", currentUid, "finance_subscriptions", target.id), {
+                const target = findByName(await readAll("finance_subscriptions"), funcCall.args.title, 'sabit gider', 'title');
+                const nextActive = Boolean(funcCall.args.active);
+                const resumed = nextActive && target.active === false;
+                await updateDoc(doc(userCol("finance_subscriptions"), target.id), {
                     active: nextActive,
+                    ...(resumed ? { lastGeneratedMonth: resumedGeneratedMonth(target) } : {}),
                     updatedAt: serverTimestamp()
                 });
-                invalidateAiContextCache();
-                message = `'${subTitle}' sabit gideri ${nextActive ? 'aktif edildi' : 'durduruldu'}.`;
+                message = `'${target.title}' sabit gideri ${nextActive ? 'aktif edildi' : 'durduruldu'}.`;
 
             } else if (funcCall.name === "delete_subscription") {
-                const titleQuery = (funcCall.args?.title || '').trim().toLowerCase();
-                if (!titleQuery) throw new Error("Silinecek sabit gider adı belirtilmedi.");
-                const deleteTxs = Boolean(funcCall.args?.deleteTransactions);
-                const subsSnap = await getDocs(query(collection(db, "users", currentUid, "finance_subscriptions"), limit(50)));
-                const target = subsSnap.docs.find(d => (d.data().title || '').trim().toLowerCase() === titleQuery)
-                    || subsSnap.docs.find(d => (d.data().title || '').trim().toLowerCase().includes(titleQuery));
-                if (!target) throw new Error(`'${funcCall.args.title}' adlı sabit gider bulunamadı.`);
-                const subTitle = target.data().title || funcCall.args.title;
-
-                if (deleteTxs) {
-                    const txSnap = await getDocs(query(
-                        collection(db, "users", currentUid, "finance_transactions"),
-                        where("subscriptionId", "==", target.id),
-                        limit(350)
-                    ));
-                    const now = new Date();
-                    const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-                    let curMonthDeletedExpense = 0;
-
-                    const batch = writeBatch(db);
-                    batch.delete(doc(db, "users", currentUid, "finance_subscriptions", target.id));
-                    txSnap.forEach(d => {
-                        const tx = d.data();
-                        if (tx.dateStr && tx.dateStr.startsWith(curYm) && tx.type === 'expense') {
-                            curMonthDeletedExpense += parseFloat(tx.amount) || 0;
-                        }
-                        batch.delete(d.ref);
-                    });
-                    if (curMonthDeletedExpense > 0) {
-                        const sumSnap = await getDoc(getDailySummaryRef(currentUid));
-                        const currentBalance = sumSnap.exists() ? (sumSnap.data().monthlyBalance || 0) : 0;
-                        batch.set(getDailySummaryRef(currentUid), {
-                            monthlyBalance: currentBalance + curMonthDeletedExpense
-                        }, { merge: true });
-                    }
-                    await batch.commit();
-                    invalidateAiContextCache();
-                    message = `'${subTitle}' sabit gideri ve ürettiği ${txSnap.size} işlem silindi.`;
-                } else {
-                    await deleteDoc(doc(db, "users", currentUid, "finance_subscriptions", target.id));
-                    invalidateAiContextCache();
-                    message = `'${subTitle}' sabit gideri silindi (geçmiş işlemleri korundu).`;
+                const target = findByName(await readAll("finance_subscriptions"), funcCall.args.title, 'sabit gider', 'title');
+                const refs = [doc(userCol("finance_subscriptions"), target.id)];
+                if (funcCall.args.deleteTransactions) {
+                    const txSnap = await getDocs(query(userCol("finance_transactions"), where("subscriptionId", "==", target.id)));
+                    refs.push(...txSnap.docs.map(d => d.ref));
                 }
+                for (let i = 0; i < refs.length; i += 400) {
+                    const batch = writeBatch(db);
+                    refs.slice(i, i + 400).forEach(ref => batch.delete(ref));
+                    await batch.commit();
+                }
+                if (refs.length > 1) await refreshBalance();
+                message = refs.length > 1
+                    ? `'${target.title}' sabit gideri ve ürettiği ${refs.length - 1} işlem silindi.`
+                    : `'${target.title}' sabit gideri silindi.`;
 
             } else if (funcCall.name === "set_finance_currency") {
                 const code = String(funcCall.args?.currency || '').trim().toUpperCase();
-                if (!AI_CURRENCY_SYMBOLS[code]) throw new Error("Geçersiz para birimi. Yalnızca TRY, USD, EUR veya GBP seçilebilir.");
+                if (!CURRENCY_SYMBOLS[code]) throw new Error("Geçersiz para birimi. Yalnızca TRY, USD, EUR veya GBP seçilebilir.");
                 try {
                     if (currentUid) localStorage.setItem(`miz_fin_currency_${currentUid}`, code);
                     localStorage.setItem('miz_fin_currency', code);
@@ -2384,31 +2150,40 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
                     window.dispatchEvent(new CustomEvent('financeCurrencyChanged', { detail: { currency: code } }));
                 }
-                invalidateAiContextCache();
-                message = `Finans para birimi ${code} (${AI_CURRENCY_SYMBOLS[code]}) olarak güncellendi.`;
+                message = `Finans para birimi ${code} (${CURRENCY_SYMBOLS[code]}) olarak güncellendi.`;
 
             } else if (funcCall.name === "update_profile_data") {
                 const args = funcCall.args || {};
                 const updates = {};
-                const numFields = ['weight', 'height', 'age', 'waist', 'neck', 'hip', 'wrist'];
-                numFields.forEach(f => {
-                    if (args[f] !== undefined && args[f] !== null && args[f] !== '') {
-                        const v = parseFloat(args[f]);
-                        if (!isNaN(v) && v > 0) updates[f] = v;
-                    }
+                // Profil ekranındaki sınırlarla aynı
+                const limits = { weight: [30, 300], height: [100, 250], age: [1, 120], waist: [40, 200], neck: [20, 60], hip: [40, 200], wrist: [10, 25] };
+                Object.entries(limits).forEach(([field, [min, max]]) => {
+                    if (args[field] === undefined || args[field] === null || args[field] === '') return;
+                    const v = parseFloat(args[field]);
+                    if (!(v >= min && v <= max)) throw new Error(`${field} için geçerli aralık ${min}-${max}.`);
+                    updates[field] = v;
                 });
                 if (args.gender === 'm' || args.gender === 'f') updates.gender = args.gender;
                 if (['kilo_verme', 'koruma', 'kilo_alma'].includes(args.goal)) updates.goal = args.goal;
                 if (['1.2', '1.375', '1.55', '1.725', '1.9'].includes(String(args.activity))) updates.activity = String(args.activity);
 
-                if (Object.keys(updates).length === 0) throw new Error("Güncellenecek geçerli profil alanı bulunamadı.");
+                let ageNote = '';
+                if (updates.age) {
+                    const profile = await fetchSharedProfile(currentUid);
+                    const dobAge = calculateAgeFromDob(profile?.dob);
+                    if (dobAge !== null) {
+                        delete updates.age;
+                        ageNote = ` Yaş, profildeki doğum tarihinden hesaplanıyor (${dobAge}); değiştirmek için Profil > Kişisel Bilgiler'de doğum tarihi düzeltilmeli.`;
+                    }
+                }
+                if (Object.keys(updates).length === 0) throw new Error(ageNote.trim() || "Güncellenecek geçerli profil alanı bulunamadı.");
 
                 await setDoc(doc(db, "users", currentUid, "profile", "data"), {
                     ...updates,
                     updatedAt: serverTimestamp()
                 }, { merge: true });
                 updateSharedProfile(updates);
-                message = `Profil bilgileri güncellendi: ${Object.entries(updates).map(([k, v]) => `${k}=${v}`).join(', ')}.`;
+                message = `Profil bilgileri güncellendi: ${Object.entries(updates).map(([k, v]) => `${k}=${v}`).join(', ')}.${ageNote}`;
 
             } else if (funcCall.name === "addWaterLog") {
                 const amount = parseFloat(funcCall.args.amount);
@@ -2471,19 +2246,18 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 message = JSON.stringify({ dailyCalorieGoal: goal, caloriesConsumedToday: consumed });
             } else if (funcCall.name === "update_calorie_goal") {
                 const args = funcCall.args;
-                const newGoal = Number(args.calories);
+                const newGoal = Math.round(Number(args.calories));
                 if (!newGoal || newGoal <= 0) throw new Error("Geçersiz kalori hedefi.");
                 
                 const updates = { dailyCalorieGoal: newGoal, updatedAt: serverTimestamp() };
-                if (args.protein != null) updates.proteinGoal = Number(args.protein);
-                if (args.carbs != null) updates.karbGoal = Number(args.carbs);
-                if (args.fat != null) updates.yagGoal = Number(args.fat);
+                if (Number(args.protein) > 0) updates.proteinGoal = Math.round(Number(args.protein));
+                if (Number(args.carbs) > 0) updates.karbGoal = Math.round(Number(args.carbs));
+                if (Number(args.fat) > 0) updates.yagGoal = Math.round(Number(args.fat));
 
                 const batch = writeBatch(db);
                 batch.set(doc(db, "users", currentUid, "settings", "calories"), updates, { merge: true });
                 batch.set(getDailySummaryRef(currentUid), { caloriesGoal: newGoal }, { merge: true });
                 await batch.commit();
-                _cachedContext = null; _cachedContextAt = 0;
             } else if (funcCall.name === "get_water_goal") {
                 const settingsRef = doc(db, "users", currentUid, "settings", "water");
                 const docSnap = await getDoc(settingsRef);
@@ -2493,21 +2267,20 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 if (sumSnap.exists() && sumSnap.data().waterAmount) consumed = sumSnap.data().waterAmount;
                 message = JSON.stringify({ dailyWaterGoal: goal, waterConsumedToday: consumed });
             } else if (funcCall.name === "update_water_goal") {
-                const newGoal = Number(funcCall.args.waterGoal);
+                const newGoal = Math.round(Number(funcCall.args.waterGoal));
                 if (!newGoal || newGoal <= 0) throw new Error("Geçersiz su hedefi.");
                 const batch = writeBatch(db);
                 batch.set(doc(db, "users", currentUid, "settings", "water"), { dailyGoal: newGoal, updatedAt: serverTimestamp() }, { merge: true });
                 batch.set(getDailySummaryRef(currentUid), { waterGoal: newGoal }, { merge: true });
                 await batch.commit();
-                _cachedContext = null; _cachedContextAt = 0;
 
             } else if (funcCall.name === "add_book") {
                 const args = funcCall.args;
-                if (!args.title) throw new Error("Kitap adı gerekli.");
+                if (!String(args.title || '').trim()) throw new Error("Kitap adı gerekli.");
                 const data = {
                     title: args.title.trim(),
                     author: args.author ? args.author.trim() : "",
-                    totalPages: args.totalPages ? Number(args.totalPages) : 0,
+                    totalPages: Math.max(0, Math.round(Number(args.totalPages)) || 0),
                     readPages: 0,
                     status: "to_read",
                     createdAt: serverTimestamp(),
@@ -2515,52 +2288,22 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 };
                 await addDoc(collection(db, "users", currentUid, "books"), data);
             } else if (funcCall.name === "update_book_progress") {
-                const args = funcCall.args;
-                const targetTitle = (args.title || "").toLowerCase();
-                const newPage = Number(args.page) || 0;
-                if (newPage <= 0) throw new Error("Lütfen geçerli bir sayfa numarası girin.");
-                
-                const snap = await getDocs(query(collection(db, "users", currentUid, "books"), limit(100)));
-                let matches = [];
-                
-                if (!targetTitle) {
-                    snap.forEach(d => {
-                        const b = d.data();
-                        if (b.status === "reading") {
-                            matches.push({ id: d.id, ...b });
-                        }
-                    });
-                    if (matches.length > 1) throw new Error("Birden fazla aktif kitap okuyorsunuz, lütfen hangisi olduğunu belirtin.");
-                    if (matches.length === 0) throw new Error("Şu an okuduğunuz bir kitap bulunmuyor.");
-                } else {
-                    snap.forEach(d => {
-                        const b = d.data();
-                        if (b.title && b.title.toLowerCase().includes(targetTitle)) {
-                            matches.push({ id: d.id, ...b });
-                        }
-                    });
-                    if (matches.length === 0) throw new Error("Eşleşen kitap bulunamadı.");
-                    if (matches.length > 1) throw new Error(`Birden fazla kitap bulundu: ${matches.map(m=>m.title).join(', ')}. Lütfen daha spesifik olun.`);
-                }
-                
-                const book = matches[0];
-                let safeReadPages = newPage;
-                let total = book.totalPages || 0;
-                if (total > 0 && safeReadPages > total) safeReadPages = total;
-                let status = "reading";
-                if (total > 0 && safeReadPages >= total) status = "finished";
-                
+                const newPage = Math.round(Number(funcCall.args.page));
+                if (!(newPage > 0)) throw new Error("Geçerli bir sayfa numarası gerekli.");
+                const books = await readAll("books");
+                const lastId = getLastActiveBookId(currentUid);
+                const book = String(funcCall.args.title || '').trim() ? findByName(books, funcCall.args.title, 'kitap', 'title') : pickActiveBook(books, lastId);
+                if (!book) throw new Error("Şu an okunan bir kitap yok.");
+
+                const total = Number(book.totalPages) || 0;
+                const readPages = total > 0 ? Math.min(newPage, total) : newPage;
+                const status = total > 0 && readPages >= total ? "finished" : "reading";
+                const next = { ...book, readPages, status, updatedAt: new Date() };
                 const batch = writeBatch(db);
-                batch.update(doc(db, "users", currentUid, "books", book.id), {
-                    readPages: safeReadPages,
-                    status: status,
-                    updatedAt: serverTimestamp()
-                });
-                batch.set(getDailySummaryRef(currentUid), {
-                    activeBookTotal: total,
-                    activeBookRead: safeReadPages
-                }, { merge: true });
+                batch.update(doc(userCol("books"), book.id), { readPages, status, updatedAt: serverTimestamp() });
+                batch.set(getDailySummaryRef(currentUid), bookSummary(pickActiveBook(books.map(b => b.id === book.id ? next : b), lastId)), { merge: true });
                 await batch.commit();
+                message = `'${book.title}' ${status === 'finished' ? 'bitti olarak işaretlendi' : `${readPages}. sayfaya güncellendi`}.`;
             } else if (funcCall.name === "add_media") {
                 const args = funcCall.args;
                 if (!args.title || !args.type || !args.status) throw new Error("Başlık, tür ve durum gerekli.");
@@ -2574,50 +2317,29 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 if (data.type === "series") {
                     data.totalSeason = 1; data.totalEpisode = 1; data.season = 1; data.episode = 1;
                 }
+                const movies = await readAll("movies");
+                const newRef = doc(userCol("movies"));
                 const batch = writeBatch(db);
-                const newRef = doc(collection(db, "users", currentUid, "movies"));
                 batch.set(newRef, data);
-                batch.set(getDailySummaryRef(currentUid), {
-                    activeMovieTitle: data.title,
-                    activeMovieType: data.type,
-                    activeMovieSeason: data.season || null,
-                    activeMovieEpisode: data.episode || null
-                }, { merge: true });
+                batch.set(getDailySummaryRef(currentUid), movieSummary(pickActiveMovie([...movies, { ...data, id: newRef.id, updatedAt: new Date() }])), { merge: true });
                 await batch.commit();
             } else if (funcCall.name === "update_media_status") {
                 const args = funcCall.args;
-                const targetTitle = (args.title || "").toLowerCase();
-                if (!targetTitle) throw new Error("Medya adı gerekli.");
-                const newStatus = ["watchlist", "watching", "completed"].includes(args.status) ? args.status : null;
-                
-                const snap = await getDocs(query(collection(db, "users", currentUid, "movies"), limit(100)));
-                let matches = [];
-                snap.forEach(d => {
-                    const m = d.data();
-                    if (m.title && m.title.toLowerCase().includes(targetTitle)) {
-                        matches.push({ id: d.id, ...m });
-                    }
-                });
-                if (matches.length === 0) throw new Error("Eşleşen film/dizi bulunamadı.");
-                if (matches.length > 1) throw new Error(`Birden fazla eşleşme bulundu: ${matches.map(m=>m.title).join(', ')}.`);
-                
-                const media = matches[0];
-                const updates = { updatedAt: serverTimestamp() };
-                if (newStatus) updates.status = newStatus;
-                if (media.type === "series") {
-                    if (args.season) updates.season = Number(args.season);
-                    if (args.episode) updates.episode = Number(args.episode);
+                const movies = await readAll("movies");
+                const media = findByName(movies, args.title, 'film/dizi', 'title');
+                const updates = {};
+                if (["watchlist", "watching", "completed"].includes(args.status)) updates.status = args.status;
+                if (media.type !== "movie") {
+                    if (Number(args.season) > 0) updates.season = Math.round(Number(args.season));
+                    if (Number(args.episode) > 0) updates.episode = Math.round(Number(args.episode));
                 }
-                
+                if (Object.keys(updates).length === 0) throw new Error("Güncellenecek durum, sezon ya da bölüm belirtilmedi.");
+                const next = { ...media, ...updates, updatedAt: new Date() };
                 const batch = writeBatch(db);
-                batch.update(doc(db, "users", currentUid, "movies", media.id), updates);
-                batch.set(getDailySummaryRef(currentUid), {
-                    activeMovieTitle: media.title,
-                    activeMovieType: media.type,
-                    activeMovieSeason: updates.season || media.season || null,
-                    activeMovieEpisode: updates.episode || media.episode || null
-                }, { merge: true });
+                batch.update(doc(userCol("movies"), media.id), { ...updates, updatedAt: serverTimestamp() });
+                batch.set(getDailySummaryRef(currentUid), movieSummary(pickActiveMovie(movies.map(m => m.id === media.id ? next : m))), { merge: true });
                 await batch.commit();
+                message = `'${media.title}' güncellendi.`;
             } else if (funcCall.name === "list_programs") {
                 await aiEnsureWorkoutLoaded();
                 const splits = aiGetSplits();
@@ -2627,155 +2349,89 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     message = JSON.stringify(splits.map(s => ({
                         id: s.id,
                         name: s.name,
-                        days: s.days.map(d => d.name)
+                        days: (s.days || []).map(d => d.name)
                     })));
                 }
             } else if (funcCall.name === "create_new_program") {
                 await aiEnsureWorkoutLoaded();
                 const id = await aiCreateNewProgram(funcCall.args.name, funcCall.args.template, funcCall.args.note);
-                message = `Program '${funcCall.args.name}' başarıyla oluşturuldu. ID: ${id}`;
+                message = `Program '${aiGetSplits().find(p => p.id === id)?.name || funcCall.args.name}' oluşturuldu.`;
             } else if (funcCall.name === "get_user_workout_context") {
                 await aiEnsureWorkoutLoaded();
                 message = JSON.stringify(aiGetUserWorkoutContext());
             } else if (["add_day_to_program", "add_exercise_to_day", "delete_day", "remove_exercise_from_day", "update_exercise_sets"].includes(funcCall.name)) {
                 await aiEnsureWorkoutLoaded();
                 const args = funcCall.args;
-                const splits = aiGetSplits();
-                const pname = (args.program_name || "").toLowerCase();
-                const split = splits.find(s => s.name.toLowerCase().includes(pname));
-                if (!split) {
-                    status = "error";
-                    message = `Böyle bir program bulunamadı. Mevcut programlar: ${splits.map(s => s.name).join(", ")}`;
+                const split = findByName(aiGetSplits(), args.program_name, 'program');
+                if (funcCall.name === "add_day_to_program") {
+                    message = `'${split.name}' programına '${await aiAddDayToProgram(split.id, args.day_name)}' eklendi.`;
                 } else {
-                    if (funcCall.name === "add_day_to_program") {
-                        const addedDayName = await aiAddDayToProgram(split.id, args.day_name);
-                        message = `Program '${split.name}' içine '${addedDayName}' başarıyla eklendi.`;
+                    const days = split.days || [];
+                    const day = findByName(days, args.day_name, 'gün');
+                    const dayIdx = days.indexOf(day);
+                    if (funcCall.name === "add_exercise_to_day") {
+                        await aiAddExerciseToDay(split.id, dayIdx, args.exercise_name, args.sets);
+                        message = `'${args.exercise_name}' ${day.name} gününe eklendi.`;
+                    } else if (funcCall.name === "delete_day") {
+                        message = `'${await aiDeleteDay(split.id, dayIdx)}' günü silindi.`;
+                    } else if (funcCall.name === "remove_exercise_from_day") {
+                        message = `'${await aiRemoveExerciseFromDay(split.id, dayIdx, args.exercise_name)}' ${day.name} gününden silindi.`;
                     } else {
-                        const dname = (args.day_name || "").toLowerCase();
-                        const dayIdx = split.days.findIndex(d => d.name.toLowerCase().includes(dname));
-                        if (dayIdx === -1) {
-                            status = "error";
-                            message = `Programda '${args.day_name}' bulunamadı. Günler: ${split.days.map(d=>d.name).join(", ")}`;
-                        } else {
-                            if (funcCall.name === "add_exercise_to_day") {
-                                await aiAddExerciseToDay(split.id, dayIdx, args.exercise_name, args.sets);
-                                message = `'${args.exercise_name}' başarıyla eklendi.`;
-                            } else if (funcCall.name === "delete_day") {
-                                const deletedDayName = await aiDeleteDay(split.id, dayIdx);
-                                message = `'${deletedDayName}' başarıyla silindi.`;
-                            } else if (funcCall.name === "remove_exercise_from_day") {
-                                await aiRemoveExerciseFromDay(split.id, dayIdx, args.exercise_name);
-                                message = `'${args.exercise_name}' başarıyla silindi.`;
-                            } else if (funcCall.name === "update_exercise_sets") {
-                                await aiUpdateExerciseSets(split.id, dayIdx, args.exercise_name, args.new_sets);
-                                message = `'${args.exercise_name}' set sayısı ${args.new_sets} olarak güncellendi.`;
-                            }
-                        }
+                        const newSets = args.new_sets ?? args.sets;
+                        if (!(Number(newSets) > 0)) throw new Error("Yeni set sayısı gerekli.");
+                        message = `'${await aiUpdateExerciseSets(split.id, dayIdx, args.exercise_name, newSets)}' ${Math.round(Number(newSets))} set oldu.`;
                     }
                 }
             } else if (funcCall.name === "get_challenge_status") {
-                const cCfg = {
-                    pushup: { title: '100 Şınav', target: 100, totalDays: 18 },
-                    situp: { title: '100 Mekik', target: 100, totalDays: 18 },
-                    pullup: { title: '50 Barfiks', target: 50, totalDays: 18 }
-                };
-                const calcSets = (type, initialMax, dayNum) => {
-                    const cfg = cCfg[type] || cCfg.pushup;
-                    const safeMax = Math.max(1, Math.min(cfg.target * 2, Number(initialMax) || 1));
-                    const safeDay = Math.max(1, Math.min(cfg.totalDays, Number(dayNum) || 1));
-                    const progress = (safeDay - 1) / Math.max(1, cfg.totalDays - 1);
-                    const effectiveBase = safeMax + (Math.max(safeMax, cfg.target * 0.72) - safeMax) * progress;
-                    return [0.62, 0.78, 0.58, 0.58, 0.85].map((m, idx) => {
-                        const minFloor = idx === 4 ? Math.max(2, Math.round(safeMax * 0.5)) : 1;
-                        return Math.max(minFloor, Math.round(effectiveBase * m));
-                    });
-                };
-                const reqType = funcCall.args?.type;
-                const types = (reqType && cCfg[reqType]) ? [reqType] : ['pushup', 'situp', 'pullup'];
-                const snaps = await Promise.all(types.map(t => getDoc(doc(db, "users", currentUid, "challenges", t))));
-                const result = types.map((t, i) => {
-                    const snap = snaps[i];
-                    if (!snap.exists()) return { type: t, title: cCfg[t].title, started: false };
-                    const d = snap.data();
-                    const curDay = d.currentDay || 1;
-                    const hist = Array.isArray(d.history) ? d.history : [];
+                const saved = new Map((await readAll("challenges")).map(c => [c.id, c]));
+                const reqType = funcCall.args.type;
+                const configs = CHALLENGE_CONFIGS[reqType] ? [CHALLENGE_CONFIGS[reqType]] : Object.values(CHALLENGE_CONFIGS);
+                message = JSON.stringify(configs.map(cfg => {
+                    const c = saved.get(cfg.id);
+                    if (!c) return { type: cfg.id, title: cfg.title, started: false };
+                    const history = c.history || [];
                     return {
-                        type: t,
-                        title: cCfg[t].title,
+                        type: cfg.id,
+                        title: cfg.title,
                         started: true,
-                        initialMax: d.initialMax,
-                        currentDay: curDay,
-                        totalDays: cCfg[t].totalDays,
-                        totalReps: d.totalReps || 0,
-                        completedDays: hist.length,
-                        nextSets: calcSets(t, d.initialMax, curDay),
-                        lastEntry: hist.length > 0 ? hist[hist.length - 1] : null
+                        finished: isChallengeFinished(cfg, c),
+                        initialMax: c.initialMax,
+                        currentDay: c.currentDay || 1,
+                        totalDays: cfg.totalDays,
+                        totalReps: c.totalReps || 0,
+                        completedDays: new Set(history.map(h => h.day)).size,
+                        nextSets: generateDaySets(cfg.id, c.initialMax, c.currentDay),
+                        lastEntry: history[history.length - 1] || null
                     };
-                });
-                message = JSON.stringify(result);
+                }));
             } else if (funcCall.name === "start_challenge") {
-                const validTypes = { pushup: '100 Şınav', situp: '100 Mekik', pullup: '50 Barfiks' };
-                const cType = funcCall.args?.type;
-                if (!validTypes[cType]) throw new Error("Geçersiz hedef program tipi (pushup, situp veya pullup olmalı).");
-                const initMax = Math.max(1, Math.min(200, Math.round(Number(funcCall.args?.initialMax) || 0)));
-                if (!initMax) throw new Error("Geçerli bir başlangıç maksimum tekrar sayısı gerekli.");
-                const newData = {
-                    type: cType,
-                    initialMax: initMax,
-                    currentDay: 1,
-                    totalReps: 0,
-                    history: [],
-                    createdAt: serverTimestamp(),
-                    updatedAt: serverTimestamp()
-                };
-                await setDoc(doc(db, "users", currentUid, "challenges", cType), newData);
-                _cachedContext = null;
-                message = `${validTypes[cType]} programı başlangıç max ${initMax} ile 1. günden başlatıldı.`;
+                const cfg = CHALLENGE_CONFIGS[funcCall.args.type];
+                if (!cfg) throw new Error("Geçersiz hedef program tipi (pushup, situp veya pullup olmalı).");
+                const initialMax = Math.min(200, Math.round(Number(funcCall.args.initialMax)));
+                if (!(initialMax >= 1)) throw new Error("Geçerli bir başlangıç maksimum tekrar sayısı gerekli.");
+                const ref = doc(userCol("challenges"), cfg.id);
+                const existing = await getDoc(ref);
+                if (existing.exists() && existing.data().history?.length) {
+                    throw new Error(`${cfg.title} programı zaten sürüyor (Gün ${existing.data().currentDay}). Baştan başlamak ilerlemeyi siler; bunu yalnızca program ekranındaki Sıfırla düğmesi yapar.`);
+                }
+                await setDoc(ref, { type: cfg.id, initialMax, currentDay: 1, totalReps: 0, history: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+                message = `${cfg.title} programı başlangıç max ${initialMax} ile 1. günden başlatıldı.`;
             } else if (funcCall.name === "log_challenge_day") {
-                const cCfg = {
-                    pushup: { title: '100 Şınav', target: 100, totalDays: 18 },
-                    situp: { title: '100 Mekik', target: 100, totalDays: 18 },
-                    pullup: { title: '50 Barfiks', target: 50, totalDays: 18 }
-                };
-                const cType = funcCall.args?.type;
-                if (!cCfg[cType]) throw new Error("Geçersiz hedef program tipi.");
-                const ref = doc(db, "users", currentUid, "challenges", cType);
+                const cfg = CHALLENGE_CONFIGS[funcCall.args.type];
+                if (!cfg) throw new Error("Geçersiz hedef program tipi.");
+                const ref = doc(userCol("challenges"), cfg.id);
                 const snap = await getDoc(ref);
-                if (!snap.exists()) throw new Error(`${cCfg[cType].title} programı henüz başlatılmamış. Önce start_challenge ile başlatın.`);
+                if (!snap.exists()) throw new Error(`${cfg.title} programı henüz başlatılmamış. Önce start_challenge ile başlat.`);
                 const prev = snap.data();
-                const cfg = cCfg[cType];
-                const dayCompleted = Math.min(cfg.totalDays, Math.max(1, Number(prev.currentDay) || 1));
-
-                let doneSets = Array.isArray(funcCall.args?.sets) && funcCall.args.sets.length > 0
-                    ? funcCall.args.sets.map(n => Math.max(0, Math.round(Number(n) || 0)))
-                    : (() => {
-                        const safeMax = Math.max(1, Math.min(cfg.target * 2, Number(prev.initialMax) || 1));
-                        const progress = (dayCompleted - 1) / Math.max(1, cfg.totalDays - 1);
-                        const effectiveBase = safeMax + (Math.max(safeMax, cfg.target * 0.72) - safeMax) * progress;
-                        return [0.62, 0.78, 0.58, 0.58, 0.85].map((m, idx) => {
-                            const minFloor = idx === 4 ? Math.max(2, Math.round(safeMax * 0.5)) : 1;
-                            return Math.max(minFloor, Math.round(effectiveBase * m));
-                        });
-                    })();
-                const totalDone = doneSets.reduce((a, b) => a + b, 0);
-                const entry = {
-                    day: dayCompleted,
-                    dateStr: formatLocalDateYMD(),
-                    sets: doneSets,
-                    totalReps: totalDone,
-                    skippedSets: 0
-                };
-                const nextHistory = [...(Array.isArray(prev.history) ? prev.history : []), entry];
-                await setDoc(ref, {
-                    type: cType,
-                    initialMax: prev.initialMax,
-                    currentDay: Math.min(cfg.totalDays, dayCompleted + 1),
-                    totalReps: (Number(prev.totalReps) || 0) + totalDone,
-                    history: nextHistory,
-                    updatedAt: serverTimestamp()
-                }, { merge: true });
-                _cachedContext = null;
-                message = `${cfg.title} ${dayCompleted}. gün (${totalDone} tekrar) kaydedildi.`;
+                if (isChallengeFinished(cfg, prev)) throw new Error(`${cfg.title} programının ${cfg.totalDays} günü de tamamlanmış.`);
+                const sets = funcCall.args.sets?.length
+                    ? funcCall.args.sets.map(n => Math.max(0, Math.round(Number(n)) || 0))
+                    : generateDaySets(cfg.id, prev.initialMax, prev.currentDay);
+                if (sets.every(n => n === 0)) throw new Error("Hiç tekrar yapılmayan gün tamamlanmış sayılmaz.");
+                const next = withCompletedDay(cfg.id, prev, sets);
+                await setDoc(ref, next, { merge: true });
+                const entry = next.history[next.history.length - 1];
+                message = `${cfg.title} ${entry.day}. gün (${entry.totalReps} tekrar) kaydedildi.`;
             } else if (funcCall.name === "get_weekly_overview") {
                 const now = new Date();
                 const dayStrs = [];
@@ -2788,7 +2444,8 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     Promise.all(dayStrs.map(ds => getDoc(doc(db, "users", currentUid, "summary", `daily-${ds}`)).catch(() => null))),
                     getDocs(query(collection(db, "users", currentUid, "workout_logs"), where("dateStr", ">=", startDateStr))).catch(() => null),
                     getDocs(collection(db, "users", currentUid, "challenges")).catch(() => null),
-                    getDocs(query(collection(db, "users", currentUid, "finance_transactions"), where("dateStr", ">=", startDateStr))).catch(() => null)
+                    getDocs(query(collection(db, "users", currentUid, "finance_transactions"), where("dateStr", ">=", startDateStr), where("dateStr", "<=", dayStrs[6]))).catch(() => null),
+                    aiEnsureWorkoutLoaded().catch(() => null)
                 ]);
 
                 let calDays = 0, calSum = 0, waterDays = 0, waterSum = 0;
@@ -2804,13 +2461,12 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     if (Number(d.waterGoal) > 0) latestWaterGoal = Number(d.waterGoal);
                 });
 
-                const workouts = [];
-                if (workoutSnap) {
-                    workoutSnap.forEach(d => {
-                        const w = d.data();
-                        workouts.push({ date: w.dateStr, name: w.dayName || w.splitName || 'Antrenman' });
-                    });
-                }
+                const splits = aiGetSplits() || [];
+                const workouts = (workoutSnap?.docs || []).map(d => d.data()).filter(w => w.status === 'completed').map(w => {
+                    const split = splits.find(p => p.id === w.splitId);
+                    const day = split?.days?.find(x => x.id === w.dayId);
+                    return { date: w.dateStr, name: [split?.name, day?.name].filter(Boolean).join(' / ') || 'Antrenman' };
+                });
 
                 const challenges = {};
                 if (challengeSnap) {
@@ -2857,66 +2513,30 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     }
                 });
             } else if (funcCall.name === "get_meds_plan") {
-                const reqDate = (typeof funcCall.args?.dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(funcCall.args.dateStr.trim()))
-                    ? funcCall.args.dateStr.trim()
-                    : formatLocalDateYMD();
-                const [y, m, d] = reqDate.split('-').map(Number);
-                const dayIdx = new Date(y, m - 1, d).getDay();
-
-                const [itemsSnap, logsSnap] = await Promise.all([
-                    getDocs(query(collection(db, "users", currentUid, "meds_items"), limit(150))),
-                    getDocs(query(collection(db, "users", currentUid, "meds_logs"), where("dateStr", "==", reqDate), limit(200)))
+                const reqDate = validDateStr(funcCall.args.dateStr) || formatLocalDateYMD();
+                const [items, logsSnap] = await Promise.all([
+                    readAll("meds_items"),
+                    getDocs(query(userCol("meds_logs"), where("dateStr", "==", reqDate)))
                 ]);
-                const logMap = {};
-                logsSnap.forEach(docSnap => { logMap[docSnap.id] = docSnap.data(); });
-
-                const lines = [];
-                const lowStocks = [];
-                let totalPlanned = 0, takenCount = 0;
-
-                itemsSnap.forEach(docSnap => {
-                    const med = { id: docSnap.id, ...docSnap.data() };
-                    if (med.active === false) return;
-                    if (med.stockCount !== null && med.stockCount !== undefined && med.stockCount !== '' && Number(med.stockCount) <= Number(med.lowStockThreshold || 5)) {
-                        lowStocks.push(`${med.name} (${med.stockCount} kaldı)`);
-                    }
-                    if (med.frequency === 'weekly' && !(Array.isArray(med.weekDays) && med.weekDays.includes(dayIdx))) return;
-                    const times = med.frequency === 'as_needed' ? ['İhtiyaç'] : (Array.isArray(med.times) && med.times.length ? med.times : ['09:00']);
-                    times.forEach(t => {
-                        const cleanT = t === 'İhtiyaç' ? 'prn' : String(t).replace(/[^0-9a-zA-Z]/g, '');
-                        const logId = `${reqDate}_${med.id}_${cleanT}`;
-                        const log = logMap[logId];
-                        const st = log?.status || 'pending';
-                        if (med.frequency !== 'as_needed') {
-                            totalPlanned++;
-                            if (st === 'taken') takenCount++;
-                        }
-                        const stTr = st === 'taken' ? 'Alındı' : st === 'snoozed' ? `Ertelendi(${log?.snoozedUntil || ''})` : st === 'skipped' ? 'Atlandı' : 'Bekliyor';
-                        const stockTxt = (med.stockCount !== null && med.stockCount !== undefined && med.stockCount !== '') ? `, stok:${med.stockCount}` : '';
-                        lines.push(`${t} ${med.name} [${med.timing || 'Fark etmez'}${stockTxt}] -> ${stTr}`);
-                    });
+                const doses = buildDoses(items, logsSnap.docs.map(d => ({ id: d.id, ...d.data() })), reqDate);
+                const planned = doses.filter(d => d.med.frequency !== 'as_needed');
+                const lowStocks = items.filter(m => m.active !== false && isLowStock(m)).map(m => `${m.name} (${m.stockCount} kaldı)`);
+                const lines = doses.map(d => {
+                    const state = d.status === 'taken' ? 'Alındı' : d.status === 'snoozed' ? `Ertelendi(${d.snoozedUntil})` : d.status === 'skipped' ? 'Atlandı'
+                        : d.med.frequency === 'as_needed' ? 'Gerekirse alınır' : 'Bekliyor';
+                    return `${d.time} ${d.med.name} [${d.med.timing || 'Fark etmez'}${hasStock(d.med) ? `, stok:${d.med.stockCount}` : ''}] -> ${state}`;
                 });
-
-                if (lines.length === 0) {
-                    message = `${reqDate} için planlı ilaç/takviye bulunmuyor.`;
-                } else {
-                    message = `${reqDate} Planı (${takenCount}/${totalPlanned} alındı): ${lines.join(' | ')}` +
-                        (lowStocks.length ? `. Az stok uyarıları: ${lowStocks.join(', ')}.` : '');
-                }
+                message = lines.length === 0
+                    ? `${reqDate} için planlı ilaç/takviye bulunmuyor.`
+                    : `${reqDate} Planı (${planned.filter(d => d.status === 'taken').length}/${planned.length} alındı): ${lines.join(' | ')}`;
+                if (lowStocks.length) message += ` Az stok uyarıları: ${lowStocks.join(', ')}.`;
 
             } else if (funcCall.name === "list_meds_items") {
-                const itemsSnap = await getDocs(query(collection(db, "users", currentUid, "meds_items"), limit(150)));
-                if (itemsSnap.empty) {
-                    message = "Kayıtlı ilaç, takviye veya vitamin bulunmuyor.";
-                } else {
-                    const list = itemsSnap.docs.map(d => {
-                        const m = d.data();
-                        const times = Array.isArray(m.times) && m.times.length ? m.times.join(',') : (m.frequency === 'as_needed' ? 'İhtiyaç halinde' : '09:00');
-                        const stock = (m.stockCount !== null && m.stockCount !== undefined && m.stockCount !== '') ? `, stok:${m.stockCount}` : '';
-                        return `${m.name} (${m.category || 'ilac'}, ${m.timing || 'Fark etmez'}, ${times}${stock})`;
-                    });
-                    message = `Kayıtlı İlaç & Takviyeler (${list.length} adet): ${list.join(' | ')}`;
-                }
+                const list = (await readAll("meds_items")).map(m => {
+                    const times = m.frequency === 'as_needed' ? 'İhtiyaç halinde' : (m.times?.length ? m.times.join(',') : '09:00');
+                    return `${m.name} (${m.category || 'ilac'}, ${m.timing || 'Fark etmez'}, ${times}${hasStock(m) ? `, stok:${m.stockCount}` : ''}${m.active === false ? ', pasif' : ''})`;
+                });
+                message = list.length ? `Kayıtlı İlaç & Takviyeler (${list.length} adet): ${list.join(' | ')}` : "Kayıtlı ilaç, takviye veya vitamin bulunmuyor.";
 
             } else if (funcCall.name === "add_med_item") {
                 const name = (funcCall.args?.name || '').trim().slice(0, 60);
@@ -2926,27 +2546,22 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 const timing = (funcCall.args?.timing || 'Tok karnına').trim();
                 const validFreqs = ['daily', 'weekly', 'as_needed'];
                 const frequency = validFreqs.includes(funcCall.args?.frequency) ? funcCall.args.frequency : 'daily';
-                const rawTimes = Array.isArray(funcCall.args?.times) ? funcCall.args.times : [];
-                const times = frequency === 'as_needed'
-                    ? []
-                    : rawTimes.map(s => String(s || '').trim()).filter(s => /^\d{1,2}:\d{2}$/.test(s)).map(s => {
-                        const [h, m] = s.split(':').map(Number);
-                        return `${String(Math.min(23, Math.max(0, h))).padStart(2, '0')}:${String(Math.min(59, Math.max(0, m))).padStart(2, '0')}`;
-                    });
-                if (frequency !== 'as_needed' && times.length === 0) times.push('09:00');
-                const weekDays = Array.isArray(funcCall.args?.weekDays)
-                    ? funcCall.args.weekDays.map(Number).filter(n => n >= 0 && n <= 6)
+                const rawTimes = Array.isArray(funcCall.args.times) ? funcCall.args.times.filter(Boolean) : [];
+                const times = frequency === 'as_needed' ? [] : normalizeTimes(rawTimes.length ? rawTimes : ['09:00']);
+                if (!times) throw new Error("Saatler SS:DD biçiminde olmalı (örn. 09:00).");
+                const weekDays = Array.isArray(funcCall.args.weekDays)
+                    ? [...new Set(funcCall.args.weekDays.map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6))]
                     : [];
+                if (frequency === 'weekly' && weekDays.length === 0) throw new Error("Haftalık ürün için en az bir gün gerekli.");
                 const stockVal = funcCall.args?.stockCount;
                 const stockCount = (stockVal !== undefined && stockVal !== null && stockVal !== '' && !isNaN(Number(stockVal)))
                     ? Math.max(0, Math.round(Number(stockVal)))
                     : null;
                 const note = typeof funcCall.args?.note === 'string' ? funcCall.args.note.trim().slice(0, 200) : '';
 
-                const existingSnap = await getDocs(query(collection(db, "users", currentUid, "meds_items"), limit(150)));
-                const dup = existingSnap.docs.find(d => (d.data().name || '').trim().toLowerCase() === name.toLowerCase());
+                const dup = nameExists(await readAll("meds_items"), name);
                 if (dup) {
-                    message = `'${name}' zaten ilaç/takviye listenizde kayıtlı.`;
+                    message = `'${name}' zaten ilaç/takviye listesinde kayıtlı.`;
                 } else {
                     await addDoc(collection(db, "users", currentUid, "meds_items"), {
                         name,
@@ -2966,108 +2581,35 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 }
 
             } else if (funcCall.name === "delete_med_item") {
-                const qName = (funcCall.args?.name || '').trim().toLowerCase();
-                if (!qName) throw new Error("Silinecek ürün adı belirtilmedi.");
-                const itemsSnap = await getDocs(query(collection(db, "users", currentUid, "meds_items"), limit(150)));
-                const target = itemsSnap.docs.find(d => (d.data().name || '').trim().toLowerCase() === qName)
-                    || itemsSnap.docs.find(d => (d.data().name || '').trim().toLowerCase().includes(qName));
-                if (!target) throw new Error(`'${funcCall.args.name}' adlı ilaç/takviye bulunamadı.`);
-                const delName = target.data().name || funcCall.args.name;
-                await deleteDoc(doc(db, "users", currentUid, "meds_items", target.id));
-                message = `'${delName}' ilaç/takviye listesinden silindi.`;
+                const target = findByName(await readAll("meds_items"), funcCall.args.name, 'ilaç/takviye');
+                await deleteDoc(doc(userCol("meds_items"), target.id));
+                message = `'${target.name}' ilaç/takviye listesinden silindi.`;
 
             } else if (funcCall.name === "log_med_dose") {
-                const qName = (funcCall.args?.name || '').trim().toLowerCase();
-                const targetStatus = funcCall.args?.status;
-                if (!qName) throw new Error("Ürün adı belirtilmedi.");
+                const targetStatus = funcCall.args.status;
                 if (!['taken', 'snoozed', 'skipped'].includes(targetStatus)) throw new Error("Geçersiz doz durumu.");
+                const reqDate = validDateStr(funcCall.args.dateStr) || formatLocalDateYMD();
+                const med = findByName((await readAll("meds_items")).filter(m => m.active !== false), funcCall.args.name, 'ilaç/takviye');
+                const logsSnap = await getDocs(query(userCol("meds_logs"), where("dateStr", "==", reqDate)));
+                const doses = buildDoses([med], logsSnap.docs.map(d => ({ id: d.id, ...d.data() })), reqDate);
+                if (doses.length === 0) throw new Error(`'${med.name}' ${reqDate} günü için planlı değil.`);
 
-                const reqDate = (typeof funcCall.args?.dateStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(funcCall.args.dateStr.trim()))
-                    ? funcCall.args.dateStr.trim()
-                    : formatLocalDateYMD();
+                const [reqTime] = normalizeTimes([funcCall.args.time || '']) || [];
+                const dose = doses.find(d => d.time === reqTime)
+                    || doses.find(d => d.status === 'pending' || d.status === 'snoozed')
+                    || (doses.length === 1 ? doses[0] : null);
+                if (!dose) throw new Error(`'${med.name}' için ${reqDate} günündeki bütün dozlar zaten işaretli. Hangi saatin değişeceğini sor: ${doses.map(d => d.time).join(', ')}`);
 
-                const itemsSnap = await getDocs(query(collection(db, "users", currentUid, "meds_items"), limit(150)));
-                const targetDoc = itemsSnap.docs.find(d => (d.data().name || '').trim().toLowerCase() === qName)
-                    || itemsSnap.docs.find(d => (d.data().name || '').trim().toLowerCase().includes(qName));
-                if (!targetDoc) throw new Error(`'${funcCall.args.name}' adlı ilaç/takviye bulunamadı.`);
-                const med = { id: targetDoc.id, ...targetDoc.data() };
-
-                const medTimes = med.frequency === 'as_needed' ? ['İhtiyaç'] : (Array.isArray(med.times) && med.times.length ? med.times : ['09:00']);
-                const reqTime = typeof funcCall.args?.time === 'string' && funcCall.args.time.trim() ? funcCall.args.time.trim() : '';
-                let chosenTime = medTimes[0];
-                if (reqTime && medTimes.includes(reqTime)) {
-                    chosenTime = reqTime;
-                } else if (medTimes.length > 1) {
-                    // Henüz alınmamış ilk saati seç
-                    const logsSnap = await getDocs(query(collection(db, "users", currentUid, "meds_logs"), where("dateStr", "==", reqDate), limit(100)));
-                    const takenSet = new Set();
-                    logsSnap.forEach(d => { if (d.data().status === 'taken') takenSet.add(d.id); });
-                    const firstPending = medTimes.find(t => !takenSet.has(`${reqDate}_${med.id}_${String(t).replace(/[^0-9a-zA-Z]/g, '')}`));
-                    if (firstPending) chosenTime = firstPending;
-                }
-
-                const cleanT = chosenTime === 'İhtiyaç' ? 'prn' : String(chosenTime).replace(/[^0-9a-zA-Z]/g, '');
-                const logId = `${reqDate}_${med.id}_${cleanT}`;
-                const logRef = doc(db, "users", currentUid, "meds_logs", logId);
-                const prevSnap = await getDoc(logRef);
-                const prevStatus = prevSnap.exists() ? prevSnap.data().status : 'pending';
-
-                let snoozedUntil = '';
-                if (targetStatus === 'snoozed') {
-                    const sn = new Date();
-                    sn.setMinutes(sn.getMinutes() + 15);
-                    snoozedUntil = `${String(sn.getHours()).padStart(2, '0')}:${String(sn.getMinutes()).padStart(2, '0')}`;
-                }
-
-                const batch = writeBatch(db);
-                batch.set(logRef, {
-                    medId: med.id,
-                    medName: med.name || '',
-                    category: med.category || 'ilac',
-                    doseLabel: `${med.doseAmount || ''} ${med.doseUnit || ''}`.trim(),
-                    dateStr: reqDate,
-                    scheduledTime: chosenTime,
-                    status: targetStatus,
-                    snoozedUntil,
-                    updatedAt: serverTimestamp()
-                }, { merge: true });
-
-                let stockNote = '';
-                const hasStock = med.stockCount !== null && med.stockCount !== undefined && med.stockCount !== '';
-                if (hasStock) {
-                    const curStock = Number(med.stockCount) || 0;
-                    let nextStock = curStock;
-                    if (prevStatus !== 'taken' && targetStatus === 'taken') nextStock = Math.max(0, curStock - 1);
-                    else if (prevStatus === 'taken' && targetStatus !== 'taken') nextStock = curStock + 1;
-                    if (nextStock !== curStock) {
-                        batch.update(doc(db, "users", currentUid, "meds_items", med.id), {
-                            stockCount: nextStock,
-                            updatedAt: serverTimestamp()
-                        });
-                        stockNote = ` (kalan stok: ${nextStock})`;
-                    }
-                }
-
-                await batch.commit();
+                const { snoozedUntil, stock } = await writeDose(currentUid, dose, targetStatus);
                 const stLabel = targetStatus === 'taken' ? 'alındı' : targetStatus === 'snoozed' ? `15 dk ertelendi (${snoozedUntil})` : 'atlandı';
-                message = `'${med.name}' (${chosenTime}, ${reqDate}) ${stLabel} olarak işaretlendi${stockNote}.`;
+                message = `'${med.name}' (${dose.time}, ${reqDate}) ${stLabel} olarak işaretlendi${stock !== null ? ` (kalan stok: ${stock})` : ''}.`;
 
             } else if (funcCall.name === "restock_med_item") {
-                const qName = (funcCall.args?.name || '').trim().toLowerCase();
-                const addAmt = parseInt(funcCall.args?.amount, 10);
-                if (!qName) throw new Error("Ürün adı belirtilmedi.");
-                if (isNaN(addAmt) || addAmt <= 0) throw new Error("Eklenecek stok miktarı pozitif olmalıdır.");
-
-                const itemsSnap = await getDocs(query(collection(db, "users", currentUid, "meds_items"), limit(150)));
-                const targetDoc = itemsSnap.docs.find(d => (d.data().name || '').trim().toLowerCase() === qName)
-                    || itemsSnap.docs.find(d => (d.data().name || '').trim().toLowerCase().includes(qName));
-                if (!targetDoc) throw new Error(`'${funcCall.args.name}' adlı ürün bulunamadı.`);
-                const med = targetDoc.data();
+                const addAmt = parseInt(funcCall.args.amount, 10);
+                if (!(addAmt > 0)) throw new Error("Eklenecek stok miktarı pozitif olmalıdır.");
+                const med = findByName(await readAll("meds_items"), funcCall.args.name, 'ilaç/takviye');
                 const nextStock = (Number(med.stockCount) || 0) + addAmt;
-                await updateDoc(doc(db, "users", currentUid, "meds_items", targetDoc.id), {
-                    stockCount: nextStock,
-                    updatedAt: serverTimestamp()
-                });
+                await updateDoc(doc(userCol("meds_items"), med.id), { stockCount: nextStock, updatedAt: serverTimestamp() });
                 message = `'${med.name}' stoğuna +${addAmt} eklendi (güncel stok: ${nextStock}).`;
 
             } else if (funcCall.name === "add_med_symptom") {
@@ -3093,10 +2635,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
             message = err.message || "Bilinmeyen bir hata oluştu.";
         }
         
-        if (status === "success" && !funcCall.name.startsWith("get_") && !funcCall.name.startsWith("list_")) {
-            _cachedContext = null;
-            _cachedContextAt = 0;
-        }
+        if (!isReadOnlyAiToolCall(funcCall)) invalidateAiContextCache();
 
         const responsePart = {
             functionResponse: {
@@ -3108,13 +2647,14 @@ window.confirmFunctionCall = async function(isSilent = false) {
         if (funcCall.call_id) responsePart.functionResponse.call_id = funcCall.call_id;
         allResponses.push(responsePart);
     }
-    
-    sendFunctionResponses(allResponses);
+
+    if (epoch === chatEpoch) sendFunctionResponses(allResponses);
 };
 
 window.rejectFunctionCall = function() {
+    if (executingCalls === pendingFunctionCalls) return;
     const card = document.getElementById("pending-func-card");
-    if (card) card.innerHTML = `<p class="text-xs text-[#64748B] font-bold text-center py-2">İptal edildi.</p>`;
+    if (card) card.innerHTML = `<p class="text-xs text-ink-2 font-bold text-center py-2">İptal edildi.</p>`;
     
     let allResponses = [];
     for (const funcCall of pendingFunctionCalls) {
@@ -3132,88 +2672,12 @@ window.rejectFunctionCall = function() {
     sendFunctionResponses(allResponses);
 };
 
-async function sendFunctionResponses(responsesPartArray) {
-    if (!responsesPartArray || responsesPartArray.length === 0) return;
-
-    const card = document.getElementById("pending-func-card");
-    if (card) card.removeAttribute("id");
-
-    const lastTurn = chatHistory[chatHistory.length - 1];
-    const alreadyPushed = lastTurn?.role === "user" && lastTurn?.parts === responsesPartArray;
-    if (!alreadyPushed) {
-        chatHistory.push({ role: "user", parts: responsesPartArray });
-    }
-    
+function sendFunctionResponses(responses) {
+    if (responses.length === 0) return;
+    document.getElementById("pending-func-card")?.removeAttribute("id");
+    chatHistory.push({ role: "user", parts: responses });
     pendingFunctionCalls = [];
-    appendLoading();
-    _isRequestInFlight = true;
-
-    try {
-        const dynamicInstruction = await buildAiContext();
-        // Truncate history safely so we never orphan a functionResponse turn
-        const trimmedHistory = getSafeTrimmedHistory(10);
-        const payload = {
-            system_instruction: { parts: { text: dynamicInstruction } },
-            contents: trimmedHistory,
-            tools: aiTools,
-            generationConfig: {
-                maxOutputTokens: 2048,
-                temperature: 0.7
-            }
-        };
-
-        let data = await _geminiRequestWithRetry(payload);
-        let candidate = data.candidates?.[0];
-        let functionCallParts = candidate?.content?.parts?.filter(p => p.functionCall) || [];
-        let modelText = extractCandidateText(candidate);
-
-        if (_isAbnormalFinish(candidate, functionCallParts, modelText)) {
-            console.warn("Gemini abnormal finishReason after func, retrying fallback:", candidate?.finishReason, modelText);
-            try {
-                const fb = await _fetchOnce(_FALLBACK_MODEL, payload, _REQUEST_TIMEOUT_MS);
-                if (fb.res.ok && fb.data?.candidates?.[0]) {
-                    data = fb.data;
-                    candidate = data.candidates[0];
-                    functionCallParts = candidate?.content?.parts?.filter(p => p.functionCall) || [];
-                    modelText = extractCandidateText(candidate);
-                }
-            } catch (fbErr) {
-                console.warn("Fallback after func abnormal finish failed:", fbErr);
-            }
-        }
-
-        _removeRetryToast();
-        removeLoading();
-
-        if (functionCallParts.length > 0) {
-            pendingFunctionCalls = functionCallParts.map(p => p.functionCall);
-            chatHistory.push({ role: "model", parts: candidate.content.parts });
-            
-            const isReadOnly = pendingFunctionCalls.every(isReadOnlyAiToolCall);
-            
-            if (isReadOnly) {
-                window.confirmFunctionCall(true);
-            } else {
-                showFunctionConfirmation(pendingFunctionCalls);
-            }
-        } else if (modelText) {
-            appendMessage('model', modelText);
-            chatHistory.push({ role: "model", parts: [{ text: modelText }] });
-            saveChatHistory();
-        } else {
-            appendMessage('model', 'İşlem tamamlandı.');
-        }
-    } catch (err) {
-        _removeRetryToast();
-        removeLoading();
-        console.error("Gemini req failed after func:", err);
-        _appendErrorWithRetry(() => sendFunctionResponses(responsesPartArray));
-    } finally {
-        _isRequestInFlight = false;
-        chatInput.disabled = false;
-        chatSendBtn.disabled = false;
-        _safeFocusChatInput();
-    }
+    return runModelTurn();
 }
 
 // Profil ekranından Gemini API anahtarı güncellendiğinde yerel durumu senkronize et

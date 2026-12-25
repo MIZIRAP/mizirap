@@ -1,529 +1,227 @@
 import { db } from "./firebase-config.js";
 import { collection, onSnapshot, serverTimestamp, doc, writeBatch, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml, toMillisSafe } from "./utils.js";
+import { escapeHtml, foldText, toMillisSafe, pickActiveMovie, movieSummary } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
 import { openSheet, closeSheet, showConfirm } from "./sheet.js";
+import { makeSwipeRow } from "./swipe.js";
+import { markChip } from "./exercises.js";
 
-let moviesUnsubscribe = null;
-let currentMovies = [];
+const STATUS = {
+    watchlist: ['İstek Listesi', 'text-amber'],
+    watching: ['İzliyorum', 'text-blue'],
+    completed: ['Bitti', 'text-green']
+};
+const FILTERS = {
+    'Tümü': () => true,
+    'Film': (m) => m.type === 'movie',
+    'Dizi': (m) => m.type !== 'movie',          // türsüz eski kayıtlar dizi sayılır
+    'İzlenenler': (m) => m.status === 'completed',
+    'İzlenecekler': (m) => m.status === 'watchlist',
+    'Devam Edenler': (m) => statusOf(m) === 'watching'
+};
+const SERIES_FIELDS = { totalSeason: 'total-season', totalEpisode: 'total-episode', season: 'season', episode: 'episode' };
+
 let currentUid = null;
-let activeMovie = null; // for edit modal
+let movies = [];
+let editId = null;
+let filter = 'Tümü';
+let search = '';
 
-let currentFilterCategory = 'Tümü';
-let currentSearchTerm = '';
-window.applyMovieFilters = (category, searchTerm) => {
-    currentFilterCategory = category;
-    currentSearchTerm = searchTerm;
-    renderMoviesView();
+const $ = (id) => document.getElementById(id);
+const statusOf = (m) => STATUS[m.status] ? m.status : 'watching';
+const movieRef = (id) => doc(db, "users", currentUid, "movies", id);
+
+window.handleMovieSearch = (value) => {
+    search = foldText(value);
+    render();
+};
+window.filterMovies = (category, btn) => {
+    filter = category;
+    markChip(btn);
+    render();
 };
 
-
-// DOM Elements - Main Screen
-const addMovieBtn = document.getElementById("add-movie-btn-new");
-const allListEl = document.getElementById("movies-all-list-new");
-
-// DOM Elements - Add Modal
-const addModal = document.getElementById("movie-add-modal");
-const addBackdrop = document.getElementById("movie-add-backdrop");
-const addContent = document.getElementById("movie-add-modal-content");
-const addCloseHandle = document.getElementById("close-movie-add-handle");
-const addType = document.getElementById("movie-add-type");
-const addTitle = document.getElementById("movie-add-title");
-const addTotalSeason = document.getElementById("movie-add-total-season");
-const addTotalEpisode = document.getElementById("movie-add-total-episode");
-const addSeason = document.getElementById("movie-add-season");
-const addEpisode = document.getElementById("movie-add-episode");
-const addSeriesFields = document.getElementById("movie-add-series-fields");
-const addSaveBtn = document.getElementById("movie-add-save");
-
-// DOM Elements - Edit Modal
-const editModal = document.getElementById("movie-edit-modal");
-const editBackdrop = document.getElementById("movie-edit-backdrop");
-const editContent = document.getElementById("movie-edit-modal-content");
-const editCloseHandle = document.getElementById("close-movie-edit-handle");
-const editType = document.getElementById("movie-edit-type");
-const editTitle = document.getElementById("movie-edit-title");
-const editTotalSeason = document.getElementById("movie-edit-total-season");
-const editTotalEpisode = document.getElementById("movie-edit-total-episode");
-const editSeason = document.getElementById("movie-edit-season");
-const editEpisode = document.getElementById("movie-edit-episode");
-const editSeriesFields = document.getElementById("movie-edit-series-fields");
-const editSaveBtn = document.getElementById("movie-edit-save");
-const editDeleteBtn = document.getElementById("movie-edit-delete");
-
-
-export function initMovies(uid) {
-    currentUid = uid;
-
-    // Bind Add Quick Button
-    if(addMovieBtn) addMovieBtn.onclick = openAddModal;
-
-    // Bind Modal Closers
-    if(addBackdrop) addBackdrop.onclick = closeAddModal;
-    if(addCloseHandle) addCloseHandle.onclick = closeAddModal;
-    if(editBackdrop) editBackdrop.onclick = closeEditModal;
-    if(editCloseHandle) editCloseHandle.onclick = closeEditModal;
-
-    function updateAddSeriesFieldsVisibility() {
-        const type = addType ? addType.value : 'movie';
-        if (type === 'series') {
-            if(addSeriesFields) addSeriesFields.style.display = 'flex';
-        } else {
-            if(addSeriesFields) addSeriesFields.style.display = 'none';
-        }
-    }
-
-    function updateEditSeriesFieldsVisibility() {
-        const type = editType ? editType.value : 'movie';
-        if (type === 'series') {
-            if(editSeriesFields) editSeriesFields.style.display = 'flex';
-        } else {
-            if(editSeriesFields) editSeriesFields.style.display = 'none';
-        }
-    }
-
-    if(addType) addType.onchange = updateAddSeriesFieldsVisibility;
-    const addTypeRadios = document.querySelectorAll('input[name="movie-add-type-radio"]');
-    addTypeRadios.forEach(radio => radio.addEventListener('change', () => {
-        if (addType && radio.checked) addType.value = radio.value;
-        updateAddSeriesFieldsVisibility();
-    }));
-    const addStatusRadios = document.querySelectorAll('input[name="movie-add-status"]');
-    addStatusRadios.forEach(radio => radio.addEventListener('change', updateAddSeriesFieldsVisibility));
-
-    if(editType) editType.onchange = updateEditSeriesFieldsVisibility;
-    const editTypeRadios = document.querySelectorAll('input[name="movie-edit-type-radio"]');
-    editTypeRadios.forEach(radio => radio.addEventListener('change', () => {
-        if (editType && radio.checked) editType.value = radio.value;
-        updateEditSeriesFieldsVisibility();
-    }));
-    const editStatusRadios = document.querySelectorAll('input[name="movie-edit-status"]');
-    editStatusRadios.forEach(radio => radio.addEventListener('change', updateEditSeriesFieldsVisibility));
-
-    // Bind Saves
-    if(addSaveBtn) addSaveBtn.onclick = saveAddMovie;
-    if(editSaveBtn) editSaveBtn.onclick = saveEditMovie;
-    if(editDeleteBtn) editDeleteBtn.onclick = deleteMovie;
-
-    startMoviesListener();
+function commit(change, nextMovies) {
+    const batch = writeBatch(db);
+    change(batch);
+    batch.set(getDailySummaryRef(currentUid), movieSummary(pickActiveMovie(nextMovies)), { merge: true });
+    return batch.commit();
 }
 
-function startMoviesListener() {
-    if (!currentUid) return;
-    const moviesRef = query(collection(db, "users", currentUid, "movies"), orderBy("updatedAt", "desc"), limit(100));
-
-    moviesUnsubscribe = registerFirestoreListener('movies', onSnapshot(moviesRef, (snapshot) => {
-        currentMovies = [];
-        snapshot.forEach(docSnap => {
-            currentMovies.push({ id: docSnap.id, ...docSnap.data() });
-        });
-
-        // Sort: by updatedAt descending
-        currentMovies.sort((a, b) => {
-            const timeA = toMillisSafe(a.updatedAt);
-            const timeB = toMillisSafe(b.updatedAt);
-            return timeB - timeA;
-        });
-
-        renderMoviesView();
-    }, (error) => {
-        console.error("Filmler çekilemedi:", error);
-    }));
+// ---------- Form ----------
+function syncSeriesFields(mode) {
+    const type = document.querySelector(`input[name="movie-${mode}-type-radio"]:checked`)?.value;
+    $(`movie-${mode}-series-fields`).style.display = type === 'series' ? 'flex' : 'none';
 }
 
-document.addEventListener('viewChanged', (e) => {
-    if (e.detail.viewId === 'view-movies' || e.detail.viewId === 'view-dashboard') {
-        startMoviesListener();
-    } else {
-        unregisterFirestoreListener('movies');
+function fillForm(mode, movie, defaults) {
+    const type = movie ? (movie.type === 'movie' ? 'movie' : 'series') : 'movie';
+    const status = movie ? statusOf(movie) : 'watching';
+    $(`movie-${mode}-title`).value = movie?.title || '';
+    document.querySelectorAll(`input[name="movie-${mode}-type-radio"]`).forEach(r => { r.checked = r.value === type; });
+    document.querySelectorAll(`input[name="movie-${mode}-status"]`).forEach(r => { r.checked = r.value === status; });
+    Object.entries(SERIES_FIELDS).forEach(([key, id]) => { $(`movie-${mode}-${id}`).value = Number(movie?.[key]) || defaults[key] || 1; });
+    syncSeriesFields(mode);
+}
+
+function readForm(mode) {
+    const title = $(`movie-${mode}-title`).value.trim();
+    if (!title) {
+        alert("Lütfen içerik adını gir.");
+        return null;
     }
-});
+    const type = document.querySelector(`input[name="movie-${mode}-type-radio"]:checked`)?.value || 'movie';
+    const status = document.querySelector(`input[name="movie-${mode}-status"]:checked`)?.value || 'watching';
+    const data = { title, type, status };
+    if (type === 'series') {
+        const num = (key) => Math.max(1, parseInt($(`movie-${mode}-${SERIES_FIELDS[key]}`).value, 10) || 1);
+        data.season = num('season');
+        data.episode = num('episode');
+        // Toplam, bulunulan yerden küçük kalamaz
+        data.totalSeason = Math.max(num('totalSeason'), data.season);
+        data.totalEpisode = Math.max(num('totalEpisode'), data.episode);
+    }
+    return data;
+}
 
-function renderMoviesView() {
-    if (!allListEl) return;
+function openAdd() {
+    fillForm('add', null, { totalEpisode: 10 });
+    openSheet('movie-add-modal');
+}
 
-    allListEl.innerHTML = '';
+function openEdit(movie) {
+    editId = movie.id;
+    fillForm('edit', movie, {});
+    openSheet('movie-edit-modal');
+}
 
-    let displayedMovies = currentMovies.filter(movie => {
-        let shouldShow = true;
-        const type = movie.type;
-        const status = movie.status;
+async function saveNew() {
+    const data = currentUid && readForm('add');
+    if (!data) return;
+    const ref = doc(collection(db, "users", currentUid, "movies"));
+    closeSheet('movie-add-modal');
+    try {
+        await commit(
+            batch => batch.set(ref, { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }),
+            [{ id: ref.id, ...data, updatedAt: new Date() }, ...movies.filter(m => m.id !== ref.id)]
+        );
+    } catch (e) {
+        console.error(e);
+        alert("İçerik eklenirken bir hata oluştu.");
+    }
+}
 
-        if (currentFilterCategory === 'Tümü') {
-            shouldShow = true; // All show here, including legacy
-        } else if (currentFilterCategory === 'Film') {
-            shouldShow = (type === 'movie');
-        } else if (currentFilterCategory === 'Dizi') {
-            shouldShow = (type === 'series');
-        } else if (currentFilterCategory === 'İzlenenler') {
-            shouldShow = (status === 'completed');
-        } else if (currentFilterCategory === 'İzlenecekler') {
-            shouldShow = (status === 'watchlist');
-        } else if (currentFilterCategory === 'Devam Edenler') {
-            shouldShow = (status === 'watching');
-        }
+async function saveEdit() {
+    const id = editId;
+    const data = movies.some(m => m.id === id) && readForm('edit');
+    if (!data) return;
+    closeSheet('movie-edit-modal');
+    try {
+        await commit(
+            batch => batch.update(movieRef(id), { ...data, updatedAt: serverTimestamp() }),
+            movies.map(m => m.id === id ? { ...m, ...data, updatedAt: new Date() } : m)
+        );
+    } catch (e) {
+        console.error(e);
+        alert("İçerik güncellenirken bir hata oluştu.");
+    }
+}
 
-        if (shouldShow && currentSearchTerm !== '') {
-            const movieName = (movie.title || 'İsimsiz').toLowerCase();
-            if (!movieName.includes(currentSearchTerm)) {
-                shouldShow = false;
-            }
-        }
-        return shouldShow;
-    });
+async function removeMovie() {
+    const id = editId;
+    if (!id || !await showConfirm("Bu içerik ve izleme kaydı silinecek.", { title: "İçeriği sil" })) return;
+    closeSheet('movie-edit-modal');
+    try {
+        await commit(batch => batch.delete(movieRef(id)), movies.filter(m => m.id !== id));
+    } catch (e) {
+        console.error(e);
+        alert("İçerik silinirken bir hata oluştu.");
+    }
+}
 
-    if (displayedMovies.length === 0) {
-        allListEl.innerHTML = `<p class="text-center text-[#64748B] py-8 text-sm">Hiçbir içerik bulunamadı.</p>`;
+// ---------- Görünüm ----------
+function render() {
+    const list = $('movies-all-list-new');
+    if (!list) return;
+    const shown = movies.filter(m => FILTERS[filter](m) && (!search || foldText(m.title || 'İsimsiz').includes(search)));
+    if (shown.length === 0) {
+        list.innerHTML = `<p class="text-center text-ink-2 py-8 text-sm">${movies.length ? 'Hiçbir içerik bulunamadı.' : 'Henüz film ya da dizi eklemedin.'}</p>`;
         return;
     }
-
-    displayedMovies.forEach(movie => {
-        const type = movie.type || 'series';
-        const title = escapeHtml(movie.title || 'İsimsiz');
-
-        let subtitleText = '';
-        if (type === 'series') {
-            const tEp = movie.totalEpisode ? ` / ${movie.totalEpisode}` : '';
-            subtitleText = `Sezon ${movie.season || 1} • Bölüm ${movie.episode || 1}${tEp}`;
-        } else {
-            subtitleText = `Film`;
-        }
-
-        let statusText = "";
-        let statusColor = "text-[#64748B]";
-        if (movie.status === 'watchlist') {
-            statusText = "İstek Listesi";
-            statusColor = "text-[#F59E0B]";
-        } else if (movie.status === 'completed') {
-            statusText = "Bitti";
-            statusColor = "text-[#22C55E]";
-        } else {
-            statusText = "İzliyorum";
-            statusColor = "text-[#3B82F6]";
-        }
-
-        const iconStr = type === 'movie' ? 'movie' : 'live_tv';
-
-        const wrapper = document.createElement("div");
-        wrapper.className = "relative w-full overflow-hidden rounded-2xl mb-4";
-
-        // Background Actions (Edit)
-        const actionsHtml = `
+    list.innerHTML = '';
+    shown.forEach(movie => {
+        const isMovie = movie.type === 'movie';
+        const [statusText, statusColor] = STATUS[statusOf(movie)];
+        const sub = isMovie ? 'Film'
+            : `Sezon ${Number(movie.season) || 1} • Bölüm ${Number(movie.episode) || 1}${movie.totalEpisode ? ` / ${Number(movie.totalEpisode)}` : ''}`;
+        const row = document.createElement('div');
+        row.className = "relative w-full overflow-hidden rounded-2xl mb-4";
+        row.innerHTML = `
             <div class="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2 z-0">
-                <button class="edit-movie-btn w-12 h-12 rounded-2xl bg-silk-blue text-white flex items-center justify-center active:bg-blue-600 transition-colors" data-id="${movie.id}">
+                <button type="button" class="edit-movie-btn w-12 h-12 rounded-2xl bg-blue text-white flex items-center justify-center" aria-label="İçeriği düzenle">
                     <span class="material-symbols-rounded text-xl">edit</span>
                 </button>
             </div>
-        `;
-
-        // Foreground Card
-        const cardHtml = `
-            <div class="card-content relative z-10 bg-[#F7F9FF] rounded-2xl p-4 flex gap-4 items-center cursor-pointer transition-transform" style="touch-action: pan-y; box-shadow: var(--raised);" data-swiped="false">
-                <div class="w-12 h-12 shrink-0 rounded-xl bg-white flex items-center justify-center shadow-sm">
-                    <span class="material-symbols-rounded text-[#3B82F6] text-2xl">${iconStr}</span>
+            <div class="card-content relative z-10 bg-page rounded-2xl p-4 flex gap-4 items-center" style="box-shadow: var(--raised);">
+                <div class="w-12 h-12 shrink-0 rounded-xl flex items-center justify-center" style="box-shadow: var(--inset);">
+                    <span class="material-symbols-rounded text-blue text-2xl">${isMovie ? 'movie' : 'live_tv'}</span>
                 </div>
                 <div class="flex flex-col flex-1 min-w-0">
-                    <span class="text-sm font-bold text-[#1E293B] truncate">${title}</span>
+                    <span class="text-sm font-bold text-ink truncate">${escapeHtml(movie.title || 'İsimsiz')}</span>
                     <div class="flex items-center gap-2">
-                        <span class="text-xs text-[#64748B] truncate">${subtitleText}</span>
+                        <span class="text-xs text-ink-2 truncate">${sub}</span>
                         <span class="text-[10px] ${statusColor} font-bold ml-auto">${statusText}</span>
                     </div>
                 </div>
-            </div>
-        `;
-
-        wrapper.innerHTML = actionsHtml + cardHtml;
-
-        const cardContent = wrapper.querySelector('.card-content');
-        const editBtn = wrapper.querySelector('.edit-movie-btn');
-
-        // --- Swipe Logic ---
-        let startX = 0;
-        let currentX = 0;
-        let isDragging = false;
-        const threshold = -80; // One button of 48px + gap
-        let isSwiped = false;
-
-        cardContent.addEventListener('touchstart', (e) => {
-            startX = e.touches[0].clientX;
-            currentX = startX;
-            isDragging = true;
-            cardContent.style.transition = 'none';
-        }, {passive: true});
-
-        cardContent.addEventListener('touchmove', (e) => {
-            if (!isDragging) return;
-            currentX = e.touches[0].clientX;
-            let diffX = currentX - startX;
-
-            if (isSwiped) diffX += threshold;
-            if (diffX > 0) diffX = 0;
-            if (diffX < threshold - 20) diffX = threshold - 20;
-
-            cardContent.style.transform = `translateX(${diffX}px)`;
-        }, {passive: true});
-
-        cardContent.addEventListener('touchend', (e) => {
-            if (!isDragging) return;
-            isDragging = false;
-            cardContent.style.transition = 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
-
-            let diffX = currentX - startX;
-            if (!isSwiped && diffX < -40) {
-                isSwiped = true;
-                cardContent.style.transform = `translateX(${threshold}px)`;
-            } else if (isSwiped && diffX > 40) {
-                isSwiped = false;
-                cardContent.style.transform = 'translateX(0px)';
-            } else {
-                cardContent.style.transform = isSwiped ? `translateX(${threshold}px)` : 'translateX(0px)';
-            }
-        });
-
-        // Mouse Fallbacks
-        cardContent.addEventListener('mousedown', (e) => {
-            startX = e.clientX;
-            isDragging = true;
-            cardContent.style.transition = 'none';
-        });
-
-        cardContent.addEventListener('mousemove', (e) => {
-            if (!isDragging) return;
-            currentX = e.clientX;
-            let diffX = currentX - startX;
-            if (isSwiped) diffX += threshold;
-            if (diffX > 0) diffX = 0;
-            if (diffX < threshold - 20) diffX = threshold - 20;
-            cardContent.style.transform = `translateX(${diffX}px)`;
-        });
-
-        cardContent.addEventListener('mouseup', (e) => {
-            if (!isDragging) return;
-            isDragging = false;
-            cardContent.style.transition = 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
-            let diffX = currentX - startX;
-            if (!isSwiped && diffX < -40) {
-                isSwiped = true;
-                cardContent.style.transform = `translateX(${threshold}px)`;
-            } else if (isSwiped && diffX > 40) {
-                isSwiped = false;
-                cardContent.style.transform = 'translateX(0px)';
-            } else {
-                cardContent.style.transform = isSwiped ? `translateX(${threshold}px)` : 'translateX(0px)';
-            }
-        });
-
-        cardContent.addEventListener('mouseleave', () => {
-             if(isDragging) {
-                isDragging = false;
-                cardContent.style.transition = 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
-                cardContent.style.transform = isSwiped ? `translateX(${threshold}px)` : 'translateX(0px)';
-             }
-        });
-
-        // Actions
-        editBtn.onclick = () => {
-            openEditModal(movie);
-            cardContent.style.transform = 'translateX(0px)';
-            isSwiped = false;
+            </div>`;
+        const swipe = makeSwipeRow(row.querySelector('.card-content'), 80);
+        row.querySelector('.edit-movie-btn').onclick = () => {
+            swipe.close();
+            openEdit(movie);
         };
-
-        allListEl.appendChild(wrapper);
+        list.appendChild(row);
     });
 }
 
-// --- ADD MODAL ---
-function openAddModal() {
-    if(!addModal) return;
-    addType.value = 'movie';
-    document.querySelectorAll('input[name="movie-add-type-radio"]').forEach(rb => {
-        rb.checked = (rb.value === 'movie');
-    });
-    if (addSeriesFields) addSeriesFields.style.display = 'none';
-    addTitle.value = '';
-    addTotalSeason.value = 1;
-    addTotalEpisode.value = 10;
-    addSeason.value = 1;
-    addEpisode.value = 1;
-    if(typeof updateAddSeriesFieldsVisibility === 'function') updateAddSeriesFieldsVisibility();
-    document.querySelectorAll('input[name="movie-add-status"]').forEach(rb => {
-        rb.checked = (rb.value === 'watching');
-    });
-
-    openSheet(addModal);
+// ---------- Oturum ----------
+function startListener() {
+    if (!currentUid) return;
+    const q = query(collection(db, "users", currentUid, "movies"), orderBy("updatedAt", "desc"), limit(100));
+    registerFirestoreListener('movies', onSnapshot(q, (snap) => {
+        movies = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))
+            .sort((a, b) => toMillisSafe(b.updatedAt) - toMillisSafe(a.updatedAt));
+        render();
+    }, (error) => console.error("Filmler alınamadı:", error)));
 }
 
-function closeAddModal() {
-    closeSheet(addModal);
-}
+document.addEventListener('viewChanged', (e) => {
+    if (e.detail.viewId === 'view-movies') startListener();
+    else unregisterFirestoreListener('movies');
+});
 
-async function saveAddMovie() {
-    if(!currentUid) return;
-    const title = addTitle.value.trim();
-    if(!title) return alert("Lütfen içerik adını giriniz.");
-
-    const type = addType.value;
-    const statusEl = document.querySelector('input[name="movie-add-status"]:checked');
-    if (!type || !statusEl) return alert("Lütfen tür ve durum seçiniz.");
-    const status = statusEl.value;
-
-    const data = {
-        title,
-        type,
-        status,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-    };
-
-    if (type === 'series') {
-        data.totalSeason = Math.max(1, parseInt(addTotalSeason.value) || 1);
-        data.totalEpisode = Math.max(1, parseInt(addTotalEpisode.value) || 1);
-        data.season = Math.max(1, parseInt(addSeason.value) || 1);
-        data.episode = Math.max(1, parseInt(addEpisode.value) || 1);
+let bound = false;
+export function initMovies(uid) {
+    currentUid = uid;
+    if (!bound) {
+        bound = true;
+        ['add', 'edit'].forEach(mode => document.querySelectorAll(`input[name="movie-${mode}-type-radio"]`)
+            .forEach(r => r.addEventListener('change', () => syncSeriesFields(mode))));
     }
-
-    try {
-        const batch = writeBatch(db);
-        const newDocRef = doc(collection(db, "users", currentUid, "movies"));
-        batch.set(newDocRef, data);
-
-        batch.set(getDailySummaryRef(currentUid), {
-            activeMovieTitle: data.title,
-            activeMovieType: data.type,
-            activeMovieSeason: data.season || null,
-            activeMovieEpisode: data.episode || null
-        }, { merge: true });
-
-        await batch.commit();
-        closeAddModal();
-    } catch(e) {
-        console.error(e);
-        alert("Eklenirken hata oluştu.");
-    }
-}
-
-// --- EDIT MODAL ---
-function openEditModal(movie) {
-    if(!editModal) return;
-    activeMovie = movie;
-
-    editType.value = movie.type || 'movie';
-    document.querySelectorAll('input[name="movie-edit-type-radio"]').forEach(rb => {
-        rb.checked = (rb.value === editType.value);
-    });
-    editTitle.value = movie.title || '';
-    if (editType.value === 'series') {
-        editSeriesFields.style.display = 'flex';
-        editTotalSeason.value = movie.totalSeason || 1;
-        editTotalEpisode.value = movie.totalEpisode || 1;
-        editSeason.value = movie.season || 1;
-        editEpisode.value = movie.episode || 1;
-    } else {
-        editSeriesFields.style.display = 'none';
-        editTotalSeason.value = 1;
-        editTotalEpisode.value = 1;
-        editSeason.value = 1;
-        editEpisode.value = 1;
-    }
-
-    document.querySelectorAll('input[name="movie-edit-status"]').forEach(r => r.checked = false);
-    const s = movie.status || '';
-    if (s) {
-        const rb = document.querySelector(`input[name="movie-edit-status"][value="${s}"]`);
-        if(rb) rb.checked = true;
-    }
-    if(typeof updateEditSeriesFieldsVisibility === 'function') updateEditSeriesFieldsVisibility();
-
-    openSheet(editModal);
-}
-
-function closeEditModal() {
-    closeSheet(editModal, () => { activeMovie = null; });
-}
-
-async function saveEditMovie() {
-    if(!currentUid || !activeMovie) return;
-    const title = editTitle.value.trim();
-    if(!title) return alert("Lütfen içerik adını giriniz.");
-
-    const type = editType.value;
-    const statusEl = document.querySelector('input[name="movie-edit-status"]:checked');
-    if (!type || !statusEl) return alert("Lütfen tür ve durum seçiniz.");
-    const status = statusEl.value;
-
-    const data = {
-        title,
-        type,
-        status,
-        updatedAt: serverTimestamp()
-    };
-
-    if (type === 'series') {
-        data.totalSeason = Math.max(1, parseInt(editTotalSeason.value) || 1);
-        data.totalEpisode = Math.max(1, parseInt(editTotalEpisode.value) || 1);
-        data.season = Math.max(1, parseInt(editSeason.value) || 1);
-        data.episode = Math.max(1, parseInt(editEpisode.value) || 1);
-    }
-
-    try {
-        const batch = writeBatch(db);
-        const docRef = doc(db, "users", currentUid, "movies", activeMovie.id);
-        batch.update(docRef, data);
-
-        if (currentMovies[0] && currentMovies[0].id === activeMovie.id) {
-            batch.set(getDailySummaryRef(currentUid), {
-                activeMovieTitle: data.title || currentMovies[0].title,
-                activeMovieType: data.type || currentMovies[0].type,
-                activeMovieSeason: data.season || currentMovies[0].season || null,
-                activeMovieEpisode: data.episode || currentMovies[0].episode || null
-            }, { merge: true });
-        }
-
-        await batch.commit();
-        closeEditModal();
-    } catch(e) {
-        console.error(e);
-        alert("Güncellenirken hata oluştu.");
-    }
-}
-
-async function deleteMovie() {
-    if(!currentUid || !activeMovie) return;
-    if(!await showConfirm("Bu içerik ve izleme kaydı silinecek.", { title: "İçeriği sil" })) return;
-
-    try {
-        const batch = writeBatch(db);
-        batch.delete(doc(db, "users", currentUid, "movies", activeMovie.id));
-
-        if (currentMovies[0] && currentMovies[0].id === activeMovie.id) {
-            if (currentMovies[1]) {
-                const next = currentMovies[1];
-                batch.set(getDailySummaryRef(currentUid), {
-                    activeMovieTitle: next.title,
-                    activeMovieType: next.type,
-                    activeMovieSeason: next.season || null,
-                    activeMovieEpisode: next.episode || null
-                }, { merge: true });
-            } else {
-                batch.set(getDailySummaryRef(currentUid), {
-                    activeMovieTitle: 'YOK',
-                    activeMovieType: null,
-                    activeMovieSeason: null,
-                    activeMovieEpisode: null
-                }, { merge: true });
-            }
-        }
-
-        await batch.commit();
-        closeEditModal();
-    } catch(e) {
-        console.error(e);
-        alert("Silinirken hata oluştu.");
-    }
+    $('add-movie-btn-new').onclick = openAdd;
+    $('movie-add-backdrop').onclick = () => closeSheet('movie-add-modal');
+    $('movie-edit-backdrop').onclick = () => closeSheet('movie-edit-modal');
+    $('movie-add-save').onclick = saveNew;
+    $('movie-edit-save').onclick = saveEdit;
+    $('movie-edit-delete').onclick = removeMovie;
+    startListener();
 }
 
 export function clearMovies() {
-    if(moviesUnsubscribe) moviesUnsubscribe();
+    unregisterFirestoreListener('movies');
     currentUid = null;
+    movies = [];
+    editId = null;
+    const list = $('movies-all-list-new');
+    if (list) list.innerHTML = '';
 }

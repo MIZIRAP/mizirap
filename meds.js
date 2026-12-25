@@ -1,7 +1,7 @@
 import { db } from "./firebase-config.js";
 import {
-    collection, doc, setDoc, addDoc, updateDoc, deleteDoc,
-    query, where, limit, onSnapshot, serverTimestamp, writeBatch, getDocs
+    collection, doc, addDoc, updateDoc, deleteDoc, Timestamp,
+    query, where, orderBy, onSnapshot, serverTimestamp, writeBatch, getDocs
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { escapeHtml, formatLocalDateYMD, toMillisSafe } from "./utils.js";
@@ -12,13 +12,12 @@ let medsItems = [];
 let medsLogs = [];
 let medsSymptoms = [];
 
-let activeSubTab = 'plan'; // 'plan' | 'items' | 'vitamins' | 'reports'
 let itemsFilter = 'all';   // 'all' | 'ilac' | 'takviye' | 'vitamin'
 let selectedDateStr = formatLocalDateYMD();
 let editingMedId = null;
-let editingSymptomId = null;
 let _eventsBound = false;
 let _reminderTimer = null;
+let lastTodayStr = selectedDateStr;    // gece yarısı geçişini fark etmek için
 const _notifiedKeys = new Set();
 
 let medsPrefs = {
@@ -33,11 +32,13 @@ const CATEGORY_LABELS = {
     vitamin: 'Vitamin & Mineral'
 };
 
-const CATEGORY_COLORS = {
-    ilac: { text: '#3B82F6', bg: '#3B82F61A' },
-    takviye: { text: '#A855F7', bg: '#A855F71A' },
-    vitamin: { text: '#22C55E', bg: '#22C55E1A' }
-};
+const CATEGORY_COLORS = { ilac: 'blue', takviye: 'purple', vitamin: 'green' };
+const categoryColor = (med) => CATEGORY_COLORS[med.category] || 'blue';
+
+export const hasStock = (med) => med.stockCount !== null && med.stockCount !== undefined && med.stockCount !== '';
+export const isLowStock = (med) => hasStock(med) && Number(med.stockCount) <= Number(med.lowStockThreshold ?? 5);
+const badge = (text, color) => `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${color ? `text-${color} bg-${color}-soft` : 'text-ink-2 bg-track'}">${escapeHtml(text)}</span>`;
+const toHHMM = (date) => `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 
 const DAY_SHORT_TR = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 const MONTH_SHORT_TR = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
@@ -149,83 +150,41 @@ function getMedLogId(dateStr, medId, timeStr) {
     return `${dateStr}_${medId}_${cleanTime}`;
 }
 
-function getScheduledDosesForDate(dateStr) {
+// "İhtiyaç halinde" ürünler günde birden çok alınabilir: prn, prn2, prn3...
+function nextPrnLogId(dateStr, medId, usedIds) {
+    let n = 1;
+    let id = getMedLogId(dateStr, medId, 'prn');
+    while (usedIds.has(id)) id = getMedLogId(dateStr, medId, `prn${++n}`);
+    return id;
+}
+
+const getScheduledDosesForDate = (dateStr) => buildDoses(medsItems, medsLogs, dateStr);
+
+// Bir günün doz satırları (asistan da aynı kuralı kullanır)
+export function buildDoses(items, logs, dateStr) {
     const doses = [];
-    const logMap = new Map();
-    medsLogs.forEach(l => {
-        if (l.dateStr === dateStr) logMap.set(l.id, l);
-    });
+    const logMap = new Map(logs.filter(l => l.dateStr === dateStr).map(l => [l.id, l]));
+    const push = (med, logId, time) => {
+        const log = logMap.get(logId);
+        doses.push({ logId, med, time, dateStr, status: log?.status || 'pending', snoozedUntil: log?.snoozedUntil || '' });
+    };
 
-    medsItems.forEach(med => {
+    items.forEach(med => {
+        if (med.active === false) return;
+        if (med.frequency === 'as_needed') {
+            [...logMap.values()].filter(l => l.medId === med.id).forEach(l => push(med, l.id, l.scheduledTime || 'İhtiyaç'));
+            // Bugün için her zaman boş bir satır kalır; böylece ikinci doz da işaretlenebilir
+            if (dateStr === formatLocalDateYMD()) push(med, nextPrnLogId(dateStr, med.id, new Set(logMap.keys())), 'İhtiyaç');
+            return;
+        }
         if (!isMedScheduledForDate(med, dateStr)) return;
-        const times = Array.isArray(med.times) && med.times.length > 0 ? med.times : ['09:00'];
-        times.forEach(t => {
-            const logId = getMedLogId(dateStr, med.id, t);
-            const log = logMap.get(logId) || null;
-            doses.push({
-                logId,
-                med,
-                time: t,
-                status: log ? log.status : 'pending',
-                snoozedUntil: log?.snoozedUntil || ''
-            });
-        });
+        const times = Array.isArray(med.times) && med.times.length > 0 ? [...new Set(med.times)] : ['09:00'];
+        times.forEach(t => push(med, getMedLogId(dateStr, med.id, t), t));
     });
 
-    // İhtiyaç halinde (as_needed) olanların o gün kaydedilmiş loglarını da ekle
-    medsItems.forEach(med => {
-        if (med.active === false || med.frequency !== 'as_needed') return;
-        const matchingLogs = medsLogs.filter(l => l.dateStr === dateStr && l.medId === med.id);
-        if (matchingLogs.length > 0) {
-            matchingLogs.forEach(l => {
-                doses.push({
-                    logId: l.id,
-                    med,
-                    time: l.scheduledTime || 'İhtiyaç',
-                    status: l.status || 'taken',
-                    snoozedUntil: l.snoozedUntil || ''
-                });
-            });
-        } else if (dateStr === formatLocalDateYMD()) {
-            const logId = getMedLogId(dateStr, med.id, 'prn');
-            doses.push({
-                logId,
-                med,
-                time: 'İhtiyaç',
-                status: 'pending',
-                snoozedUntil: ''
-            });
-        }
-    });
-
-    doses.sort((a, b) => String(a.time).localeCompare(String(b.time)));
-    return doses;
+    return doses.sort((a, b) => String(a.time).localeCompare(String(b.time)));
 }
 
-export function hydrateDashboardMedsWidget(uid) {
-    const titleEl = document.getElementById('dashboard-meds-title');
-    const subEl = document.getElementById('dashboard-meds-sub');
-    if (!titleEl || !subEl) return;
-    try {
-        const raw = localStorage.getItem(getDashCacheKey(uid));
-        if (!raw) {
-            titleEl.textContent = 'Takip Başlat';
-            subEl.textContent = 'İlaç, takviye & vitamin planı';
-            return;
-        }
-        const data = JSON.parse(raw);
-        if (data.dateStr !== formatLocalDateYMD()) {
-            titleEl.textContent = data.activeCount > 0 ? `${data.activeCount} aktif takip` : 'Takip Başlat';
-            subEl.textContent = data.lowStockCount > 0 ? `${data.lowStockCount} üründe az stok` : 'Günlük planı görüntüle';
-            return;
-        }
-        titleEl.textContent = data.title || 'Takip Başlat';
-        subEl.textContent = data.sub || 'İlaç, takviye & vitamin planı';
-    } catch {
-        titleEl.textContent = 'Takip Başlat';
-        subEl.textContent = 'İlaç, takviye & vitamin planı';
-    }
-}
 
 function updateDashboardMedsWidget() {
     if (!currentUid) return;
@@ -233,10 +192,9 @@ function updateDashboardMedsWidget() {
     const todayDoses = getScheduledDosesForDate(todayStr).filter(d => d.med.frequency !== 'as_needed');
     const takenCount = todayDoses.filter(d => d.status === 'taken').length;
     const totalCount = todayDoses.length;
-    const lowStockCount = medsItems.filter(m => m.active !== false && Number(m.stockCount) >= 0 && m.stockCount !== '' && m.stockCount !== null && Number(m.stockCount) <= Number(m.lowStockThreshold || 5)).length;
+    const lowStockCount = medsItems.filter(m => m.active !== false && isLowStock(m)).length;
 
-    const now = new Date();
-    const nowHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const nowHHMM = toHHMM(new Date());
     const nextDose = todayDoses.find(d => d.status === 'pending' && d.time >= nowHHMM)
         || todayDoses.find(d => d.status === 'snoozed')
         || todayDoses.find(d => d.status === 'pending');
@@ -279,7 +237,7 @@ function updateDashboardMedsWidget() {
 export function initMeds(uid) {
     if (!uid) return;
     currentUid = uid;
-    selectedDateStr = formatLocalDateYMD();
+    selectedDateStr = lastTodayStr = formatLocalDateYMD();
     loadPrefs(uid);
     setupMedsEvents();
     startMedsListeners(uid);
@@ -300,11 +258,10 @@ export function clearMeds() {
     medsLogs = [];
     medsSymptoms = [];
     editingMedId = null;
-    editingSymptomId = null;
 }
 
 function startMedsListeners(uid) {
-    const itemsQ = query(collection(db, "users", uid, "meds_items"), limit(150));
+    const itemsQ = query(collection(db, "users", uid, "meds_items"));
     registerFirestoreListener('meds_items', onSnapshot(itemsQ, snap => {
         medsItems = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         renderAllMedsViews();
@@ -315,7 +272,7 @@ function startMedsListeners(uid) {
     const logsQ = query(
         collection(db, "users", uid, "meds_logs"),
         where("dateStr", ">=", startWindow),
-        limit(500)
+        orderBy("dateStr", "desc")
     );
     registerFirestoreListener('meds_logs', onSnapshot(logsQ, snap => {
         medsLogs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -326,7 +283,7 @@ function startMedsListeners(uid) {
     const sympQ = query(
         collection(db, "users", uid, "meds_symptoms"),
         where("dateStr", ">=", startWindow),
-        limit(200)
+        orderBy("dateStr", "desc")
     );
     registerFirestoreListener('meds_symptoms', onSnapshot(sympQ, snap => {
         medsSymptoms = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -334,46 +291,63 @@ function startMedsListeners(uid) {
     }, err => console.error('meds_symptoms listener error:', err)));
 }
 
+// Uygulama gece açık kaldıysa "bugün" ilerler; kullanıcı başka bir güne bakıyorsa seçimi korunur
+function syncToday() {
+    const todayStr = formatLocalDateYMD();
+    if (!currentUid || todayStr === lastTodayStr) return;
+    if (selectedDateStr === lastTodayStr) selectedDateStr = todayStr;
+    lastTodayStr = todayStr;
+    startMedsListeners(currentUid);
+}
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') syncToday();
+});
+
+const REMIND_WINDOW_MIN = 5;   // arka planda gecikirse hatırlatma bu süre içinde yine gösterilir
+
+async function showReminder(title, body, tag) {
+    try {
+        const reg = await navigator.serviceWorker?.getRegistration();
+        if (reg) await reg.showNotification(title, { body, tag, icon: './icon-192.png' });
+        else new Notification(title, { body, tag });
+    } catch (err) {
+        console.warn('Hatırlatma gösterilemedi:', err);
+    }
+}
+
+function checkReminders() {
+    syncToday();
+    if (!currentUid || !medsPrefs.notifyEnabled) return;
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    getScheduledDosesForDate(formatLocalDateYMD(now)).forEach(d => {
+        const target = d.status === 'snoozed' ? d.snoozedUntil : d.status === 'pending' ? d.time : '';
+        const m = /^(\d{2}):(\d{2})$/.exec(target || '');
+        if (!m) return;
+        const late = nowMin - (Number(m[1]) * 60 + Number(m[2]));
+        const key = `${d.logId}_${target}`;
+        if (late < 0 || late > REMIND_WINDOW_MIN || _notifiedKeys.has(key)) return;
+        _notifiedKeys.add(key);
+        const dose = `${d.med.doseAmount || ''} ${d.med.doseUnit || ''}`.trim();
+        showReminder(
+            medsPrefs.privacyMode ? 'Planlı Doz Hatırlatması' : `${d.med.name}${dose ? ` (${dose})` : ''}`,
+            medsPrefs.privacyMode ? `${target} zamanlı kaydın bekliyor.` : `${target} • ${d.med.timing || 'Planlı doz'}`,
+            key
+        );
+    });
+}
+
 function startReminderLoop() {
     if (_reminderTimer) clearInterval(_reminderTimer);
-    _reminderTimer = setInterval(() => {
-        if (!currentUid || !medsPrefs.notifyEnabled) return;
-        if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-        const now = new Date();
-        const todayStr = formatLocalDateYMD(now);
-        const nowHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-        const doses = getScheduledDosesForDate(todayStr);
-        doses.forEach(d => {
-            const targetTime = d.status === 'snoozed' && d.snoozedUntil ? d.snoozedUntil : d.time;
-            if ((d.status === 'pending' || d.status === 'snoozed') && targetTime === nowHHMM) {
-                const key = `${todayStr}_${d.logId}_${targetTime}`;
-                if (_notifiedKeys.has(key)) return;
-                _notifiedKeys.add(key);
-                const title = medsPrefs.privacyMode ? 'Planlı Doz Hatırlatması' : `${d.med.name} (${d.med.doseAmount || ''} ${d.med.doseUnit || ''})`;
-                try {
-                    new Notification(title, {
-                        body: medsPrefs.privacyMode ? `${targetTime} zamanlı kaydınız bekliyor.` : `${targetTime} • ${d.med.timing || 'Planlı doz'}`
-                    });
-                } catch {}
-            }
-        });
-    }, 30_000);
-}
-
-function openMedsModal(id) {
-    openSheet(id);
-}
-
-function closeMedsModal(id) {
-    closeSheet(id);
+    _reminderTimer = setInterval(checkReminders, 30_000);
 }
 
 function setSubTab(tab) {
-    activeSubTab = tab;
     document.querySelectorAll('#meds-subtabs .meds-subtab-btn').forEach(btn => {
         const isSel = btn.dataset.tab === tab;
-        btn.classList.toggle('text-[#3B82F6]', isSel);
-        btn.classList.toggle('text-[#64748B]', !isSel);
+        btn.classList.toggle('text-blue', isSel);
+        btn.classList.toggle('text-ink-2', !isSel);
         btn.style.boxShadow = isSel
             ? 'var(--inset)'
             : 'var(--raised-sm)';
@@ -422,16 +396,16 @@ function renderCalendarStrip() {
         const taken = doses.filter(d => d.status === 'taken').length;
         let dotColor = '';
         if (doses.length > 0) {
-            if (taken === doses.length) dotColor = '#22C55E';
-            else if (taken > 0) dotColor = '#3B82F6';
-            else if (ds < todayStr) dotColor = '#EF4444';
+            if (taken === doses.length) dotColor = 'green';
+            else if (taken > 0) dotColor = 'blue';
+            else if (ds < todayStr) dotColor = 'red';
         }
 
         return `
-            <button type="button" data-date="${ds}" class="meds-cal-day whitespace-nowrap px-5 py-2 rounded-full bg-[#F7F9FF] text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 ${isSel ? 'text-[#3B82F6]' : 'text-[#64748B]'}"
+            <button type="button" data-date="${ds}" class="meds-cal-day whitespace-nowrap px-5 py-2 rounded-full bg-page text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 ${isSel ? 'text-blue' : 'text-ink-2'}"
                 style="box-shadow:${isSel ? 'var(--inset)' : 'var(--raised)'};">
                 <span>${escapeHtml(label)}</span>
-                ${dotColor ? `<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:${dotColor};"></span>` : ''}
+                ${dotColor ? `<span class="w-1.5 h-1.5 rounded-full shrink-0 bg-${dotColor}"></span>` : ''}
             </button>
         `;
     }).join('');
@@ -469,23 +443,19 @@ function renderPlanTab() {
     // Az stok uyarı bandı
     const lowStockBox = document.getElementById('meds-low-stock-banner');
     if (lowStockBox) {
-        const lowItems = medsItems.filter(m =>
-            m.active !== false &&
-            m.stockCount !== null && m.stockCount !== undefined && m.stockCount !== '' &&
-            Number(m.stockCount) <= Number(m.lowStockThreshold || 5)
-        );
+        const lowItems = medsItems.filter(m => m.active !== false && isLowStock(m));
         if (lowItems.length === 0) {
             lowStockBox.classList.add('hidden');
             lowStockBox.innerHTML = '';
         } else {
             lowStockBox.classList.remove('hidden');
             lowStockBox.innerHTML = lowItems.map(m => `
-                <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[#F0F2F8]" style="box-shadow: var(--inset);">
+                <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-page" style="box-shadow: var(--inset);">
                     <div class="flex items-center gap-2 min-w-0">
-                        <span class="material-symbols-rounded text-[18px] text-[#F59E0B] shrink-0">inventory_2</span>
-                        <span class="text-xs font-bold text-[#1E293B] truncate">${escapeHtml(maskName(m.name))}: <span class="text-red-500">${Number(m.stockCount)} kaldı</span></span>
+                        <span class="material-symbols-rounded text-[18px] text-amber shrink-0">inventory_2</span>
+                        <span class="text-xs font-bold text-ink truncate">${escapeHtml(maskName(m.name))}: <span class="text-red">${Number(m.stockCount)} kaldı</span></span>
                     </div>
-                    <button type="button" data-restock-id="${escapeHtml(m.id)}" class="meds-restock-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-[#3B82F6] bg-[#F0F2F8] active:scale-95" style="box-shadow: var(--raised-sm);">+10 Stok</button>
+                    <button type="button" data-restock-id="${escapeHtml(m.id)}" class="meds-restock-btn shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-blue bg-page active:scale-95" style="box-shadow: var(--raised-sm);">+10 Stok</button>
                 </div>
             `).join('');
             lowStockBox.querySelectorAll('.meds-restock-btn').forEach(btn => {
@@ -499,10 +469,10 @@ function renderPlanTab() {
 
     if (doses.length === 0) {
         listEl.innerHTML = `
-            <div class="p-6 rounded-2xl bg-[#F0F2F8] text-center flex flex-col items-center gap-2" style="box-shadow: var(--inset);">
-                <span class="material-symbols-rounded text-3xl text-[#64748B]">medication</span>
-                <p class="text-sm font-bold text-[#1E293B]">Bu gün için planlı doz yok</p>
-                <p class="text-xs text-[#64748B]">Yeni ilaç, takviye veya vitamin ekleyerek takibe başlayabilirsin.</p>
+            <div class="p-6 rounded-2xl bg-page text-center flex flex-col items-center gap-2" style="box-shadow: var(--inset);">
+                <span class="material-symbols-rounded text-3xl text-ink-2">medication</span>
+                <p class="text-sm font-bold text-ink">Bu gün için planlı doz yok</p>
+                <p class="text-xs text-ink-2">Yeni ilaç, takviye veya vitamin ekleyerek takibe başlayabilirsin.</p>
             </div>
         `;
         return;
@@ -511,54 +481,45 @@ function renderPlanTab() {
     listEl.innerHTML = '';
     doses.forEach(d => {
         const m = d.med;
-        const catMeta = CATEGORY_COLORS[m.category] || CATEGORY_COLORS.ilac;
         const catLabel = CATEGORY_LABELS[m.category] || 'İlaç';
         const doseStr = `${m.doseAmount || ''} ${m.doseUnit || ''}`.trim();
-        const hasStock = m.stockCount !== null && m.stockCount !== undefined && m.stockCount !== '';
-        const isLow = hasStock && Number(m.stockCount) <= Number(m.lowStockThreshold || 5);
-        const stockBadge = hasStock
-            ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isLow ? 'text-red-500' : 'text-[#64748B]'}" style="background-color:${isLow ? '#EF44441A' : 'var(--track)'};">Stok: ${Number(m.stockCount)}</span>`
-            : '';
-
-        const statusBadge = d.status === 'taken'
-            ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full text-[#22C55E]" style="background-color:#22C55E1A;">Alındı</span>`
-            : d.status === 'snoozed'
-                ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full text-[#F59E0B]" style="background-color:#F59E0B1A;">Ertelendi ${escapeHtml(d.snoozedUntil || '')}</span>`
-                : d.status === 'skipped'
-                    ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full text-red-500" style="background-color:#EF44441A;">Atlandı</span>`
-                    : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full text-[#64748B]" style="background-color:var(--track);">Bekliyor</span>`;
+        const stockBadge = hasStock(m) ? badge(`Stok: ${Number(m.stockCount)}`, isLowStock(m) && 'red') : '';
+        const statusBadge = d.status === 'taken' ? badge('Alındı', 'green')
+            : d.status === 'snoozed' ? badge(`Ertelendi ${d.snoozedUntil}`.trim(), 'amber')
+            : d.status === 'skipped' ? badge('Atlandı', 'red')
+            : badge('Bekliyor');
 
         const card = document.createElement('div');
-        card.className = 'p-4 rounded-2xl bg-[#F0F2F8] flex flex-col gap-3';
+        card.className = 'p-4 rounded-2xl bg-page flex flex-col gap-3';
         card.style.boxShadow = 'var(--raised)';
         card.innerHTML = `
             <div class="flex items-start justify-between gap-2">
                 <div class="flex flex-col gap-1 min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="text-xs font-extrabold text-[#3B82F6]">${escapeHtml(d.time)}</span>
-                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full" style="color:${catMeta.text}; background-color:${catMeta.bg};">${escapeHtml(catLabel)}</span>
+                        <span class="text-xs font-extrabold text-blue">${escapeHtml(d.time)}</span>
+                        ${badge(catLabel, categoryColor(m))}
                         ${statusBadge}
                         ${stockBadge}
                     </div>
-                    <h4 class="text-sm font-bold text-[#1E293B] truncate">${escapeHtml(maskName(m.name))}</h4>
-                    <p class="text-xs font-medium text-[#64748B] truncate">${escapeHtml([doseStr, m.form, m.timing].filter(Boolean).join(' • '))}</p>
+                    <h4 class="text-sm font-bold text-ink truncate">${escapeHtml(maskName(m.name))}</h4>
+                    <p class="text-xs font-medium text-ink-2 truncate">${escapeHtml([doseStr, m.form, m.timing].filter(Boolean).join(' • '))}</p>
                 </div>
-                <button type="button" class="meds-edit-inline w-8 h-8 rounded-full flex items-center justify-center text-[#64748B] shrink-0 active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" aria-label="Düzenle" title="Düzenle">
+                <button type="button" class="meds-edit-inline w-8 h-8 rounded-full flex items-center justify-center text-ink-2 shrink-0 active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" aria-label="Düzenle" title="Düzenle">
                     <span class="material-symbols-rounded text-[18px]">edit</span>
                 </button>
             </div>
             <div class="grid grid-cols-3 gap-2">
-                <button type="button" data-action-status="taken" class="meds-dose-action py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform ${d.status === 'taken' ? 'text-[#22C55E]' : 'text-[#1E293B]'}"
+                <button type="button" data-action-status="taken" class="meds-dose-action py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform ${d.status === 'taken' ? 'text-green' : 'text-ink'}"
                     style="background-color:var(--bg); box-shadow:${d.status === 'taken' ? 'var(--inset)' : 'var(--raised-sm)'};"
                     aria-label="Alındı olarak işaretle">
                     <span class="material-symbols-rounded text-[16px]">check_circle</span>Alındı
                 </button>
-                <button type="button" data-action-status="snoozed" class="meds-dose-action py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform ${d.status === 'snoozed' ? 'text-[#F59E0B]' : 'text-[#64748B]'}"
+                <button type="button" data-action-status="snoozed" class="meds-dose-action py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform ${d.status === 'snoozed' ? 'text-amber' : 'text-ink-2'}"
                     style="background-color:var(--bg); box-shadow:${d.status === 'snoozed' ? 'var(--inset)' : 'var(--raised-sm)'};"
                     aria-label="15 dakika ertele">
                     <span class="material-symbols-rounded text-[16px]">snooze</span>+15 dk
                 </button>
-                <button type="button" data-action-status="skipped" class="meds-dose-action py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform ${d.status === 'skipped' ? 'text-red-500' : 'text-[#64748B]'}"
+                <button type="button" data-action-status="skipped" class="meds-dose-action py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform ${d.status === 'skipped' ? 'text-red' : 'text-ink-2'}"
                     style="background-color:var(--bg); box-shadow:${d.status === 'skipped' ? 'var(--inset)' : 'var(--raised-sm)'};"
                     aria-label="Dozu atla">
                     <span class="material-symbols-rounded text-[16px]">cancel</span>Atla
@@ -580,56 +541,43 @@ async function setDoseStatus(dose, nextStatus) {
     // Aynı duruma tekrar basılırsa geri al (pending)
     const targetStatus = (prevStatus === nextStatus && nextStatus !== 'snoozed') ? 'pending' : nextStatus;
 
-    let snoozedUntil = '';
-    if (targetStatus === 'snoozed') {
-        const now = new Date();
-        now.setMinutes(now.getMinutes() + 15);
-        snoozedUntil = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    }
-
-    try {
-        const batch = writeBatch(db);
-        const logRef = doc(db, "users", currentUid, "meds_logs", dose.logId);
-
-        if (targetStatus === 'pending') {
-            batch.delete(logRef);
-        } else {
-            batch.set(logRef, {
-                medId: dose.med.id,
-                medName: dose.med.name || '',
-                category: dose.med.category || 'ilac',
-                doseLabel: `${dose.med.doseAmount || ''} ${dose.med.doseUnit || ''}`.trim(),
-                dateStr: selectedDateStr,
-                scheduledTime: dose.time,
-                status: targetStatus,
-                snoozedUntil,
-                updatedAt: serverTimestamp()
-            }, { merge: true });
-        }
-
-        // Stok otomatik güncelleme: alındı -> -1, alındıdan çıkış -> +1
-        const hasStock = dose.med.stockCount !== null && dose.med.stockCount !== undefined && dose.med.stockCount !== '';
-        if (hasStock) {
-            let curStock = Number(dose.med.stockCount) || 0;
-            let nextStock = curStock;
-            if (prevStatus !== 'taken' && targetStatus === 'taken') {
-                nextStock = Math.max(0, curStock - 1);
-            } else if (prevStatus === 'taken' && targetStatus !== 'taken') {
-                nextStock = curStock + 1;
-            }
-            if (nextStock !== curStock) {
-                batch.update(doc(db, "users", currentUid, "meds_items", dose.med.id), {
-                    stockCount: nextStock,
-                    updatedAt: serverTimestamp()
-                });
-            }
-        }
-
-        await batch.commit();
-    } catch (err) {
+    writeDose(currentUid, dose, targetStatus).catch(err => {
         console.error('Doz durumu güncellenemedi:', err);
-        alert('Doz durumu kaydedilirken hata oluştu.');
+        alert('Doz durumu kaydedilemedi.');
+    });
+}
+
+/** Dozu kaydeder, stoğu eşitler. Ertelenen saati ve yeni stoğu döndürür. */
+export async function writeDose(uid, dose, status) {
+    const { med } = dose;
+    const snoozedUntil = status === 'snoozed' ? toHHMM(new Date(Date.now() + 15 * 60000)) : '';
+    const batch = writeBatch(db);
+    const logRef = doc(db, "users", uid, "meds_logs", dose.logId);
+    if (status === 'pending') {
+        batch.delete(logRef);
+    } else {
+        batch.set(logRef, {
+            medId: med.id,
+            medName: med.name || '',
+            category: med.category || 'ilac',
+            doseLabel: `${med.doseAmount || ''} ${med.doseUnit || ''}`.trim(),
+            dateStr: dose.dateStr,
+            scheduledTime: dose.time,
+            status,
+            snoozedUntil,
+            updatedAt: serverTimestamp()
+        }, { merge: true });
     }
+
+    // Stok: alındı → 1 azalır, alındı geri alınınca 1 artar
+    let stock = hasStock(med) ? Number(med.stockCount) || 0 : null;
+    const delta = (dose.status === 'taken' ? 1 : 0) - (status === 'taken' ? 1 : 0);
+    if (stock !== null && delta !== 0) {
+        stock = Math.max(0, stock + delta);
+        batch.update(doc(db, "users", uid, "meds_items", med.id), { stockCount: stock, updatedAt: serverTimestamp() });
+    }
+    await batch.commit();
+    return { snoozedUntil, stock };
 }
 
 async function restockMedItem(medId, addQty) {
@@ -656,13 +604,12 @@ function renderItemsTab() {
         : medsItems.filter(m => m.category === itemsFilter);
 
     if (filtered.length === 0) {
-        listEl.innerHTML = `<div class="p-5 rounded-2xl bg-[#F0F2F8] text-center text-xs font-medium text-[#64748B]" style="box-shadow: var(--inset);">Bu kategoride kayıtlı ürün yok.</div>`;
+        listEl.innerHTML = `<div class="p-5 rounded-2xl bg-page text-center text-xs font-medium text-ink-2" style="box-shadow: var(--inset);">Bu kategoride kayıtlı ürün yok.</div>`;
         return;
     }
 
     listEl.innerHTML = '';
     filtered.forEach(m => {
-        const catMeta = CATEGORY_COLORS[m.category] || CATEGORY_COLORS.ilac;
         const catLabel = CATEGORY_LABELS[m.category] || 'İlaç';
         const freqText = m.frequency === 'as_needed'
             ? 'İhtiyaç halinde'
@@ -670,30 +617,27 @@ function renderItemsTab() {
                 ? `Haftalık (${(m.weekDays || []).map(i => DAY_SHORT_TR[i]).join(', ')})`
                 : 'Her gün';
         const timesText = Array.isArray(m.times) && m.times.length ? m.times.join(', ') : '';
-        const hasStock = m.stockCount !== null && m.stockCount !== undefined && m.stockCount !== '';
-        const isLow = hasStock && Number(m.stockCount) <= Number(m.lowStockThreshold || 5);
-        const rangeText = [m.startDate, m.endDate ? `→ ${m.endDate}` : ''].filter(Boolean).join(' ');
 
         const subDetails = [`${m.doseAmount || ''} ${m.doseUnit || ''}`.trim(), m.form, m.timing].filter(Boolean).join(' • ');
         const card = document.createElement('div');
-        card.className = 'p-4 rounded-2xl bg-[#F0F2F8] flex flex-col gap-2.5';
+        card.className = 'p-4 rounded-2xl bg-page flex flex-col gap-2.5';
         card.style.boxShadow = 'var(--raised)';
         card.innerHTML = `
             <div class="flex items-start justify-between gap-2">
                 <div class="flex flex-col gap-1 min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
-                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full" style="color:${catMeta.text}; background-color:${catMeta.bg};">${escapeHtml(catLabel)}</span>
-                        ${hasStock ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isLow ? 'text-red-500' : 'text-[#64748B]'}" style="background-color:${isLow ? '#EF44441A' : 'var(--track)'};">Stok: ${Number(m.stockCount)}</span>` : ''}
+                        ${badge(catLabel, categoryColor(m))}
+                        ${hasStock(m) ? badge(`Stok: ${Number(m.stockCount)}`, isLowStock(m) && 'red') : ''}
                     </div>
-                    <h4 class="text-sm font-bold text-[#1E293B] truncate">${escapeHtml(maskName(m.name))}</h4>
-                    ${subDetails ? `<p class="text-xs font-medium text-[#64748B]">${escapeHtml(subDetails)}</p>` : ''}
-                    <p class="text-[11px] text-[#64748B]">${escapeHtml(freqText)}${timesText ? ' • ' + escapeHtml(timesText) : ''}</p>
-                    ${m.note ? `<p class="text-[11px] text-[#64748B] truncate">${escapeHtml(m.note)}</p>` : ''}
+                    <h4 class="text-sm font-bold text-ink truncate">${escapeHtml(maskName(m.name))}</h4>
+                    ${subDetails ? `<p class="text-xs font-medium text-ink-2">${escapeHtml(subDetails)}</p>` : ''}
+                    <p class="text-[11px] text-ink-2">${escapeHtml(freqText)}${timesText ? ' • ' + escapeHtml(timesText) : ''}</p>
+                    ${m.note ? `<p class="text-[11px] text-ink-2 truncate">${escapeHtml(m.note)}</p>` : ''}
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                    ${hasStock ? `<button type="button" class="meds-item-restock w-8 h-8 rounded-full flex items-center justify-center text-[#22C55E] active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" title="+10 Stok Ekle" aria-label="10 stok ekle"><span class="material-symbols-rounded text-[18px]">add_box</span></button>` : ''}
-                    <button type="button" class="meds-item-edit w-8 h-8 rounded-full flex items-center justify-center text-[#3B82F6] active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" title="Düzenle" aria-label="Düzenle"><span class="material-symbols-rounded text-[18px]">edit</span></button>
-                    <button type="button" class="meds-item-del w-8 h-8 rounded-full flex items-center justify-center text-red-500 active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" title="Sil" aria-label="Sil"><span class="material-symbols-rounded text-[18px]">delete</span></button>
+                    ${hasStock(m) ? `<button type="button" class="meds-item-restock w-8 h-8 rounded-full flex items-center justify-center text-green active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" title="+10 Stok Ekle" aria-label="10 stok ekle"><span class="material-symbols-rounded text-[18px]">add_box</span></button>` : ''}
+                    <button type="button" class="meds-item-edit w-8 h-8 rounded-full flex items-center justify-center text-blue active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" title="Düzenle" aria-label="Düzenle"><span class="material-symbols-rounded text-[18px]">edit</span></button>
+                    <button type="button" class="meds-item-del w-8 h-8 rounded-full flex items-center justify-center text-red active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" title="Sil" aria-label="Sil"><span class="material-symbols-rounded text-[18px]">delete</span></button>
                 </div>
             </div>
         `;
@@ -751,11 +695,11 @@ function renderSymptomsAndReports() {
             const label = `${dObj.getDate()} ${DAY_SHORT_TR[dObj.getDay()]}`;
             return `
                 <div class="flex items-center justify-between gap-3 py-1.5">
-                    <span class="text-xs font-bold text-[#64748B] w-14 shrink-0">${escapeHtml(label)}</span>
-                    <div class="flex-1 h-2 rounded-full bg-[#E0E5EC] overflow-hidden" style="box-shadow: var(--inset);">
-                        <div class="h-full rounded-full" style="width:${pct}%; background: linear-gradient(90deg, #3B82F6, #22C55E);"></div>
+                    <span class="text-xs font-bold text-ink-2 w-14 shrink-0">${escapeHtml(label)}</span>
+                    <div class="flex-1 h-2 rounded-full bg-track overflow-hidden" style="box-shadow: var(--inset);">
+                        <div class="h-full rounded-full" style="width:${pct}%; background: linear-gradient(90deg, var(--blue), var(--green));"></div>
                     </div>
-                    <span class="text-xs font-bold text-[#1E293B] w-12 text-right shrink-0">${r.taken}/${r.total}</span>
+                    <span class="text-xs font-bold text-ink w-12 text-right shrink-0">${r.taken}/${r.total}</span>
                 </div>
             `;
         }).join('');
@@ -769,31 +713,37 @@ function renderSymptomsAndReports() {
     );
 
     if (sortedSymps.length === 0) {
-        sympList.innerHTML = `<div class="text-xs text-[#64748B] italic px-1">Henüz belirti kaydı yok.</div>`;
+        sympList.innerHTML = `<div class="text-xs text-ink-2 italic px-1">Henüz belirti kaydı yok.</div>`;
         return;
     }
 
     sympList.innerHTML = '';
     sortedSymps.slice(0, 20).forEach(s => {
         const sev = Number(s.severity) || 1;
-        const sevColor = sev >= 4 ? '#EF4444' : (sev === 3 ? '#F59E0B' : '#3B82F6');
+        const sevColor = sev >= 4 ? 'red' : sev === 3 ? 'amber' : 'blue';
         const card = document.createElement('div');
-        card.className = 'flex items-start justify-between gap-2 p-3.5 rounded-2xl bg-[#F0F2F8]';
+        card.className = 'flex items-start justify-between gap-2 p-3.5 rounded-2xl bg-page';
         card.style.boxShadow = 'var(--raised-sm)';
         card.innerHTML = `
             <div class="flex flex-col gap-0.5 min-w-0">
                 <div class="flex items-center gap-2">
-                    <span class="text-xs font-bold text-[#1E293B] truncate">${escapeHtml(s.name || 'Belirti')}</span>
-                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0" style="color:${sevColor}; background-color:${sevColor}1A;">Şiddet ${sev}/5</span>
+                    <span class="text-xs font-bold text-ink truncate">${escapeHtml(s.name || 'Belirti')}</span>
+                    <span class="shrink-0">${badge(`Şiddet ${sev}/5`, sevColor)}</span>
                 </div>
-                <span class="text-[11px] text-[#64748B]">${escapeHtml(s.dateStr || '')} • ${escapeHtml(s.timeStr || '')}</span>
-                ${s.note ? `<p class="text-xs text-[#1E293B] mt-0.5">${escapeHtml(s.note)}</p>` : ''}
+                <span class="text-[11px] text-ink-2">${escapeHtml(s.dateStr || '')} • ${escapeHtml(s.timeStr || '')}</span>
+                ${s.note ? `<p class="text-xs text-ink mt-0.5">${escapeHtml(s.note)}</p>` : ''}
             </div>
-            <button type="button" class="w-7 h-7 rounded-full flex items-center justify-center text-red-500 shrink-0" style="background-color:var(--bg); box-shadow: var(--raised-sm);" aria-label="Sil">
+            <button type="button" class="w-7 h-7 rounded-full flex items-center justify-center text-red shrink-0" style="background-color:var(--bg); box-shadow: var(--raised-sm);" aria-label="Sil">
                 <span class="material-symbols-rounded text-[16px]">delete</span>
             </button>
         `;
-        card.querySelector('button')?.addEventListener('click', () => deleteDoc(doc(db, "users", currentUid, "meds_symptoms", s.id)));
+        card.querySelector('button')?.addEventListener('click', async () => {
+            if (!await showConfirm(`"${s.name || 'Belirti'}" kaydı silinecek.`, { title: 'Belirtiyi sil' })) return;
+            deleteDoc(doc(db, "users", currentUid, "meds_symptoms", s.id)).catch(err => {
+                console.error('Belirti silinemedi:', err);
+                alert('Belirti silinemedi.');
+            });
+        });
         sympList.appendChild(card);
     });
 }
@@ -826,7 +776,7 @@ function openMedItemModal(med = null) {
         cb.checked = selectedDays.includes(Number(cb.value));
     });
     updateFrequencyVisibility();
-    openMedsModal('meds-item-modal');
+    openSheet('meds-item-modal');
 }
 
 function updateFrequencyVisibility() {
@@ -835,6 +785,15 @@ function updateFrequencyVisibility() {
     const timesRow = document.getElementById('med-form-times-row');
     if (wkRow) wkRow.classList.toggle('hidden', freq !== 'weekly');
     if (timesRow) timesRow.classList.toggle('hidden', freq === 'as_needed');
+}
+
+// "9:00" → "09:00"; yinelenenler teke iner. Geçersiz saat varsa null döner.
+export function normalizeTimes(parts) {
+    const times = parts.map(p => {
+        const m = /^(\d{1,2})[:.](\d{2})$/.exec(String(p).trim());
+        return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? `${m[1].padStart(2, '0')}:${m[2]}` : null;
+    });
+    return times.includes(null) ? null : [...new Set(times)].sort();
 }
 
 async function saveMedItem() {
@@ -847,20 +806,21 @@ async function saveMedItem() {
     const stockRaw = (document.getElementById('med-form-stock')?.value || '').trim();
     const note = (document.getElementById('med-form-note')?.value || '').trim().slice(0, 200);
 
-    if (!name) { alert('Lütfen ürün adını girin.'); return; }
+    if (!name) { alert('Lütfen ürün adını gir.'); return; }
 
-    const times = frequency === 'as_needed'
-        ? []
-        : timesRaw.split(',').map(s => s.trim()).filter(s => /^\d{1,2}:\d{2}$/.test(s)).map(s => {
-            const [h, m] = s.split(':').map(Number);
-            return `${String(Math.min(23, Math.max(0, h))).padStart(2, '0')}:${String(Math.min(59, Math.max(0, m))).padStart(2, '0')}`;
-        });
-    if (frequency !== 'as_needed' && times.length === 0) times.push('09:00');
+    let times = [];
+    if (frequency !== 'as_needed') {
+        const parts = (timesRaw || '09:00').split(',').map(t => t.trim()).filter(Boolean);
+        times = normalizeTimes(parts);
+        if (!times) { alert('Saatleri 09:00, 21:00 biçiminde yaz.'); return; }
+    }
 
     const weekDays = [];
     document.querySelectorAll('#med-form-weekdays input[type="checkbox"]:checked').forEach(cb => {
         weekDays.push(Number(cb.value));
     });
+
+    if (frequency === 'weekly' && weekDays.length === 0) { alert('Lütfen en az bir gün seç.'); return; }
 
     const payload = {
         name,
@@ -884,7 +844,7 @@ async function saveMedItem() {
             await addDoc(collection(db, "users", currentUid, "meds_items"), payload);
         }
         editingMedId = null;
-        closeMedsModal('meds-item-modal');
+        closeSheet('meds-item-modal');
     } catch (err) {
         console.error('İlaç kaydı hatası:', err);
         alert('Kayıt sırasında bir hata oluştu.');
@@ -895,12 +855,10 @@ async function saveSymptomEntry() {
     if (!currentUid) return;
     const name = (document.getElementById('med-symp-name')?.value || '').trim();
     const severity = Math.min(5, Math.max(1, parseInt(document.getElementById('med-symp-severity')?.value, 10) || 3));
-    const now = new Date();
-    const timeStr = (document.getElementById('med-symp-time')?.value || '').trim()
-        || `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const timeStr = (document.getElementById('med-symp-time')?.value || '').trim() || toHHMM(new Date());
     const note = (document.getElementById('med-symp-note')?.value || '').trim().slice(0, 200);
 
-    if (!name) { alert('Lütfen bir belirti seçin veya yazın.'); return; }
+    if (!name) { alert('Lütfen bir belirti seç ya da yaz.'); return; }
     try {
         await addDoc(collection(db, "users", currentUid, "meds_symptoms"), {
             dateStr: selectedDateStr,
@@ -922,9 +880,9 @@ async function exportMedsBackupJson() {
     if (!currentUid) return;
     try {
         const [itemsSnap, logsSnap, sympSnap] = await Promise.all([
-            getDocs(query(collection(db, "users", currentUid, "meds_items"), limit(300))),
-            getDocs(query(collection(db, "users", currentUid, "meds_logs"), limit(500))),
-            getDocs(query(collection(db, "users", currentUid, "meds_symptoms"), limit(300)))
+            getDocs(collection(db, "users", currentUid, "meds_items")),
+            getDocs(collection(db, "users", currentUid, "meds_logs")),
+            getDocs(collection(db, "users", currentUid, "meds_symptoms"))
         ]);
         const backup = {
             version: 1,
@@ -961,9 +919,15 @@ async function importMedsBackupJson(file) {
         const ops = [];
         const addOps = (colName, arr) => {
             if (!Array.isArray(arr)) return;
-            arr.slice(0, 150).forEach(entry => {
+            arr.forEach(entry => {
                 if (!entry || typeof entry !== 'object') return;
-                const { id, createdAt, updatedAt, ...rest } = entry;
+                const { id, ...rest } = entry;
+                // Yedekte düz nesneye dönüşen eklenme tarihi yeniden Timestamp olur
+                if (rest.createdAt && typeof rest.createdAt.seconds === 'number') {
+                    rest.createdAt = new Timestamp(rest.createdAt.seconds, rest.createdAt.nanoseconds || 0);
+                } else {
+                    delete rest.createdAt;
+                }
                 const ref = id ? doc(db, "users", currentUid, colName, String(id)) : doc(collection(db, "users", currentUid, colName));
                 ops.push({ ref, data: { ...rest, updatedAt: serverTimestamp() } });
             });
@@ -986,7 +950,7 @@ async function importMedsBackupJson(file) {
             savePrefs();
         }
         alert(`Yedek başarıyla geri yüklendi (${ops.length} kayıt).`);
-        closeMedsModal('meds-settings-modal');
+        closeSheet('meds-settings-modal');
     } catch (err) {
         console.error('Yedek geri yükleme hatası:', err);
         alert('Yedek dosyası okunamadı veya geçersiz.');
@@ -1022,8 +986,8 @@ function setupMedsEvents() {
             itemsFilter = btn.dataset.filter || 'all';
             document.querySelectorAll('#meds-items-filter .meds-filter-btn').forEach(b => {
                 const isSel = b.dataset.filter === itemsFilter;
-                b.classList.toggle('text-[#3B82F6]', isSel);
-                b.classList.toggle('text-[#64748B]', !isSel);
+                b.classList.toggle('text-blue', isSel);
+                b.classList.toggle('text-ink-2', !isSel);
                 b.style.boxShadow = isSel
                     ? 'var(--inset)'
                     : 'var(--raised-sm)';
@@ -1033,9 +997,7 @@ function setupMedsEvents() {
     });
 
     // Add/Edit modal controls
-    document.getElementById('meds-item-backdrop')?.addEventListener('click', () => closeMedsModal('meds-item-modal'));
-    document.getElementById('meds-item-drag')?.addEventListener('click', () => closeMedsModal('meds-item-modal'));
-    document.getElementById('meds-item-close-btn')?.addEventListener('click', () => closeMedsModal('meds-item-modal'));
+    document.getElementById('meds-item-backdrop')?.addEventListener('click', () => closeSheet('meds-item-modal'));
     document.getElementById('meds-item-save-btn')?.addEventListener('click', saveMedItem);
     document.getElementById('med-form-frequency')?.addEventListener('change', updateFrequencyVisibility);
     document.querySelectorAll('#med-form-cat-pills .med-cat-pill').forEach(btn => {
@@ -1047,9 +1009,8 @@ function setupMedsEvents() {
         medsPrefs.privacyMode = !medsPrefs.privacyMode;
         savePrefs();
     });
-    document.getElementById('meds-settings-btn')?.addEventListener('click', () => openMedsModal('meds-settings-modal'));
-    document.getElementById('meds-settings-backdrop')?.addEventListener('click', () => closeMedsModal('meds-settings-modal'));
-    document.getElementById('meds-settings-close-btn')?.addEventListener('click', () => closeMedsModal('meds-settings-modal'));
+    document.getElementById('meds-settings-btn')?.addEventListener('click', () => openSheet('meds-settings-modal'));
+    document.getElementById('meds-settings-backdrop')?.addEventListener('click', () => closeSheet('meds-settings-modal'));
 
     document.getElementById('meds-pref-privacy')?.addEventListener('change', (e) => {
         medsPrefs.privacyMode = e.target.checked;
@@ -1060,15 +1021,16 @@ function setupMedsEvents() {
         savePrefs();
     });
     document.getElementById('meds-pref-notify')?.addEventListener('change', async (e) => {
-        if (e.target.checked && typeof Notification !== 'undefined' && Notification.permission === 'default') {
-            try {
-                const perm = await Notification.requestPermission();
-                if (perm !== 'granted') {
-                    e.target.checked = false;
-                    alert('Tarayıcı bildirim izni verilmedi.');
-                    return;
-                }
-            } catch {}
+        if (e.target.checked) {
+            let permission = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
+            if (permission === 'default') permission = await Notification.requestPermission().catch(() => 'denied');
+            if (permission !== 'granted') {
+                e.target.checked = false;
+                alert(permission === 'unsupported'
+                    ? 'Bu tarayıcı bildirimleri desteklemiyor. iPhone\'da uygulamayı ana ekrana ekleyip oradan aç.'
+                    : 'Bildirim izni kapalı. Telefonunun ayarlarından bu site için bildirimlere izin verip yeniden dene.');
+                return;
+            }
         }
         medsPrefs.notifyEnabled = e.target.checked;
         savePrefs();
