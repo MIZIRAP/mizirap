@@ -321,9 +321,16 @@ function _updateTimerDisplay() {
 const REST_MIN = 15;
 const REST_MAX = 600;
 const REST_DONE_MS = 4000;      // "Dinlenme bitti" yazısı bu kadar kalır
-let _restSeconds = 90;          // ±15 ile değişir, uygulama açık kaldıkça sonraki setlerde de geçerli
+const REST_KEY = 'miz_rest_seconds';
+let _restSeconds = loadRestSeconds();   // ±15 ile değişir, cihazda saklanır
 let _restEndsAt = 0;            // bitiş anı; ekran kilitlenip açılsa da süre kaymaz
 let _restInterval = null;
+
+function loadRestSeconds() {
+    let saved = 0;
+    try { saved = Number(localStorage.getItem(REST_KEY)); } catch {}
+    return Number.isInteger(saved) && saved >= REST_MIN && saved <= REST_MAX ? saved : 90;
+}
 
 function startRest() {
     unlockAudio();
@@ -345,6 +352,7 @@ function adjustRest(delta) {
     const next = Math.min(REST_MAX, Math.max(REST_MIN, _restSeconds + delta));
     _restEndsAt += (next - _restSeconds) * 1000;
     _restSeconds = next;
+    try { localStorage.setItem(REST_KEY, String(next)); } catch {}
     tickRest();
 }
 
