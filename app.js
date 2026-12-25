@@ -36,9 +36,9 @@ function settleIosInitialPaint() {
         syncIosViewport();
         const nav = document.getElementById('main-bottom-navbar');
         if (nav && !nav.classList.contains('hidden')) {
-            nav.style.bottom = '1px';
+            nav.style.translate = '0 1px';
             void nav.offsetHeight;
-            nav.style.bottom = '0px';
+            nav.style.translate = '';
         }
         const activeHeader = document.querySelector('#app-screen .view:not(.hidden) header');
         if (activeHeader) {
@@ -54,6 +54,34 @@ function settleIosInitialPaint() {
     if (document.fonts && document.fonts.status !== 'loaded' && document.fonts.ready) {
         document.fonts.ready.then(() => requestAnimationFrame(repaintStickyAndNav)).catch(() => {});
     }
+}
+
+// iOS 26 durum çubuğunun rengini #status-edge'den alır ama üst kenara yalnızca sabit bir öğe
+// eklenip çıkınca bakar, rengi aynı bulursa da ekranı tazelemez. Açılışta bunu kaçırınca başlık
+// bulanık kalıyor; şerit aynı karede sökülüp takılır, rengi bir an gözle seçilmeyecek kadar oynar.
+const HOME_SCREEN_APP = navigator.standalone === true;
+function refreshStatusEdge() {
+    const edge = document.getElementById('status-edge');
+    if (!edge) return;
+    const reattach = (tinted) => {
+        edge.style.display = 'none';
+        void edge.offsetHeight;
+        edge.classList.toggle('is-tinted', tinted);
+        edge.style.display = '';
+        void edge.offsetHeight;
+    };
+    reattach(true);
+    setTimeout(() => reattach(false), 90);
+}
+function scheduleStatusEdge(delays = [0, 400, 1200, 3000]) {
+    if (HOME_SCREEN_APP) delays.forEach(ms => setTimeout(refreshStatusEdge, ms));
+}
+if (HOME_SCREEN_APP) {
+    window.addEventListener('pageshow', () => scheduleStatusEdge());
+    window.addEventListener('resize', () => scheduleStatusEdge([100, 800]), { passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleStatusEdge([0, 500]); });
+    // Tema değişince durum çubuğu da yeni rengi alsın
+    new MutationObserver(() => scheduleStatusEdge([0, 400])).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-palette'] });
 }
 
 syncIosViewport();
@@ -149,8 +177,8 @@ onAuthStateChanged(auth, async (user) => {
             const bottomNav = document.getElementById("main-bottom-navbar");
             if (bottomNav) bottomNav.classList.remove("hidden");
             settleIosInitialPaint();
+            scheduleStatusEdge();
 
-            
             if (user.uid !== localStorage.getItem('uid')) {
                 if (_clearHooks.profile) _clearHooks.profile();
                 clearSharedState();

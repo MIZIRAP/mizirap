@@ -161,6 +161,7 @@ body {
     background-color: var(--bg); -webkit-background-clip: text; background-clip: text;
     pointer-events: none;
 }
+#status-edge.is-tinted { background-color: color-mix(in srgb, var(--bg) 99.4%, var(--label)); }
 body.mzr-sheet-open #status-edge { background-color: color-mix(in srgb, #000 32%, var(--bg)); }
 #app-container {
     height: var(--app-vh, 100%) !important;
@@ -425,7 +426,7 @@ input[type="checkbox"]:not(.sr-only):not(.hidden):not(.opacity-0):not(.mzr-switc
 
 #main-bottom-navbar {
     position: fixed !important;
-    bottom: 0px !important;
+    bottom: 10px !important;
     left: 0 !important;
     right: 0 !important;
     margin: 0 auto !important;
@@ -798,7 +799,7 @@ main .mzr-chips.is-scroll { margin-inline: -24px; padding-inline: 24px; }
 
 /* Dinlenme sayacı: alt çubuğun üstünde yüzen katman */
 #session-rest:not(.hidden) {
-    position: fixed; left: 0; right: 0; bottom: 84px; z-index: 60; margin: 0 auto; width: 90%; max-width: 380px;
+    position: fixed; left: 0; right: 0; bottom: 94px; z-index: 60; margin: 0 auto; width: 90%; max-width: 380px;
     display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 24px; background: var(--card); box-shadow: var(--float);
 }
 #session-rest button { flex: none; min-width: 46px; height: 46px; padding: 0 10px; border-radius: 16px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
