@@ -17,7 +17,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
   - İlgili sekmeye veya özelliğe ilk girildiğinde dinamik `import()` ile yüklenen modüller: `water.js`, `profile.js`, `calories.js` (+ `photoCaloriesCore.js`), `finance.js`, `books.js`, `movies.js`, `shopping.js`, `history.js`, `tools.js`, `meds.js`, `workout.js` (+ `activeSession.js`), `challenges.js`, `exerciseDetail.js`, `ai-chat.js`, `tour.js` (+ `tourCore.js`).
   - Çıkış (logout) akışında tüm dinleyiciler temizlenir ve yüklenmiş modüllerin `_clearHooks` temizleyicileri çalıştırılır.
 - **Veri Akışı ve Önbellek:** Firebase Firestore v10.14.1 (`persistentLocalCache` + `persistentMultipleTabManager`) ile çevrimdışı destek aktiftir. Dashboard (`users/{uid}/summary/daily-{YYYY-MM-DD}`) gerçek zamanlı `onSnapshot` ile dinlenir. Ortak profil/durum `sharedState.js`, dinleyici iptalleri `listenerManager.js` ile yönetilir.
-- **PWA / Service Worker (`sw.js`):** `mizirap-static-v22` önbelleği ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
+- **PWA / Service Worker (`sw.js`):** `mizirap-static-v23` önbelleği ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
 - **Koyu Tema & iOS PWA Uyumluluğu:** `index.html` içinde `window.toggleDarkTheme` ile açık/koyu tema geçişi ve çift `theme-color` desteği bulunur. `app.js` iOS Safari/PWA için `--app-vh` viewport senkronizasyonu, ilk açılış sticky/navbar repaint düzeltmesi ve `?debug=1` ölçüm paneli içerir.
 
 ---
@@ -26,12 +26,12 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 
 | Dosya | Satır | Sorumluluk |
 |---|---|---|
-| `index.html` | 4947 | Tüm görünümler, modallar, `importmap`, `modulepreload`, SRI script yükleyici, koyu tema geçişi |
+| `index.html` | 4984 | Tüm görünümler, modallar, `importmap`, `modulepreload`, SRI script yükleyici, koyu tema geçişi |
 | `workout.js` | 1004 | Antrenman programı (split) yönetimi, ilerleme ekranı, AI program yardımcıları |
 | `ai-chat.js` | 2693 | Gemini sohbet paneli, mobil `visualViewport` klavye uyumu, bağlam toplama (`buildAiContext`), 46 araçlı Function Calling, yazma/silme onay kartı, Vision, sesli komut, Markdown ve kalıcı sohbet geçmişi |
 | `finance.js` | 1750 | Gelir/gider, kategoriler, ödeme yöntemleri, para birimi/varsayılan ayarları, aylık sabit gider/abonelik motoru, Aylık Analiz arama/filtre/KPI ve CSV dışa aktarma |
 | `calories.js` | 613 | Günlük kalori/makro takibi, besin kütüphanesi (Firestore `foodLibrary`), fotoğraftan kalori akışı ve düzenlenebilir onay kartı |
-| `profile.js` | 1517 | Kategorili profil ana ekranı ve 7 alt ekran (`personal`, `body`, `ai`, `appearance`, `backup`, `security`, `danger`), anlık özetler, otomatik kaydetme durumu ve geri dönüşte flush, AI/Güvenlik kaydedilmemiş değişiklik uyarısı, seri rozetleri, JSON yedekleme/geri yükleme ve yeniden doğrulamalı hesap/veri silme akışı |
+| `profile.js` | 1532 | Kategorili profil ana ekranı ve 7 alt ekran (`personal`, `body`, `ai`, `appearance`, `backup`, `security`, `danger`), anlık özetler, otomatik kaydetme durumu ve geri dönüşte flush, AI/Güvenlik kaydedilmemiş değişiklik uyarısı, seri rozetleri, JSON yedekleme/geri yükleme ve yeniden doğrulamalı hesap/veri silme akışı |
 | `meds.js` | 1056 | İlaç, takviye ve vitamin takibi (Plan / Ürünler / Raporlar), 3 günlük yatay şerit, yuvarlak uyum barı, stok/belirti kaydı, bildirim/gizlilik/büyük yazı ayarları ve ana sayfa widgetı |
 | `activeSession.js` | 1047 | Aktif antrenman oturumu sayacı, set/ağırlık/RPE kayıtları, e1RM hesabı |
 | `challenges.js` | 789 | 100 Şınav, 100 Mekik ve 50 Barfiks için 18 günlük 5 setlik progresif program ve tam ekran aktif seans yürütücüsü |
@@ -41,7 +41,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `books.js` | 250 | Kitap okuma listesi, sayfa ilerlemesi ve okuma kayıtları |
 | `water.js` | 183 | Günlük su takibi, ilerleme halkası ve hedef modalı |
 | `movies.js` | 227 | Film/dizi izleme listesi, anlık Film/Dizi geçişi ve sezon/bölüm takibi |
-| `style.css` | 933 | Tasarım katmanı: renk/gölge değişkenleri (açık ve koyu), yazı ölçeği, kart/kontrol yüzeyleri, üst-alt çubuk, pencereler, erişilebilirlik tercihleri |
+| `style.css` | 977 | Tasarım katmanı: renk/gölge değişkenleri (açık ve koyu), yazı ölçeği, kart/kontrol yüzeyleri, üst-alt çubuk, pencereler, erişilebilirlik tercihleri |
 | `fluid.js` | 276 | Akıcı etkileşim: elle sürüklenebilen pencereler, basma tepkisi, kaydırınca küçülen başlık, alt çubuk göstergesi, ekran geçişleri |
 | `sheet.js` | 197 | Ortak pencere motoru: `openSheet`/`closeSheet`, üst üste pencere sırası, Escape, klavye boşluğu, `showAlert`/`showConfirm`/`showPrompt` |
 | `exercises.js` | 304 | Egzersiz kütüphanesi: süzme, favori, özel hareket ekleme/silme, kas haritası penceresi, kas grubu eşlemesi, seçili süzgeç görünümü (`markChip`) |
@@ -58,7 +58,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `tourCore.js` | 226 | Rehber tur adım tanımları, görünürlük filtresi, tooltip konum hesaplama ve durum makinesi (DOM-bağımsız çekirdek) |
 | `history.js` | 137 | Geçmiş özet görünümü (kalori, su, finans, kitap) |
 | `sharedState.js` | 40 | Paylaşımlı profil önbelleği (`fetchSharedProfile`/`updateSharedProfile`) ve modüller arası state |
-| `sw.js` | 94 | PWA Service Worker (`mizirap-static-v22`) |
+| `sw.js` | 94 | PWA Service Worker (`mizirap-static-v23`) |
 | `listenerManager.js` | 58 | `activeListeners` ve `firestoreListeners` (Map) merkezi dinleyici yönetimi |
 | `firebase-config.js` | 17 | Firebase başlatma ve çoklu sekme kalıcı önbellek |
 | `tailwind.config.js` / `input.css` / `tailwind-build.css` | — | Statik Tailwind v3 derlemesi (`build-css.bat` / `tailwind3-cli.exe` v3.4.1) |
@@ -148,12 +148,13 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 
 ## 9. Stil Sistemi ve UI Notları
 - **Mobil Odaklılık:** Masaüstü sürümü yoktur; arayüz mobil çerçeve (`max-w-[420px]`) içinde çalışır. Uygulama içi "Geri" düğmesi yerine History API + cihaz geri hareketi kullanılır.
-- **Tasarım Dili (neuphorism):** Kabartmalı yumuşak yüzeyler. Kurallar ve bitirme listesi [.claude/skills/neuphorism/SKILL.md](./.claude/skills/neuphorism/SKILL.md) dosyasındadır; arayüz değişikliğinden önce oku. Sayfa, kart ve düğme aynı renktedir (açık `#E7EBF2`, koyu `#262A32`); yüksekliği `--raised`, `--raised-sm`, `--inset`, `--inset-sm`, `--float` gölgeleri anlatır, ışık hep sol üstten gelir (`--hi` / `--lo`). Ana eylem düğmesi `mzr-primary`, düz kart `mzr-card`.
+- **Tasarım Dili (neuphorism):** Kabartmalı yumuşak yüzeyler. Kurallar ve bitirme listesi [.claude/skills/neuphorism/SKILL.md](./.claude/skills/neuphorism/SKILL.md) dosyasındadır; arayüz değişikliğinden önce oku. Sayfa, kart ve düğme aynı renktedir; yüksekliği `--raised`, `--raised-sm`, `--inset`, `--inset-sm`, `--float` gölgeleri anlatır, ışık hep sol üstten gelir (`--hi` / `--lo`). Ana eylem düğmesi `mzr-primary`, düz kart `mzr-card`.
 - **Renk Paleti (tek kaynak):** Bütün renkler `style.css` 1. bölümdeki değişkenlerden gelir; HTML/JS'e sabit renk yazılmaz. Koyu temada değişkenler kendiliğinden değişir.
   - Yazı `text-ink`, `text-ink-2`, `text-ink-3`; zemin `bg-page`, `bg-card`, `bg-fill`, `bg-track`; çizgi `border-sep`.
   - Anlamlı renkler: mavi = ana eylem/seçim, yeşil = olumlu/gelir, kırmızı = silme/gider, amber = uyarı/favori, mor = asistan ve ikincil vurgu. Yazı `text-<renk>`, dolu zemin `bg-<renk>`, açık ton `bg-<renk>-soft`. Simge yuvası: `mzr-icon text-<renk>`.
   - `--neon-purple/blue/green` yalnızca süs içindir (ana ekran çerçevesi, ilerleme halkaları, asistan düğmesi). Grafik renkleri `--c1`..`--c8`.
   - Aynı palet `tailwind.config.js` içinde de tanımlıdır; Tailwind yeniden derlenirse sınıflar değişmez.
+- **Temalar:** Buz (varsayılan), Kum, Adaçayı, Gül, Lavanta, Grafit. Tema yalnızca renk değiştirir: `<html data-palette="...">` + `style.css` "TEMALAR" bölümü (açık ve koyu satırı). Koyu mod her temada ayrıca açılır (`html.dark-theme`). Seçim cihazda saklanır: `localStorage` `mizirap-palette` (tema) ve `mizirap-theme` (`dark`/`light`). Arayüz: Profil > Görünüm ve Rehber, `window.setPalette(ad)` / `window.toggleDarkTheme()`. `--blue` / `text-blue` seçili temanın vurgu rengidir, her zaman mavi değildir.
 - **Neon Çerçeve:** Ana ekran kutuları `neon-box` sınıfını kullanır; yalnızca antrenman kutusununki döner (9 saniyede bir tur), ötekiler sabit ve soluktur (göz yormasın diye). "Hareketi azalt" ayarında o da durur.
 - **Pencereler (tek kabuk):** Bütün pencereler `index.html` sonundaki "PENCERELER" bloğundadır ve aynı yapıyı kullanır: `.mzr-modal.hidden > .mzr-scrim + .mzr-sheet > .mzr-grab, .mzr-head, .mzr-body, .mzr-foot`. Açma/kapama yalnızca `sheet.js` `openSheet(id)` / `closeSheet(id)` ile yapılır. Kapatma her pencerede aynıdır: `[data-sheet-close]` ✕ düğmesi, karartma, Escape veya aşağı sürükleme; dördü de karartma tıklamasına gider, pencereye özel temizlik oraya yazılır. Tarayıcının `confirm`/`prompt` pencereleri yerine `await showConfirm()` / `await showPrompt()` kullan; `alert()` aynı görünüme yönlendirilir. İç öğeler: `.mzr-field`, `.mzr-group > .mzr-row`, `.mzr-seg`, `.mzr-chip`, `.mzr-step`, `.mzr-btn` (`mzr-primary`, `mzr-secondary`, `mzr-danger`); seçili durum `is-on`.
 - **Günlük Hedef Pencereleri:** Su (`#water-goal-modal`) ve Kalori (`#calories-goal-modal`) ortak kabuğu kullanır. Yeni pencere için bu ikisinden biri kopyalanabilir.

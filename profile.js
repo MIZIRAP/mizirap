@@ -153,7 +153,8 @@ export function refreshProfileCategorySummaries() {
     const appEl = document.getElementById('profile-summary-appearance');
     if (appEl) {
         const isDark = document.documentElement.classList.contains('dark-theme');
-        appEl.textContent = isDark ? 'Koyu Tema: Açık' : 'Koyu Tema: Kapalı';
+        const theme = document.querySelector('#theme-picker [aria-checked="true"]')?.textContent.trim() || 'Buz';
+        appEl.textContent = `${theme} teması · Koyu mod ${isDark ? 'açık' : 'kapalı'}`;
     }
 }
 
@@ -687,6 +688,20 @@ function setupProfileEvents() {
     }
 
     // Koyu tema değişince kategori özetini anlık güncelle
+    const themePicker = document.getElementById('theme-picker');
+    themePicker?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-palette]');
+        if (btn) window.setPalette(btn.dataset.palette);
+    });
+    themePicker?.addEventListener('keydown', (e) => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        const all = [...themePicker.querySelectorAll('[data-palette]')];
+        const next = all[(all.indexOf(document.activeElement) + step + all.length) % all.length];
+        next.focus();
+        window.setPalette(next.dataset.palette);
+    });
     document.addEventListener('mizirap:themeChanged', () => {
         refreshProfileCategorySummaries();
     });

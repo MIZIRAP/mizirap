@@ -34,7 +34,7 @@ yükselir ya da zemine gömülür. Bunu renk farkı değil, **ışık ve gölge*
 
 ## 3. Renk
 
-- Yüzey nötrdür. Renk yalnızca **anlam** taşır: mavi eylem/seçim, yeşil olumlu/gelir,
+- Yüzey nötrdür. Renk yalnızca **anlam** taşır: vurgu rengi (`text-blue`, tema başına değişir) eylem/seçim, yeşil olumlu/gelir,
   kırmızı silme/gider, amber uyarı/favori, mor asistan.
 - Ekranda dolu renkli tek öğe ana eylem düğmesidir (`mzr-primary`).
 - Seçili durum yalnızca gölgeyle anlatılmaz; yazı rengi de değişir.
@@ -66,6 +66,14 @@ Bu tarzın zayıf yanı düşük karşıtlıktır. Bu yüzden:
 Siyah zemin kullanma: siyahta gölge görünmez. Zemin koyu gri-mavidir, ışık gölgesi çok hafif
 beyaz, koyu gölge siyahtır. Açık temanın gölgesini kopyalama; `--hi` ve `--lo` değişkenleri
 iki temada ayrı tanımlıdır, bileşik gölgeler kendiliğinden uyar.
+
+## 6a. Temalar
+
+Tema yalnızca renk değiştirir; biçim, gölge yönü ve ölçüler hepsinde aynıdır. Her temanın açık ve
+koyu hâli vardır (`style.css`, "TEMALAR"). Yeni temada zemin (`--bg`), gölge tonu (`--tone`), vurgu
+(`--blue`, `--blue-fill`), süs üçlüsü (`--neon-*`) ve koyu karşılıkları tanımlanır, gerisi türetilir.
+Zeminin açıklığını Buz'a yakın tut; yeşil, kırmızı, amber ve mor yazılar da 4.5:1 kalmalı.
+Bileşene belirli bir temanın rengini yazma.
 
 ## 7. Örnekler
 

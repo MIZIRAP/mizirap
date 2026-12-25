@@ -26,7 +26,7 @@
         "./listenerManager.js": "./listenerManager.js?v=20261208-1",
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
         "./auth.js": "./auth.js?v=20261225-3",
-        "./profile.js": "./profile.js?v=20261225-3",
+        "./profile.js": "./profile.js?v=20261225-5",
         "./finance.js": "./finance.js?v=20261225-3",
         "./tools.js": "./tools.js?v=20261225-3",
         "./ai-chat.js": "./ai-chat.js?v=20261225-3",
@@ -110,7 +110,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261225-5" rel="stylesheet" />
+    <link href="style.css?v=20261225-6" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -121,7 +121,14 @@
             if (tr) tr.style.backgroundColor = isDark ? 'var(--blue-fill)' : 'var(--track)';
             if (kn) kn.style.transform = isDark ? 'translateX(18px)' : 'translateX(0px)';
             var metas = document.querySelectorAll('meta[name="theme-color"]');
-            metas.forEach(function(m) { m.setAttribute('content', isDark ? '#262A32' : '#E7EBF2'); });
+            var bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+            metas.forEach(function(m) { if (bg) m.setAttribute('content', bg); });
+            var current = document.documentElement.dataset.palette || 'buz';
+            document.querySelectorAll('#theme-picker [data-palette]').forEach(function(b) {
+                var on = b.dataset.palette === current;
+                b.setAttribute('aria-checked', String(on));
+                b.tabIndex = on ? 0 : -1;
+            });
         }
         window.toggleDarkTheme = function(forceDark) {
             var isDark = typeof forceDark === 'boolean' ? forceDark : !document.documentElement.classList.contains('dark-theme');
@@ -130,7 +137,16 @@
             syncThemeUI(isDark);
             document.dispatchEvent(new CustomEvent('mizirap:themeChanged', { detail: { isDark: isDark } }));
         };
+        // Renk teması (style.css "TEMALAR"); koyu mod her temada ayrıca açılıp kapanır
+        window.setPalette = function(name) {
+            document.documentElement.dataset.palette = name;
+            try { localStorage.setItem('mizirap-palette', name); } catch(e) {}
+            var isDark = document.documentElement.classList.contains('dark-theme');
+            syncThemeUI(isDark);
+            document.dispatchEvent(new CustomEvent('mizirap:themeChanged', { detail: { isDark: isDark } }));
+        };
         try {
+            document.documentElement.dataset.palette = localStorage.getItem('mizirap-palette') || 'buz';
             if (localStorage.getItem('mizirap-theme') === 'dark') {
                 document.documentElement.classList.add('dark-theme');
             }
@@ -3263,7 +3279,7 @@
                         </span>
                         <span class="flex-1 min-w-0 flex flex-col">
                             <span class="text-sm font-bold text-ink truncate">Görünüm ve Rehber</span>
-                            <span id="profile-summary-appearance" class="text-xs text-ink-2 truncate">Koyu Tema: Kapalı</span>
+                            <span id="profile-summary-appearance" class="text-xs text-ink-2 truncate">Buz teması · Koyu mod kapalı</span>
                         </span>
                         <span class="material-symbols-rounded text-ink-2 shrink-0 text-[20px]">chevron_right</span>
                     </button>
@@ -3532,6 +3548,27 @@
                  5. ALT EKRAN: GÖRÜNÜM VE REHBER
                  ========================================== -->
             <div id="profile-section-appearance" class="profile-sub-section hidden w-full flex flex-col gap-4">
+                <!-- Renk teması -->
+                <div class="w-full bg-page shadow-neo rounded-[32px] p-container-padding flex flex-col gap-4">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="mzr-icon text-blue">
+                            <span class="material-symbols-rounded text-[22px]">tune</span>
+                        </span>
+                        <div class="flex flex-col min-w-0">
+                            <span id="theme-picker-title" class="text-ink font-title-md text-title-md font-bold">Tema</span>
+                            <span class="text-xs text-ink-2">Uygulamanın renklerini seç</span>
+                        </div>
+                    </div>
+                    <div id="theme-picker" class="mzr-themes" role="radiogroup" aria-labelledby="theme-picker-title">
+                        <button type="button" role="radio" aria-checked="false" data-palette="buz"><i></i>Buz</button>
+                        <button type="button" role="radio" aria-checked="false" data-palette="kum"><i></i>Kum</button>
+                        <button type="button" role="radio" aria-checked="false" data-palette="adacayi"><i></i>Adaçayı</button>
+                        <button type="button" role="radio" aria-checked="false" data-palette="gul"><i></i>Gül</button>
+                        <button type="button" role="radio" aria-checked="false" data-palette="lavanta"><i></i>Lavanta</button>
+                        <button type="button" role="radio" aria-checked="false" data-palette="grafit"><i></i>Grafit</button>
+                    </div>
+                </div>
+
                 <!-- Appearance / Dark Mode Toggle -->
                 <div class="w-full bg-page shadow-neo rounded-[32px] p-container-padding flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3 min-w-0">
@@ -3539,8 +3576,8 @@
                             <span class="material-symbols-rounded text-[22px]">dark_mode</span>
                         </span>
                         <div class="flex flex-col min-w-0">
-                            <span class="text-ink font-title-md text-title-md font-bold">Koyu Tema</span>
-                            <span class="text-xs text-ink-2">Göz yormayan gece görünümü</span>
+                            <span class="text-ink font-title-md text-title-md font-bold">Koyu Mod</span>
+                            <span class="text-xs text-ink-2">Seçtiğin temanın gece görünümü</span>
                         </div>
                     </div>
                     <label class="relative inline-flex items-center cursor-pointer shrink-0" style="width: 42px; height: 24px;">
