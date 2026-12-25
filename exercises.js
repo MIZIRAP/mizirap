@@ -89,7 +89,7 @@ export function ensureMuscleMap() {
 }
 
 // ---------- Kullanıcının eklediği hareketler ----------
-const customKey = () => `miz_custom_exercises_${uid}`;
+const customKey = (id = uid) => `miz_custom_exercises_${id}`;
 
 function readList(key) {
     try {
@@ -143,7 +143,7 @@ function addToLibrary({ name, muscleGroup }) {
 }
 
 // ---------- Favoriler ----------
-const favKey = () => `miz_fav_exercises_${uid}`;
+const favKey = (id = uid) => `miz_fav_exercises_${id}`;
 
 function paintStar(btn, on) {
     if (!btn) return;
@@ -301,4 +301,29 @@ export function clearExercises() {
     items().forEach(i => { if (i.dataset.custom === 'true') i.remove(); });
     openItem = null;
     uid = null;
+}
+
+// ---------- Yedek (yalnızca bu cihazda duran kayıtlar) ----------
+export const backupExercises = (userId) => ({
+    custom: readList(customKey(userId)),
+    favorites: readList(favKey(userId))
+});
+
+// Cihazdakilerle birleştirir; aynı adlı hareket yedekteki hâline döner. Yüklenen kayıt sayısını verir
+export function restoreExercises(userId, data) {
+    const listOf = (v) => (Array.isArray(v) ? v : []);
+    const cleanName = (v) => (typeof v === 'string' ? v.trim() : '');
+    const builtIn = new Set(items().filter(i => i.dataset.custom !== 'true').map(i => foldText(nameOf(i))));
+
+    const custom = listOf(data?.custom)
+        .map(ex => ({ name: cleanName(ex?.name), muscleGroup: ex?.muscleGroup }))
+        .filter(ex => ex.name && hasOwn(CUSTOM_MUSCLES, ex.muscleGroup) && !builtIn.has(foldText(ex.name)));
+    const favorites = [...new Set(listOf(data?.favorites).map(cleanName).filter(Boolean))];
+    if (custom.length + favorites.length === 0) return 0;
+
+    const byName = new Map([...readList(customKey(userId)), ...custom].map(ex => [foldText(ex.name), ex]));
+    localStorage.setItem(customKey(userId), JSON.stringify([...byName.values()]));
+    localStorage.setItem(favKey(userId), JSON.stringify([...new Set([...readList(favKey(userId)), ...favorites])]));
+    if (uid === userId) initExercises(userId);
+    return custom.length + favorites.length;
 }

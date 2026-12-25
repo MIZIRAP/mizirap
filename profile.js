@@ -5,6 +5,7 @@ import { CalculatorEngine } from './tools.js';
 import { fetchSharedProfile, updateSharedProfile } from './sharedState.js';
 import { formatLocalDateYMD, calculateAgeFromDob, settleSave } from './utils.js';
 import { rebuildTodaySummary } from './dashboard.js';
+import { backupExercises, restoreExercises } from './exercises.js';
 import { openSheet, closeSheet, showConfirm, showPrompt } from "./sheet.js";
 
 let currentUid = null;
@@ -1325,7 +1326,8 @@ async function exportUserDataJson() {
                 'settings/water': waterSetSnap && waterSetSnap.exists() ? serializeDocData(waterSetSnap.data()) : null,
                 'settings/calories': calSetSnap && calSetSnap.exists() ? serializeDocData(calSetSnap.data()) : null
             },
-            collections: {}
+            collections: {},
+            exercises: backupExercises(currentUid)   // yalnızca cihazda durur
         };
 
         BACKUP_COLLECTIONS.forEach((name, idx) => {
@@ -1406,7 +1408,8 @@ async function importUserDataJson(file) {
         }
     }
 
-    if (ops.length === 0) {
+    const hasExercises = ['custom', 'favorites'].some(k => parsed.exercises?.[k]?.length > 0);
+    if (ops.length === 0 && !hasExercises) {
         if (msgEl) msgEl.textContent = 'Yedekte geri yüklenecek kayıt bulunamadı.';
         return;
     }
@@ -1432,8 +1435,9 @@ async function importUserDataJson(file) {
             chars += size;
         }
         if (count > 0) await batch.commit();
+        const total = ops.length + restoreExercises(currentUid, parsed.exercises);
         await rebuildTodaySummary(currentUid).catch(err => console.warn('Günlük özet yenilenemedi:', err));
-        if (msgEl) msgEl.textContent = `${ops.length} kayıt başarıyla geri yüklendi. Sayfayı yenileyebilirsin.`;
+        if (msgEl) msgEl.textContent = `${total} kayıt başarıyla geri yüklendi. Sayfayı yenileyebilirsin.`;
         loadProfile();
     } catch (err) {
         console.error('JSON import error:', err);
