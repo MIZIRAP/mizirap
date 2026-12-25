@@ -227,6 +227,9 @@ function render() {
     setText('ui-calorie-goal', goals.kcal);
     setText('ui-calorie-consumed', eaten);
     setText('ui-calorie-remaining', eaten > goals.kcal ? `${eaten - goals.kcal} kcal fazla` : `Kalan: ${goals.kcal - eaten} kcal`);
+    const remaining = $('ui-calorie-remaining');
+    remaining?.classList.toggle('text-amber', eaten > goals.kcal);
+    remaining?.classList.toggle('text-blue', eaten <= goals.kcal);
     const circle = $('ui-calorie-circle');
     if (circle) circle.style.strokeDashoffset = RING * (1 - Math.min(1, eaten / goals.kcal));
     MACROS.forEach(m => {
