@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="description" content="MIZIRAP: Kişisel antrenman, kalori, su ve yaşam takip asistanı.">
     <title>My Life Dashboard</title>
-    <link href="tailwind-build.css?v=20261224-2" rel="stylesheet" />
+    <link href="tailwind-build.css?v=20261226-1" rel="stylesheet" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
@@ -17,7 +17,7 @@
         <script type="importmap">
     {
       "imports": {
-        "./app.js": "./app.js?v=20261226-5",
+        "./app.js": "./app.js?v=20261226-6",
         "./dashboard.js": "./dashboard.js?v=20261226-2",
         "./calories.js": "./calories.js?v=20261226-2",
         "./water.js": "./water.js?v=20261226-2",
@@ -26,7 +26,7 @@
         "./listenerManager.js": "./listenerManager.js?v=20261208-1",
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
         "./auth.js": "./auth.js?v=20261226-1",
-        "./profile.js": "./profile.js?v=20261226-4",
+        "./profile.js": "./profile.js?v=20261226-5",
         "./finance.js": "./finance.js?v=20261226-3",
         "./tools.js": "./tools.js?v=20261226-1",
         "./ai-chat.js": "./ai-chat.js?v=20261226-4",
@@ -34,8 +34,8 @@
         "./books.js": "./books.js?v=20261226-2",
         "./movies.js": "./movies.js?v=20261226-2",
         "./shopping.js": "./shopping.js?v=20261226-5",
-        "./market.js": "./market.js?v=20261226-3",
-        "./market-data.js": "./market-data.js?v=20261226-3",
+        "./market.js": "./market.js?v=20261226-4",
+        "./market-data.js": "./market-data.js?v=20261226-4",
         "./market-match.js": "./market-match.js?v=20261226-3",
         "./history.js": "./history.js?v=20261226-2",
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261226-1",
@@ -53,7 +53,7 @@
         "./stretch-moves.js": "./stretch-moves.js?v=20261225-20",
         "./stretch-figure.js": "./stretch-figure.js?v=20261225-20",
         "./reminders.js": "./reminders.js?v=20261226-4",
-        "./ai-tools.js": "./ai-tools.js?v=20261226-6",
+        "./ai-tools.js": "./ai-tools.js?v=20261226-7",
         "./undo.js": "./undo.js?v=20261226-2",
         "./swipe.js": "./swipe.js?v=20261225-15",
         "./exercise-list.js": "./exercise-list.js?v=20261226-1",
@@ -76,6 +76,10 @@
         "./sudoku.js": "./sudoku.js?v=20261226-2",
         "./mines.js": "./mines.js?v=20261226-1",
         "./screens/games.js": "./screens/games.js?v=20261226-4",
+        "./reading.js": "./reading.js?v=20261226-1",
+        "./reading-plan.js": "./reading-plan.js?v=20261226-1",
+        "./reading-data.js": "./reading-data.js?v=20261226-1",
+        "./screens/reading.js": "./screens/reading.js?v=20261226-1",
         "./screens/ai-chat.js": "./screens/ai-chat.js?v=20261226-1",
         "./screens/books.js": "./screens/books.js?v=20261226-1",
         "./screens/calories.js": "./screens/calories.js?v=20261226-1",
@@ -87,7 +91,7 @@
         "./screens/profile.js": "./screens/profile.js?v=20261226-1",
         "./screens/reminders.js": "./screens/reminders.js?v=20261226-1",
         "./screens/shopping.js": "./screens/shopping.js?v=20261226-2",
-        "./screens/market.js": "./screens/market.js?v=20261226-1",
+        "./screens/market.js": "./screens/market.js?v=20261226-2",
         "./screens/stretch.js": "./screens/stretch.js?v=20261226-1",
         "./screens/tools.js": "./screens/tools.js?v=20261226-1",
         "./screens/water.js": "./screens/water.js?v=20261226-1",
@@ -101,7 +105,7 @@
       }
     }
     </script>
-    <link rel="modulepreload" href="app.js?v=20261226-5">
+    <link rel="modulepreload" href="app.js?v=20261226-6">
     <link rel="modulepreload" href="dashboard.js?v=20261226-2">
     <link rel="modulepreload" href="firebase-config.js?v=20261208-1">
     <link rel="modulepreload" href="auth.js?v=20261226-1">
@@ -169,7 +173,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261226-7" rel="stylesheet" />
+    <link href="style.css?v=20261226-9" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -234,7 +238,7 @@
     <!-- Sortable, Muscle Map, Panzoom & Chart.js are lazy-loaded on demand via window.__loadScript -->
 
 
-    <script type="module" src="app.js?v=20261226-5"></script>
+    <script type="module" src="app.js?v=20261226-6"></script>
 
 
 </head>
@@ -470,7 +474,7 @@
                     <div class="p-5 flex items-center justify-between gap-4 w-full">
                         <div class="flex flex-col gap-1 min-w-0">
                             <h2 class="text-ink-2 font-[600] text-[11px] leading-[16px] tracking-[0.7px] uppercase">Market</h2>
-                            <h3 class="text-ink font-[700] text-[18px] leading-[24px] truncate">Kampanyalar ve fiyatlar</h3>
+                            <h3 class="text-ink font-[700] text-[18px] leading-[24px] truncate">Ürün fiyatları ve kampanyalar</h3>
                             <p class="text-ink-2 font-[500] text-[12px] leading-[16px] truncate" id="dashboard-market-sub">Aynı ürünün market fiyatlarını karşılaştır</p>
                         </div>
                         <div class="w-12 h-12 rounded-[16px] bg-page flex items-center justify-center shrink-0" style="background-color: var(--bg); box-shadow: var(--inset);">
@@ -492,6 +496,20 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Hızlı Okuma -->
+                <div data-widget-id="reading" class="neon-box col-span-2 cursor-pointer nav-tab w-full" data-target="view-reading" role="button" aria-label="Hızlı okuma">
+                    <div class="p-5 flex items-center justify-between gap-4 w-full">
+                        <div class="flex flex-col gap-1 min-w-0">
+                            <h2 class="text-ink-2 font-[600] text-[11px] leading-[16px] tracking-[0.7px] uppercase">Hızlı Okuma</h2>
+                            <h3 class="text-ink font-[700] text-[18px] leading-[24px] truncate">Okuma programı</h3>
+                            <p class="text-ink-2 font-[500] text-[12px] leading-[16px] truncate">12 hafta, haftada dört kısa egzersiz</p>
+                        </div>
+                        <div class="w-12 h-12 rounded-[16px] bg-page flex items-center justify-center shrink-0" style="background-color: var(--bg); box-shadow: var(--inset);">
+                            <span class="material-symbols-rounded text-amber text-[22px]" style="font-variation-settings: 'FILL' 1;">auto_stories</span>
+                        </div>
+                    </div>
+                </div>
             </div>
 
         </main>
@@ -507,6 +525,10 @@
 
     <!-- ================= İLAÇ & TAKVİYE TAKİBİ ================= -->
     <template data-part="view-meds"></template>
+
+    <!-- ================= HIZLI OKUMA (reading.js) ================= -->
+    <template data-part="view-reading"></template>
+    <template data-part="view-reading-session"></template>
 
     <!-- ================= OYUNLAR (games.js) ================= -->
     <template data-part="view-games"></template>
@@ -665,6 +687,7 @@
 
     <template data-part="reminder-modal"></template>
 
+    <template data-part="reading-info-modal"></template>
     <template data-part="game-level-modal"></template>
 
     <template data-part="game-end-modal"></template>

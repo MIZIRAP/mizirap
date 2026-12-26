@@ -6,15 +6,22 @@ import { addDoc, collection, onSnapshot, serverTimestamp } from "https://www.gst
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { escapeHtml, foldText, formatDate, formatLocalDateYMD, formatMoney } from "./utils.js";
 import { searchProducts, unitPrice } from "./market-match.js";
-import { STORES, dealsFor, fetchOffers, isLive, liveProducts, loadDeals, loadPrices, mergeItems, offersFor, titleOf } from "./market-data.js";
+import { STORES, bargainsOf, dealsFor, fetchOffers, isLive, liveProducts, loadCategories, loadDeals, loadPrices, loadShelf, mergeItems, offersFor, shelfOf, titleOf } from "./market-data.js";
 import { closeSheet, openSheet } from "./sheet.js";
 
 const PAGE = 40;
-// A101 kampanya sayfasını otomatik okumaya kapatmış
-const A101_NOTE = `<div class="mk-empty">A101 kampanya sayfasının otomatik okunmasına izin vermiyor. Raf fiyatları Fiyat karşılaştır bölümünde, haftalık broşür A101'in kendi sayfasında.<a class="mzr-btn mzr-secondary" href="https://www.a101.com.tr/aldin-aldin" target="_blank" rel="noopener noreferrer">Aldın Aldın'ı aç</a></div>`;
+// A101 kampanya sayfasını otomatik okumaya kapatmış; bunun yerine raf fiyatı öbürlerinden ucuz olan ürünler gösterilir.
+// Her dokunuşta birkaç kategori taranır ki servise bir anda çok istek gitmesin.
+const SCAN_STEP = 3;
+const SCAN_PAGES = 8;
+const SCAN = ['Kahve', 'Peynir', 'Çamaşır Temizlik Ürünleri', 'Çikolata', 'Çay ve Bitki Çayları', 'Yoğurt', 'Bisküvi ve Kraker', 'Saç Bakım', 'Kahvaltılık Gevrek Bar ve Granola', 'Sıvı Yağlar',
+    'Bulaşık Temizlik Ürünleri', 'Tıraş Ürünleri', 'Süt', 'Bakliyat', 'Tuvalet Kağıtları', 'Kek', 'Cilt Bakımı', 'Gazlı İçecekler', 'Şarküteri', 'Mantı Makarna ve Erişte', 'Ağız Bakım', 'Kuruyemiş ve Kuru Meyve', 'Meyve', 'Sebze'];
+const A101_LINK = `<a class="mzr-btn mzr-secondary" href="https://www.a101.com.tr/aldin-aldin" target="_blank" rel="noopener noreferrer">A101 broşürünü aç</a>`;
 let currentUid = null;
 let list = [];              // alınacaklar (ürün adları)
-let tab = 'deals';
+let tab = 'prices';
+let place = null;           // açık kategori: { name, parts, part }
+let scanned = SCAN_STEP;    // A101 için taranan kategori sayısı
 let filter = 'all';         // all | mine | market kimliği
 let shown = PAGE;
 let run = 0;
@@ -37,6 +44,7 @@ export function initMarket(uid) {
         const next = e.target.closest('[data-tab]')?.dataset.tab;
         if (!next || next === tab) return;
         tab = next;
+        place = null;
         $('market-tabs').querySelectorAll('button').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
         reset();
     };
@@ -54,9 +62,26 @@ export function initMarket(uid) {
         if (add) return addToList(add.dataset.add);
         const item = e.target.closest('[data-compare]');
         if (item) return openCompare(item.dataset.compare);
+        const category = e.target.closest('[data-category]')?.dataset.category;
+        if (category !== undefined) return openCategory(category);
+        const part = e.target.closest('[data-part-name]')?.dataset.partName;
+        if (part) { place = { ...place, part }; return render(); }
+        if (e.target.closest('[data-shelf]')) return drawShelf(currentRun(), true);
+        if (e.target.closest('[data-scan]')) { scanned += SCAN_STEP; return render(); }
         if (e.target.closest('[data-more]')) { shown += PAGE; render(); }
         if (e.target.closest('[data-retry]')) render();
     };
+}
+
+const currentRun = () => { const mine = run; return () => mine === run && isShown(); };
+
+async function openCategory(name) {
+    if (!name) { place = null; return render(); }
+    const found = (await loadCategories().catch(() => [])).find(c => c.name === name);
+    if (!found) return;
+    place = { ...found, part: found.parts[0] };
+    window.scrollTo(0, 0);
+    render();
 }
 
 function reset() { shown = PAGE; render(); }
@@ -74,7 +99,9 @@ export function clearMarket() {
     unregisterFirestoreListener('market');
     currentUid = null;
     list = [];
-    tab = 'deals';
+    tab = 'prices';
+    place = null;
+    scanned = SCAN_STEP;
     filter = 'all';
 }
 
@@ -91,7 +118,7 @@ async function render() {
     if (!box.children.length) box.innerHTML = '<div class="mk-empty"><div class="mzr-spinner"></div></div>';
     let data;
     try {
-        data = await (tab === 'deals' ? loadDeals() : loadPrices());
+        data = await (tab === 'deals' ? loadDeals() : loadPrices().catch(err => { console.warn('Toplanmış fiyatlar alınamadı:', err); return { items: [] }; }));
     } catch (err) {
         console.error('Market verisi alınamadı:', err);
         if (mine !== run) return;
@@ -102,10 +129,12 @@ async function render() {
     if (filter === 'mine' && tab !== 'deals') filter = 'all';
     drawFilters();
     const query = $('market-search').value.trim();
-    if (tab === 'deals') {
+    if (tab === 'deals' && filter === 'a101' && !query) await drawBargains(() => mine === run && isShown());
+    else if (tab === 'deals') {
         box.innerHTML = dealsHtml(data.deals, query);
         $('market-info').textContent = freshness(data);
-    } else await drawPrices(data.items, query, () => mine === run && isShown());
+    } else if (!query && place) await drawShelf(() => mine === run && isShown());
+    else await drawPrices(data.items, query, () => mine === run && isShown());
 }
 
 function drawFilters() {
@@ -129,12 +158,14 @@ function dealTiming(d) {
     return d.s ? `${day(d.s)} başladı` : d.k || '';
 }
 
+const picture = (src) => `<span class="mk-pic">${/^https:\/\//.test(src || '') ? `<img src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : icon('shopping_bag')}</span>`;
+
 function dealRow(d) {
     const off = discount(d);
     const added = inList(d.t);
     const link = /^https:\/\//.test(d.u || '') ? d.u : '';
     const body = `
-        <span class="mk-pic">${/^https:\/\//.test(d.i || '') ? `<img src="${escapeHtml(d.i)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : icon('shopping_bag')}</span>
+        ${picture(d.i)}
         <span class="mzr-row-label">${escapeHtml(d.t)}<small>${[STORES[d.m], dealTiming(d), d.n].filter(Boolean).map(escapeHtml).join(' · ')}</small>
             <span class="mk-price"><b>${formatMoney(d.p)}</b>${d.o ? `<s>${formatMoney(d.o)}</s>` : ''}${off > 0 ? `<em>%${off}</em>` : ''}</span></span>`;
     return `<div class="mzr-row mk-row">${link ? `<a class="mk-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${body}</a>` : `<div class="mk-link">${body}</div>`}
@@ -144,12 +175,11 @@ function dealRow(d) {
 function dealsHtml(deals, query) {
     let rows = filter === 'mine' ? [...new Set(list.flatMap(name => dealsFor(name, deals)))] : STORES[filter] ? deals.filter(d => d.m === filter) : deals;
     if (query) rows = searchProducts(query, rows);
-    const extra = filter === 'a101' ? A101_NOTE : '';
     if (!rows.length) {
-        return extra || note(query ? 'Bu aramaya uyan kampanya yok.' : filter === 'mine' ? (list.length ? 'Listendeki ürünlerde şu an kampanya yok.' : 'Alışveriş listen boş. Listene ürün ekleyince kampanyaları burada görünür.') : 'Şu an kampanya yok.');
+        return note(filter === 'a101' ? 'A101 kampanyaları aranamıyor. Ürünü Tüm ürünler bölümünde ara.' : query ? 'Bu aramaya uyan kampanya yok.' : filter === 'mine' ? (list.length ? 'Listendeki ürünlerde şu an kampanya yok.' : 'Alışveriş listen boş. Listene ürün ekleyince kampanyaları burada görünür.') : 'Şu an kampanya yok.');
     }
     rows = [...rows].sort((a, b) => discount(b) - discount(a));
-    return extra + group(rows, dealRow);
+    return group(rows, dealRow);
 }
 
 function group(rows, draw) {
@@ -161,7 +191,7 @@ const byPrice = (item) => Object.entries(item.p).sort((a, b) => a[1] - b[1]);
 
 function priceRow(item) {
     const offers = byPrice(item);
-    return `<div class="mzr-row mk-row"><div class="mk-link"><span class="mzr-row-label">${escapeHtml(item.t)}<small>${escapeHtml([unitText(item.t, offers[0][1]), item.c].filter(Boolean).join(' · '))}</small>
+    return `<div class="mzr-row mk-row"><div class="mk-link">${picture(item.i)}<span class="mzr-row-label">${escapeHtml(item.t)}<small>${escapeHtml([unitText(item.t, offers[0][1]), item.c].filter(Boolean).join(' · '))}</small>
         <span class="mk-stores">${offers.map(([store, price], i) => `<span class="${offers.length > 1 && i === 0 ? 'is-best' : ''}">${STORES[store]} <b>${formatMoney(price)}</b></span>`).join('')}</span></span></div>
         <button type="button" class="mzr-round mk-add" data-add="${escapeHtml(item.t)}" ${inList(item.t) ? 'disabled' : ''} aria-label="${inList(item.t) ? 'Listende var' : 'Listeye ekle'}: ${escapeHtml(item.t)}">${icon(inList(item.t) ? 'check' : 'add')}</button></div>`;
 }
@@ -176,17 +206,81 @@ function listRow(name) {
 const LIVE_INFO = 'Raf fiyatları marketfiyati.org.tr\'den, İstanbul şubelerinden canlı alınır. Şubene göre değişebilir.';
 const LIVE_DOWN = 'Canlı fiyat servisine şu an ulaşılamıyor. Yalnızca Migros ve kampanya fiyatları görünüyor.';
 
+const categoriesHtml = (cats) => !cats ? '<div class="mk-empty"><div class="mzr-spinner"></div></div>'
+    : cats.length ? `<h2 class="text-h2">Kategoriler</h2><div class="mzr-group">${cats.map(c => `<button type="button" class="mzr-row mzr-row-btn" data-category="${escapeHtml(c.name)}"><span class="mzr-row-label">${escapeHtml(c.name)}<small>${escapeHtml(c.parts.slice(0, 4).join(', '))}</small></span>${icon('chevron_right')}</button>`).join('')}</div>`
+        : note('Kategoriler alınamadı. İnternet bağlantını kontrol et.<button type="button" class="mzr-btn mzr-secondary" data-retry>Yeniden dene</button>');
+
+/** Kategorideki ürünler. `more` sıradaki ürünleri ister; market seçiliyse ekranda yeterince ürün olana dek yükler. */
+async function drawShelf(current, more = false) {
+    const box = $('market-list');
+    const { name, parts, part } = place;
+    const visible = () => shelfOf(part).items.filter(i => !STORES[filter] || i.p[filter]);
+    const draw = (failed) => {
+        if (!current()) return;
+        const strip = box.querySelector('.mk-parts')?.scrollLeft || 0;
+        const rows = visible(), { done } = shelfOf(part);
+        box.innerHTML = `<button type="button" class="mk-back" data-category="">${icon('chevron_left')}Kategoriler</button><h2 class="text-h2">${escapeHtml(name)}</h2>
+            <div class="mzr-chips is-scroll mk-parts">${parts.map(p => `<button type="button" class="mzr-chip${p === part ? ' is-on' : ''}" data-part-name="${escapeHtml(p)}" aria-pressed="${p === part}">${escapeHtml(p)}</button>`).join('')}</div>
+            ${rows.length ? `<div class="mzr-group">${rows.map(priceRow).join('')}</div>` : ''}
+            ${failed ? note('Fiyatlar alınamadı. İnternet bağlantını kontrol et.<button type="button" class="mzr-btn mzr-secondary" data-shelf>Yeniden dene</button>')
+                : !done ? (loading ? '<div class="mk-empty"><div class="mzr-spinner"></div></div>' : '<button type="button" class="mzr-btn mzr-secondary" data-shelf>Daha fazla göster</button>')
+                    : rows.length ? '' : note('Bu kategoride ürün yok.')}`;
+        box.querySelector('.mk-parts').scrollLeft = strip;
+        $('market-info').textContent = LIVE_INFO;
+    };
+    let loading = true;
+    const goal = (more ? visible().length : 0) + 15;
+    draw();
+    try {
+        while (current() && !shelfOf(part).done && visible().length < goal) await loadShelf(part);
+        loading = false;
+        draw();
+    } catch (err) {
+        console.warn('Kategori alınamadı:', err);
+        draw(true);
+    }
+}
+
+// ---------- A101 fırsatları ----------
+function bargainRow({ item, price, store, other }) {
+    const added = inList(item.t);
+    return `<div class="mzr-row mk-row"><div class="mk-link">${picture(item.i)}<span class="mzr-row-label">${escapeHtml(item.t)}<small>En yakın fiyat ${STORES[store]}: ${formatMoney(other)}</small>
+        <span class="mk-price"><b>${formatMoney(price)}</b><em>%${Math.round((1 - price / other) * 100)} ucuz</em></span></span></div>
+        <button type="button" class="mzr-round mk-add" data-add="${escapeHtml(item.t)}" ${added ? 'disabled' : ''} aria-label="${added ? 'Listende var' : 'Listeye ekle'}: ${escapeHtml(item.t)}">${icon(added ? 'check' : 'add')}</button></div>`;
+}
+
+async function drawBargains(current) {
+    const box = $('market-list');
+    const parts = SCAN.slice(0, scanned);
+    let loading = true, failed = 0;
+    const draw = () => {
+        if (!current()) return;
+        const rows = parts.flatMap(p => bargainsOf('a101', shelfOf(p).items)).sort((a, b) => a.price / a.other - b.price / b.other);
+        box.innerHTML = `${rows.length ? `<div class="mzr-group">${rows.map(bargainRow).join('')}</div>` : loading ? '' : note(failed === parts.length ? 'Fiyatlar alınamadı. İnternet bağlantını kontrol et.<button type="button" class="mzr-btn mzr-secondary" data-retry>Yeniden dene</button>' : 'Taranan kategorilerde A101 öbürlerinden belirgin ucuz değil.')}
+            ${loading ? '<div class="mk-empty"><div class="mzr-spinner"></div>Fiyatlar karşılaştırılıyor</div>' : scanned < SCAN.length ? '<button type="button" class="mzr-btn mzr-secondary" data-scan>Başka kategorilere de bak</button>' : ''}${A101_LINK}`;
+        $('market-info').textContent = "A101'in öbür marketlerden en az %10 ucuz sattığı ürünler. Fiyatlar marketfiyati.org.tr'den canlı gelir.";
+    };
+    draw();
+    for (const part of parts) {
+        try {
+            while (current() && !shelfOf(part).done && shelfOf(part).page < SCAN_PAGES) { await loadShelf(part); draw(); }
+        } catch (err) { console.warn('Kategori taranamadı:', err); failed++; }
+    }
+    loading = false;
+    draw();
+}
+
 async function drawPrices(stored, query, current) {
     const box = $('market-list');
     if (!query) {
         const draw = () => {
             if (!current()) return;
-            box.innerHTML = list.length ? `<h2 class="text-h2">Listendekiler</h2>${group(list, listRow)}`
-                : note('Fiyatını merak ettiğin ürünü ara. Alışveriş listene eklediklerinin en uygun fiyatı da burada görünür.');
+            box.innerHTML = categoriesHtml(cats) + (list.length ? `<h2 class="text-h2">Listendekiler</h2>${group(list, listRow)}` : '');
         };
+        let cats = null;
         draw();
-        await fetchOffers(list, draw);
-        if (current()) $('market-info').textContent = list.length && !list.some(isLive) ? LIVE_DOWN : LIVE_INFO;
+        await Promise.all([loadCategories().then(c => { cats = c; }).catch(err => { console.warn('Kategoriler alınamadı:', err); cats = []; }).then(draw), fetchOffers(list, draw).catch(err => console.warn('Liste fiyatları alınamadı:', err))]);
+        if (current()) $('market-info').textContent = !cats.length || (list.length && !list.some(isLive)) ? LIVE_DOWN : LIVE_INFO;
         return;
     }
     const draw = (items) => {

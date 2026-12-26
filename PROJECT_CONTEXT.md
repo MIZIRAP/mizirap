@@ -17,7 +17,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
   - İlgili sekmeye veya özelliğe ilk girildiğinde dinamik `import()` ile yüklenen modüller: `water.js`, `profile.js`, `calories.js` (+ `photoCaloriesCore.js`), `finance.js`, `books.js`, `movies.js`, `shopping.js`, `history.js`, `tools.js`, `meds.js`, `workout.js` (+ `activeSession.js`), `challenges.js`, `exerciseDetail.js`, `ai-chat.js`, `tour.js` (+ `tourCore.js`).
   - Çıkış (logout) akışında tüm dinleyiciler temizlenir ve yüklenmiş modüllerin `_clearHooks` temizleyicileri çalıştırılır.
 - **Veri Akışı ve Önbellek:** Firebase Firestore v10.14.1 (`persistentLocalCache` + `persistentMultipleTabManager`) ile çevrimdışı destek aktiftir. Dashboard (`users/{uid}/summary/daily-{YYYY-MM-DD}`) gerçek zamanlı `onSnapshot` ile dinlenir. Ortak profil/durum `sharedState.js`, dinleyici iptalleri `listenerManager.js` ile yönetilir.
-- **PWA / Service Worker (`sw.js`):** `mizirap-static-v51` (yerel dosyalar) ve `mizirap-vendor-v1` (yazı tipleri, Firebase, jsDelivr; yeni yayında silinmez) önbellekleri ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli; yanıt 2,5 sn'yi aşarsa kayıtlı sayfa açılır, yenisi sonraki açılışta görünür) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
+- **PWA / Service Worker (`sw.js`):** `mizirap-static-v53` (yerel dosyalar) ve `mizirap-vendor-v1` (yazı tipleri, Firebase, jsDelivr; yeni yayında silinmez) önbellekleri ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli; yanıt 2,5 sn'yi aşarsa kayıtlı sayfa açılır, yenisi sonraki açılışta görünür) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
 - **Koyu Tema & iOS PWA Uyumluluğu:** `index.html` içinde `window.toggleDarkTheme` ile açık/koyu tema geçişi ve çift `theme-color` desteği bulunur. Bütün ekranların üst çubuğu ortak `.page-bar` / `.page-btn` bileşenidir (style.css bölüm 6). `app.js` iOS Safari/PWA için `--app-vh` viewport senkronizasyonu, ilk açılış sticky/navbar repaint düzeltmesi ve `?debug=1` ölçüm paneli içerir. Durum çubuğu stili `default` (simge eklenirken okunur, değişirse simge yeniden eklenmeli); `black-translucent` iOS 26'da başlığı bulanıklaştırır ve altta boşluk bırakır. `#status-edge` durum çubuğuna tema rengini verir; iOS bunu yalnızca sabit öğe eklenip çıkınca okuduğu için `scheduleStatusEdge` (app.js) açılışta, öne dönünce ve tema değişince şeridi söküp takar; `html, body` yüksekliği ölçülen `--app-vh` değil tam ekran boyudur, yoksa iOS kısa açılan pencereyi uzatmaz.
 
 ---
@@ -61,7 +61,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `market.js` | — | Market ekranı (`view-market`): kampanyalar, fiyat karşılaştırma, listeye ekleme ve `market-compare-modal` penceresi (`window.openMarketCompare`) |
 | `market-data.js` | — | `market-data` dalındaki `deals.json` ve `prices.json` dosyalarını okur (yalnızca bellekte tutar), dört marketin raf fiyatını marketfiyati.org.tr'den canlı sorar (GitHub sunucularından erişilemiyor), ana ekran Market kutusunu günceller |
 | `market-match.js` | — | DOM'suz ürün eşleştirme: Türkçe ek atma, ambalaj ölçüsü, birim fiyat, liste adı ile market ürünü eşleme. Veri toplayıcı da kullanır |
-| `scripts/market/` | — | Veri toplayıcı (Node 22). `.github/workflows/market.yml` günde iki kez çalıştırır ve sonucu tek commit'lik `market-data` dalına yazar. Kaynaklar: Migros (fiyat ve Migroskop), BİM aktüel, ŞOK Haftanın Fırsatları. A101 kampanya sayfası otomatik okunamıyor. Yeni market `collect.mjs` içindeki `SOURCES` tablosuna eklenir |
+| `scripts/market/` | — | Veri toplayıcı (Node 22). `.github/workflows/market.yml` günde iki kez çalıştırır ve sonucu tek commit'lik `market-data` dalına yazar. Kaynaklar: Migros (fiyat ve Migroskop), BİM aktüel, ŞOK Haftanın Fırsatları. A101 kampanya sayfası otomatik okunamıyor; uygulama raf fiyatlarını kıyaslayıp A101'in en az %10 ucuz olduğu ürünleri gösterir (`bargainsOf`). Yeni market `collect.mjs` içindeki `SOURCES` tablosuna eklenir |
 | `tour.js` | 257 | Yeni kullanıcılar için ekran üstü rehber tur (spotlight) arayüzü ve Firestore kalıcılığı (`settings/onboarding`) |
 | `auth.js` | 211 | Giriş, kayıt, Google ile giriş, e-posta doğrulama ve şifre sıfırlama UI |
 | `tourCore.js` | 226 | Rehber tur adım tanımları, görünürlük filtresi, tooltip konum hesaplama ve durum makinesi (DOM-bağımsız çekirdek) |
@@ -83,8 +83,11 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `assets/words-tr.json` | — | Kelime Tahmini listesi, npm `dictionary-tr` (MIT) sözlüğünden |
 | `games-play.js` | — | Sudoku ve Mayın Tarlası tahtalarının çizimi ve dokunuşları (`mountSudoku`, `mountMines`); veri okumaz |
 | `sudoku.js` / `mines.js` | — | Oyun motorları (DOM'suz): yalnızca mantıkla çözülen tahta üretimi, zorluk ölçme, ipucu |
+| `reading.js` | — | Hızlı okuma programı (`view-reading`) ve egzersiz ekranı (`view-reading-session`): ölçümlü okuma, tempolu tekrar, göz gezdirme, kendi kitabın; kayıt, grafik, kaynaklar penceresi |
+| `reading-plan.js` | — | Programın DOM'suz hesapları: sıradaki egzersiz, tempo (anlama %75 altındaysa artmaz), hız ve anlama özeti |
+| `reading-data.js` | — | 12 öykü ve 12 bilgi metni (sorularıyla), dayanılan bilimsel çalışmalar. Metinler hafta sırasındadır; sıraları değişirse eski ölçümler başka metne denk gelir |
 | `sharedState.js` | 40 | Paylaşımlı profil önbelleği (`fetchSharedProfile`/`updateSharedProfile`) ve modüller arası state |
-| `sw.js` | 103 | PWA Service Worker (`mizirap-static-v51`) |
+| `sw.js` | 103 | PWA Service Worker (`mizirap-static-v53`) |
 | `listenerManager.js` | 58 | `activeListeners` ve `firestoreListeners` (Map) merkezi dinleyici yönetimi |
 | `firebase-config.js` | 17 | Firebase başlatma ve çoklu sekme kalıcı önbellek |
 | `tailwind.config.js` / `input.css` / `tailwind-build.css` | — | Statik Tailwind v3 derlemesi (`build-css.bat` / `tailwind3-cli.exe` v3.4.1) |
@@ -134,6 +137,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 - `stretch_sessions`: Yapılan seanslar (`kind`: routine/preset/program/move/manual, `refId`, `name`, `phase` 0-2, `painBefore`, `painAfter`, `dateStr`, `durationSeconds`, `stepsDone`, `stepsTotal`, `createdAt`). Fizyoterapi aşaması buradan türetilir, ayrıca saklanmaz.
 - `reminders`: Hatırlatıcılar (`title`, `kind`, `times[]`, `days[]` 0=Pazar ve boşsa her gün, `dateStr` bir kezlikse, `active`, `done: { dateStr, time }`, `snooze`, `routineId`). Üçü de yedeğe ve hesap silmeye dahildir.
 - `games/progress`: Oyun sonuçları (tek belge): `best.{oyun-zorluk}` (türü `games-list.js` `record` belirler: saniye, puan, deneme ya da bölüm), `wins.{oyun}`, `updatedAt`. Yedeğe ve hesap silmeye dahildir. Yarım kalan oyunlar yalnızca cihazda: `localStorage` `miz_games_{uid}`.
+- `reading/progress`: Hızlı okuma (tek belge): `sessions.{w01-1 … w12-4 | k-zaman}` = `{ dateStr, wpm, correct, total, guess, felt, seconds, pages, minutes }` (egzersize göre), `wordsPerPage`, `updatedAt`. Yedeğe ve hesap silmeye dahildir.
 - `ai_notes`: Asistanın hatırladıkları (`text`, `createdAt`; en çok 40). Bağlama `HATIRLANANLAR` olarak eklenir, Profil > AI Asistan ekranında listelenir ve silinir; yedeğe ve hesap silmeye dahildir.
 - `shoppingList`: `title`/`name`, `done`, `createdAt`.
 - `books`, `book_logs`: Kitap arşivi ve okuma geçmişi.
@@ -168,7 +172,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 ---
 
 ## 7. `importmap` ve Sürümleme Kuralı
-`index.html` içindeki `<script type="importmap">`, tüm yerel ES modüllerini (`./app.js` dahil 81 modül) `?v=YYYYMMDD-N` sürüm parametresine eşler.
+`index.html` içindeki `<script type="importmap">`, tüm yerel ES modüllerini (`./app.js` dahil 85 modül) `?v=YYYYMMDD-N` sürüm parametresine eşler.
 - **Kural:** Yeni bir `.js` dosyası veya yerel `import` eklendiğinde, mutlaka `index.html` içindeki `importmap`'e `./dosya.js` anahtarı eklenmelidir (eksik anahtar aynı modülün hem sürümlü hem sürümsüz çift yüklenmesine yol açabilir).
 - **Önbellek Kırma:** `sw.js` sürümlü (`?v=...`) JS/CSS dosyalarını cache-first tuttuğu için, değişen her dosya için `index.html`'deki `?v=` değeri (`importmap`, `modulepreload`, `<script type="module">`, `tailwind-build.css?v=...`, `style.css?v=...`) ve `sw.js` içindeki `CACHE_NAME` tutarlı biçimde artırılmalıdır.
 

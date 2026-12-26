@@ -40,7 +40,8 @@ const API = "https://api.marketfiyati.org.tr/api/v2/";
 // Fiyatlar şubeye bağlıdır; İstanbul'da birbirine yakın üçer şubenin en düşüğü alınır
 const PLACE = { latitude: 41.0082, longitude: 28.9784, distance: 5 };
 const DEPOTS_PER_STORE = 3;
-const PAGES = 3;            // sunucu sayfa başına 25 ürün verir
+const PAGE_SIZE = 25;       // sunucu daha fazlasını vermiyor
+const PAGES = 3;
 const AT_ONCE = 3;
 const live = new Map();     // sorgu -> { at, items: Promise }
 const offers = new Map();   // liste adı -> { at, list }
@@ -60,8 +61,10 @@ function loadDepots() {
 function toItem(x) {
     const p = {};
     x.productDepotInfoList.forEach(o => { if (STORES[o.marketAdi] && o.price > 0) p[o.marketAdi] = Math.min(o.price, p[o.marketAdi] ?? Infinity); });
-    return { t: x.title.trim(), b: x.brand || '', c: x.main_category || '', f: x.menu_category === 'Meyve ve Sebze' ? 1 : undefined, p };
+    return { t: x.title.trim(), b: x.brand || '', c: x.main_category || '', f: x.menu_category === 'Meyve ve Sebze' ? 1 : undefined, i: x.imageUrl, p };
 }
+
+const readItems = (r) => (r.content || []).map(toItem).filter(i => Object.keys(i.p).length);
 
 /** Dört marketin canlı fiyatları. Servise ulaşılamazsa hata verir. */
 export function liveProducts(query) {
@@ -69,16 +72,57 @@ export function liveProducts(query) {
     const hit = live.get(key);
     if (hit && Date.now() - hit.at < FRESH_MS) return hit.items;
     const items = loadDepots().then(async ids => {
-        const page = (n) => post('search', { keywords: key, pages: n, size: 25, depots: ids, ...PLACE });
+        const page = (n) => post('search', { keywords: key, pages: n, size: PAGE_SIZE, depots: ids, ...PLACE });
         const first = await page(0);
-        const more = Math.min(PAGES, Math.ceil((first.numberOfFound || 0) / 25)) - 1;
+        const more = Math.min(PAGES, Math.ceil((first.numberOfFound || 0) / PAGE_SIZE)) - 1;
         const rest = await Promise.all(Array.from({ length: Math.max(0, more) }, (_, i) => page(i + 1)));
-        return [first, ...rest].flatMap(r => r.content || []).map(toItem).filter(i => Object.keys(i.p).length);
+        return [first, ...rest].flatMap(readItems);
     });
     live.set(key, { at: Date.now(), items });
     items.catch(() => live.delete(key));
     return items;
 }
+
+// ---------- Kategoriler ----------
+let categories = null;
+/** [{ name, parts: [alt kategori] }] */
+export function loadCategories() {
+    categories ||= fetch('https://api.marketfiyati.org.tr/api/v1/info/categories', { signal: AbortSignal.timeout(12_000) })
+        .then(res => { if (!res.ok) throw new Error(`categories ${res.status}`); return res.json(); })
+        .then(d => d.content.map(c => ({ name: c.name, parts: c.subcategories })));
+    categories.catch(() => { categories = null; });
+    return categories;
+}
+
+const shelves = new Map();  // alt kategori -> { at, items, page, done, loading }
+/** Alt kategorinin şu ana kadar yüklenen ürünleri: { items, done } */
+export function shelfOf(part) {
+    let s = shelves.get(part);
+    if (!s || Date.now() - s.at > FRESH_MS) shelves.set(part, s = { at: Date.now(), items: [], page: 0, done: false, loading: null });
+    return s;
+}
+/** Sıradaki sayfayı ekler. Aynı anda iki kez çağrılırsa tek istek gider. */
+export function loadShelf(part) {
+    const s = shelfOf(part);
+    if (s.done) return Promise.resolve(s);
+    s.loading ||= loadDepots()
+        .then(ids => post('searchByCategories', { menuCategory: false, keywords: part, pages: s.page, size: PAGE_SIZE, depots: ids, ...PLACE }))
+        .then(r => {
+            s.page++;
+            s.done = s.page * PAGE_SIZE >= (r.numberOfFound || 0);
+            // Birden çok markette satılanlar önce gelir; yüklenmiş satırların yeri değişmez
+            s.items.push(...readItems(r).sort((a, b) => Object.keys(b.p).length - Object.keys(a.p).length));
+            return s;
+        }).finally(() => { s.loading = null; });
+    return s.loading;
+}
+
+const CHEAPER = 0.9;        // en az %10 ucuz olan fırsat sayılır
+/** Marketin öbürlerinden belirgin ucuz sattığı ürünler: [{ item, price, other, store }] */
+export const bargainsOf = (store, items) => items.flatMap(item => {
+    const rivals = Object.entries(item.p).filter(([s]) => s !== store).sort((a, b) => a[1] - b[1]);
+    return item.p[store] && rivals.length && item.p[store] <= rivals[0][1] * CHEAPER ? [{ item, price: item.p[store], store: rivals[0][0], other: rivals[0][1] }] : [];
+});
 
 /** Toplanmış fiyatlarla canlı olanlar tek listede; aynı ürün tek satır olur */
 export function mergeItems(stored, fresh) {

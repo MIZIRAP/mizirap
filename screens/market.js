@@ -6,8 +6,8 @@ mountScreen(/* html */`
         <header class="page-bar"><h1>Market</h1></header>
         <main class="mk-main">
             <div class="mzr-seg" id="market-tabs">
-                <button type="button" class="is-on" data-tab="deals" aria-pressed="true">Kampanyalar</button>
-                <button type="button" data-tab="prices" aria-pressed="false">Fiyat karşılaştır</button>
+                <button type="button" class="is-on" data-tab="prices" aria-pressed="true">Tüm ürünler</button>
+                <button type="button" data-tab="deals" aria-pressed="false">Kampanyalar</button>
             </div>
             <label class="mzr-search"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="market-search" type="search" placeholder="Ürün ara" aria-label="Ürün ara" autocomplete="off"></label>
             <div class="mzr-chips is-scroll" id="market-filters"></div>
