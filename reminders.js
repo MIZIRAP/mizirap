@@ -2,6 +2,7 @@
 // Kayıt: users/{uid}/reminders { title, kind, times[], days[] (0=Pazar; boşsa her gün), dateStr (bir kezlikse),
 // active, done: { dateStr, time }, snooze: { dateStr, time }, routineId }
 // done.time ve öncesi o gün için tamamlanmış sayılır.
+import "./screens/reminders.js";
 import { db } from "./firebase-config.js";
 import { collection, doc, addDoc, updateDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";

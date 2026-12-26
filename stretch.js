@@ -1,6 +1,7 @@
 // Esneme ve Fizyoterapi ekranı: kendi seansların, hareket kütüphanesi, bölge programları ve seans oynatıcı.
 // Kayıtlar: users/{uid}/stretch_routines { name, items: [{ id, amount, sets }] }
 //           users/{uid}/stretch_sessions { kind, refId, name, phase, painBefore, painAfter, dateStr, durationSeconds, stepsDone, stepsTotal }
+import "./screens/stretch.js";
 import { db } from "./firebase-config.js";
 import { collection, doc, setDoc, updateDoc, onSnapshot, query, orderBy, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";

@@ -1112,7 +1112,7 @@ export const extraTools = {
             if (!screen) throw new Error("Böyle bir ekran yok.");
             ctx.closePanel();
             // Geri hareketi önceki ekrana dönsün
-            if (document.getElementById(screen[0])?.classList.contains('hidden')) history.pushState({ view: screen[0] }, '', `?view=${screen[0]}`);
+            if (document.querySelector('.view:not(.hidden)')?.id !== screen[0]) history.pushState({ view: screen[0] }, '', `?view=${screen[0]}`);
             await window.showView(screen[0]);
             return `${screen[1]} açıldı.`;
         }

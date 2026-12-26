@@ -1,3 +1,4 @@
+import "./screens/profile.js";
 import { db, auth } from "./firebase-config.js";
 import { doc, setDoc, getDoc, getDocs, getDocFromServer, getDocsFromServer, collection, query, where, documentId, writeBatch, onSnapshot, Timestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { updatePassword, EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, deleteUser } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
@@ -61,6 +62,7 @@ const DETAILED_BODY_FIELDS = new Set([
 export function initProfile(uid) {
     currentUid = uid;
     setupProfileEvents();
+    window.syncThemeUI?.();
     loadProfile();
     loadGeminiApiKeySetting(uid);
     setupBackupEvents();

@@ -1,3 +1,4 @@
+import "./screens/water.js";
 import { db } from "./firebase-config.js";
 import { collection, doc, increment, onSnapshot, query, orderBy, serverTimestamp, writeBatch, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";

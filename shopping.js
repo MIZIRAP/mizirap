@@ -1,3 +1,4 @@
+import "./screens/shopping.js";
 import { db } from "./firebase-config.js";
 import { collection, onSnapshot, serverTimestamp, addDoc, updateDoc, doc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml } from "./utils.js";

@@ -144,10 +144,8 @@ export function setupAuthUI() {
     }
 
     // Çıkış yap
-    document.querySelectorAll(".logout-trigger").forEach(btn => {
-        btn.addEventListener("click", () => {
-            signOut(auth);
-        });
+    document.addEventListener("click", (e) => {
+        if (e.target.closest(".logout-trigger")) signOut(auth);
     });
 
     // Doğrulama e-postası tekrar gönder

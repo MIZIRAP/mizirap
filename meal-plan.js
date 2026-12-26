@@ -1,4 +1,5 @@
 // Haftalık yemek planı (users/{uid}/settings/mealPlan). Planı asistan yazar; bu pencere gösterir ve "Yedim" ile günlüğe ekler.
+import "./screens/meal-plan.js";
 import { db } from "./firebase-config.js";
 import { doc, getDoc, setDoc, writeBatch, collection, increment, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, foldText, formatLocalDateYMD, parseLocalDate, settleSave } from "./utils.js";

@@ -11,6 +11,7 @@
  * - Session timer persisted in Firestore (not localStorage)
  */
 
+import "./screens/workout.js";
 import { db, auth } from './firebase-config.js';
 import {
     doc, collection, setDoc, getDoc, getDocs, writeBatch,

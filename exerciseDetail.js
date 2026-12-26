@@ -1,3 +1,4 @@
+import "./screens/workout.js";
 import { db } from "./firebase-config.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, formatDate } from "./utils.js";

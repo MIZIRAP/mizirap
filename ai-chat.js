@@ -1,3 +1,4 @@
+import "./screens/ai-chat.js";
 import { db } from "./firebase-config.js";
 import { doc, getDoc, setDoc, updateDoc, collection, addDoc, serverTimestamp, getDocs, writeBatch, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { getDailySummaryRef } from "./dashboard.js";
@@ -89,7 +90,7 @@ const chatImagePreview = document.getElementById('ai-image-preview');
 const chatImagePreviewThumb = document.getElementById('ai-image-preview-thumb');
 const chatMicBtn = document.getElementById('ai-chat-mic-btn');
 
-const profileApiKeyInput = document.getElementById('profile-gemini-apikey');
+const profileApiKeyInput = () => document.getElementById('profile-gemini-apikey');   // Profil ekranı sonradan gelebilir
 
 // Güvenli, hafif Markdown: önce bütün metin kaçırılır, sonra yalnızca bilinen biçimler eklenir
 function inlineMarkdown(safe) {
@@ -699,11 +700,11 @@ export async function initAiChat(uid) {
             
             if (docSnap.exists() && docSnap.data().geminiApiKey) {
                 geminiApiKey = docSnap.data().geminiApiKey;
-                if (profileApiKeyInput) profileApiKeyInput.value = geminiApiKey;
+                if (profileApiKeyInput()) profileApiKeyInput().value = geminiApiKey;
                 const oldWarn = chatMessages.querySelector('[data-apikey-warning]');
                 if (oldWarn) oldWarn.remove();
             } else {
-                if (profileApiKeyInput) profileApiKeyInput.value = '';
+                if (profileApiKeyInput()) profileApiKeyInput().value = '';
                 if (!restored && chatMessages) {
                     chatMessages.innerHTML = '';
                     appendMessage('model', "Önce Profil'den Gemini anahtarı ekle.", true);

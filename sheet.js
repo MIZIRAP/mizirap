@@ -144,6 +144,10 @@ function alertTitle(message) {
 }
 
 // ---------- Kurulum ----------
+// Karartmaya dokununca arkadaki sayfa kaymaz
+export const bindScrims = (root) => root.querySelectorAll('.mzr-scrim').forEach(s =>
+    s.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }));
+
 let ready = false;
 export function initSheets() {
     if (ready) return;
@@ -158,8 +162,7 @@ export function initSheets() {
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && stack.length) { e.preventDefault(); dismissTop(); }
     });
-    document.querySelectorAll('.mzr-scrim').forEach(s =>
-        s.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false }));
+    bindScrims(document);
 
     // Başka ekrana geçilince açık pencere kalmaz (geri hareketi dahil). Az önce açılan, uyarı ve asistan hariç.
     document.addEventListener('viewChanged', () => {

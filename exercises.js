@@ -139,14 +139,18 @@ const itemHtml = (name, muscle, custom = false) => `
         </div>
     </div>`;
 
-// Hazır liste modül yüklenince bir kez çizilir; açılışta index.html'i büyütmez
-document.getElementById('exercise-list-container').innerHTML = Object.entries(EXERCISE_LIST).map(([group, list]) => `
+// Hazır liste Antrenman ilk açılınca bir kez çizilir
+function drawBuiltIns() {
+    const box = document.getElementById('exercise-list-container');
+    if (!box || box.childElementCount) return;
+    box.innerHTML = Object.entries(EXERCISE_LIST).map(([group, list]) => `
     <div class="mb-4 exercise-category" data-category="${group}">
         <div class="flex items-center justify-between mb-2 py-1">
             <h2 class="text-h2 font-bold text-ink">${group}</h2>
         </div>
         <div class="flex flex-col gap-2">${list.map(([name, muscle]) => itemHtml(name, muscle)).join('')}</div>
     </div>`).join('');
+}
 
 function addToLibrary({ name, muscleGroup }) {
     const group = Array.from(document.querySelectorAll('#exercise-list-container .exercise-category'))
@@ -309,6 +313,7 @@ window.deleteCurrentExercise = () => {
 export function initExercises(userId) {
     clearExercises();
     uid = userId;
+    drawBuiltIns();
     customExercises().forEach(addToLibrary);
     registerCustomMuscles();
     syncFavorites();
@@ -332,7 +337,7 @@ export const backupExercises = (userId) => ({
 export function restoreExercises(userId, data) {
     const listOf = (v) => (Array.isArray(v) ? v : []);
     const cleanName = (v) => (typeof v === 'string' ? v.trim() : '');
-    const builtIn = new Set(items().filter(i => i.dataset.custom !== 'true').map(i => foldText(nameOf(i))));
+    const builtIn = new Set(Object.values(EXERCISE_LIST).flat().map(([name]) => foldText(name)));
 
     const custom = listOf(data?.custom)
         .map(ex => ({ name: cleanName(ex?.name), muscleGroup: ex?.muscleGroup }))

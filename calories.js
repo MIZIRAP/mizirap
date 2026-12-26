@@ -1,3 +1,4 @@
+import "./screens/calories.js";
 import { db } from "./firebase-config.js";
 import { collection, doc, getDoc, setDoc, onSnapshot, query, orderBy, where, serverTimestamp, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, foldText, formatLocalDateYMD, settleSave, toMillisSafe } from "./utils.js";

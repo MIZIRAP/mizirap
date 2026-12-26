@@ -188,6 +188,9 @@ function bindSheet(sheet) {
     sheet.addEventListener('touchcancel', end, { passive: true });
 }
 
+// Sonradan gelen ekranların pencereleri de sürüklenebilsin diye screen.js de çağırır
+export const bindSheets = (root) => root.querySelectorAll(SHEETS).forEach(bindSheet);
+
 // ---------- Basma tepkisi ----------
 // Tarayıcının :active gecikmesini beklemeden, parmak değdiği karede başlar.
 function bindPress() {
@@ -274,7 +277,7 @@ function bindViewTransitions() {
 
 export function initFluid() {
     bindPress();
-    document.querySelectorAll(SHEETS).forEach(bindSheet);
+    bindSheets(document);
     bindHeader();
     bindNavIndicator();
     bindViewTransitions();

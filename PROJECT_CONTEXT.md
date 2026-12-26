@@ -11,13 +11,13 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 ---
 
 ## 2. Mimari Genel Bakış
-- **SPA ve Yönlendirme (`app.js`):** Tek sayfa uygulamasıdır. Görünümler `index.html` içinde `<div class="view hidden" id="view-...">` bloklarıdır. `window.showView(viewId)` aktif görünümü açar, History API (`pushState` / `popstate`) ile cihaz geri tuşunu destekler, sayfa geçişinde `#app-container` scroll konumunu sıfırlar ve `viewChanged` `CustomEvent` fırlatır. Alt navbar sırası `Dashboard -> Spor -> Finans -> Market` şeklindedir; Araçlar butonu Dashboard üst başlığındadır.
+- **SPA ve Yönlendirme (`app.js`):** Tek sayfa uygulamasıdır. Görünümler `<section class="view hidden" id="view-...">` bloklarıdır; ana ekran, giriş ve hedef modülü `index.html`'de, ötekiler `screens/` klasöründedir ve ilk açılışta sayfaya girer (`screen.js`). `window.showView(viewId)` aktif görünümü açar, History API (`pushState` / `popstate`) ile cihaz geri tuşunu destekler, sayfa geçişinde `#app-container` scroll konumunu sıfırlar ve `viewChanged` `CustomEvent` fırlatır. Alt navbar sırası `Dashboard -> Spor -> Finans -> Market` şeklindedir; Araçlar butonu Dashboard üst başlığındadır.
 - **Başlangıç vs Lazy Load (Performans Optimizasyonu):**
   - Oturum açıldığında statik olarak yüklenen çekirdek modüller: `app.js`, `dashboard.js`, `auth.js`, `sharedState.js`, `listenerManager.js`, `firebase-config.js`. (İlaç widgetı önbelleği `localStorage` üzerinden anında doldurulur.)
   - İlgili sekmeye veya özelliğe ilk girildiğinde dinamik `import()` ile yüklenen modüller: `water.js`, `profile.js`, `calories.js` (+ `photoCaloriesCore.js`), `finance.js`, `books.js`, `movies.js`, `shopping.js`, `history.js`, `tools.js`, `meds.js`, `workout.js` (+ `activeSession.js`), `challenges.js`, `exerciseDetail.js`, `ai-chat.js`, `tour.js` (+ `tourCore.js`).
   - Çıkış (logout) akışında tüm dinleyiciler temizlenir ve yüklenmiş modüllerin `_clearHooks` temizleyicileri çalıştırılır.
 - **Veri Akışı ve Önbellek:** Firebase Firestore v10.14.1 (`persistentLocalCache` + `persistentMultipleTabManager`) ile çevrimdışı destek aktiftir. Dashboard (`users/{uid}/summary/daily-{YYYY-MM-DD}`) gerçek zamanlı `onSnapshot` ile dinlenir. Ortak profil/durum `sharedState.js`, dinleyici iptalleri `listenerManager.js` ile yönetilir.
-- **PWA / Service Worker (`sw.js`):** `mizirap-static-v44` (yerel dosyalar) ve `mizirap-vendor-v1` (yazı tipleri, Firebase, jsDelivr; yeni yayında silinmez) önbellekleri ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli; yanıt 2,5 sn'yi aşarsa kayıtlı sayfa açılır, yenisi sonraki açılışta görünür) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
+- **PWA / Service Worker (`sw.js`):** `mizirap-static-v45` (yerel dosyalar) ve `mizirap-vendor-v1` (yazı tipleri, Firebase, jsDelivr; yeni yayında silinmez) önbellekleri ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli; yanıt 2,5 sn'yi aşarsa kayıtlı sayfa açılır, yenisi sonraki açılışta görünür) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
 - **Koyu Tema & iOS PWA Uyumluluğu:** `index.html` içinde `window.toggleDarkTheme` ile açık/koyu tema geçişi ve çift `theme-color` desteği bulunur. Bütün ekranların üst çubuğu ortak `.page-bar` / `.page-btn` bileşenidir (style.css bölüm 6). `app.js` iOS Safari/PWA için `--app-vh` viewport senkronizasyonu, ilk açılış sticky/navbar repaint düzeltmesi ve `?debug=1` ölçüm paneli içerir. Durum çubuğu stili `default` (simge eklenirken okunur, değişirse simge yeniden eklenmeli); `black-translucent` iOS 26'da başlığı bulanıklaştırır ve altta boşluk bırakır. `#status-edge` durum çubuğuna tema rengini verir; iOS bunu yalnızca sabit öğe eklenip çıkınca okuduğu için `scheduleStatusEdge` (app.js) açılışta, öne dönünce ve tema değişince şeridi söküp takar; `html, body` yüksekliği ölçülen `--app-vh` değil tam ekran boyudur, yoksa iOS kısa açılan pencereyi uzatmaz.
 
 ---
@@ -26,7 +26,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 
 | Dosya | Satır | Sorumluluk |
 |---|---|---|
-| `index.html` | 3521 | Tüm görünümler, modallar, `importmap`, `modulepreload`, SRI script yükleyici, koyu tema geçişi |
+| `index.html` | 691 | Giriş, ana ekran, alt çubuk, birkaç ortak pencere, sonradan gelen parçaların yerleri (`<template data-part="id">`), `importmap`, `modulepreload`, SRI script yükleyici, koyu tema geçişi |
 | `workout.js` | 1035 | Antrenman programı (split) yönetimi, ilerleme ekranı, AI program yardımcıları |
 | `ai-chat.js` | 2630 | Gemini sohbet paneli, mobil `visualViewport` klavye uyumu, bağlam toplama (`buildAiContext`), 91 araçlı Function Calling, onay kartı, Vision, sesli komut, Markdown ve kalıcı sohbet geçmişi |
 | `ai-tools.js` | 887 | Asistanın ek araçları (tanım + onay metni + çalıştırma tek yerde). Yeni araç buraya eklenir; `ai-chat.js` kendiliğinden görür |
@@ -45,6 +45,8 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `style.css` | 1168 | Tasarım katmanı: renk/gölge değişkenleri (açık ve koyu), yazı ölçeği, kart/kontrol yüzeyleri, üst-alt çubuk, pencereler, erişilebilirlik tercihleri |
 | `fluid.js` | 281 | Akıcı etkileşim: elle sürüklenebilen pencereler, basma tepkisi, kaydırınca küçülen başlık, alt çubuk göstergesi, ekran geçişleri |
 | `sheet.js` | 197 | Ortak pencere motoru: `openSheet`/`closeSheet`, üst üste pencere sırası, Escape, klavye boşluğu, `showAlert`/`showConfirm`/`showPrompt` |
+| `screens/*.js` | — | Ekranların ve pencerelerinin HTML'i; dosya adı işleyen modülle aynıdır (`screens/water.js` ↔ `water.js`). Modül kendi dosyasını ilk satırda `import` eder |
+| `screen.js` | 16 | `mountScreen`: `screens/` parçalarını `index.html`'deki yerlerine koyar, pencere sürükleme ve karartmayı bağlar |
 | `exercise-list.js` | 123 | 104 hazır hareketin adı ve ana kası (yalnızca veri; `exercises.js` çizer) |
 | `exercises.js` | 348 | Egzersiz kütüphanesi: süzme, favori, özel hareket ekleme/silme, kas haritası penceresi, kas grubu eşlemesi, seçili süzgeç görünümü (`markChip`) |
 | `swipe.js` | 147 | Sola kaydırılan satır (`swipeRow(kart, { onCopy, onEdit, onDelete })`). Bütün listeler bunu kullanır; düğme yeri ve boyu `style.css` `.swipe-*` |
@@ -70,7 +72,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `budget.js` | 36 | Aylık bütçe hesabı ve uyarı metni (finans, asistan, özet ortak kullanır); %80 ve aşım uyarısı |
 | `voice.js` | 71 | Sesli mesaj kaydı, 16 kHz WAV. Asistan yazıya döktürüp mesaj olarak gönderir; ses saklanmaz |
 | `sharedState.js` | 40 | Paylaşımlı profil önbelleği (`fetchSharedProfile`/`updateSharedProfile`) ve modüller arası state |
-| `sw.js` | 103 | PWA Service Worker (`mizirap-static-v44`) |
+| `sw.js` | 103 | PWA Service Worker (`mizirap-static-v45`) |
 | `listenerManager.js` | 58 | `activeListeners` ve `firestoreListeners` (Map) merkezi dinleyici yönetimi |
 | `firebase-config.js` | 17 | Firebase başlatma ve çoklu sekme kalıcı önbellek |
 | `tailwind.config.js` / `input.css` / `tailwind-build.css` | — | Statik Tailwind v3 derlemesi (`build-css.bat` / `tailwind3-cli.exe` v3.4.1) |
@@ -153,7 +155,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 ---
 
 ## 7. `importmap` ve Sürümleme Kuralı
-`index.html` içindeki `<script type="importmap">`, tüm yerel ES modüllerini (`./app.js` dahil 43 modül) `?v=YYYYMMDD-N` sürüm parametresine eşler.
+`index.html` içindeki `<script type="importmap">`, tüm yerel ES modüllerini (`./app.js` dahil 59 modül) `?v=YYYYMMDD-N` sürüm parametresine eşler.
 - **Kural:** Yeni bir `.js` dosyası veya yerel `import` eklendiğinde, mutlaka `index.html` içindeki `importmap`'e `./dosya.js` anahtarı eklenmelidir (eksik anahtar aynı modülün hem sürümlü hem sürümsüz çift yüklenmesine yol açabilir).
 - **Önbellek Kırma:** `sw.js` sürümlü (`?v=...`) JS/CSS dosyalarını cache-first tuttuğu için, değişen her dosya için `index.html`'deki `?v=` değeri (`importmap`, `modulepreload`, `<script type="module">`, `tailwind-build.css?v=...`, `style.css?v=...`) ve `sw.js` içindeki `CACHE_NAME` tutarlı biçimde artırılmalıdır.
 
@@ -175,7 +177,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
   - Aynı palet `tailwind.config.js` içinde de tanımlıdır; Tailwind yeniden derlenirse sınıflar değişmez.
 - **Temalar:** Buz (varsayılan), Kum, Adaçayı, Gül, Lavanta, Grafit. Tema yalnızca renk değiştirir: `<html data-palette="...">` + `style.css` "TEMALAR" bölümü (açık ve koyu satırı). Koyu mod her temada ayrıca açılır (`html.dark-theme`). Seçim cihazda saklanır: `localStorage` `mizirap-palette` (tema) ve `mizirap-theme` (`dark`/`light`). Arayüz: Profil > Görünüm ve Rehber, `window.setPalette(ad)` / `window.toggleDarkTheme()`. `--blue` / `text-blue` seçili temanın vurgu rengidir, her zaman mavi değildir.
 - **Neon Çerçeve:** Ana ekran kutuları `neon-box` sınıfını kullanır; yalnızca antrenman kutusununki döner (9 saniyede bir tur), ötekiler sabit ve soluktur (göz yormasın diye). "Hareketi azalt" ayarında o da durur.
-- **Pencereler (tek kabuk):** Bütün pencereler `index.html` sonundaki "PENCERELER" bloğundadır ve aynı yapıyı kullanır: `.mzr-modal.hidden > .mzr-scrim + .mzr-sheet > .mzr-grab, .mzr-head, .mzr-body, .mzr-foot`. Açma/kapama yalnızca `sheet.js` `openSheet(id)` / `closeSheet(id)` ile yapılır. Kapatma her pencerede aynıdır: `[data-sheet-close]` ✕ düğmesi, karartma, Escape veya aşağı sürükleme; dördü de karartma tıklamasına gider, pencereye özel temizlik oraya yazılır. Tarayıcının `confirm`/`prompt` pencereleri yerine `await showConfirm()` / `await showPrompt()` kullan; `alert()` aynı görünüme yönlendirilir. İç öğeler: `.mzr-field`, `.mzr-group > .mzr-row`, `.mzr-seg`, `.mzr-chip`, `.mzr-step`, `.mzr-btn` (`mzr-primary`, `mzr-secondary`, `mzr-danger`); seçili durum `is-on`.
+- **Pencereler (tek kabuk):** Pencereler ait oldukları ekranın `screens/` dosyasındadır (ortak olanlar `index.html` sonundaki "PENCERELER" bloğunda) ve aynı yapıyı kullanır: `.mzr-modal.hidden > .mzr-scrim + .mzr-sheet > .mzr-grab, .mzr-head, .mzr-body, .mzr-foot`. Açma/kapama yalnızca `sheet.js` `openSheet(id)` / `closeSheet(id)` ile yapılır. Kapatma her pencerede aynıdır: `[data-sheet-close]` ✕ düğmesi, karartma, Escape veya aşağı sürükleme; dördü de karartma tıklamasına gider, pencereye özel temizlik oraya yazılır. Tarayıcının `confirm`/`prompt` pencereleri yerine `await showConfirm()` / `await showPrompt()` kullan; `alert()` aynı görünüme yönlendirilir. İç öğeler: `.mzr-field`, `.mzr-group > .mzr-row`, `.mzr-seg`, `.mzr-chip`, `.mzr-step`, `.mzr-btn` (`mzr-primary`, `mzr-secondary`, `mzr-danger`); seçili durum `is-on`.
 - **Günlük Hedef Pencereleri:** Su (`#water-goal-modal`) ve Kalori (`#calories-goal-modal`) ortak kabuğu kullanır. Yeni pencere için bu ikisinden biri kopyalanabilir.
 - **Kalori Ekranı:** "Hızlı Ekle" kaldırılmış; "Öğün Ekle" ve "Fotoğraftan Ekle" 2 sütunlu olarak konumlandırılmıştır.
 - **Araçlar (`tools.js`):** 14 hesaplayıcı girdi değişiminde ve açılışta anlık hesaplar ("Hesapla" düğmesi kaldırılmıştır); `#tool-modal` ortak pencere kabuğunda açılır.
@@ -199,7 +201,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
   - `dashboard.js` (`runDashboardMigration`: `books`, `movies`; su, kalori ve finans tarih süzgeciyle okunur), `ai-chat.js` (`finance_categories`, `finance_payment_methods`, `books`, `movies`, `calorieLogs`), `finance.js` (`resetFinanceData`, günde bir abonelik sorgusu) `limit()` olmadan `getDocs` çağırmaktadır.
   - `history.js` son 60 gün için kendi `onSnapshot` dinleyicilerini açar (`sharedState.js` kullanmaz).
   - Ekran dinleyicileri yalnızca `viewChanged` olayında başlar; `init...` içinde de başlatılırsa ilk açılışta her kayıt iki kez okunur.
-- **Dosya Boyutu:** `index.html` 3521 satır boyutundadır; bütün ekranlar ve pencereler HTML içinde durur.
+- **Ekran HTML'i:** Bir ekranın öğeleri, modülü yüklenmeden sayfada yoktur. Açılışta çalışan kod (`app.js`, `dashboard.js`, `auth.js`) bunları doğrudan aramamalı; tıklama için `document` üzerinden dinlemeli.
 
 ---
 

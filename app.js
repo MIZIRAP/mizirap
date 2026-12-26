@@ -390,6 +390,7 @@ let _viewRequest = 0;
 // Aynı modül hızlı dokunuşlarda iki kez başlatılmaz
 function loadModule(key, uid) {
     if (!_modulePromises[key]) {
+        import(`./screens/${key}.js`).catch(() => {});   // HTML'i modülle aynı anda insin; hatayı aşağıdaki yükleme bildirir
         _modulePromises[key] = MODULE_LOADERS[key](uid).catch(err => {
             delete _modulePromises[key];
             throw err;
@@ -456,8 +457,8 @@ window.showView = async function(viewId) {
             console.error(viewId, "lazy load hatası:", err);
             alert('Bu bölüm yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.');
         }
-        // Yükleme sürerken başka bir ekrana geçildiyse o ekran kalsın
-        if (request !== _viewRequest) return;
+        // Yükleme sürerken başka bir ekrana geçildiyse ya da ekran inemediyse açık olan kalsın
+        if (request !== _viewRequest || !document.getElementById(viewId)) return;
     }
 
     document.querySelectorAll(".view").forEach(v => {

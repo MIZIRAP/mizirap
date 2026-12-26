@@ -1,3 +1,4 @@
+import "./screens/finance.js";
 import { db } from "./firebase-config.js";
 import {
     formatDate, escapeHtml, foldText, validatePositiveNumber, formatLocalDateYMD, parseLocalDate,

@@ -1,3 +1,4 @@
+import "./screens/history.js";
 import { formatDate, formatLocalDateYMD, parseLocalDate, formatMoney, getFinanceCurrency, oncePerFrame } from "./utils.js";
 import { db } from "./firebase-config.js";
 import { collection, query, orderBy, onSnapshot, where, doc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
