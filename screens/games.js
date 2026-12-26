@@ -1,20 +1,11 @@
-// Oyunlar: oyun kutuları, oyun ekranı ve pencereleri. İşleyişi games.js ve games-play.js dosyalarındadır.
+// Oyunlar: oyun kutuları, oyun ekranı ve pencereleri. İşleyişi games.js dosyasındadır.
 import { mountScreen } from "../screen.js";
 
 mountScreen(/* html */`
     <section id="view-games" class="view hidden bg-page text-ink min-h-[100dvh]">
         <header class="page-bar"><h1>Oyunlar</h1></header>
         <main class="w-full max-w-md mx-auto px-6 pt-2 pb-32">
-            <div class="grid grid-cols-2 gap-4 w-full gm-cards">
-                <button type="button" class="tool-card-item" data-game="sudoku">
-                    <span class="mzr-icon text-blue"><span class="material-symbols-rounded">grid_on</span></span>
-                    <strong>Sudoku</strong><small id="games-sub-sudoku"></small>
-                </button>
-                <button type="button" class="tool-card-item" data-game="mines">
-                    <span class="mzr-icon text-red"><span class="material-symbols-rounded">flag</span></span>
-                    <strong>Mayın Tarlası</strong><small id="games-sub-mines"></small>
-                </button>
-            </div>
+            <div id="games-grid" class="grid grid-cols-2 gap-4 w-full gm-cards"></div>
         </main>
     </section>
 

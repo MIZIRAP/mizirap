@@ -1,0 +1,56 @@
+// Hafıza kartları: eş simgeleri bulma
+import { shuffle } from "./sudoku.js";
+
+const SYMBOLS = ['pets', 'flight', 'coffee', 'music_note', 'star', 'favorite', 'bolt', 'water_drop', 'local_fire_department', 'sports_esports', 'sports_tennis', 'directions_car', 'menu_book', 'wb_sunny', 'bedtime', 'shopping_cart', 'photo_camera', 'home'];
+const NAMES = ['pati', 'uçak', 'kahve', 'nota', 'yıldız', 'kalp', 'şimşek', 'damla', 'ateş', 'oyun kolu', 'tenis', 'araba', 'kitap', 'güneş', 'ay', 'alışveriş arabası', 'fotoğraf makinesi', 'ev'];
+
+export function mount(root, { spec, state: saved, onChange, onEnd }) {
+    const [w, h] = spec.size;
+    const pairs = w * h / 2;
+    const state = saved || {
+        cards: shuffle(shuffle(SYMBOLS.map((_, i) => i), Math.random).slice(0, pairs).flatMap(k => [k, k]), Math.random),
+        found: [], moves: 0
+    };
+    let open = [], timer = null, endTimer = null;
+
+    root.innerHTML = `<div class="mm-board" style="--w:${w};--h:${h}">${state.cards.map((c, i) => `<button type="button" data-card="${i}"><span class="mm-back"></span><span class="mm-face" style="color:var(--c${c % 8 + 1})"><span class="material-symbols-rounded" aria-hidden="true">${SYMBOLS[c]}</span></span></button>`).join('')}</div><p class="gm-tip mzr-note mzr-center">İki karta dokun, aynıysa açık kalır.</p>`;
+    const cards = [...root.querySelectorAll('[data-card]')];
+
+    const paint = () => {
+        cards.forEach((el, i) => {
+            const found = state.found.includes(state.cards[i]);
+            const up = found || open.includes(i);
+            el.classList.toggle('is-up', up);
+            el.classList.toggle('is-found', found);
+            el.setAttribute('aria-label', up ? NAMES[state.cards[i]] : `${i + 1}. kart kapalı`);
+        });
+        onChange(state, `${state.found.length} / ${pairs} çift · ${state.moves} deneme`);
+    };
+    const settle = () => { clearTimeout(timer); timer = null; open = []; };
+
+    root.onclick = (e) => {
+        const at = e.target.closest('[data-card]')?.dataset.card;
+        if (at === undefined || state.found.length === pairs) return;
+        const i = Number(at);
+        if (timer) settle();                    // yeni karta dokununca bekleme biter
+        if (open.includes(i) || state.found.includes(state.cards[i])) { paint(); return; }
+        open.push(i);
+        if (open.length === 2) {
+            state.moves++;
+            const [a, b] = open;
+            if (state.cards[a] === state.cards[b]) {
+                state.found.push(state.cards[a]);
+                open = [];
+                if (state.found.length === pairs) {
+                    const rate = state.moves / pairs;
+                    endTimer = setTimeout(() => onEnd({ won: true, stars: rate <= 1.6 ? 3 : rate <= 2.2 ? 2 : 1, text: `${state.moves} denemede ${pairs} çifti buldun.` }), 900);
+                }
+            } else {
+                timer = setTimeout(() => { settle(); paint(); }, 950);
+            }
+        }
+        paint();
+    };
+    paint();
+    return { stop: () => { clearTimeout(timer); clearTimeout(endTimer); } };
+}

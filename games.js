@@ -1,28 +1,17 @@
-// Oyunlar: oyun kutuları, zorluk seçimi, süre, rekor ve kayıt. Tahtalar games-play.js dosyasındadır.
+// Oyunlar: oyun kutuları, zorluk seçimi, süre, rekor ve kayıt. Oyunların listesi games-list.js, her oyun kendi dosyasındadır.
 import "./screens/games.js";
 import { db } from "./firebase-config.js";
 import { doc, increment, onSnapshot, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { closeSheet, openSheet, showConfirm } from "./sheet.js";
-import { mountMines, mountSudoku } from "./games-play.js";
-import { SUDOKU_LEVELS } from "./sudoku.js";
-import { MINES_LEVELS } from "./mines.js";
+import { GAMES } from "./games-list.js";
+import { formatLocalDateYMD } from "./utils.js";
 
-const GAMES = {
-    sudoku: {
-        name: 'Sudoku', levels: SUDOKU_LEVELS, mount: mountSudoku,
-        help: 'Her satırda, her sütunda ve kalın çizgili her kutuda 1\'den 9\'a kadar rakamlar birer kez bulunur. Kare seç, sonra rakama dokun. Emin değilsen Not\'u açıp adayları yaz. Aynı rakama ikinci kez dokunursan silinir.\n\nHatasız ve ipuçsuz bitirirsen 3 yıldız, en çok 3 hata ya da ipucuyla 2 yıldız alırsın.'
-    },
-    mines: {
-        name: 'Mayın Tarlası', levels: MINES_LEVELS, mount: mountMines,
-        help: 'Açılan sayı, çevresindeki sekiz karede kaç mayın olduğunu söyler. Mayın sandığın kareye basılı tutup bayrak koy. Bir sayının bayrakları tamamsa sayıya dokun, kalan komşuları birden açılır.\n\nTahtalar tahmin gerektirmez, hepsi mantıkla biter. İlk patlayan mayın yedek hakkını götürür, ikincisi oyunu bitirir. Patlatmadan ve ipucu almadan bitirirsen 3 yıldız alırsın.'
-    }
-};
 const EMPTY = { best: {}, wins: {} };
 
 let currentUid = null;
 let progress = EMPTY;
-let game = null;            // { id, kind, level, spec, state, seconds, board }
+let game = null;            // { id, kind, level, state, seconds, board }
 let ticker = null;
 let bound = false;
 
@@ -30,7 +19,13 @@ const $ = (id) => document.getElementById(id);
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const stars = (n) => `<span class="gm-stars" role="img" aria-label="${n} yıldız">${[1, 2, 3].map(k => `<span class="material-symbols-rounded${k <= n ? ' is-on' : ''}" aria-hidden="true">star</span>`).join('')}</span>`;
-const starCount = (kind, faults) => faults === 0 ? 3 : faults <= (kind === 'sudoku' ? 3 : 1) ? 2 : 1;
+// Rekorun nasıl yazıldığı ve hangisinin daha iyi olduğu
+const RECORDS = {
+    time: { better: Math.min, text: (v) => `En iyi ${clock(v)}` },
+    tries: { better: Math.min, text: (v) => `En iyi ${v}. denemede` },
+    score: { better: Math.max, text: (v) => `En iyi ${v} puan` },
+    section: { better: Math.max, text: (v, g, l) => l.total ? `${Math.min(v, l.total)} / ${l.total} ${g.unit}` : `${v} ${g.unit} geçtin` }
+};
 const isShown = (id) => { const el = $(id); return Boolean(el) && !el.classList.contains('hidden'); };
 
 // ---------- Yarım kalan oyunlar (yalnızca bu cihazda) ----------
@@ -43,17 +38,16 @@ function writeSave(id, value) {
     if (value) all[id] = value; else delete all[id];
     try { localStorage.setItem(saveKey(), JSON.stringify(all)); } catch (err) { console.warn('Oyun saklanamadı:', err); }
 }
-const saveGame = () => { if (game?.state) writeSave(game.id, { state: game.state, seconds: game.seconds }); };
+const saveGame = () => { if (game?.state) writeSave(game.id, { state: game.state, seconds: game.seconds, daily: Boolean(GAMES[game.kind].levels[game.level].daily) }); };
 
 // ---------- İlerleme ----------
 const progressDoc = () => doc(db, 'users', currentUid, 'games', 'progress');
 
-function recordWin({ id, kind, seconds }) {
-    const change = {
-        wins: { [kind]: increment(1) },
-        best: { [id]: Math.min(seconds, progress.best[id] || Infinity) },
-        updatedAt: serverTimestamp()
-    };
+function saveResult({ id, kind }, won, value) {
+    const old = progress.best[id];
+    const best = old === undefined ? value : RECORDS[GAMES[kind].record].better(value, old);
+    const change = { best: { [id]: best }, updatedAt: serverTimestamp() };
+    if (won) change.wins = { [kind]: increment(1) };
     // Çevrimdışıyken de hemen yerel kopyaya işlenir, sunucuya bağlantı gelince gider
     setDoc(progressDoc(), change, { merge: true }).catch(err => {
         console.error('Oyun sonucu kaydedilemedi:', err);
@@ -70,25 +64,35 @@ function listen() {
 }
 
 // ---------- Oyun kutuları ve zorluk seçimi ----------
+function drawHub() {
+    $('games-grid').innerHTML = Object.entries(GAMES).map(([kind, g]) => `<button type="button" class="tool-card-item" data-game="${kind}"><span class="mzr-icon ${g.tint}">${icon(g.icon)}</span><strong>${g.name}</strong><small id="games-sub-${kind}"></small></button>`).join('');
+}
+
 function renderHub() {
     const saves = readSaves();
-    for (const kind of Object.keys(GAMES)) {
+    for (const [kind, g] of Object.entries(GAMES)) {
         const wins = progress.wins[kind] || 0;
-        const half = Object.keys(GAMES[kind].levels).some(level => saves[`${kind}-${level}`]);
-        $(`games-sub-${kind}`).textContent = half ? 'Yarım kalan var' : wins ? `${wins} kez kazandın` : `${Object.keys(GAMES[kind].levels).length} zorluk`;
+        const half = Object.keys(g.levels).some(level => isHalf(saves[`${kind}-${level}`]));
+        $(`games-sub-${kind}`).textContent = half ? 'Yarım kalan var' : wins ? `${wins} kez kazandın` : `${Object.keys(g.levels).length} seçenek`;
     }
 }
+
+// Bitmiş günün kelimesi de saklanır ama yarım kalan sayılmaz
+const isHalf = (save) => Boolean(save) && !save.state?.done && (!save.state?.day || save.state.day === formatLocalDateYMD() || !save.daily);
 
 function openLevels(kind) {
     const g = GAMES[kind];
     const saves = readSaves();
     $('game-level-title').textContent = g.name;
+    let group = null;
     $('game-level-list').innerHTML = Object.entries(g.levels).map(([level, l]) => {
         const id = `${kind}-${level}`;
         const best = progress.best[id];
         const about = l.about || `${l.size[0]}×${l.size[1]} kare, ${l.size[2]} mayın`;
-        const sub = [saves[id] ? 'Yarım kaldı' : about, best ? `En iyi ${clock(best)}` : ''].filter(Boolean).join(' · ');
-        return `<button type="button" class="mzr-row mzr-row-btn" data-level="${level}"><span class="mzr-row-label">${l.name}<small>${sub}</small></span>${icon('chevron_right')}</button>`;
+        const solved = l.daily && saves[id]?.state.done && saves[id].state.day === formatLocalDateYMD();
+        const sub = [solved ? 'Bugünkü bitti' : isHalf(saves[id]) ? 'Yarım kaldı' : about, best !== undefined ? RECORDS[g.record].text(best, g, l) : ''].filter(Boolean).join(' · ');
+        const head = l.group && l.group !== group ? `<p class="gm-group">${group = l.group}</p>` : '';
+        return `${head}<button type="button" class="mzr-row mzr-row-btn" data-level="${level}"><span class="mzr-row-label">${l.name}<small>${sub}</small></span>${icon('chevron_right')}</button>`;
     }).join('');
     $('game-level-list').onclick = (e) => {
         const level = e.target.closest('[data-level]')?.dataset.level;
@@ -99,14 +103,18 @@ function openLevels(kind) {
     openSheet('game-level-modal');
 }
 
-const startLevel = (kind, level) => startGame({
-    id: `${kind}-${level}`, kind, level, spec: kind === 'sudoku' ? { level } : { size: GAMES[kind].levels[level].size }
-});
+const startLevel = (kind, level) => startGame({ id: `${kind}-${level}`, kind, level });
 
 // ---------- Oyun ekranı ----------
+function dropGame() {
+    game?.board?.stop();
+    game = null;
+}
+
 function startGame(next) {
     game?.board?.stop();
-    const saved = readSaves()[next.id];
+    let saved = readSaves()[next.id];
+    if (saved?.daily && saved.state?.day !== formatLocalDateYMD()) saved = null;      // dünün kelimesi
     game = { ...next, state: saved?.state || null, seconds: saved?.seconds || 0, board: null, ended: false };
     if (history.state?.view !== 'view-game') history.pushState({ view: 'view-game' }, '', '?view=view-game');
     window.showView('view-game');
@@ -118,17 +126,25 @@ function mountGame() {
     $('game-info').textContent = '';
     $('game-time').textContent = clock(g.seconds);
     $('game-board').innerHTML = '<div class="gm-wait"><div class="mzr-spinner"></div><p class="mzr-note">Hazırlanıyor…</p></div>';
-    const mount = () => {
+    const type = GAMES[g.kind], level = type.levels[g.level];
+    $('game-restart').classList.toggle('hidden', Boolean(level.daily));
+    // Oyunun dosyası ilk açılışta iner; zor sudoku telefonda bir saniyeyi bulabilir, önce bekleme görünsün
+    const pause = g.state ? null : new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
+    Promise.all([type.load().then(async m => { await m.prepare?.(); return m; }), pause]).then(([m]) => {
         if (game !== g || g.board) return;
-        g.board = GAMES[g.kind].mount($('game-board'), {
-            spec: g.spec,
+        g.board = m.mount($('game-board'), {
+            spec: level.spec,
             state: g.state,
-            onChange: (state, info) => { g.state = state; $('game-info').textContent = `${GAMES[g.kind].levels[g.level].name} · ${info}`; if (!g.ended) saveGame(); },
+            best: progress.best[g.id],
+            section: (progress.best[g.id] || 0) + 1,
+            onChange: (state, info) => { g.state = state; $('game-info').textContent = `${level.group ? `${level.group}, ` : ''}${level.name} · ${info}`; if (!g.ended) saveGame(); },
             onEnd: (result) => endGame(g, result)
         });
-    };
-    // Zor sudoku telefonda bir saniyeyi bulabilir; önce bekleme görünsün
-    if (g.state) mount(); else requestAnimationFrame(() => setTimeout(mount, 30));
+        if (g.board.done) g.ended = true;
+    }).catch(err => {
+        console.error('Oyun açılamadı:', err);
+        if (game === g) $('game-board').innerHTML = '<div class="gm-wait"><p class="mzr-text">Oyun açılamadı. İnternet bağlantını kontrol edip tekrar dene.</p></div>';
+    });
 }
 
 function leaveGame() {
@@ -142,30 +158,35 @@ async function restart() {
     if (!await showConfirm('Bu oyundaki hamlelerin silinecek.', { title: 'Baştan başlansın mı?', ok: 'Baştan başla' })) return;
     if (game !== g || g.ended) return;
     g.board.stop();
-    if (g.kind === 'sudoku' && g.state) {
-        // Aynı sudoku boş hâline döner
-        const given = [...g.state.given].map(Number);
-        g.state = { ...g.state, cells: given, notes: Array(81).fill(0), mistakes: 0, hints: 0 };
-    } else {
-        g.state = null;
-    }
+    const { reset } = GAMES[g.kind];
+    g.state = reset ? reset(g.state) : null;
     Object.assign(g, { seconds: 0, board: null });
     mountGame();
 }
 
-function endGame(g, { won, faults }) {
+// result: { won, faults ya da stars, record, title, text, html, picture, keep }
+function endGame(g, result) {
     if (game !== g || g.ended) return;
     g.ended = true;
-    writeSave(g.id, null);
+    if (!result.keep) writeSave(g.id, null);
+    const type = GAMES[g.kind];
+    const { won } = result;
     const best = progress.best[g.id];
-    if (won) recordWin(g);
-    $('game-end-title').textContent = won ? 'Kazandın' : 'Mayına bastın';
-    $('game-end-body').innerHTML = won
-        ? `<div class="gm-result">${stars(starCount(g.kind, faults))}<span>${clock(g.seconds)}${best && g.seconds < best ? ', yeni rekorun' : best ? `, rekorun ${clock(best)}` : ''}</span></div>`
-        : '<p class="mzr-text">İkinci mayın da patladı. Yeni tahtada mayınların yeri değişir, ilk dokunuşun yine güvenli olur.</p>';
+    const value = type.record === 'time' ? g.seconds : result.record;
+    // Puanlı oyunlarda kaybedilen oyun da rekor olabilir
+    if (won || type.record === 'score') saveResult(g, won, value);
+    const isBest = best !== undefined && value !== best && RECORDS[type.record].better(value, best) === value;
+    const earned = result.stars ?? (result.faults === undefined ? 0 : result.faults === 0 ? 3 : result.faults <= type.faultStars ? 2 : 1);
+    const note = type.record === 'time' ? (isBest ? ', yeni rekorun' : best !== undefined ? `, rekorun ${clock(best)}` : '') : isBest && type.record !== 'section' ? ', yeni rekorun' : '';
+    $('game-end-title').textContent = result.title || (won ? 'Kazandın' : 'Bitti');
+    $('game-end-body').innerHTML = `${result.picture ? `<div class="gm-picture">${result.picture}</div>` : ''}${result.html || ''}${result.text ? `<p class="mzr-text">${result.text}</p>` : ''}
+        ${won || type.record === 'score' ? `<div class="gm-result">${won && earned ? stars(earned) : `<span>${type.record === 'score' ? `${value} puan` : 'Süre'}</span>`}<span>${clock(g.seconds)}${note}</span></div>` : ''}`;
+    // Bitiş anında ekrandan çıkıldıysa sonuç kaydedilir, pencere açılmaz
+    if (!isShown('view-game')) { dropGame(); renderHub(); return; }
     const next = $('game-end-next');
-    next.textContent = won ? 'Yeniden oyna' : 'Bir daha dene';
-    const close = () => { closeSheet('game-end-modal'); game = null; leaveGame(); };
+    next.textContent = type.record === 'section' ? (type.unit === 'resim' ? 'Sıradaki resim' : 'Sıradaki bölüm') : won || type.record === 'score' ? 'Yeniden oyna' : 'Bir daha dene';
+    next.classList.toggle('hidden', Boolean(type.levels[g.level].daily));
+    const close = () => { closeSheet('game-end-modal'); dropGame(); leaveGame(); };
     $('game-end-back').onclick = close;
     $('game-end-modal').querySelector('.mzr-scrim').onclick = () => { if (game === g) close(); else closeSheet('game-end-modal'); };
     next.onclick = () => {
@@ -197,6 +218,10 @@ function onViewChanged(e) {
         return;
     }
     if (game?.board && !game.ended) saveGame();
+    if (game?.ended) {           // sonuç penceresi açıkken geri tuşu
+        closeSheet('game-end-modal');
+        dropGame();
+    }
     if (view === 'view-games') {
         if (currentUid) listen();
         renderHub();
@@ -207,12 +232,13 @@ export function initGames(uid) {
     currentUid = uid;
     if (bound) return;
     bound = true;
+    drawHub();
     document.addEventListener('viewChanged', onViewChanged);
     document.addEventListener('visibilitychange', () => { if (document.hidden && game?.board && !game.ended) saveGame(); });
     document.addEventListener('keydown', (e) => {
         if (!game?.board || !isShown('view-game') || document.body.classList.contains('mzr-sheet-open') || e.ctrlKey || e.metaKey || e.altKey) return;
         const key = { Backspace: 'erase', Delete: 'erase' }[e.key] || e.key;
-        if (game.kind === 'sudoku' && /^([1-9]|Arrow(Left|Right|Up|Down)|erase)$/.test(key)) { e.preventDefault(); game.board.press(key); }
+        if (GAMES[game.kind].keys?.test(key) && game.board.press) { e.preventDefault(); game.board.press(key); }
     });
     $('view-games').addEventListener('click', (e) => {
         const kind = e.target.closest('[data-game]')?.dataset.game;
@@ -233,8 +259,7 @@ export function initGames(uid) {
 export function clearGames() {
     unregisterFirestoreListener('games');
     clearInterval(ticker);
-    game?.board?.stop();
-    game = null;
+    dropGame();
     progress = EMPTY;
     document.body.classList.remove('gm-playing');
     currentUid = null;

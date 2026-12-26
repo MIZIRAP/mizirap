@@ -191,7 +191,7 @@ export function mountMines(root, { spec, state: saved, onChange, onEnd }) {
         over = true;
         lost = !won;
         if (won) mines.forEach(i => { if (!hit.has(i)) flags.add(i); });
-        timer = setTimeout(() => onEnd({ won, faults: hit.size + state.hints }), won ? END_DELAY : END_DELAY + 500);
+        timer = setTimeout(() => onEnd({ won, faults: hit.size + state.hints, ...(won ? {} : { title: 'Mayına bastın', text: 'İkinci mayın da patladı. Yeni tahtada mayınların yeri değişir, ilk dokunuşun yine güvenli olur.' }) }), won ? END_DELAY : END_DELAY + 500);
     };
 
     const dig = (i) => {
