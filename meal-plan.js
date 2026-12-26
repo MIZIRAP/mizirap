@@ -1,7 +1,7 @@
 // Haftalık yemek planı (users/{uid}/settings/mealPlan). Planı asistan yazar; bu pencere gösterir ve "Yedim" ile günlüğe ekler.
 import { db } from "./firebase-config.js";
 import { doc, getDoc, setDoc, writeBatch, collection, increment, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml, foldText, formatLocalDateYMD, parseLocalDate } from "./utils.js";
+import { escapeHtml, foldText, formatLocalDateYMD, parseLocalDate, settleSave } from "./utils.js";
 import { openSheet, closeSheet, isSheetOpen } from "./sheet.js";
 import { offerUndo } from "./undo.js";
 
@@ -70,7 +70,7 @@ async function eat(uid, dateStr, index) {
     });
     batch.set(summary, { caloriesConsumed: increment(meal.kcal) }, { merge: true });
     batch.set(planRef(uid), { days: mark(days, true) }, { merge: true });
-    await batch.commit();
+    await settleSave(batch.commit());
     offerUndo(`${meal.name} eklendi`, async () => {
         try {
             const back = writeBatch(db);

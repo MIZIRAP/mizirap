@@ -1151,6 +1151,7 @@ html.dark-theme .f-shadow { fill: #000; opacity: 0.32; }
 .f-ball { fill: color-mix(in srgb, var(--amber) 55%, var(--card)); } .f-seam { fill: none; stroke: var(--card); stroke-width: 0.9; }
 .f-band { fill: none; stroke: var(--amber); stroke-width: 1.8; stroke-linecap: round; }
 
+body.st-playing > .mzr-undo { bottom: auto; top: calc(72px + env(safe-area-inset-top, 0px)); }    /* oynatma düğmelerini örtmesin */
 body.st-playing #main-bottom-navbar { visibility: hidden; opacity: 0; pointer-events: none; }
 .st-player { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px; max-width: 420px; min-height: var(--app-vh, 100dvh); margin: 0 auto; padding: calc(12px + env(safe-area-inset-top, 0px)) 24px calc(20px + env(safe-area-inset-bottom, 0px)); }
 .st-player-top { display: flex; align-items: center; justify-content: space-between; width: 100%; }

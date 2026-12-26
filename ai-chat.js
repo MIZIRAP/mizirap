@@ -2766,6 +2766,11 @@ window.confirmFunctionCall = async function(isSilent = false) {
         allResponses.push(responsePart);
     }
 
+    const card = isSilent ? null : document.querySelector('#pending-func-card p');
+    if (card) {
+        const failed = allResponses.filter(r => r.functionResponse.response.status === 'error').length;
+        card.textContent = !failed ? 'Tamamlandı.' : failed < calls.length ? 'Bir kısmı yapılamadı.' : 'Yapılamadı.';
+    }
     if (epoch === chatEpoch) sendFunctionResponses(allResponses);
 };
 

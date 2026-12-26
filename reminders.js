@@ -76,6 +76,9 @@ export function nextTime(r, now = new Date()) {
     return null;
 }
 
+// Bir kezlik hatırlatıcının ileride saati kalmadı mı (kapalı olsa da)
+export const isPast = (r, now = new Date()) => Boolean(r.dateStr) && !nextTime({ ...r, active: true, snooze: null }, now);
+
 const dayName = (date, now = new Date()) => {
     const ymd = formatLocalDateYMD(date);
     if (ymd === formatLocalDateYMD(now)) return 'Bugün';
@@ -134,7 +137,8 @@ const write = (id, data) => updateDoc(refOf(id), { ...data, updatedAt: serverTim
 
 function complete(r) {
     const now = new Date();
-    write(r.id, { done: { dateStr: formatLocalDateYMD(now), time: hhmm(now) }, snooze: null, ...(r.dateStr ? { active: false } : {}) });
+    // Bir kezlik hatırlatıcı, o gün başka saati kalmadıysa biter
+    write(r.id, { done: { dateStr: formatLocalDateYMD(now), time: hhmm(now) }, snooze: null, ...(isPast(r, now) ? { active: false } : {}) });
 }
 function snooze(r) {
     const now = new Date();
@@ -256,14 +260,14 @@ function render() {
         const kind = REMINDER_KINDS[r.kind] || REMINDER_KINDS.genel;
         const el = document.createElement('div');
         const next = nextTime(r, now);
-        const status = dueTime(r, now) ? 'Bekliyor' : next ? `Sıradaki: ${dayName(next.date, now)} ${next.time}` : r.active ? '' : r.dateStr ? 'Tamamlandı' : 'Kapalı';
+        const status = dueTime(r, now) ? 'Bekliyor' : next ? `Sıradaki: ${dayName(next.date, now)} ${next.time}` : r.active ? '' : isPast(r, now) ? 'Tamamlandı' : 'Kapalı';
         el.className = `st-card remind-row${r.active ? '' : ' is-off'}`;
         el.innerHTML = `
             <button type="button" class="st-card-main" data-open>
                 <span class="mzr-icon text-${kind.color}"><span class="material-symbols-rounded">${kind.icon}</span></span>
                 <span class="st-card-text"><strong>${escapeHtml(r.title)}</strong><small>${escapeHtml(`${r.times?.[0] || ''} · ${repeatText(r)}`)}</small>${status ? `<small class="${dueTime(r, now) ? 'text-amber' : 'text-blue'}">${escapeHtml(status)}</small>` : ''}</span>
             </button>
-            ${r.dateStr && !r.active ? '' : `<input type="checkbox" role="switch" class="mzr-switch" aria-label="${escapeHtml(r.title)} açık" ${r.active ? 'checked' : ''}>`}`;
+            ${!r.active && isPast(r, now) ? '' : `<input type="checkbox" role="switch" class="mzr-switch" aria-label="${escapeHtml(r.title)} açık" ${r.active ? 'checked' : ''}>`}`;
         el.querySelector('[data-open]').onclick = () => openReminderSheet(r);
         const sw = el.querySelector('input');
         if (sw) sw.onchange = () => write(r.id, { active: sw.checked, snooze: null, done: { dateStr: formatLocalDateYMD(), time: hhmm(new Date()) } });

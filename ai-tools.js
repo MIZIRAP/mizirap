@@ -8,7 +8,7 @@ import { aiEnsureWorkoutLoaded, aiGetSplits, aiCreateFullProgram, aiDeleteProgra
 import { ensureMuscleMap, exerciseNames, exerciseInCategory, exerciseCategory } from "./exercises.js";
 import { normalizeTimes } from "./meds.js";
 import { deleteWithUndo, offerUndo } from "./undo.js";
-import { buildReminder, nextTime, repeatText, REMINDER_KINDS } from "./reminders.js";
+import { buildReminder, isPast, nextTime, repeatText, REMINDER_KINDS } from "./reminders.js";
 import { BUDGETS, TOTAL_BUDGET, budgetStatus, budgetText } from "./budget.js";
 import { MEALS, dayKcal, dayLabel, readPlan, savePlanDays } from "./meal-plan.js";
 import { AREAS, KINDS, MOVES, PRESETS, PROGRAMS, moveList, defaultItem, cleanItems, totalSeconds, minutesText, amountText, physioAdvice, scaleItems } from "./stretch-data.js";
@@ -581,7 +581,7 @@ export const extraTools = {
             const names = [...new Set(splitNames(a.items))].slice(0, 50);
             if (!names.length) throw new Error("Eklenecek ürün bulunamadı.");
             const waiting = new Set((await ctx.readAll("shoppingList")).filter(i => !i.done).map(i => foldText(titleOfItem(i))));
-            const fresh = names.filter(n => !waiting.has(foldText(n)));
+            const fresh = names.filter(n => !waiting.has(foldText(n)) && waiting.add(foldText(n)));
             if (!fresh.length) return "Bu ürünler zaten listede.";
             const refs = fresh.map(() => doc(ctx.userCol("shoppingList")));
             const batch = writeBatch(db);
@@ -949,6 +949,7 @@ export const extraTools = {
         describe: a => `⏰ Hatırlatıcıyı Güncelle: ${a.title}`,
         async run(a, ctx) {
             const r = ctx.findByName(await ctx.readAll("reminders"), a.title, 'hatırlatıcı', 'title');
+            if (a.active === true && isPast(r) && !given(a.time) && !given(a.date) && !given(a.repeat) && !a.days?.length) throw new Error("Bu bir kezlik hatırlatıcının zamanı geçmiş. Yeni gün ve saati sor.");
             const ref = doc(ctx.userCol("reminders"), r.id);
             const gap = r.times?.length > 1 ? (toMinutes(r.times[1]) - toMinutes(r.times[0])) / 60 : 0;
             const repeat = a.repeat || (a.days?.length ? 'gunler' : a.date || r.dateStr ? 'bir_kez' : r.days?.length ? 'gunler' : 'her_gun');
@@ -1110,6 +1111,8 @@ export const extraTools = {
             const screen = SCREENS[a.screen];
             if (!screen) throw new Error("Böyle bir ekran yok.");
             ctx.closePanel();
+            // Geri hareketi önceki ekrana dönsün
+            if (document.getElementById(screen[0])?.classList.contains('hidden')) history.pushState({ view: screen[0] }, '', `?view=${screen[0]}`);
             await window.showView(screen[0]);
             return `${screen[1]} açıldı.`;
         }
