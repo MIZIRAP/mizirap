@@ -220,6 +220,41 @@ export async function bodyCareContext(ctx) {
 }
 const PALETTES = { buz: 'Buz', kum: 'Kum', adacayi: 'Adaçayı', gul: 'Gül', lavanta: 'Lavanta', grafit: 'Grafit' };
 
+// ---------- Market, okuma, İngilizce, oyunlar ----------
+const lira = (n) => `${num(n).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL`;
+const openItems = async (ctx) => (await ctx.readAll("shoppingList")).filter(i => !i.done).map(titleOfItem).filter(Boolean);
+const learningDoc = (ctx, col, id) => getDoc(doc(ctx.userCol(col), id)).then(s => s.data() || {});
+
+// Geri hareketi önceki ekrana dönsün diye geçmişe yazılır
+async function openView(ctx, id) {
+    ctx.closePanel();
+    if (document.querySelector('.view:not(.hidden)')?.id !== id) history.pushState({ view: id }, '', `?view=${id}`);
+    await window.showView(id);
+    if (document.getElementById(id)?.classList.contains('hidden') ?? true) throw new Error("Ekran açılamadı. İnternet bağlantısını kontrol et.");
+}
+
+let englishWordsPromise = null;
+function englishWords() {
+    englishWordsPromise ||= import("./english-core.js").then(({ LEVELS, parseLevel }) => Promise.all(LEVELS.map(l => import(`./english/${l.id}.js`).then(m => parseLevel(m.default, l.id)))))
+        .then(levels => levels.flat().flatMap(u => u.words.map(w => ({ ...w, unit: u.id }))));
+    englishWordsPromise.catch(() => { englishWordsPromise = null; });
+    return englishWordsPromise;
+}
+
+/** Her mesajda modele giden kısa özet: İngilizce düzeyi ve okuma hızı */
+export async function learningContext(ctx) {
+    const [en, rd] = await Promise.all([learningDoc(ctx, 'english', 'progress'), learningDoc(ctx, 'reading', 'progress')]);
+    const today = formatLocalDateYMD(), sessions = Object.values(rd.sessions || {});
+    return `${en.level ? `İngilizce: düzey ${en.level.toUpperCase()}, bugün ${Math.round(num(en.days?.[today]))}/${en.goal || 20} dk\n` : ''}${sessions.length ? `Hızlı okuma: ${sessions.length} egzersiz yapıldı${sessions.some(s => s.dateStr === today) ? ', bugünkü tamam' : ''}\n` : ''}`;
+}
+
+/** Haftalık özet için: son günlerde İngilizce ve okuma */
+export async function learningWeek(ctx, from) {
+    const [en, rd] = await Promise.all([learningDoc(ctx, 'english', 'progress'), learningDoc(ctx, 'reading', 'progress')]);
+    const days = Object.entries(en.days || {}).filter(([d]) => d >= from);
+    return { englishMinutes: Math.round(days.reduce((n, [, m]) => n + num(m), 0)), englishDays: days.length, readingExercises: Object.values(rd.sessions || {}).filter(s => s.dateStr >= from).length };
+}
+
 // Kullanıcının hatırlanmasını istediği bilgiler (users/{uid}/ai_notes)
 export const AI_NOTES = "ai_notes";
 const MAX_AI_NOTES = 40;
@@ -1101,6 +1136,197 @@ export const extraTools = {
         }
     },
 
+    // ---------- Market ----------
+    get_market_deals: {
+        description: "A101, BİM, Migros ve ŞOK'taki güncel kampanyaları okur. 'Bu hafta BİM'de ne var', 'listemdekilerden hangisi indirimde', 'kahve kampanyası var mı' sorularında kullan. A101'in broşürü okunamaz, onun için get_market_prices kullan.",
+        props: { product: STR("Ürün adı; boşsa hepsi"), store: ONE_OF(["bim", "migros", "sok"], "Yalnızca bu market"), myList: { type: "BOOLEAN", description: "true: yalnızca alışveriş listesindeki ürünler" } },
+        async run(a, ctx) {
+            const { STORES, loadDeals, dealsFor } = await import("./market-data.js");
+            const { at, deals } = await loadDeals();
+            const names = a.myList ? await openItems(ctx) : [];
+            if (a.myList && !names.length) return "Alışveriş listesi boş.";
+            let rows = a.myList ? [...new Set(names.flatMap(n => dealsFor(n, deals)))] : textOf(a.product) ? dealsFor(textOf(a.product), deals) : deals;
+            if (STORES[a.store]) rows = rows.filter(d => d.m === a.store);
+            const off = (d) => (d.o ? Math.round((1 - d.p / d.o) * 100) : 0);
+            const top = [...rows].sort((x, y) => off(y) - off(x)).slice(0, 15);
+            if (!top.length) return "Uyan kampanya yok.";
+            return `Veri: ${formatLocalDateYMD(new Date(at))}. ${rows.length} kampanyadan ${top.length} tanesi:\n${top.map(d => `${STORES[d.m]}: ${d.t}, ${lira(d.p)}${d.o ? ` (önce ${lira(d.o)}, %${off(d)} indirim)` : ''}${d.s > formatLocalDateYMD() ? `, ${d.s} başlıyor` : ''}${d.e ? `, son gün ${d.e}` : ''}`).join('\n')}`;
+        }
+    },
+    get_market_prices: {
+        description: "Ürünlerin A101, BİM, Migros ve ŞOK'taki canlı raf fiyatını karşılaştırır. 'Süt en ucuz nerede', 'listemi nereden alayım' sorularında kullan. products boşsa alışveriş listesine bakar.",
+        props: { products: LIST("Kısa ürün adları, en çok 12 (örn. ['süt', 'zeytinyağı'])") },
+        async run(a, ctx) {
+            const { STORES, fetchOffers, offersFor, isLive } = await import("./market-data.js");
+            const asked = splitNames(a.products || []);
+            const names = [...new Set(asked.length ? asked : await openItems(ctx))];
+            if (!names.length) return "Alışveriş listesi boş. Hangi ürüne bakılacağını sor.";
+            const looked = names.slice(0, 12);
+            await fetchOffers(looked);
+            const best = {};
+            const lines = looked.map(name => {
+                const offers = offersFor(name) || [];
+                if (!offers.length) return `${name}: eşleşen ürün yok`;
+                best[offers[0].store] = (best[offers[0].store] || 0) + 1;
+                return `${name}: ${offers.map(o => `${STORES[o.store]} ${lira(o.price)} (${o.item.t}${o.unit ? `, ${lira(o.unit.value)}/${o.unit.base}` : ''})`).join(' | ')}`;
+            });
+            const wins = Object.entries(best).sort((x, y) => y[1] - x[1]).map(([s, n]) => `${STORES[s]} ${n}`).join(', ');
+            return `Ucuzdan pahalıya, birim fiyata göre. İstanbul şubeleri, şubeye göre değişir.${looked.some(isLive) ? '' : ' Canlı fiyat alınamadı; yalnızca Migros ve kampanya fiyatları.'}\n${lines.join('\n')}${wins ? `\nEn uygun olduğu ürün sayısı: ${wins}` : ''}${names.length > looked.length ? `\nBakılmayan: ${names.slice(12).join(', ')}` : ''}`;
+        }
+    },
+
+    // ---------- Hızlı okuma ----------
+    get_reading_progress: {
+        description: "Hızlı okuma programındaki ilerlemeyi okur: hız, anlama, haftalık ölçümler, sıradaki egzersiz. 'Okuma hızım kaç, arttı mı' sorularında kullan.",
+        async run(a, ctx) {
+            const [{ nextStep, measures, currentSpeed, comprehension }, sessions] = await Promise.all([import("./reading-plan.js"), learningDoc(ctx, 'reading', 'progress').then(d => d.sessions || {})]);
+            const step = nextStep(sessions), list = measures(sessions);
+            const next = step ? `Sıradaki: ${step.week}. hafta ${step.day}. egzersiz, ${step.kind.name} (${step.kind.minutes} dk).` : '12 haftalık program tamamlandı.';
+            if (!list.length) return `Henüz ölçüm yok. ${next}`;
+            const done = Object.values(sessions).map(s => s.dateStr).filter(Boolean).sort();
+            return `Başlangıç ${list[0].wpm}, şimdi ${currentSpeed(sessions)} kelime/dk; son ölçümlerde anlama %${comprehension(sessions)}. Son egzersiz ${done.at(-1)}. ${next}\nÖlçümler: ${list.map(s => `${s.week}. hafta ${s.wpm} (${s.correct}/${s.total} doğru)`).join(', ')}\nNot: kısa metinde %10'a kadar fark ölçüm oynamasıdır.`;
+        }
+    },
+    start_reading_exercise: {
+        description: "Hızlı okuma programının sıradaki egzersizini açar; sohbet kapanır. 'Okuma egzersizimi başlat' dendiğinde kullan.",
+        instant: true,
+        describe: () => '📖 Okuma Egzersizini Başlat',
+        async run(a, ctx) {
+            await openView(ctx, 'view-reading');
+            const { startFromAssistant } = await import("./reading.js");
+            return `${await startFromAssistant()} açıldı.`;
+        }
+    },
+
+    // ---------- İngilizce ----------
+    get_english_progress: {
+        description: "İngilizce programındaki ilerlemeyi okur: düzey, günlük hedef, seri, kelimeler, zorlanılan kelimeler, sıradaki ders ve deneme sonuçları. İngilizceyle ilgili durum ve plan sorularında kullan.",
+        async run(a, ctx) {
+            const [core, p, w] = await Promise.all([import("./english-core.js"), learningDoc(ctx, 'english', 'progress'), learningDoc(ctx, 'english', 'words')]);
+            const { LEVELS, UNITS, levelUnits, nextStep, streak, unitDone, wordStats } = core;
+            const steps = p.steps || {}, days = p.days || {}, stats = wordStats(w.units || {});
+            const next = p.level && nextStep(steps, p.level);
+            const units = LEVELS.map(l => [l.id.toUpperCase(), levelUnits(l.id).filter(u => unitDone(steps, u)).length]).filter(([, n]) => n).map(([l, n]) => `${l} ${n}/${UNITS}`);
+            // Yazma ve konuşmada değerlendirme yapılmadıysa puan 100 yazılır; yalnızca ölçülen bölümler söylenir
+            const exams = Object.entries(p.exams || {}).filter(([k]) => /-(deneme|okuma|dinleme)$/.test(k)).map(([k, e]) => `${k}: son ${e.last}, en iyi ${e.best} (${e.dateStr})`);
+            return [
+                p.level ? `Düzey ${p.level.toUpperCase()}, günlük hedef ${p.goal || 20} dk, bugün ${Math.round(days[formatLocalDateYMD()] || 0)} dk, seri ${streak(days)} gün, toplam ${Math.round(Object.values(days).reduce((n, m) => n + num(m), 0))} dk.` : 'Düzey seçilmemiş; önce düzey testi gerekir.',
+                `Kelime: ${stats.learning} öğrenilen, ${stats.known} kalıcı, bugün tekrar vakti gelen ${stats.due}.`,
+                stats.weak.length && `Zorlandıkları: ${stats.weak.slice(0, 25).join(', ')}`,
+                units.length && `Geçilen üniteler: ${units.join(', ')}`,
+                next && `Sıradaki: ${next.final ? `${next.level.toUpperCase()} bitirme testi` : `${next.unit.toUpperCase()} ünitesi, ${next.step.name} (${next.step.minutes} dk)`}`,
+                exams.length && `Denemeler: ${exams.join('; ')}`
+            ].filter(Boolean).join('\n');
+        }
+    },
+    start_english_lesson: {
+        description: "İngilizcede bir ders ya da bölüm açar; sohbet kapanır. ders: sıradaki ders, tekrar: kelime tekrarı, duzey_testi: düzey belirleme, yds/toefl/ielts: sınav bölümü.",
+        props: { what: ONE_OF(["ders", "tekrar", "duzey_testi", "yds", "toefl", "ielts"], "Açılacak bölüm") },
+        required: ["what"], instant: true,
+        describe: a => `🇬🇧 İngilizce: ${{ ders: 'sıradaki ders', tekrar: 'kelime tekrarı', duzey_testi: 'düzey testi' }[a.what] || String(a.what).toUpperCase()}`,
+        async run(a, ctx) {
+            if (!["ders", "tekrar", "duzey_testi", "yds", "toefl", "ielts"].includes(a.what)) throw new Error("Böyle bir bölüm yok.");
+            await openView(ctx, 'view-english');
+            const { startFromAssistant } = await import("./english.js");
+            return `${await startFromAssistant(a.what)} açıldı.`;
+        }
+    },
+    set_english_plan: {
+        description: "İngilizcede günlük süre hedefini ve/veya programın sürdüğü düzeyi değiştirir.",
+        props: { minutes: NUM("Günlük hedef: 10, 20, 30, 45 ya da 60 dakika"), level: ONE_OF(["a1", "a2", "b1", "b2", "c1", "c2"], "Düzey") },
+        describe: a => `🇬🇧 İngilizce Planı: ${[given(a.minutes) && `günde ${a.minutes} dk`, given(a.level) && `düzey ${String(a.level).toUpperCase()}`].filter(Boolean).join(', ')}`,
+        async run(a, ctx) {
+            const data = {};
+            if (given(a.minutes)) {
+                if (![10, 20, 30, 45, 60].includes(num(a.minutes))) throw new Error("Günlük hedef 10, 20, 30, 45 ya da 60 dakika olabilir.");
+                data.goal = num(a.minutes);
+            }
+            if (given(a.level)) {
+                if (!/^(a1|a2|b1|b2|c1|c2)$/.test(a.level)) throw new Error("Düzey a1 ile c2 arasında olmalı.");
+                data.level = a.level;
+            }
+            if (!Object.keys(data).length) throw new Error("Süre ya da düzey belirtilmedi.");
+            await setDoc(doc(ctx.userCol("english"), "progress"), { ...data, updatedAt: serverTimestamp() }, { merge: true });
+            return `İngilizce planı güncellendi: ${[data.goal && `günde ${data.goal} dk`, data.level && `düzey ${data.level.toUpperCase()}`].filter(Boolean).join(', ')}.`;
+        }
+    },
+    search_english_words: {
+        description: "Programdaki 2160 İngilizce kelimede arar: anlam, örnek cümle, ünite ve kullanıcının tekrar durumu. Bir kelimeyi add_english_words ile eklemeden önce de kullan.",
+        props: { words: LIST("İngilizce ya da Türkçe kelimeler") },
+        required: ["words"],
+        async run(a, ctx) {
+            const wanted = splitNames(a.words).slice(0, 15);
+            if (!wanted.length) throw new Error("Aranacak kelime gerekli.");
+            const [all, { unpack, dayNumber }, saved] = await Promise.all([englishWords(), import("./english-core.js"), learningDoc(ctx, 'english', 'words').then(d => d.units || {})]);
+            const state = (w) => { const r = unpack(saved[w.unit]).get(w.w); return r ? `tekrar listesinde, ${r.due <= dayNumber() ? 'vakti geldi' : `${r.due - dayNumber()} gün sonra`}` : 'tekrar listesinde değil'; };
+            return wanted.map(q => {
+                const key = foldText(q);
+                const exact = all.filter(w => foldText(w.w) === key || w.t.split(/[,;]/).some(t => foldText(t.replace(/\(.*?\)/g, '')).trim() === key));
+                const hits = (exact.length ? exact : all.filter(w => foldText(w.w).startsWith(key))).slice(0, 4);
+                return hits.length ? hits.map(w => `${w.w}: ${w.t}. "${w.ex.text}" (${w.unit.toUpperCase()}, ${state(w)})`).join('\n') : `${q}: programda yok; kendi bilginle açıkla`;
+            }).join('\n');
+        }
+    },
+    add_english_words: {
+        description: "Programdaki İngilizce kelimeleri kullanıcının tekrar listesine ekler; yarın sorulurlar. Programda olmayan kelime eklenemez.",
+        props: { words: LIST("İngilizce kelimeler, search_english_words'te geçtiği gibi") },
+        required: ["words"], instant: true,
+        describe: a => `🇬🇧 Tekrar Listesine Ekle: ${splitNames(a.words).join(', ')}`,
+        async run(a, ctx) {
+            const wanted = splitNames(a.words).slice(0, 30);
+            const [all, { pack, unpack, graded, dayNumber }, saved] = await Promise.all([englishWords(), import("./english-core.js"), learningDoc(ctx, 'english', 'words').then(d => d.units || {})]);
+            const maps = {}, added = [], had = [], missing = [];
+            wanted.forEach(q => {
+                const w = all.find(x => x.w.toLowerCase() === q.toLowerCase());
+                if (!w) { missing.push(q); return; }
+                const map = maps[w.unit] ||= unpack(saved[w.unit]);
+                if (map.has(w.w)) { had.push(w.w); return; }
+                map.set(w.w, graded(null, true, dayNumber()));
+                added.push(w);
+            });
+            const note = `${had.length ? ` Zaten listede: ${had.join(', ')}.` : ''}${missing.length ? ` Programda yok: ${missing.join(', ')}.` : ''}`;
+            if (!added.length) throw new Error(`Eklenecek kelime yok.${note}`);
+            const ref = doc(ctx.userCol("english"), "words");
+            const write = (units) => setDoc(ref, { units, updatedAt: serverTimestamp() }, { merge: true });
+            await write(Object.fromEntries([...new Set(added.map(w => w.unit))].map(u => [u, pack(maps[u])])));
+            offerUndo(`${added.length} kelime eklendi`, () => ctx.quietly((async () => {
+                // Arada sorulan kelimelerin yeni kaydı kalsın, yalnızca eklenenler çıksın
+                const now = (await learningDoc(ctx, 'english', 'words')).units || {}, back = {};
+                added.forEach(w => { (back[w.unit] ||= unpack(now[w.unit])).delete(w.w); });
+                await write(Object.fromEntries(Object.entries(back).map(([u, m]) => [u, pack(m)])));
+            })()));
+            return `Tekrar listesine eklendi: ${added.map(w => `${w.w} (${w.t})`).join(', ')}. Yarın sorulacak.${note}`;
+        }
+    },
+
+    // ---------- Oyunlar ----------
+    get_game_records: {
+        description: "Oyunlardaki rekorları, kazanma sayılarını ve oynanabilecek oyunlarla zorluklarını okur.",
+        async run(a, ctx) {
+            const [{ GAMES }, p] = await Promise.all([import("./games-list.js"), learningDoc(ctx, 'games', 'progress')]);
+            const value = { time: v => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`, tries: v => `${v}. denemede`, score: v => `${v} puan`, section: (v, g) => `${v} ${g.unit}` };
+            return Object.entries(GAMES).map(([kind, g]) => `${g.name} [${kind}], ${p.wins?.[kind] || 0} kez kazandı: ${Object.entries(g.levels).map(([id, l]) => { const v = p.best?.[`${kind}-${id}`]; return `${l.group ? `${l.group} ` : ''}${l.name} [${id}]${v === undefined ? '' : ` rekor ${value[g.record](v, g)}`}`; }).join(', ')}`).join('\n');
+        }
+    },
+    start_game: {
+        description: "Bir oyunu açar; sohbet kapanır. Zorluk söylenmediyse orta açılır.",
+        props: { game: ONE_OF(["batak", "sudoku", "mines", "nonogram", "n2048", "kelime", "tubes", "solitaire", "memory"], "mines: mayın tarlası, n2048: 2048, kelime: kelime tahmini, tubes: renk sıralama, memory: hafıza kartları"), level: STR("kolay, orta, zor; sudokuda uzman, kelimede gunluk; batakta tek-kolay ya da esli-orta gibi") },
+        required: ["game"], instant: true,
+        describe: a => `🎮 Oyunu Aç: ${a.game}${a.level ? ` (${a.level})` : ''}`,
+        async run(a, ctx) {
+            const { GAMES } = await import("./games-list.js");
+            const g = GAMES[a.game];
+            if (!g) throw new Error("Böyle bir oyun yok.");
+            const ids = Object.keys(g.levels), asked = foldText(textOf(a.level)).replace(/\s+/g, '-');
+            const level = ids.find(id => id === asked) || (asked && ids.find(id => id.endsWith(`-${asked}`))) || (asked ? null : ids.find(id => /(^|-)orta$/.test(id)) || ids[0]);
+            if (!level) throw new Error(`Bu oyunun zorlukları: ${ids.join(', ')}.`);
+            await openView(ctx, 'view-games');
+            const { startFromAssistant } = await import("./games.js");
+            await startFromAssistant(a.game, level);
+            return `${g.name} (${g.levels[level].name}) açıldı.`;
+        }
+    },
+
     // ---------- Uygulama ----------
     open_screen: {
         description: "Uygulamada bir ekranı açar ve sohbeti kapatır. Yalnızca kullanıcı bir ekrana gitmek istediğinde kullan.",
@@ -1110,10 +1336,7 @@ export const extraTools = {
         async run(a, ctx) {
             const screen = SCREENS[a.screen];
             if (!screen) throw new Error("Böyle bir ekran yok.");
-            ctx.closePanel();
-            // Geri hareketi önceki ekrana dönsün
-            if (document.querySelector('.view:not(.hidden)')?.id !== screen[0]) history.pushState({ view: screen[0] }, '', `?view=${screen[0]}`);
-            await window.showView(screen[0]);
+            await openView(ctx, screen[0]);
             return `${screen[1]} açıldı.`;
         }
     },

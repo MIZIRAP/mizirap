@@ -424,6 +424,11 @@ export const crosswordWords = (unit) => {
 };
 
 // ---------- İlerleme ----------
+/** Tekrar listesinin özeti: öğrenilen, kalıcı, bugün sorulacak ve en zayıf kelimeler */
+export function wordStats(words, today = dayNumber()) {
+    const all = Object.entries(words).flatMap(([unit, packed]) => [...unpack(packed)].map(([w, r]) => ({ unit, w, ...r })));
+    return { learning: all.length, known: all.filter(r => r.box >= KNOWN_BOX).length, due: all.filter(r => r.due <= today).length, weak: all.filter(r => r.box === 1).map(r => r.w) };
+}
 export const unitDone = (steps, id) => (steps[id]?.ts || 0) >= PASS;
 export const levelUnits = (level) => Array.from({ length: UNITS }, (_, i) => `${level}-${i + 1}`);
 export const levelDone = (steps, level) => (steps[`${level}-final`]?.ts || 0) >= PASS;
@@ -458,7 +463,12 @@ const BANDS = [[39, 9], [37, 8.5], [35, 8], [33, 7.5], [30, 7], [27, 6.5], [23, 
 export const ieltsBand = (right, total) => (BANDS.find(([min]) => right / total * 40 >= min) || [0, 3])[1];
 
 /** Yazma görevinin hedef kelime sayısı görev metninden okunur, yoksa düzeye göredir. */
-export const wordGoal = (prompt, level) => Number(prompt.match(/(\d+)(?:\s*[–-]\s*\d+)? kelime/)?.[1]) || { a1: 40, a2: 60, b1: 90, b2: 130, c1: 180, c2: 200 }[level];
+export function wordGoal(prompt, level) {
+    const m = prompt.match(/(\d+)(?:\s*[–-]\s*\d+)? kelime( civarı)?/);
+    if (m) return m[2] ? Math.round(m[1] * 0.9) : Number(m[1]);
+    // Örnek yanıtların hepsi bu alt sınırı tutar
+    return { a1: 35, a2: 55, b1: 75, b2: 125, c1: 165, c2: 170 }[level];
+}
 
 /** Metindeki kelimenin sözlükteki karşılığı: önce kendisi, sonra eki atılmış hâlleri. */
 export function lookup(dictionary, token) {

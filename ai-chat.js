@@ -14,7 +14,7 @@ import { CHALLENGE_CONFIGS, generateDaySets, isChallengeFinished, withCompletedD
 import { buildDoses, writeDose, normalizeTimes, hasStock, isLowStock } from "./meds.js";
 import { openSheet, closeSheet, isSheetOpen, showConfirm } from "./sheet.js";
 import { deleteWithUndo, placeUndo } from "./undo.js";
-import { extraTools, extraDeclarations, AI_NOTES, bodyCareContext, monthBudgets } from "./ai-tools.js";
+import { extraTools, extraDeclarations, AI_NOTES, bodyCareContext, learningContext, learningWeek, monthBudgets } from "./ai-tools.js";
 import { budgetText } from "./budget.js";
 import { canRecord, startRecording, MAX_SECONDS } from "./voice.js";
 
@@ -30,7 +30,7 @@ let pendingImagePreviewUrl = null;
 let voice = null;                // süren kayıt: { rec, timer, busy }
 let _uiListenersBound = false;
 const WELCOME_MSG = 'Merhaba! Ne yediğini, içtiğini, harcadığını yaz, kaydedeyim. Fiş ya da yemek fotoğrafı da gönderebilirsin.';
-const systemInstruction = `Sen MIZIRAP kişisel yaşam uygulamasının asistanısın: beslenme, su, antrenman, finans, alışveriş, ilaç, kitap ve film kayıtlarını yönetir, beslenme ve antrenmanda koçluk yaparsın. Yapıcı ve samimisin.
+const systemInstruction = `Sen MIZIRAP kişisel yaşam uygulamasının asistanısın: beslenme, su, antrenman, finans, alışveriş, ilaç, kitap ve film kayıtlarını yönetir, beslenme ve antrenmanda koçluk yaparsın. Market fiyatlarına bakar, İngilizce ve hızlı okuma çalışmasına yardım eder, oyunları açarsın. Yapıcı ve samimisin.
 Türkçe, kısa ve öz yanıt ver. İşlem başarılıysa SADECE tek cümleyle onayla, uzun açıklama yapma. Yiyecek sorulursa makrolarını tahmin et.
 Kullanıcı senden değerlendirme veya öneri istediğinde:
 1. Toplam kalori ve makro dağılımını (protein/karbonhidrat/yağ) hedefleriyle kıyasla.
@@ -62,6 +62,14 @@ BÜTÇE KURALI: 'Market için ayda 8000 TL sınır' gibi isteklerde set_budget, 
 HER ZAMANKİ KURALI: 'Her zamanki kahvaltım' gibi bir ifadede HATIRLANANLAR'da o öğünün tarifi varsa onu, yoksa get_usual_meals sonucunu addCalorieLog ile kaydet ve ne kaydettiğini söyle. 'Dünkü öğlenin aynısı' için copy_meals kullan.
 YEMEK PLANI KURALI: Plan isteğinde soru sorma; günlük kalori ve protein hedefine ±%10 yaklaşan, HATIRLANANLAR'a uyan, Türkiye'de kolay bulunan malzemelerle, günde kahvaltı, öğle, ara öğün ve akşam olacak biçimde planı kur ve save_meal_plan'ı TEK çağrıda gönder. Malzemeleri birkaç gün ortak kullan. Plandaki bir öğün yendiyse addCalorieLog ile planın değerlerini kaydet. Tek öğün değişikliğinde önce get_meal_plan çağır.
 BAĞLANTI KURALI: İki farklı alanı birlikte soran sorularda (spor ile beslenme, belirti ile su gibi) get_connections çağır; en belirgin 2-3 farkı gün sayısıyla söyle, neden-sonuç iddia etme.
+MARKET KURALI: Fiyat ya da 'nereden alayım' sorusunda get_market_prices, kampanya ve indirim sorusunda get_market_deals çağır; fiyatı asla hafızandan söyleme. Ambalajlar farklıysa birim fiyatı kıyasla, fiyatın şubeye göre değişebileceğini kısaca belirt. Kullanıcı isterse bulduğun ürünü addShoppingItems ile listeye ekle.
+İNGİLİZCE KURALI:
+- Durum ve plan sorusunda get_english_progress, ders açmada start_english_lesson, kelime sorusunda search_english_words kullan. 'Bu kelimeyi ekle' dendiğinde add_english_words.
+- 'İngilizce konuşalım', 'pratik yapalım' dendiğinde Türkçe yanıt ver kuralı bu sohbet için kalkar: kullanıcının düzeyine uygun, 1-3 kısa cümlelik İngilizceyle konuş ve her seferinde tek soru sor. İlk mesajdan önce get_english_progress çağır ve zorlandığı kelimeleri konuşmaya kat. Kullanıcının yanıtında hata varsa altına 'Düzeltme:' diye en önemli bir iki hatayı doğrusuyla ve kısa Türkçe açıklamasıyla yaz; hata yoksa yazma, hata uydurma. Kullanıcı bitirmek isteyince Türkçeye dön ve iki cümleyle özetle.
+- 'Beni sına' dendiğinde zorlandığı kelimelerden birer birer sor, yanıtı bekle, sonra doğrusunu söyle.
+- Dersleri bitirmeyi o düzeye ulaşmakla bir tutma; düzey başına yaklaşık 200 saat gerekir.
+HIZLI OKUMA KURALI: Hız ve ilerleme sorusunda get_reading_progress, başlatmada start_reading_exercise. İki üç kat hız vaat etme; anlama düşükse yavaşlamayı, hız için de daha çok kitap okumayı öner.
+OYUN KURALI: Oyun açma isteğinde start_game, rekor sorusunda get_game_records.
 HAFTALIK ÖZET KURALI: Kullanıcı 'bu haftam nasıl geçti', 'son 7 gün özetim' veya 'haftalık değerlendirme' gibi genel haftalık özet istediğinde get_weekly_overview aracını çağır ve gerçek verilere göre kısa, motive edici bir değerlendirme sun.
 İLAÇ & TAKVİYE KURALI:
 - Bugünkü/belirli gündeki ilaç-takviye planı, alınan/kalan dozlar veya stok durumu sorulduğunda get_meds_plan, tüm kayıtlı ürünleri listelemek için list_meds_items aracını çağır.
@@ -970,7 +978,10 @@ async function buildAiContext() {
             return `${cfg.title}[${cfg.id}](${day}, max:${c.initialMax || '?'}, toplam:${c.totalReps || 0})`;
         });
         ctx += `Challenges: ${challengeSummary.join(', ')}\n`;
-        ctx += await bodyCareContext(toolContext()).catch(e => { console.warn('bodyCare error', e); return ''; });
+        ctx += (await Promise.all([
+            bodyCareContext(toolContext()).catch(e => { console.warn('bodyCare error', e); return ''; }),
+            learningContext(toolContext()).catch(e => { console.warn('learning error', e); return ''; })
+        ])).join('');
     } catch(err) {
         console.error("Context build error:", err);
     }
@@ -2554,12 +2565,13 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     dayStrs.push(formatLocalDateYMD(d));
                 }
                 const startDateStr = dayStrs[0];
-                const [summarySnaps, workoutSnap, challengeSnap, financeSnap, stretchSnap] = await Promise.all([
+                const [summarySnaps, workoutSnap, challengeSnap, financeSnap, stretchSnap, learning] = await Promise.all([
                     Promise.all(dayStrs.map(ds => getDoc(doc(db, "users", currentUid, "summary", `daily-${ds}`)).catch(() => null))),
                     getDocs(query(collection(db, "users", currentUid, "workout_logs"), where("dateStr", ">=", startDateStr))).catch(() => null),
                     getDocs(collection(db, "users", currentUid, "challenges")).catch(() => null),
                     getDocs(query(collection(db, "users", currentUid, "finance_transactions"), where("dateStr", ">=", startDateStr), where("dateStr", "<=", dayStrs[6]))).catch(() => null),
                     getDocs(query(userCol("stretch_sessions"), where("dateStr", ">=", startDateStr))).catch(() => null),
+                    learningWeek(toolContext(), startDateStr).catch(() => null),
                     aiEnsureWorkoutLoaded().catch(() => null)
                 ]);
 
@@ -2622,6 +2634,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     workouts: { count: workouts.length, list: workouts.slice(0, 10) },
                     stretching: { count: stretchSnap?.size || 0, minutes: Math.round((stretchSnap?.docs || []).reduce((n, d) => n + Number(d.data().durationSeconds || 0), 0) / 60) },
                     challenges,
+                    learning,
                     finance: {
                         income: Math.round(weekIncome),
                         expense: Math.round(weekExpense),

@@ -456,7 +456,8 @@ Bugün bilgisayarlar bütün bilgiyi iki işaretle saklar. Bunlardan biri sıfı
 export const FINDINGS = [
     ['Hızın bir bedeli var', 'Hız iki ya da üç katına çıkınca anlama düşer. Bu yüzden hedef hızın ancak soruların en az dörtte üçünü bildiğinde artar.', 'rayner'],
     ['Gerçekçi kazanç', '30 üniversite öğrencisiyle yapılan bir denemede hem hızlı okuma uygulaması hem de okurken kendini izleme eğitimi hızı dakikada yaklaşık 35 kelime artırdı, anlama değişmedi. Grup küçüktü, kazancın ne kadar sürdüğü ölçülmedi.', 'klimovich'],
-    ['Süreli okuma', '13 hafta boyunca süre tutup soru çözerek okuyan 18 yetişkin dakikada 102 kelimeden 152\'ye çıktı, anlamaları da arttı. Bu kişiler yabancı dilde okuyordu, ana dilde artış daha küçük olabilir.', 'chang'],
+    ['Çok okumak', 'Hızı en güvenli artıran şey bol ve çeşitli okumak. Bir kelimeyle ne kadar sık karşılaşırsan onu o kadar çabuk tanırsın. Buradaki egzersizler haftada yaklaşık 25 dakika tutar, asıl payı kitabın taşır.', 'rayner'],
+    ['Süreli okuma', '13 hafta boyunca süre tutup soru çözerek okuyan 18 yetişkin dakikada 102 kelimeden 152\'ye çıktı, anlamaları da arttı. Karşılaştırma için eğitim almayan bir grup yoktu ve bu kişiler yabancı dilde okuyordu, ana dilde artış daha küçük olabilir.', 'chang'],
     ['Aralıklı çalışma', '184 makalelik bir inceleme, tekrarı günlere yaymanın hatırlamayı artırdığını buldu. Program bu yüzden haftada dört kısa egzersizden oluşuyor.', 'cepeda'],
     ['Göz gezdirme', 'Süre yetmediğinde paragrafların başına ağırlık verenler önemli fikirleri daha iyi hatırladı. Ayrıntılarda böyle bir kazanç olmadı.', 'duggan']
 ];

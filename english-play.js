@@ -37,7 +37,7 @@ const KINDS = {
     },
 
     type(q, el, { change, submit, prev, test }) {
-        el.innerHTML = `${q.hint && !test ? `<p class="en-hint">${esc(q.hint)}</p>` : ''}<input class="mzr-input" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Cevabın" placeholder="Cevabını yaz" value="${esc(prev || '')}">`;
+        el.innerHTML = `${q.hint ? `<p class="en-hint">${esc(test ? firstLetter(q.hint) : q.hint)}</p>` : ''}<input class="mzr-input" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Cevabın" placeholder="Cevabını yaz" value="${esc(prev || '')}">`;
         const input = el.querySelector('input');
         input.oninput = change;
         input.onkeydown = (e) => { if (e.key === 'Enter' && input.value.trim()) { e.preventDefault(); submit?.(); } };
@@ -178,6 +178,8 @@ const KINDS = {
     }
 };
 
+// Testte yalnızca ilk harf verilir: "büyük" için big de large da doğrudur, hangisinin sorulduğu belli olsun
+const firstLetter = (hint) => `${hint[0]}…`;
 const rightText = (q) => q.k === 'type' ? q.answers[0] : q.right;
 const weight = (q) => q.k === 'blanks' ? q.parts.filter(p => p.b).length : 1;
 

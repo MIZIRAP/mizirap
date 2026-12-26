@@ -14,6 +14,7 @@ let progress = EMPTY;
 let game = null;            // { id, kind, level, state, seconds, board }
 let ticker = null;
 let bound = false;
+let loaded = false;
 
 const $ = (id) => document.getElementById(id);
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
@@ -59,6 +60,7 @@ function listen() {
     registerFirestoreListener('games', onSnapshot(progressDoc(), (snap) => {
         const d = snap.data() || {};
         progress = { best: d.best || {}, wins: d.wins || {} };
+        loaded = true;
         renderHub();
     }, (err) => console.error('Oyun rekorları okunamadı:', err)));
 }
@@ -104,6 +106,12 @@ function openLevels(kind) {
 }
 
 const startLevel = (kind, level) => startGame({ id: `${kind}-${level}`, kind, level });
+
+/** Asistanın açtığı oyun. Oyunlar ekranı açıkken çağrılır; rekorlar gelince başlar ki bölümler baştan başlamasın. */
+export async function startFromAssistant(kind, level) {
+    for (let i = 0; i < 60 && !loaded; i++) await new Promise(r => setTimeout(r, 50));
+    startLevel(kind, level);
+}
 
 // ---------- Oyun ekranı ----------
 function dropGame() {
@@ -261,6 +269,7 @@ export function clearGames() {
     clearInterval(ticker);
     dropGame();
     progress = EMPTY;
+    loaded = false;
     document.body.classList.remove('gm-playing');
     currentUid = null;
 }

@@ -78,7 +78,7 @@ function renderHome() {
 
 function homeNote(step, doneToday, started) {
     if (!step) return '12 haftayı bitirdin. Hızını korumak için kendi kitabınla süre tutmaya devam edebilirsin.';
-    if (doneToday) return 'Bugünkü egzersizini yaptın. Araya gün koymak daha kalıcı sonuç verir.';
+    if (doneToday) return 'Bugünkü egzersizini yaptın. Kalan vaktinde kitabını oku, hızı en çok okuma miktarı artırır.';
     if (!started) return 'İlk egzersiz bugünkü hızını ölçer. Her zamanki gibi oku, acele etme.';
     return {
         olcum: 'Yeni bir öykü okuyup dört soru yanıtlayacaksın.',
@@ -217,13 +217,14 @@ function introMeasure(note) {
             const ok = passed(session);
             finish(`${wpm}`, 'kelime/dk', [
                 `${total} sorudan ${correct} doğru. Tahminin ${guess} idi${guess === correct ? ', tam bildin' : guess > correct ? '. Anladığını düşündüğünden azını yakalamışsın' : '. Sandığından iyi anlamışsın'}.`,
-                ok ? (before ? speedChange(wpm - before) : 'Bu senin başlangıç hızın. Bundan sonraki tempolar buna göre ayarlanacak.')
+                ok ? (before ? speedChange(wpm - before, before) : 'Bu senin başlangıç hızın. Bundan sonraki tempolar buna göre ayarlanacak.')
                     : 'Anlama düşük kaldığı için tempon artmayacak. Bir sonraki ölçümde biraz yavaşla.'
             ], review);
         }));
     }));
 }
-const speedChange = (d) => Math.abs(d) < 5 ? 'Hızın öncekiyle hemen hemen aynı.' : `Önceki hızından dakikada ${Math.abs(d)} kelime ${d > 0 ? 'hızlı' : 'yavaş'}.`;
+// Metin kısa olduğu için küçük farklar ölçüm oynamasıdır, ilerleme ya da gerileme diye sunulmaz
+const speedChange = (d, before) => Math.abs(d) < before * 0.1 ? 'Hızın öncekine yakın. Kısa bir metinde bu kadar oynama olağandır.' : `Önceki hızından dakikada ${Math.abs(d)} kelime ${d > 0 ? 'hızlı' : 'yavaş'}.`;
 
 function readFree(done) {
     const root = stage(`<article class="rd-text">${paragraphs(story().text).map(p => `<p>${p}</p>`).join('')}</article>${button('Bitirdim')}`);
@@ -404,6 +405,15 @@ function finish(value, unit, lines, review = []) {
         ${missed.length ? `<h3 class="rd-h">Kaçırdıkların</h3><div class="mzr-group">${missed.map(r => `<div class="mzr-row"><span class="mzr-row-label">${r.right}<small>${r.q}</small></span></div>`).join('')}</div>` : ''}
         ${button('Tamam')}`);
     onGo(root, leave);
+}
+
+/** Asistanın açtığı egzersiz; adını döndürür */
+export async function startFromAssistant() {
+    for (let i = 0; i < 80 && !loaded; i++) await new Promise(r => setTimeout(r, 50));
+    if (!loaded) throw new Error('Okuma kaydı okunamadı. İnternet bağlantısını kontrol et.');
+    const step = nextStep(data.sessions);
+    begin(step);
+    return step ? `${step.week}. hafta, ${step.kind.name}` : KINDS[3].name;
 }
 
 // ---------- Ekran olayları ----------

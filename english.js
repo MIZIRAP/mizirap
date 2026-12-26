@@ -7,8 +7,8 @@ import { registerFirestoreListener, unregisterFirestoreListener } from "./listen
 import { closeSheet, openSheet, showConfirm } from "./sheet.js";
 import { escapeHtml as esc, foldText, formatLocalDateYMD } from "./utils.js";
 import {
-    INTERVALS, KNOWN_BOX, LEVELS, PASS, STEPS, UNITS, buildDictionary, dayNumber, dueWords, graded, grammarLesson, ieltsBand, levelDone, levelUnits, listeningLesson, lookup,
-    nextStep, pack, parseExam, parseLevel, parsePacks, pictureLesson, reviewQuestion, shuffle, spellingLesson, streak, testFrom, unitDone, unpack, wordGoal, wordLesson, ydsLevel
+    INTERVALS, LEVELS, PASS, STEPS, UNITS, buildDictionary, dayNumber, dueWords, graded, grammarLesson, ieltsBand, levelDone, levelUnits, listeningLesson, lookup,
+    nextStep, pack, parseExam, parseLevel, parsePacks, pictureLesson, reviewQuestion, shuffle, spellingLesson, streak, testFrom, unitDone, unpack, wordGoal, wordLesson, wordStats, ydsLevel
 } from "./english-core.js";
 import { canSpeak, hush, say } from "./english-speech.js";
 import { examQuestions, icon, play, playExam, reviewHtml, speakButton } from "./english-play.js";
@@ -177,8 +177,7 @@ function homePage() {
 
     const today = dayKeys(), minutes = Math.round(data.days[today] || 0), due = dueWords(words, dayNumber()).length;
     const next = nextStep(data.steps, data.level), [where, name] = stepTitle(next);
-    const known = Object.values(words).reduce((n, s) => n + [...unpack(s).values()].filter(r => r.box >= KNOWN_BOX).length, 0);
-    const learning = Object.values(words).reduce((n, s) => n + unpack(s).size, 0);
+    const { known, learning } = wordStats(words);
     const total = Math.round(Object.values(data.days).reduce((a, b) => a + b, 0));
     const reviewFirst = due >= 5;
     const tile = (label, value, unit) => `<div class="rd-tile"><small>${label}</small><strong>${value}</strong><span>${unit}</span></div>`;
@@ -290,11 +289,12 @@ function wordCard(w, extra = '') {
 // ---------- Ders akışı ----------
 // Dersten çıkınca ders bellekte bekler; başka ders başlatılırsa sorulur
 async function begin(title, start) {
-    if (run && !await showConfirm(`"${run.title}" yarım kaldı. Yeni derse geçersen oradaki cevapların silinir.`, { title: 'Yeni derse geçilsin mi?', ok: 'Geç', danger: false })) return;
+    if (run && !await showConfirm(`"${run.title}" yarım kaldı. Yeni derse geçersen oradaki cevapların silinir.`, { title: 'Yeni derse geçilsin mi?', ok: 'Geç', danger: false })) return false;
     run?.stop?.();
     run = { title, start, stop: null, seconds: 0, touched: Date.now() };
     history.pushState({ view: 'view-english-play' }, '', '?view=view-english-play');
     window.showView('view-english-play');
+    return true;
 }
 function leave() {
     if (history.state?.view === 'view-english-play') history.back();
@@ -351,7 +351,7 @@ function result({ value, unit, lines, review = [], next, retry }) {
 
 async function startStep(unitId, stepId, chained = false) {
     const unit = await unitById(unitId), step = STEPS.find(s => s.id === stepId);
-    (chained ? chain : begin)(step.name, (r) => STARTERS[stepId](r, unit));
+    return (chained ? chain : begin)(step.name, (r) => STARTERS[stepId](r, unit));
 }
 
 function finishStep(unit, stepId, percent, review, line) {
@@ -457,12 +457,12 @@ function learnWords(r, unit, half) {
 
 async function startFinal(level, chained = false) {
     const list = await units(level);
-    (chained ? chain : begin)(`${level.toUpperCase()} bitirme testi`, (r) => {
+    return (chained ? chain : begin)(`${level.toUpperCase()} bitirme testi`, (r) => {
         r.stop = play({ ...kit(), mode: 'test', questions: testFrom(list, 40), onDone: ({ percent, right, total, review }) => {
             const ok = percent >= PASS, at = LEVELS.findIndex(l => l.id === level), up = LEVELS[at + 1];
             saveStep(`${level}-final`, 'ts', percent);
             if (ok && up && LEVELS.findIndex(l => l.id === data.level) <= at) store('progress', { level: up.id });
-            result({ value: `%${percent}`, unit: `${total} sorudan ${right} doğru`, review, retry: !ok, lines: [ok ? `${level.toUpperCase()} düzeyini tamamladın.${up ? ` Programın ${up.id.toUpperCase()} ile sürüyor.` : ' Programın sonuna geldin.'}` : `Geçmek için %${PASS} gerekiyor. Yanlışların hangi ünitelerdeyse oradan devam et.`] });
+            result({ value: `%${percent}`, unit: `${total} sorudan ${right} doğru`, review, retry: !ok, lines: [ok ? `${level.toUpperCase()} derslerini tamamladın. Bu bir sınav belgesi değil; dizi, kitap ve konuşmayla pekiştir.${up ? ` Programın ${up.id.toUpperCase()} ile sürüyor.` : ' Programın sonuna geldin.'}` : `Geçmek için %${PASS} gerekiyor. Yanlışların hangi ünitelerdeyse oradan devam et.`] });
         } });
     });
 }
@@ -474,7 +474,7 @@ async function startReview(chained = false) {
     const loadedUnits = new Map(await Promise.all([...new Set(due.map(d => d.unit))].map(async id => [id, await unitById(id).catch(() => null)])));
     const items = due.map(d => ({ ...d, word: loadedUnits.get(d.unit)?.words.find(w => w.w === d.w) })).filter(d => d.word);
     if (!items.length) return;
-    (chained ? chain : begin)('Kelime tekrarı', (r) => {
+    return (chained ? chain : begin)('Kelime tekrarı', (r) => {
         const graded1 = (q, ok) => saveWords([{ unit: q.unit, w: q.word }], (rec) => graded(q.before ||= rec, ok, dayNumber()));
         r.stop = play({
             ...kit(), questions: shuffle(items).map(d => reviewQuestion(d.word, loadedUnits.get(d.unit).words, d.box)),
@@ -494,7 +494,7 @@ async function startReview(chained = false) {
 
 // Düzey testi: her düzeyden altı soru, dördünü bilen bir üst düzeyin sorularını görür
 function startPlacement() {
-    begin('Düzey testi', (r) => {
+    return begin('Düzey testi', (r) => {
         const round = async (n) => {
             const list = await units(LEVELS[n].id);
             if (run !== r) return;
@@ -576,6 +576,27 @@ async function startMock(key, resume = null) {
     });
 }
 
+// ---------- Asistan ----------
+async function whenLoaded() {
+    for (let i = 0; i < 80 && !loaded; i++) await new Promise(r => setTimeout(r, 50));
+    if (!loaded) throw new Error('İngilizce kaydı okunamadı. İnternet bağlantısını kontrol et.');
+}
+/** Asistanın açtığı ders. what: ders | tekrar | duzey_testi | yds | toefl | ielts. Açılan şeyin adını döndürür. */
+export async function startFromAssistant(what) {
+    await whenLoaded();
+    const opened = (ok, name) => { if (ok === false) throw new Error('Kullanıcı yarım kalan dersini sürdürmek istedi, yeni ders açılmadı.'); return name; };
+    if (EXAMS[what]) { go(`exam:${what}`); return `${EXAMS[what].name} bölümü`; }
+    if (what === 'duzey_testi') return opened(await startPlacement(), 'Düzey testi');
+    if (what === 'tekrar') {
+        if (!dueWords(words, dayNumber()).length) throw new Error('Bugün tekrar vakti gelen kelime yok.');
+        return opened(await startReview(), 'Kelime tekrarı');
+    }
+    if (!data.level) throw new Error('Düzey seçilmemiş. Önce düzey testi yapılmalı.');
+    const next = nextStep(data.steps, data.level);
+    if (!next) throw new Error('Program tamamlanmış. Tekrar ya da sınav bölümü açılabilir.');
+    return opened(await startNext(next), stepTitle(next).join(', '));
+}
+
 // ---------- Ayarlar ----------
 function openSettings() {
     const chips = (name, list, on) => `<div class="mzr-chips" role="group" aria-label="${name}">${list.map(([v, label]) => `<button type="button" class="mzr-chip ${v === on ? 'is-on' : ''}" aria-pressed="${v === on}" data-set="${name}" data-v="${v}">${label}</button>`).join('')}</div>`;
@@ -583,7 +604,8 @@ function openSettings() {
     const draw = () => {
         body.innerHTML = `<div><span class="mzr-label">Günlük hedef</span>${chips('goal', [10, 20, 30, 45, 60].map(n => [n, `${n} dk`]), data.goal)}</div>
             <div><span class="mzr-label">Programın sürdüğü düzey</span>${chips('level', LEVELS.map(l => [l.id, l.id.toUpperCase()]), data.level)}</div>
-            <p class="mzr-note">Günde 30 dakikayla bir düzey yaklaşık bir buçuk iki ay, programın tamamı on ay kadar sürer. Kelimeler ${INTERVALS.slice(1).join(', ')} gün arayla yeniden sorulur.</p>
+            <p class="mzr-note">Günde 30 dakikayla bir düzeyin dersleri bir buçuk iki ayda biter. Ders bitirmek o düzeye ulaşmak değildir: Cambridge bir düzeyden ötekine geçmek için yaklaşık 200 saat çalışma öngörüyor, buradaki dersler düzey başına 20-25 saat. Kalanı dizi, kitap ve konuşmayla dolar.</p>
+            <p class="mzr-note">Kelimeler ${INTERVALS.slice(1).join(', ')} gün arayla yeniden sorulur. Konuşmak için asistana "İngilizce konuşalım" yaz.</p>
             ${secondary('Düzey testini çöz', 'data-placement')}`;
     };
     draw();
