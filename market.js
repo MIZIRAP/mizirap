@@ -10,6 +10,8 @@ import { STORES, dealsFor, loadDeals, loadPrices, titleOf } from "./market-data.
 import { closeSheet, openSheet } from "./sheet.js";
 
 const PAGE = 40;
+// A101 kampanya sayfasını otomatik okumaya kapatmış; toplayıcı bunun yerine fiyatı düşenleri bulur
+const A101_NOTE = `<div class="mk-empty">Burada A101'de fiyatı düşen ürünler görünür. Haftalık broşür A101'in kendi sayfasında.<a class="mzr-btn mzr-secondary" href="https://www.a101.com.tr/aldin-aldin" target="_blank" rel="noopener noreferrer">Aldın Aldın'ı aç</a></div>`;
 let currentUid = null;
 let list = [];              // alınacaklar (ürün adları)
 let tab = 'deals';
@@ -141,11 +143,12 @@ function dealRow(d) {
 function dealsHtml(deals, query) {
     let rows = filter === 'mine' ? [...new Set(list.flatMap(name => dealsFor(name, deals)))] : STORES[filter] ? deals.filter(d => d.m === filter) : deals;
     if (query) rows = searchProducts(query, rows);
+    const extra = filter === 'a101' ? A101_NOTE : '';
     if (!rows.length) {
-        return note(query ? 'Bu aramaya uyan kampanya yok.' : filter === 'mine' ? (list.length ? 'Listendeki ürünlerde şu an kampanya yok.' : 'Alışveriş listen boş. Listene ürün ekleyince kampanyaları burada görünür.') : 'Şu an kampanya yok.');
+        return extra || note(query ? 'Bu aramaya uyan kampanya yok.' : filter === 'mine' ? (list.length ? 'Listendeki ürünlerde şu an kampanya yok.' : 'Alışveriş listen boş. Listene ürün ekleyince kampanyaları burada görünür.') : 'Şu an kampanya yok.');
     }
     rows = [...rows].sort((a, b) => discount(b) - discount(a));
-    return group(rows, dealRow);
+    return extra + group(rows, dealRow);
 }
 
 function group(rows, draw) {

@@ -5,7 +5,7 @@ import { escapeHtml, formatMoney } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
-import { STORES, dealsFor, loadDeals, loadPrices, titleOf } from "./market-data.js";
+import { STORES, isOnSale, loadDeals, loadPrices, titleOf } from "./market-data.js";
 import { compareStores } from "./market-match.js";
 
 let items = [];
@@ -71,7 +71,7 @@ export function clearShopping() {
 /** "En uygun" satırı: dokununca marketlere göre karşılaştırma açılır */
 function suggestion(title) {
     const best = compareStores(title, market.items)[0];
-    const onSale = dealsFor(title, market.deals).length > 0;
+    const onSale = isOnSale(title, market.deals);
     if (!best && !onSale) return null;
     const btn = document.createElement('button');
     btn.type = 'button';

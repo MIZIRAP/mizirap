@@ -30,6 +30,8 @@ export const loadDeals = async () => {
 
 export const titleOf = (item) => String(item.title || item.name || '');
 export const dealsFor = (query, deals) => findProducts(query, deals);
+/** Bugün geçerli kampanyası var mı; ileri tarihli broşürler sayılmaz */
+export const isOnSale = (query, deals) => dealsFor(query, deals).some(d => !d.s || d.s <= formatLocalDateYMD());
 
 /** Ana ekran kutusu: listedeki kaç ürün kampanyada */
 export async function updateMarketBox(uid) {
@@ -38,7 +40,7 @@ export async function updateMarketBox(uid) {
     const [{ deals }, snap] = await Promise.all([loadDeals(), getDocs(collection(db, "users", uid, "shoppingList"))]);
     if (localStorage.getItem('uid') !== uid) return;
     const names = snap.docs.map(d => d.data()).filter(i => !i.done).map(titleOf);
-    const onSale = names.filter(name => dealsFor(name, deals).length);
+    const onSale = names.filter(name => isOnSale(name, deals));
     el.textContent = onSale.length
         ? `Listendeki ${onSale.length === 1 ? onSale[0] : `${onSale.length} ürün`} kampanyada`
         : `${deals.length.toLocaleString('tr-TR')} kampanyalı ürün`;

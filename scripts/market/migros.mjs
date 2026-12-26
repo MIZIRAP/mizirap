@@ -15,7 +15,7 @@ async function screenProducts(screen) {
 }
 
 const usable = (p) => p.status === "IN_SALE" && p.shownPrice > 0;
-const common = (p) => ({ t: p.name.trim(), b: p.brand?.name || "", c: p.category?.name || "" });
+const common = (p) => ({ t: p.name.trim(), b: p.brand?.name || "", c: p.category?.name || "", f: isFresh(p) ? 1 : undefined });
 const isFresh = (p) => p.categoryAscendants?.some(c => c.prettyName.startsWith("meyve-sebze"));
 
 export async function collect() {
@@ -25,7 +25,7 @@ export async function collect() {
     for (const screen of screens) for (const p of await screenProducts(screen)) if (usable(p)) seen.set(p.id, p);
     const deals = (await screenProducts(MIGROSKOP)).filter(usable);
     return {
-        prices: [...seen.values()].map(p => ({ ...common(p), p: p.shownPrice / 100, f: isFresh(p) ? 1 : undefined })),
+        prices: [...seen.values()].map(p => ({ ...common(p), p: p.shownPrice / 100 })),
         deals: [...new Map(deals.map(p => [p.id, p])).values()].map(p => ({
             ...common(p), id: `migros-${p.sku}`, p: p.shownPrice / 100, o: p.regularPrice > p.shownPrice ? p.regularPrice / 100 : undefined,
             i: p.images?.[0]?.urls?.PRODUCT_LIST, u: `https://www.migros.com.tr/${p.prettyName}`, k: "Migroskop", n: p.crmDiscountTags?.[0]?.tag

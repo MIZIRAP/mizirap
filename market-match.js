@@ -13,9 +13,6 @@ const NOISE = new Set(['ve', 'ile', 'veya', 'kg', 'adet', 'tane', 'paket', 'kutu
 // Aynı ürünün marketlerdeki farklı adı
 const ALIAS = { pilic: 'tavuk', spagetti: 'makarna', tuvaletkagidi: 'tuvalet' };
 
-// Sorguda yazmıyorsa başka bir ürünü anlatan sözcükler: "tuvalet kağıdı" ıslak mendil değildir
-const OTHER = ['islak', 'sicak', 'bebek', 'oyuncak'];
-
 const clean = (text) => foldText(text).replace(/[’`´]/g, "'");
 const number = (text) => Number(String(text).replace(',', '.'));
 
@@ -70,29 +67,41 @@ function prepare(item) {
     return item;
 }
 
+// Sorguda yazmıyorsa başka bir ürünü anlatan sözcükler: "tuvalet kağıdı" ıslak mendil değildir
+const OTHER = ['islak', 'sicak', 'bebek', 'oyuncak', 'bildircin', 'beyazlatici', 'doner'].map(stem);
+const USUAL = 0.08;
+const _sizes = new WeakMap();
+function categorySizes(items) {
+    if (!_sizes.has(items)) {
+        const count = {};
+        items.forEach(item => { count[item.c] = (count[item.c] || 0) + 1; });
+        _sizes.set(items, count);
+    }
+    return _sizes.get(items);
+}
+
 /** Sorgunun bütün sözcüklerini taşıyan ve türü tutan ürünler */
 export function findProducts(query, items) {
     const wanted = [...new Set(words(query))];
     if (!wanted.length) return [];
     const avoid = OTHER.filter(o => !wanted.includes(o));
     const has = (item, set) => wanted.every(q => prepare(item)._w[set].has(q));
-    const inTitle = items.filter(item => has(item, 'title') && !avoid.some(o => item._w.title.has(o)));
-    // Tezgâhta türü başta yazar: "Elma Granny Smith Kg". Meyve sebzede varsa elmalı ürünlere bakılmaz.
+    const wrong = (item) => avoid.some(o => item._w.title.has(o));
+    const inTitle = items.filter(item => has(item, 'title') && !wrong(item));
+    // Meyve sebzede tür başta da yazar: "Elma Granny Smith Kg". Tezgâhta varsa elmalı ürünlere bakılmaz.
     // "Şeker Lahana" tek başına şekeri meyve sebze yapmaz: o türden paketli ürün çok fazlaysa kural uygulanmaz.
     const ofKind = (item) => wanted.some(q => item._w.category.has(q));
-    const fresh = inTitle.filter(item => item.f);
-    if (fresh.length && inTitle.filter(item => !item.f && ofKind(item)).length <= fresh.length * 10) {
-        const first = fresh.filter(item => words(item.t)[0] === wanted[0]);
-        return first.length ? first : fresh;
-    }
+    const fresh = inTitle.filter(item => item.f && (wanted.includes('yer') || !item._w.title.has('yer')));
+    if (fresh.length && inTitle.filter(item => !item.f && ofKind(item)).length <= fresh.length * 10) return fresh;
     const isKind = (item) => wanted.some(q => item._w.heads.has(q));
+    // "Vanilya Sütü" adlı duş jeli süt değildir: o kategoride süt adlı ürün enderdir
     const named = inTitle.filter(isKind);
-    if (named.length) {
-        // "Vanilya Sütlü Duş Jeli" gibi adı tutup türü tutmayanlar, kategorisi süt olanlar varken elenir
-        return named.some(ofKind) ? named.filter(item => ofKind(item) || !item._w.category.size) : named;
-    }
+    const total = categorySizes(items), hits = {};
+    named.forEach(item => { hits[item.c] = (hits[item.c] || 0) + 1; });
+    const fits = named.filter(item => !item.c || ofKind(item) || hits[item.c] / total[item.c] >= USUAL);
+    if (fits.length) return fits;
     // Adında geçmiyor ama kategorisi tutuyor: "kahve" için "Nescafe Gold"
-    const byCategory = items.filter(item => has(item, 'all') && isKind(item));
+    const byCategory = items.filter(item => has(item, 'all') && isKind(item) && !wrong(item));
     return byCategory.length ? byCategory : inTitle;
 }
 

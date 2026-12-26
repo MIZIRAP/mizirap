@@ -9,6 +9,7 @@ on:
     paths: ["scripts/market/**", "market-match.js", ".github/workflows/market.yml"]
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: market
   cancel-in-progress: true
@@ -21,6 +22,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # GitHub, 60 gün değişiklik olmayan depoda zamanlanmış işleri kapatır; her çalışmada süre yenilenir
+      - name: Zamanlamayı açık tut
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/market.yml/enable"
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Önceki veriyi al
         run: |
           mkdir -p old
