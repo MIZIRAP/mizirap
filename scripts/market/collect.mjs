@@ -44,7 +44,7 @@ const results = await Promise.all(SOURCES.map(async source => {
         console.log(`${source.name}: ${found.deals.length} kampanya, ${found.prices.length} fiyat`);
         return found;
     } catch (err) {
-        console.error(`::warning::${source.name} alınamadı: ${err.message}`);
+        console.error(`::warning::${source.name} alınamadı: ${err.message}${err.cause ? ` (${err.cause.code || err.cause.message})` : ""}`);
         source.deals.forEach(s => failed.deals.add(s));
         source.prices.forEach(s => failed.prices.add(s));
         return null;
