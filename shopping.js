@@ -5,12 +5,11 @@ import { escapeHtml, formatMoney } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
-import { STORES, isOnSale, loadDeals, loadPrices, titleOf } from "./market-data.js";
-import { compareStores } from "./market-match.js";
+import { STORES, fetchOffers, isOnSale, loadDeals, offersFor, titleOf } from "./market-data.js";
 
 let items = [];
 let currentUid = null;
-let market = null;          // { items, deals }; yüklenemezse liste önerisiz çalışır
+let deals = [];             // yüklenemezse liste önerisiz çalışır
 
 const $ = (id) => document.getElementById(id);
 const itemRef = (id) => doc(db, "users", currentUid, "shoppingList", id);
@@ -50,14 +49,14 @@ function startListener() {
     registerFirestoreListener('shopping', onSnapshot(q, snap => {
         items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         render();
+        fetchOffers(items.filter(i => !i.done).map(titleOf), render).catch(err => console.warn('Market fiyatları alınamadı:', err));
     }, err => console.error("Alışveriş listesi alınamadı:", err)));
 }
 
 document.addEventListener('viewChanged', (e) => {
     if (e.detail.viewId === 'view-shopping') {
         startListener();
-        Promise.all([loadPrices(), loadDeals()]).then(([prices, { deals }]) => { market = { items: prices.items, deals }; render(); })
-            .catch(err => console.warn('Market fiyatları alınamadı:', err));
+        loadDeals().then(data => { deals = data.deals; render(); }).catch(err => console.warn('Kampanyalar alınamadı:', err));
     }
     else unregisterFirestoreListener('shopping');
 });
@@ -70,8 +69,8 @@ export function clearShopping() {
 
 /** "En uygun" satırı: dokununca marketlere göre karşılaştırma açılır */
 function suggestion(title) {
-    const best = compareStores(title, market.items)[0];
-    const onSale = isOnSale(title, market.deals);
+    const best = offersFor(title)?.[0];
+    const onSale = isOnSale(title, deals);
     if (!best && !onSale) return null;
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -108,7 +107,7 @@ function fill(listId, rows, icon) {
                     </div>
                     <p class="font-bold text-sm break-words min-w-0 ${item.done ? 'text-ink-2 line-through' : 'text-ink'}">${escapeHtml(item.title)}</p>
                 </div>`;
-        const hint = market && !item.done ? suggestion(titleOf(item)) : null;
+        const hint = !item.done ? suggestion(titleOf(item)) : null;
         if (hint) card.append(hint);
         const row = swipeRow(card, {
             onDelete: () => deleteWithUndo([itemRef(item.id)], { label: 'Ürün silindi', errorText: 'Ürün silinemedi.' })

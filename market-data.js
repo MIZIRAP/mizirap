@@ -1,8 +1,10 @@
-// Market verisi: GitHub Actions'ın (scripts/market) günde iki kez topladığı kampanyalar ve fiyatlar. Hesaba bir şey yazmaz.
+// Market verisi. Hesaba bir şey yazmaz, yalnızca bellekte tutar. İki kaynağı vardır:
+// 1) GitHub Actions'ın (scripts/market) günde iki kez topladığı kampanyalar ve Migros fiyatları,
+// 2) marketfiyati.org.tr (TÜBİTAK): dört marketin raf fiyatı, ürün sorulduğunda canlı alınır.
 import { db } from "./firebase-config.js";
 import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { formatLocalDateYMD } from "./utils.js";
-import { findProducts } from "./market-match.js";
+import { compareStores, findProducts, productKey, searchText } from "./market-match.js";
 
 const BASE = "https://raw.githubusercontent.com/MIZIRAP/mizirap/market-data/";
 const FRESH_MS = 30 * 60_000;
@@ -32,6 +34,83 @@ export const titleOf = (item) => String(item.title || item.name || '');
 export const dealsFor = (query, deals) => findProducts(query, deals);
 /** Bugün geçerli kampanyası var mı; ileri tarihli broşürler sayılmaz */
 export const isOnSale = (query, deals) => dealsFor(query, deals).some(d => !d.s || d.s <= formatLocalDateYMD());
+
+// ---------- Canlı raf fiyatları ----------
+const API = "https://api.marketfiyati.org.tr/api/v2/";
+// Fiyatlar şubeye bağlıdır; İstanbul'da birbirine yakın üçer şubenin en düşüğü alınır
+const PLACE = { latitude: 41.0082, longitude: 28.9784, distance: 5 };
+const DEPOTS_PER_STORE = 3;
+const PAGES = 3;            // sunucu sayfa başına 25 ürün verir
+const AT_ONCE = 3;
+const live = new Map();     // sorgu -> { at, items: Promise }
+const offers = new Map();   // liste adı -> { at, list }
+let depots = null;
+
+const post = async (path, body) => {
+    const res = await fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(12_000) });
+    if (!res.ok) throw new Error(`${path} ${res.status}`);
+    return res.json();
+};
+function loadDepots() {
+    depots ||= post('nearest', PLACE).then(all => Object.keys(STORES).flatMap(s => all.filter(d => d.marketName === s).slice(0, DEPOTS_PER_STORE).map(d => d.id)));
+    depots.catch(() => { depots = null; });
+    return depots;
+}
+
+function toItem(x) {
+    const p = {};
+    x.productDepotInfoList.forEach(o => { if (STORES[o.marketAdi] && o.price > 0) p[o.marketAdi] = Math.min(o.price, p[o.marketAdi] ?? Infinity); });
+    return { t: x.title.trim(), b: x.brand || '', c: x.main_category || '', f: x.menu_category === 'Meyve ve Sebze' ? 1 : undefined, p };
+}
+
+/** Dört marketin canlı fiyatları. Servise ulaşılamazsa hata verir. */
+export function liveProducts(query) {
+    const key = searchText(query).toLocaleLowerCase('tr-TR');
+    const hit = live.get(key);
+    if (hit && Date.now() - hit.at < FRESH_MS) return hit.items;
+    const items = loadDepots().then(async ids => {
+        const page = (n) => post('search', { keywords: key, pages: n, size: 25, depots: ids, ...PLACE });
+        const first = await page(0);
+        const more = Math.min(PAGES, Math.ceil((first.numberOfFound || 0) / 25)) - 1;
+        const rest = await Promise.all(Array.from({ length: Math.max(0, more) }, (_, i) => page(i + 1)));
+        return [first, ...rest].flatMap(r => r.content || []).map(toItem).filter(i => Object.keys(i.p).length);
+    });
+    live.set(key, { at: Date.now(), items });
+    items.catch(() => live.delete(key));
+    return items;
+}
+
+/** Toplanmış fiyatlarla canlı olanlar tek listede; aynı ürün tek satır olur */
+export function mergeItems(stored, fresh) {
+    if (!fresh.length) return stored;
+    const rows = new Map(fresh.map(i => [productKey(i.t, i.b), { ...i, p: { ...i.p } }]));
+    const rest = stored.filter(i => {
+        const row = rows.get(i._k ?? Object.defineProperty(i, '_k', { value: productKey(i.t) })._k);
+        if (!row) return true;
+        Object.entries(i.p).forEach(([s, price]) => { row.p[s] = Math.min(price, row.p[s] ?? Infinity); });
+        return false;
+    });
+    return [...rows.values(), ...rest];
+}
+
+/** Listedeki adın market teklifleri: hazırsa sonuç, değilse undefined */
+export const offersFor = (name) => offers.get(name)?.list;
+
+/** Adların tekliflerini getirir; her üç üründe bir `onStep` çağrılır. Canlı servis yanıt vermezse toplanmış fiyatlar kullanılır. */
+export async function fetchOffers(names, onStep = () => {}) {
+    const waiting = names.filter(n => !(Date.now() - offers.get(n)?.at < FRESH_MS));
+    if (!waiting.length) return;
+    const { items } = await loadPrices();
+    for (let i = 0; i < waiting.length; i += AT_ONCE) {
+        await Promise.all(waiting.slice(i, i + AT_ONCE).map(async name => {
+            const fresh = await liveProducts(name).catch(err => { console.warn('Canlı fiyat alınamadı:', err); return null; });
+            // Canlı yanıt gelmediyse bir dakika sonra yeniden sorulur
+            offers.set(name, { at: fresh ? Date.now() : Date.now() - FRESH_MS + 60_000, live: Boolean(fresh), list: compareStores(name, mergeItems(items, fresh || [])) });
+        }));
+        onStep();
+    }
+}
+export const isLive = (name) => Boolean(offers.get(name)?.live);
 
 /** Ana ekran kutusu: listedeki kaç ürün kampanyada */
 export async function updateMarketBox(uid) {

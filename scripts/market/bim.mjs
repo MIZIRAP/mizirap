@@ -1,4 +1,4 @@
-// BİM aktüel broşürleri (yalnızca broşürde olanlar; raf fiyatları marketfiyati.mjs'den gelir)
+// BİM aktüel broşürleri (yalnızca broşürde olanlar; raf fiyatlarını uygulama kendisi sorar)
 import { parseSize } from "../../market-match.js";
 import { foldText } from "../../utils.js";
 import { decode, getText, inBatches } from "./http.mjs";

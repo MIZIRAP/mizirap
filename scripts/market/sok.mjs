@@ -1,4 +1,4 @@
-// ŞOK "Haftanın Fırsatları" (raf fiyatları marketfiyati.mjs'den gelir)
+// ŞOK "Haftanın Fırsatları" (raf fiyatlarını uygulama kendisi sorar)
 import { getText, inBatches } from "./http.mjs";
 
 const SITE = "https://www.sokmarket.com.tr/";

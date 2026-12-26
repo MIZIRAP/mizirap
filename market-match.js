@@ -98,7 +98,8 @@ export function findProducts(query, items) {
     const named = inTitle.filter(isKind);
     const total = categorySizes(items), hits = {};
     named.forEach(item => { hits[item.c] = (hits[item.c] || 0) + 1; });
-    const fits = named.filter(item => !item.c || ofKind(item) || hits[item.c] / total[item.c] >= USUAL);
+    const share = (c) => hits[c] / (total[c] >= 30 ? total[c] : named.length);     // az ürünlü kategoride oran yanıltır
+    const fits = named.filter(item => !item.c || ofKind(item) || share(item.c) >= USUAL);
     if (fits.length) return fits;
     // Adında geçmiyor ama kategorisi tutuyor: "kahve" için "Nescafe Gold"
     const byCategory = items.filter(item => has(item, 'all') && isKind(item) && !wrong(item));
@@ -114,6 +115,9 @@ export function searchProducts(query, items) {
         return parts.every(p => text.includes(` ${p}`));
     });
 }
+
+/** Fiyat servisine sorulacak ad: "2 kg domates (yerli)" → "domates" */
+export const searchText = (name) => name.replace(/\([^)]*\)/g, ' ').replace(/\d+(?:[.,]\d+)?\s*(?:kg|gr?|gram|l|lt|litre|ml|cl|adet|tane|paket|kutu|şişe)(?![\p{L}])/giu, ' ').replace(/\s+/g, ' ').trim() || name;
 
 export function unitPrice(name, price) {
     const size = parseSize(name);
