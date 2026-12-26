@@ -1,6 +1,6 @@
 // İngilizce seslendirme: cihazın kendi sesiyle okur, dosya indirmez.
 const synth = window.speechSynthesis;
-export const canSpeak = Boolean(synth && window.SpeechSynthesisUtterance);
+const hasSynth = Boolean(synth && window.SpeechSynthesisUtterance);
 
 let voices = [];
 let turn = 0;
@@ -8,10 +8,17 @@ const FEMALE = /female|samantha|karen|moira|tessa|fiona|serena|kate|victoria|zir
 const NOVELTY = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|ralph|fred|grandma|grandpa|rocko|eddy|flo|reed|sandy|shelley/i;
 
 function load() {
-    const list = synth.getVoices().filter(v => /^en[-_](GB|US)/i.test(v.lang) && !NOVELTY.test(v.name));
-    if (list.length) voices = list;
+    const english = synth.getVoices().filter(v => /^en\b/i.test(v.lang.replace('_', '-')) && !NOVELTY.test(v.name));
+    const main = english.filter(v => /^en[-_](GB|US)/i.test(v.lang));
+    if (english.length) voices = main.length ? main : english;
 }
-if (canSpeak) {
+/** İngilizce sesi olmayan cihaz metni Türkçe sesle, yanlış telaffuzla okur; o zaman hiç okunmaz. Liste henüz gelmediyse ses var sayılır. */
+export function canSpeak() {
+    if (!hasSynth) return false;
+    if (!voices.length) load();
+    return voices.length > 0 || !synth.getVoices().length;
+}
+if (hasSynth) {
     load();
     synth.addEventListener?.('voiceschanged', load);
 }
@@ -26,12 +33,12 @@ function voiceFor(speaker) {
 
 export function hush() {
     turn++;
-    if (canSpeak) synth.cancel();
+    if (hasSynth) synth.cancel();
 }
 
 /** Metni okur; satırlar "Man: …" gibi başlıyorsa konuşmacıya göre ses değişir. Bitince true döner, kesilirse false. */
 export async function say(text, rate = 0.95) {
-    if (!canSpeak || !text) return false;
+    if (!text || !canSpeak()) return false;
     hush();
     const mine = turn;
     const speakers = [];

@@ -195,6 +195,7 @@ function homePage() {
         <section class="mzr-card rd-progress en-stats"><div class="rd-tiles">
             ${tile('Seri', streak(data.days), 'gün')}${tile('Kalıcı kelime', known, `${learning} kelimeden`)}${tile('Toplam', total < 60 ? total : (total / 60).toLocaleString('tr', { maximumFractionDigits: 1 }), total < 60 ? 'dakika' : 'saat')}
         </div>${learning ? secondary('Kelimelerim', 'data-go="words"') : ''}</section>
+        ${canSpeak() ? '' : '<p class="mzr-note en-after">Bu cihazda İngilizce ses yok, kelimeler okunmuyor. Windows\'ta Ayarlar > Zaman ve dil > Konuşma bölümünden İngilizce ses ekleyebilirsin.</p>'}
         ${lists}`
     };
 }
@@ -414,7 +415,7 @@ const STARTERS = {
         };
     },
     ls(r, unit) {
-        if (!canSpeak) { kit().root.innerHTML = `<p class="mzr-text">Bu cihaz sesli okuyamadığı için dinleme adımı yapılamıyor.</p>${primary('Bu adımı geç', 'data-pass')}`; kit().root.querySelector('[data-pass]').onclick = () => finishStep(unit, 'ls', 0, [], 'Dinleme adımı atlandı.'); return; }
+        if (!canSpeak()) { kit().root.innerHTML = `<p class="mzr-text">Bu cihazda İngilizce ses olmadığı için dinleme adımı yapılamıyor. Bu adımı telefonundan yapabilirsin.</p>${primary('Bu adımı geç', 'data-pass')}`; kit().root.querySelector('[data-pass]').onclick = () => finishStep(unit, 'ls', 0, [], 'Dinleme adımı atlandı.'); return; }
         r.stop = play({ ...kit(), questions: listeningLesson(unit), onDone: ({ percent, review }) => finishStep(unit, 'ls', percent, review, 'Yazdırmada bir iki küçük kayma sorun değil. Önemli olan cümleyi yakalamak.') });
     },
     async wr(r, unit) {

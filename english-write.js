@@ -1,6 +1,6 @@
 // İngilizce yazma ve konuşma görevleri: süre, kelime sayısı, örnek yanıt ve isteğe bağlı Gemini değerlendirmesi.
 import { countWords } from "./english-core.js";
-import { hush, say } from "./english-speech.js";
+import { canSpeak, hush, say } from "./english-speech.js";
 import { clock, icon, speakButton } from "./english-play.js";
 import { MAX_SECONDS, canRecord, startRecording } from "./voice.js";
 import { escapeHtml as esc } from "./utils.js";
@@ -148,8 +148,8 @@ export function speakTasks({ root, bar, tasks, exam, apiKey, onDone }) {
         if (i >= tasks.length) { const given = scores.filter(n => n !== undefined); onDone(given.length ? Math.round(given.reduce((a, b) => a + b, 0) / given.length) : null); return; }
         const t = tasks[i], limit = Math.min(t.repeat ? 20 : t.seconds, MAX_SECONDS);
         bar.style.scale = `${i / tasks.length} 1`;
-        root.innerHTML = `<p class="mzr-note en-label">${t.repeat ? 'Dinle ve aynısını söyle' : `Yanıtla, en çok ${limit} saniye`}</p>
-            <div class="en-prompt">${t.repeat ? '' : `<h2 class="en-q ${t.text.length > 130 ? 'is-long' : ''}" lang="en">${esc(t.text)}</h2>`}<div class="en-says">${speakButton('Dinle')}</div></div>
+        root.innerHTML = `<p class="mzr-note en-label">${t.repeat ? (canSpeak() ? 'Dinle ve aynısını söyle' : 'Bu cihazda İngilizce ses yok, cümleyi okuyup söyle') : `Yanıtla, en çok ${limit} saniye`}</p>
+            <div class="en-prompt">${t.repeat && canSpeak() ? '' : `<h2 class="en-q ${t.text.length > 130 ? 'is-long' : ''}" lang="en">${esc(t.text)}</h2>`}<div class="en-says">${speakButton('Dinle')}</div></div>
             <button type="button" class="en-rec" data-rec aria-label="Kaydı başlat">${icon('mic')}</button><p class="mzr-text mzr-center" data-state role="status">${canRecord() ? 'Kayda başlamak için dokun' : 'Bu tarayıcı ses kaydedemiyor. Sesli olarak söyleyip devam edebilirsin.'}</p>
             <div class="en-stack" data-out></div>
             <div class="en-foot"><button type="button" class="mzr-btn mzr-secondary" data-next>${i === tasks.length - 1 ? 'Bitir' : 'Sonraki'}</button></div>`;

@@ -7,7 +7,7 @@ import { showConfirm } from "./sheet.js";
 
 export const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
 export const clock = (s) => `${s >= 3600 ? Math.floor(s / 3600) + ':' : ''}${String(Math.floor(s / 60) % 60).padStart(s >= 3600 ? 2 : 1, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-export const speakButton = (label = 'Dinle', attr = 'data-say') => `<button type="button" class="en-say" ${attr}>${icon('volume_up')}<span>${label}</span></button>`;
+export const speakButton = (label = 'Dinle', attr = 'data-say') => `<button type="button" class="en-say" ${attr}${canSpeak() ? '' : ' style="display:none"'}>${icon('volume_up')}<span>${label}</span></button>`;
 const gap = '<span class="en-gap" aria-label="boşluk"></span>';
 const promptHtml = (q) => esc(q).replace(/_{3,}|-{4}/g, gap).replace(/ \/ (?=[A-Z][a-z]+: )/g, '<br>');
 
@@ -186,7 +186,7 @@ const weight = (q) => q.k === 'blanks' ? q.parts.filter(p => p.b).length : 1;
 // ---------- Metin ve ses ----------
 function groupHtml(g, heard) {
     if (!g) return '';
-    if (g.kind === 'audio') return `<section class="mzr-card en-audio">${g.title ? `<strong>${esc(g.title)}</strong>` : ''}${speakButton('Dinle')}${heard || !canSpeak ? `<div class="en-text">${g.text.map(p => `<p>${esc(p)}</p>`).join('')}</div>` : ''}</section>`;
+    if (g.kind === 'audio') return `<section class="mzr-card en-audio">${g.title ? `<strong>${esc(g.title)}</strong>` : ''}${speakButton('Dinle')}${heard || !canSpeak() ? `<div class="en-text">${g.text.map(p => `<p>${esc(p)}</p>`).join('')}</div>` : ''}</section>`;
     return `<section class="en-passage" tabindex="0" aria-label="${esc(g.title || 'Metin')}"><h3>${esc(g.title)}</h3>${g.text.map(p => `<p>${promptHtml(p).replace(/\((\d+)\)<span/g, '<b>($1)</b><span')}</p>`).join('')}</section>`;
 }
 
@@ -199,7 +199,7 @@ function promptBlock(q) {
         ${q.k === 'fix' ? `<h2 class="en-q" lang="en">${esc(q.q)}</h2>` : ''}
         ${q.sub ? `<p class="mzr-text en-sub">${esc(q.sub)}</p>` : ''}
         ${q.say ? `<div class="en-says">${speakButton(auto ? 'Yeniden dinle' : 'Dinle')}${auto ? speakButton('Yavaş', 'data-slow') : ''}</div>` : ''}
-        ${auto && !canSpeak ? `<p class="mzr-text en-sub">Bu cihaz sesli okuyamıyor: ${esc(q.say)}</p>` : ''}`;
+        ${auto && !canSpeak() ? `<p class="mzr-text en-sub">Bu cihazda İngilizce ses yok, metni: ${esc(q.say)}</p>` : ''}`;
 }
 
 /**
