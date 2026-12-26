@@ -370,7 +370,9 @@ const VIEW_MODULES = {
     'view-games': 'games',
     'view-game': 'games',
     'view-reading': 'reading',
-    'view-reading-session': 'reading'
+    'view-reading-session': 'reading',
+    'view-english': 'english',
+    'view-english-play': 'english'
 };
 const MODULE_LOADERS = {
     water: async (uid) => { const m = await import('./water.js'); _clearHooks.water = m.clearWater; m.initWater(uid); },
@@ -388,6 +390,7 @@ const MODULE_LOADERS = {
     reminders: async (uid) => { const m = await import('./reminders.js'); _clearHooks.reminders = m.clearReminders; m.initReminders(uid); },
     games: async (uid) => { const m = await import('./games.js'); _clearHooks.games = m.clearGames; m.initGames(uid); },
     reading: async (uid) => { const m = await import('./reading.js'); _clearHooks.reading = m.clearReading; m.initReading(uid); },
+    english: async (uid) => { const m = await import('./english.js'); _clearHooks.english = m.clearEnglish; m.initEnglish(uid); },
     workout: async (uid) => {
         window.__loadScript?.(window.__SORTABLE_URL).catch(() => {});
         const m = await import('./workout.js');
