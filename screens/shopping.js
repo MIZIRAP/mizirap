@@ -6,6 +6,7 @@ mountScreen(/* html */`
 <!-- Top App Bar -->
 <header class="page-bar">
             <h1>Alışveriş Listesi</h1>
+            <button type="button" class="page-btn nav-tab" data-target="view-market" aria-label="Market fiyatları ve kampanyalar" title="Market"><span class="material-symbols-rounded">storefront</span></button>
             <button type="button" class="page-btn" id="clear-shopping-btn" aria-label="Listeyi temizle"><span class="material-symbols-rounded">delete</span></button>
         </header>
 <!-- Main Content Container -->

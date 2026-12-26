@@ -1,13 +1,16 @@
 import "./screens/shopping.js";
 import { db } from "./firebase-config.js";
 import { collection, onSnapshot, serverTimestamp, addDoc, updateDoc, doc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml } from "./utils.js";
+import { escapeHtml, formatMoney } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
+import { STORES, dealsFor, loadDeals, loadPrices, titleOf } from "./market-data.js";
+import { compareStores } from "./market-match.js";
 
 let items = [];
 let currentUid = null;
+let market = null;          // { items, deals }; yüklenemezse liste önerisiz çalışır
 
 const $ = (id) => document.getElementById(id);
 const itemRef = (id) => doc(db, "users", currentUid, "shoppingList", id);
@@ -51,7 +54,11 @@ function startListener() {
 }
 
 document.addEventListener('viewChanged', (e) => {
-    if (e.detail.viewId === 'view-shopping') startListener();
+    if (e.detail.viewId === 'view-shopping') {
+        startListener();
+        Promise.all([loadPrices(), loadDeals()]).then(([prices, { deals }]) => { market = { items: prices.items, deals }; render(); })
+            .catch(err => console.warn('Market fiyatları alınamadı:', err));
+    }
     else unregisterFirestoreListener('shopping');
 });
 
@@ -59,6 +66,23 @@ export function clearShopping() {
     unregisterFirestoreListener('shopping');
     items = [];
     currentUid = null;
+}
+
+/** "En uygun" satırı: dokununca marketlere göre karşılaştırma açılır */
+function suggestion(title) {
+    const best = compareStores(title, market.items)[0];
+    const onSale = dealsFor(title, market.deals).length > 0;
+    if (!best && !onSale) return null;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mk-hint';
+    btn.innerHTML = `<span class="mk-hint-text">${best ? `${STORES[best.store]} <b>${formatMoney(best.price)}</b>` : 'Fiyatlara bak'}</span>${onSale ? '<em class="mk-best">Kampanyada</em>' : ''}<span class="material-symbols-rounded" aria-hidden="true">chevron_right</span>`;
+    btn.setAttribute('aria-label', `${title}: market fiyatlarını karşılaştır`);
+    btn.onclick = (e) => {
+        e.stopPropagation();
+        window.openMarketCompare(title);
+    };
+    return btn;
 }
 
 function render() {
@@ -73,7 +97,7 @@ function fill(listId, rows, icon) {
     list.closest('section').style.display = rows.length ? '' : 'none';
     list.replaceChildren(...rows.map(item => {
         const card = document.createElement('div');
-        card.className = 'flex items-center p-4 rounded-2xl bg-page cursor-pointer w-full';
+        card.className = 'flex flex-wrap items-center p-4 rounded-2xl bg-page cursor-pointer w-full';
         card.style.boxShadow = 'var(--raised)';
         card.setAttribute('role', 'checkbox');
         card.setAttribute('aria-checked', String(Boolean(item.done)));
@@ -84,6 +108,8 @@ function fill(listId, rows, icon) {
                     </div>
                     <p class="font-bold text-sm break-words min-w-0 ${item.done ? 'text-ink-2 line-through' : 'text-ink'}">${escapeHtml(item.title)}</p>
                 </div>`;
+        const hint = market && !item.done ? suggestion(titleOf(item)) : null;
+        if (hint) card.append(hint);
         const row = swipeRow(card, {
             onDelete: () => deleteWithUndo([itemRef(item.id)], { label: 'Ürün silindi', errorText: 'Ürün silinemedi.' })
         });

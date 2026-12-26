@@ -190,6 +190,7 @@ onAuthStateChanged(auth, async (user) => {
             setTimeout(() => startMedsInBackground(user.uid), 3000);   // ilk açılışı yavaşlatmasın
             setTimeout(() => startReminders(user.uid), 1500);
             setTimeout(() => startBrief(user.uid), 600);
+            setTimeout(() => startMarketBox(user.uid), 4000);
             try {
                 const medsRaw = localStorage.getItem(`miz_meds_dash_${user.uid}`);
                 const mTitle = document.getElementById('dashboard-meds-title');
@@ -340,6 +341,9 @@ window.askAssistant = async function(text) {
 window.openMealPlan = () => import('./meal-plan.js').then(m => m.openMealPlan(localStorage.getItem('uid')))
     .catch(err => console.error("Yemek planı açılamadı:", err));
 
+window.openMarketCompare = (name) => loadModule('market', localStorage.getItem('uid')).then(() => import('./market.js')).then(m => m.openCompare(name))
+    .catch(err => console.error("Fiyat karşılaştırma açılamadı:", err));
+
 // ---------- Sekme (view) geçişleri (Uygulama İçi, History API Destekli) ----------
 // Her ekranın modülü ilk açılışta yüklenir
 const VIEW_MODULES = {
@@ -352,6 +356,7 @@ const VIEW_MODULES = {
     'view-books': 'books',
     'view-movies': 'movies',
     'view-shopping': 'shopping',
+    'view-market': 'market',
     'view-history': 'history',
     'view-tools': 'tools',
     'view-meds': 'meds',
@@ -373,6 +378,7 @@ const MODULE_LOADERS = {
     books: async (uid) => { const m = await import('./books.js'); _clearHooks.books = m.clearBooks; m.initBooks(uid); },
     movies: async (uid) => { const m = await import('./movies.js'); _clearHooks.movies = m.clearMovies; m.initMovies(uid); },
     shopping: async (uid) => { const m = await import('./shopping.js'); _clearHooks.shopping = m.clearShopping; m.initShopping(uid); },
+    market: async (uid) => { const m = await import('./market.js'); _clearHooks.market = m.clearMarket; m.initMarket(uid); },
     history: async (uid) => { const m = await import('./history.js'); _clearHooks.history = m.clearHistory; m.initHistory(uid); },
     tools: async (uid) => { const m = await import('./tools.js'); _clearHooks.tools = m.clearTools; m.initTools(uid); },
     meds: async (uid) => { const m = await import('./meds.js'); _clearHooks.meds = m.clearMeds; m.initMeds(uid); },
@@ -416,6 +422,12 @@ function startMedsInBackground(uid) {
 function startBrief(uid) {
     if (localStorage.getItem('uid') !== uid) return;
     import('./brief.js').then(m => { _clearHooks.brief = m.clearBrief; m.initBrief(uid); }).catch(err => console.warn('Günlük özet başlatılamadı:', err));
+}
+
+// Ana ekrandaki Market kutusu: listedeki kaç ürün kampanyada
+function startMarketBox(uid) {
+    if (localStorage.getItem('uid') !== uid) return;
+    import('./market-data.js').then(m => m.updateMarketBox(uid)).catch(err => console.warn('Market kutusu güncellenemedi:', err));
 }
 
 function todayYMD() {

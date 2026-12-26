@@ -17,7 +17,7 @@
         <script type="importmap">
     {
       "imports": {
-        "./app.js": "./app.js?v=20261226-4",
+        "./app.js": "./app.js?v=20261226-5",
         "./dashboard.js": "./dashboard.js?v=20261226-2",
         "./calories.js": "./calories.js?v=20261226-2",
         "./water.js": "./water.js?v=20261226-2",
@@ -33,7 +33,10 @@
         "./activeSession.js": "./activeSession.js?v=20261226-1",
         "./books.js": "./books.js?v=20261226-2",
         "./movies.js": "./movies.js?v=20261226-2",
-        "./shopping.js": "./shopping.js?v=20261226-2",
+        "./shopping.js": "./shopping.js?v=20261226-3",
+        "./market.js": "./market.js?v=20261226-1",
+        "./market-data.js": "./market-data.js?v=20261226-1",
+        "./market-match.js": "./market-match.js?v=20261226-1",
         "./history.js": "./history.js?v=20261226-2",
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261226-1",
         "./utils.js": "./utils.js?v=20261226-1",
@@ -50,7 +53,7 @@
         "./stretch-moves.js": "./stretch-moves.js?v=20261225-20",
         "./stretch-figure.js": "./stretch-figure.js?v=20261225-20",
         "./reminders.js": "./reminders.js?v=20261226-4",
-        "./ai-tools.js": "./ai-tools.js?v=20261226-5",
+        "./ai-tools.js": "./ai-tools.js?v=20261226-6",
         "./undo.js": "./undo.js?v=20261226-2",
         "./swipe.js": "./swipe.js?v=20261225-15",
         "./exercise-list.js": "./exercise-list.js?v=20261226-1",
@@ -70,7 +73,8 @@
         "./screens/movies.js": "./screens/movies.js?v=20261226-1",
         "./screens/profile.js": "./screens/profile.js?v=20261226-1",
         "./screens/reminders.js": "./screens/reminders.js?v=20261226-1",
-        "./screens/shopping.js": "./screens/shopping.js?v=20261226-1",
+        "./screens/shopping.js": "./screens/shopping.js?v=20261226-2",
+        "./screens/market.js": "./screens/market.js?v=20261226-1",
         "./screens/stretch.js": "./screens/stretch.js?v=20261226-1",
         "./screens/tools.js": "./screens/tools.js?v=20261226-1",
         "./screens/water.js": "./screens/water.js?v=20261226-1",
@@ -84,7 +88,7 @@
       }
     }
     </script>
-    <link rel="modulepreload" href="app.js?v=20261226-4">
+    <link rel="modulepreload" href="app.js?v=20261226-5">
     <link rel="modulepreload" href="dashboard.js?v=20261226-2">
     <link rel="modulepreload" href="firebase-config.js?v=20261208-1">
     <link rel="modulepreload" href="auth.js?v=20261226-1">
@@ -152,7 +156,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261226-5" rel="stylesheet" />
+    <link href="style.css?v=20261226-6" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -217,7 +221,7 @@
     <!-- Sortable, Muscle Map, Panzoom & Chart.js are lazy-loaded on demand via window.__loadScript -->
 
 
-    <script type="module" src="app.js?v=20261226-4"></script>
+    <script type="module" src="app.js?v=20261226-5"></script>
 
 
 </head>
@@ -448,6 +452,20 @@
                     </div>
                 </div>
 
+                <!-- Market -->
+                <div data-widget-id="market" class="neon-box col-span-2 cursor-pointer nav-tab w-full" data-target="view-market" role="button" aria-label="Market fiyatları ve kampanyalar">
+                    <div class="p-5 flex items-center justify-between gap-4 w-full">
+                        <div class="flex flex-col gap-1 min-w-0">
+                            <h2 class="text-ink-2 font-[600] text-[11px] leading-[16px] tracking-[0.7px] uppercase">Market</h2>
+                            <h3 class="text-ink font-[700] text-[18px] leading-[24px] truncate">Kampanyalar ve fiyatlar</h3>
+                            <p class="text-ink-2 font-[500] text-[12px] leading-[16px] truncate" id="dashboard-market-sub">Aynı ürünün market fiyatlarını karşılaştır</p>
+                        </div>
+                        <div class="w-12 h-12 rounded-[16px] bg-page flex items-center justify-center shrink-0" style="background-color: var(--bg); box-shadow: var(--inset);">
+                            <span class="material-symbols-rounded text-green text-[22px]" style="font-variation-settings: 'FILL' 1;">storefront</span>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Oyunlar -->
                 <div data-widget-id="games" class="neon-box col-span-2 cursor-pointer nav-tab w-full" data-target="view-games" role="button" aria-label="Oyunlar">
                     <div class="p-5 flex items-center justify-between gap-4 w-full">
@@ -487,6 +505,10 @@
 
     <!-- ================= ALIŞVERİŞ LİSTESİ (Shopping) ================= -->
     <template data-part="view-shopping"></template>
+
+    <!-- ================= MARKET (market.js) ================= -->
+    <template data-part="view-market"></template>
+    <template data-part="market-compare-modal"></template>
 
     <template data-part="view-workout"></template>
 

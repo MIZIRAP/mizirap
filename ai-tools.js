@@ -149,7 +149,7 @@ async function libraryName(name) {
 const SCREENS = {
     ana_ekran: ['view-dashboard', 'Ana ekran'], kalori: ['view-calories', 'Kalori'], besinler: ['view-foods', 'Öğün Ekle'], su: ['view-water', 'Su'],
     spor: ['view-workout', 'Spor'], programlar: ['view-my-splits', 'Programlarım'], ilerleme: ['view-progress', 'İlerleme'], hareketler: ['view-exercise-library', 'Hareket kütüphanesi'],
-    finans: ['view-finance', 'Finans'], finans_analiz: ['view-finance-detail', 'Finans analizi'], alisveris: ['view-shopping', 'Alışveriş listesi'],
+    finans: ['view-finance', 'Finans'], finans_analiz: ['view-finance-detail', 'Finans analizi'], alisveris: ['view-shopping', 'Alışveriş listesi'], market: ['view-market', 'Market fiyatları'],
     ilac: ['view-meds', 'İlaç ve takviye'], kitaplar: ['view-books', 'Kitaplar'], filmler: ['view-movies', 'Film ve dizi'],
     esneme: ['view-stretch', 'Esneme ve Fizyoterapi'], hatirlaticilar: ['view-reminders', 'Hatırlatıcılar'],
     oyunlar: ['view-games', 'Oyunlar'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']

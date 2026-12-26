@@ -1062,6 +1062,32 @@ body.ai-chat-open #main-bottom-navbar { opacity: 0 !important; visibility: hidde
 #ai-chat-input-area { padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
 #ai-chat-panel.ai-keyboard-open #ai-chat-input-area { padding-bottom: 0.75rem; }
 
+/* Market (market.js) ve alışveriş listesindeki öneri satırı (shopping.js) */
+.mk-main { display: flex; flex-direction: column; gap: 18px; max-width: 448px; margin: 0 auto; padding: 8px 24px 128px; }
+#market-list { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.mk-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 24px 20px; border-radius: 20px; box-shadow: var(--inset); font-size: 14px; line-height: 20px; text-align: center; color: var(--label-2); }
+.mk-row { align-items: center; padding-right: 12px; }
+.mk-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
+.mk-row .mzr-row-label { overflow-wrap: anywhere; }
+.mk-pic { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; overflow: hidden; background: #fff; color: var(--label-3); }
+.mk-pic img { width: 100%; height: 100%; object-fit: contain; }
+.mk-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.mk-price b { font-size: 16px; font-weight: 700; color: var(--label); }
+.mk-price s, .mk-offer s { font-size: 13px; color: var(--label-2); }
+.mk-price em, .mk-best { font-size: 12.5px; font-weight: 700; font-style: normal; color: var(--green); }
+.mk-add:not(#_) { flex: none; width: 44px; height: 44px; background: var(--card); color: var(--blue); box-shadow: var(--raised-sm); }
+.mk-add:not(#_):disabled { color: var(--green); box-shadow: var(--inset-sm); opacity: 1; }
+.mk-stores { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.mk-stores b { color: var(--label); }
+.mk-stores .is-best, .mk-stores .is-best b { color: var(--green); }
+.mk-offer { display: flex; flex-direction: column; align-items: flex-end; }
+.mk-offer small { font-size: 12.5px; line-height: 16px; font-weight: 500; }
+.mk-sub { margin: 18px 0 10px; font-size: 16px; font-weight: 700; color: var(--label); }
+.mk-hint { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin: 0 0 -10px; padding: 0 0 0 56px; border: 0; background: none; text-align: left; font-size: 13px; line-height: 18px; color: var(--label-2); }
+.mk-hint-text { flex: 1; min-width: 0; }
+.mk-hint b { color: var(--label); font-variant-numeric: tabular-nums; }
+.mk-hint .material-symbols-rounded { font-size: 20px; color: var(--label-3); }
+
 /* Oyunlar (games.js, games-play.js) */
 .gm-cards .tool-card-item { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; min-height: 164px; padding: 20px; border: 0; text-align: left; }
 .gm-cards .mzr-icon { margin-bottom: auto; }

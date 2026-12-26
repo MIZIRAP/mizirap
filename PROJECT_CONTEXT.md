@@ -58,6 +58,10 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `assets/exercises/muscle-map.js` | 289 | Etkileşimli SVG kas haritası verisi ve `renderMuscleMap()` |
 | `exerciseDetail.js` | 268 | Egzersiz ilerleme detay modalı ve Chart.js grafiği |
 | `shopping.js` | 93 | Alışveriş listesi yönetimi ve boş durum ipucu |
+| `market.js` | — | Market ekranı (`view-market`): kampanyalar, fiyat karşılaştırma, listeye ekleme ve `market-compare-modal` penceresi (`window.openMarketCompare`) |
+| `market-data.js` | — | `market-data` dalındaki `deals.json` ve `prices.json` dosyalarını okur (yalnızca bellekte tutar), ana ekran Market kutusunu günceller |
+| `market-match.js` | — | DOM'suz ürün eşleştirme: Türkçe ek atma, ambalaj ölçüsü, birim fiyat, liste adı ile market ürünü eşleme. Veri toplayıcı da kullanır |
+| `scripts/market/` | — | Veri toplayıcı (Node 22). `.github/workflows/market.yml` günde iki kez çalıştırır ve sonucu tek commit'lik `market-data` dalına yazar. Yeni market `collect.mjs` içindeki `SOURCES` tablosuna eklenir |
 | `tour.js` | 257 | Yeni kullanıcılar için ekran üstü rehber tur (spotlight) arayüzü ve Firestore kalıcılığı (`settings/onboarding`) |
 | `auth.js` | 211 | Giriş, kayıt, Google ile giriş, e-posta doğrulama ve şifre sıfırlama UI |
 | `tourCore.js` | 226 | Rehber tur adım tanımları, görünürlük filtresi, tooltip konum hesaplama ve durum makinesi (DOM-bağımsız çekirdek) |
@@ -75,7 +79,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `games-play.js` | — | Sudoku ve Mayın Tarlası tahtalarının çizimi ve dokunuşları (`mountSudoku`, `mountMines`); veri okumaz |
 | `sudoku.js` / `mines.js` | — | Oyun motorları (DOM'suz): yalnızca mantıkla çözülen tahta üretimi, zorluk ölçme, ipucu |
 | `sharedState.js` | 40 | Paylaşımlı profil önbelleği (`fetchSharedProfile`/`updateSharedProfile`) ve modüller arası state |
-| `sw.js` | 103 | PWA Service Worker (`mizirap-static-v47`) |
+| `sw.js` | 103 | PWA Service Worker (`mizirap-static-v48`) |
 | `listenerManager.js` | 58 | `activeListeners` ve `firestoreListeners` (Map) merkezi dinleyici yönetimi |
 | `firebase-config.js` | 17 | Firebase başlatma ve çoklu sekme kalıcı önbellek |
 | `tailwind.config.js` / `input.css` / `tailwind-build.css` | — | Statik Tailwind v3 derlemesi (`build-css.bat` / `tailwind3-cli.exe` v3.4.1) |
