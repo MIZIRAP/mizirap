@@ -1307,7 +1307,7 @@ const BACKUP_COLLECTIONS = [
     'splits', 'challenges', 'books', 'movies', 'shoppingList',
     'finance_categories', 'finance_payment_methods', 'finance_subscriptions', 'finance_transactions', 'finance_budgets',
     'calorieLogs', 'foodLibrary', 'waterLogs', 'workout_logs', 'exerciseProgress', 'summary',
-    'meds_items', 'meds_logs', 'meds_symptoms', 'ai_notes', 'reminders', 'stretch_routines', 'stretch_sessions'
+    'meds_items', 'meds_logs', 'meds_symptoms', 'ai_notes', 'reminders', 'stretch_routines', 'stretch_sessions', 'games'
 ];
 const BACKUP_MAX_FILE_BYTES = 100 * 1024 * 1024;
 
@@ -1536,7 +1536,7 @@ async function deleteAccountAndAllData() {
             'finance_categories', 'finance_payment_methods', 'finance_transactions', 'finance_subscriptions', 'finance_budgets',
             'books', 'movies', 'shoppingList', 'splits', 'workout_logs',
             'stretch_sessions', 'exercise_progress', 'exerciseProgress', 'challenges',
-            'meds_items', 'meds_logs', 'meds_symptoms', 'ai_notes', 'reminders', 'stretch_routines'
+            'meds_items', 'meds_logs', 'meds_symptoms', 'ai_notes', 'reminders', 'stretch_routines', 'games'
         ];
 
         const refsToDelete = [];

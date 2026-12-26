@@ -152,7 +152,7 @@ const SCREENS = {
     finans: ['view-finance', 'Finans'], finans_analiz: ['view-finance-detail', 'Finans analizi'], alisveris: ['view-shopping', 'Alışveriş listesi'],
     ilac: ['view-meds', 'İlaç ve takviye'], kitaplar: ['view-books', 'Kitaplar'], filmler: ['view-movies', 'Film ve dizi'],
     esneme: ['view-stretch', 'Esneme ve Fizyoterapi'], hatirlaticilar: ['view-reminders', 'Hatırlatıcılar'],
-    gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
+    oyunlar: ['view-games', 'Oyunlar'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
 };
 // Gün adı kısa ya da uzun yazılabilir
 const DAY_KEYS = { paz: 0, pzt: 1, pazartesi: 1, sal: 2, car: 3, per: 4, cum: 5, cmt: 6, cumartesi: 6 };

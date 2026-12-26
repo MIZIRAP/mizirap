@@ -17,7 +17,7 @@
         <script type="importmap">
     {
       "imports": {
-        "./app.js": "./app.js?v=20261226-3",
+        "./app.js": "./app.js?v=20261226-4",
         "./dashboard.js": "./dashboard.js?v=20261226-2",
         "./calories.js": "./calories.js?v=20261226-2",
         "./water.js": "./water.js?v=20261226-2",
@@ -26,7 +26,7 @@
         "./listenerManager.js": "./listenerManager.js?v=20261208-1",
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
         "./auth.js": "./auth.js?v=20261226-1",
-        "./profile.js": "./profile.js?v=20261226-3",
+        "./profile.js": "./profile.js?v=20261226-4",
         "./finance.js": "./finance.js?v=20261226-3",
         "./tools.js": "./tools.js?v=20261226-1",
         "./ai-chat.js": "./ai-chat.js?v=20261226-4",
@@ -50,11 +50,18 @@
         "./stretch-moves.js": "./stretch-moves.js?v=20261225-20",
         "./stretch-figure.js": "./stretch-figure.js?v=20261225-20",
         "./reminders.js": "./reminders.js?v=20261226-4",
-        "./ai-tools.js": "./ai-tools.js?v=20261226-4",
+        "./ai-tools.js": "./ai-tools.js?v=20261226-5",
         "./undo.js": "./undo.js?v=20261226-2",
         "./swipe.js": "./swipe.js?v=20261225-15",
         "./exercise-list.js": "./exercise-list.js?v=20261226-1",
         "./screen.js": "./screen.js?v=20261226-1",
+        "./games.js": "./games.js?v=20261226-1",
+        "./games-play.js": "./games-play.js?v=20261226-1",
+        "./games-scene.js": "./games-scene.js?v=20261226-1",
+        "./games-story.js": "./games-story.js?v=20261226-1",
+        "./sudoku.js": "./sudoku.js?v=20261226-1",
+        "./mines.js": "./mines.js?v=20261226-1",
+        "./screens/games.js": "./screens/games.js?v=20261226-1",
         "./screens/ai-chat.js": "./screens/ai-chat.js?v=20261226-1",
         "./screens/books.js": "./screens/books.js?v=20261226-1",
         "./screens/calories.js": "./screens/calories.js?v=20261226-1",
@@ -79,7 +86,7 @@
       }
     }
     </script>
-    <link rel="modulepreload" href="app.js?v=20261226-3">
+    <link rel="modulepreload" href="app.js?v=20261226-4">
     <link rel="modulepreload" href="dashboard.js?v=20261226-2">
     <link rel="modulepreload" href="firebase-config.js?v=20261208-1">
     <link rel="modulepreload" href="auth.js?v=20261226-1">
@@ -91,7 +98,7 @@
     <link rel="modulepreload" href="listenerManager.js?v=20261208-1">
     <link rel="modulepreload" href="tourCore.js?v=20261225-24">
     <!-- Simge yazı tipi yalnızca bu listedeki simgeleri içerir (547 KB yerine 32 KB). Yeni simge kullanınca adını alfabetik sırayla ekle, yoksa ekranda yazı olarak görünür. -->
-    <link id="icon-font" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=2d,accessibility_new,account_balance,account_balance_wallet,add,add_box,add_circle,airline_seat_legroom_extra,airline_seat_recline_normal,analytics,apartment,arrow_back,article,attach_money,auto_awesome,auto_stories,autorenew,back_hand,backup,bedtime,block,bolt,book,boy,build,business_center,cable,calendar_today,cancel,card_giftcard,category,chair,chair_alt,check,check_circle,checklist,checkroom,chevron_left,chevron_right,child_care,class,close,cloud_off,coffee,compare_arrows,content_copy,credit_card,currency_lira,dark_mode,dashboard,delete,delete_forever,delete_sweep,description,desktop_windows,directions_bus,directions_car,directions_walk,done,download,drag_indicator,edit,egg_alt,email,emoji_events,error,error_outline,euro,event_busy,event_repeat,event_upcoming,expand_less,expand_more,face,fastfood,favorite,fiber_new,finance,fitness_center,flag,flight,footprint,function,grid_view,group,height,history,home,info,input,inventory_2,laptop,light,live_tv,local_bar,local_cafe,local_dining,local_drink,local_fire_department,local_gas_station,local_grocery_store,local_hospital,lock,login,logout,mail,medical_services,medication,menu_book,mic,money,monitor_weight,monitoring,more_horiz,more_vert,mouse,move,movie,music_note,north_east,note,notifications,nutrition,paid,password,pause,payments,pending,percent,person,person_remove,pets,phone_iphone,photo_camera,pie_chart,play_arrow,psychology,radio,radio_button_unchecked,receipt,receipt_long,redeem,refresh,remove,repeat,resize,restart_alt,restaurant,routine,save,savings,schema,school,script,search,search_off,security,self_improvement,sell,send,settings,shopping_bag,shopping_basket,shopping_cart,show_chart,skip_next,skip_previous,smart_toy,smartphone,snooze,south_west,sports_esports,sports_gymnastics,sports_tennis,star,start,step,steps,store,storefront,straighten,subscriptions,switch,tab,table,timer,title,tour,transform,trending_down,trending_flat,trending_up,tune,undo,update,upload,verified,view_quilt,visibility,visibility_off,volume_off,volume_up,wallet,water,water_bottle,water_drop,wb_sunny,weight,wifi,window,work,work_history,workspace_premium,wrist&display=block" rel="stylesheet">
+    <link id="icon-font" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0&icon_names=2d,accessibility_new,account_balance,account_balance_wallet,add,add_box,add_circle,airline_seat_legroom_extra,airline_seat_recline_normal,analytics,apartment,arrow_back,article,attach_money,auto_awesome,auto_stories,autorenew,back_hand,backspace,backup,bedtime,block,bolt,book,boy,build,business_center,cable,calendar_today,cancel,card_giftcard,category,chair,chair_alt,check,check_circle,checklist,checkroom,chevron_left,chevron_right,child_care,class,close,cloud_off,coffee,compare_arrows,content_copy,credit_card,currency_lira,dark_mode,dashboard,delete,delete_forever,delete_sweep,description,desktop_windows,directions_bus,directions_car,directions_walk,done,download,drag_indicator,edit,egg_alt,email,emoji_events,error,error_outline,euro,event_busy,event_repeat,event_upcoming,expand_less,expand_more,face,fastfood,favorite,fiber_new,finance,fitness_center,flag,flight,footprint,function,grid_on,grid_view,group,height,history,home,info,input,inventory_2,laptop,light,lightbulb,live_tv,local_bar,local_cafe,local_dining,local_drink,local_fire_department,local_gas_station,local_grocery_store,local_hospital,lock,login,logout,mail,medical_services,medication,menu_book,mic,money,monitor_weight,monitoring,more_horiz,more_vert,mouse,move,movie,music_note,north_east,note,notifications,nutrition,paid,password,pause,payments,pending,percent,person,person_remove,pets,phone_iphone,photo_camera,pie_chart,play_arrow,psychology,radio,radio_button_unchecked,receipt,receipt_long,redeem,refresh,remove,repeat,resize,restart_alt,restaurant,routine,save,savings,schema,school,script,search,search_off,security,self_improvement,sell,send,settings,shopping_bag,shopping_basket,shopping_cart,show_chart,skip_next,skip_previous,smart_toy,smartphone,snooze,south_west,sports_esports,sports_gymnastics,sports_tennis,star,start,step,steps,store,storefront,straighten,subscriptions,switch,tab,table,timer,title,tour,transform,trending_down,trending_flat,trending_up,tune,undo,update,upload,verified,view_quilt,visibility,visibility_off,volume_off,volume_up,wallet,water,water_bottle,water_drop,wb_sunny,weight,wifi,window,work,work_history,workspace_premium,wrist&display=block" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <script>
     (function(){
@@ -147,7 +154,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261226-3" rel="stylesheet" />
+    <link href="style.css?v=20261226-4" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -212,7 +219,7 @@
     <!-- Sortable, Muscle Map, Panzoom & Chart.js are lazy-loaded on demand via window.__loadScript -->
 
 
-    <script type="module" src="app.js?v=20261226-3"></script>
+    <script type="module" src="app.js?v=20261226-4"></script>
 
 
 </head>
@@ -442,6 +449,20 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Oyunlar -->
+                <div data-widget-id="games" class="neon-box col-span-2 cursor-pointer nav-tab w-full" data-target="view-games" role="button" aria-label="Oyunlar">
+                    <div class="p-5 flex items-center justify-between gap-4 w-full">
+                        <div class="flex flex-col gap-1 min-w-0">
+                            <h2 class="text-ink-2 font-[600] text-[11px] leading-[16px] tracking-[0.7px] uppercase">Oyunlar</h2>
+                            <h3 class="text-ink font-[700] text-[18px] leading-[24px] truncate">Kırlangıç Feneri</h3>
+                            <p class="text-ink-2 font-[500] text-[12px] leading-[16px] truncate">Sudoku ve Mayın Tarlası</p>
+                        </div>
+                        <div class="w-12 h-12 rounded-[16px] bg-page flex items-center justify-center shrink-0" style="background-color: var(--bg); box-shadow: var(--inset);">
+                            <span class="material-symbols-rounded text-blue text-[22px]" style="font-variation-settings: 'FILL' 1;">sports_esports</span>
+                        </div>
+                    </div>
+                </div>
             </div>
 
         </main>
@@ -457,6 +478,11 @@
 
     <!-- ================= İLAÇ & TAKVİYE TAKİBİ ================= -->
     <template data-part="view-meds"></template>
+
+    <!-- ================= OYUNLAR (games.js) ================= -->
+    <template data-part="view-games"></template>
+
+    <template data-part="view-game"></template>
 
     <!-- ================= ARAÇLAR ================= -->
     <template data-part="view-tools"></template>
@@ -605,6 +631,12 @@
     <template data-part="stretch-done-modal"></template>
 
     <template data-part="reminder-modal"></template>
+
+    <template data-part="game-stage-modal"></template>
+
+    <template data-part="game-level-modal"></template>
+
+    <template data-part="game-end-modal"></template>
 
     <template data-part="book-add-modal"></template>
 
