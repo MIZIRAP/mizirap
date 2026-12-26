@@ -1066,6 +1066,8 @@ body.ai-chat-open #main-bottom-navbar { opacity: 0 !important; visibility: hidde
 .mk-main { display: flex; flex-direction: column; gap: 18px; max-width: 448px; margin: 0 auto; padding: 8px 24px 128px; }
 #market-list { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .mk-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 24px 20px; border-radius: 20px; box-shadow: var(--inset); font-size: 14px; line-height: 20px; text-align: center; color: var(--label-2); }
+#market-list .mzr-chips.is-scroll { margin-inline: -24px; padding-inline: 24px; }
+.mk-back { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; margin: -10px 0 -14px -6px; padding: 0 8px 0 0; border: 0; background: none; font-size: 15px; font-weight: 600; color: var(--blue); }
 .mk-row { align-items: center; padding-right: 12px; }
 .mk-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
 .mk-row .mzr-row-label { overflow-wrap: anywhere; }
