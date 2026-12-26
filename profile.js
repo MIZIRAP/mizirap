@@ -64,7 +64,6 @@ export function initProfile(uid) {
     loadProfile();
     loadGeminiApiKeySetting(uid);
     setupBackupEvents();
-    loadProfileStreaks(uid);
     refreshProfileCategorySummaries();
 }
 

@@ -284,7 +284,6 @@ export function initBooks(uid) {
     pages.onfocus = () => pages.select();
     pages.onblur = savePageInput;
     pages.onkeydown = (e) => { if (e.key === 'Enter') pages.blur(); };
-    startListener();
 }
 
 export function clearBooks() {

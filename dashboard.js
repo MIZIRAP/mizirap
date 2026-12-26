@@ -1,5 +1,5 @@
 import { db } from "./firebase-config.js";
-import { collection, doc, setDoc, getDoc, getDocs, onSnapshot, query, where, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, doc, setDoc, getDoc, getDocFromCache, getDocs, onSnapshot, query, where, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import {
     formatLocalDateYMD, escapeHtml, evaluateOnboardingProgress,
     pickActiveBook, getLastActiveBookId, bookSummary, pickActiveMovie, movieSummary, calcBalance
@@ -37,18 +37,18 @@ let widgetSortingListenersBound = false;
 export async function initDashboard(uid) {
     currentUid = uid;
 
+    // Kayıtlı özet cihazdaki önbellekten hemen çizilir; aşağıdaki ağ okumaları ekranı bekletmez
+    startDashboardListener(uid);
+    initWidgetSorting(uid);
 
+    // Bugünün özeti yoksa ya da eksikse kayıtlardan hazırlanır; dinleyici sonucu kendiliğinden çizer
     const dailyRef = getDailySummaryRef(uid);
-    
-    // Check if daily document exists (Migration / Fallback logic)
     try {
         // Fallback: 3 saniye içinde yanıt gelmezse sayfa kitlenmesin
         const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 3000));
         const snap = await Promise.race([getDoc(dailyRef), timeoutPromise]);
         
         if (!isDailySummaryComplete(snap)) {
-            // Show empty widgets instantly while migration happens in background
-            renderDashboard();
             await runDashboardMigration(uid, dailyRef);
         } else {
             // Auto-heal calories if they fell out of sync due to previous bugs
@@ -71,12 +71,6 @@ export async function initDashboard(uid) {
         // Fallback: Timeout olursa en azından ekranı çiz
         renderDashboard();
     }
-
-    // Sort widgets and initialize SortableJS before initial render
-    await initWidgetSorting(uid);
-
-    // Listen to daily summary
-    startDashboardListener(uid);
 
     // Onboarding checklist (outside sortable widget grid; non-blocking)
     refreshOnboardingChecklist(uid);
@@ -199,20 +193,24 @@ window.isEditMode = false;
 async function initWidgetSorting(uid) {
     const grid = document.getElementById("dashboard-widgets-grid");
 
-    // Load initial order
+    let applied = '';
+    const applyOrder = (order) => {
+        if (!Array.isArray(order) || !grid || order.join() === applied) return;
+        applied = order.join();
+        const frag = document.createDocumentFragment();
+        order.forEach(id => {
+            const el = grid.querySelector(`[data-widget-id="${id}"]`);
+            if (el) frag.appendChild(el);
+        });
+        // Kayıtlı sırada henüz olmayan (sonradan eklenen) kutular sonda kalır
+        grid.prepend(frag);
+    };
+
+    // Load initial order: önce cihazdaki kopya (kutular açılışta yer değiştirmesin), sonra sunucudaki
     try {
-        const data = await fetchSharedProfile(uid);
-        if (data) {
-            if (data.widgetOrder && grid) {
-                const frag = document.createDocumentFragment();
-                data.widgetOrder.forEach(id => {
-                    const el = grid.querySelector(`[data-widget-id="${id}"]`);
-                    if (el) frag.appendChild(el);
-                });
-                // Kayıtlı sırada henüz olmayan (sonradan eklenen) kutular sonda kalır
-                grid.prepend(frag);
-            }
-        }
+        const fromServer = fetchSharedProfile(uid);
+        await getDocFromCache(doc(db, "users", uid, "profile", "data")).then(s => applyOrder(s.data()?.widgetOrder)).catch(() => {});
+        applyOrder((await fromServer)?.widgetOrder);
     } catch(err) {
         console.error("Sıralama yüklenemedi", err);
     }

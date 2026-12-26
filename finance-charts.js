@@ -1,11 +1,11 @@
 // Finans Detayı ekranının görsel parçaları: harcama akışı eğrisi, kategori halkası,
 // göstergeler ve listeler. Yalnızca hazır veriyi çizer; veri okumaz/yazmaz.
-import { escapeHtml } from "./utils.js";
+import { escapeHtml, safeIcon } from "./utils.js";
 
 const SLOTS = 8;                       // style.css'teki doğrulanmış --c1 … --c8
 const TOP_CATEGORIES = 6;
 
-const icon = (name) => `<span class="material-symbols-rounded">${escapeHtml(name)}</span>`;
+const icon = (name) => `<span class="material-symbols-rounded">${escapeHtml(safeIcon(name))}</span>`;
 const pct = (part, whole) => (whole > 0 ? (part / whole) * 100 : 0);
 const pctLabel = (v) => (v > 0 && v < 1 ? '<%1' : `%${Math.round(v)}`);
 

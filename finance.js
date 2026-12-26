@@ -2,7 +2,7 @@ import { db } from "./firebase-config.js";
 import {
     formatDate, escapeHtml, foldText, validatePositiveNumber, formatLocalDateYMD, parseLocalDate,
     CURRENCY_SYMBOLS, getFinanceCurrency, formatMoney,
-    getPendingSubscriptionOccurrences, getNextSubscriptionDateStr, getUpcomingSubscriptions, resumedGeneratedMonth, settleSave, calcBalance
+    getPendingSubscriptionOccurrences, getNextSubscriptionDateStr, getUpcomingSubscriptions, resumedGeneratedMonth, settleSave, calcBalance, oncePerFrame, safeIcon
 } from "./utils.js";
 import { collection, doc, setDoc, getDocs, query, orderBy, limit, serverTimestamp, onSnapshot, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
@@ -176,7 +176,6 @@ export function initFinance(uid) {
     currentUid = uid;
     syncCurrencyUI();
 
-    startFinanceListeners(uid);
     ensureDefaultFinanceOptions(uid, false);
     processActiveSubscriptions(uid);
 
@@ -184,27 +183,36 @@ export function initFinance(uid) {
     setupFinanceUpgradeEvents();
 }
 
+const detailVisible = () => !document.getElementById('view-finance-detail')?.classList.contains('hidden');
+
+// Beş dinleyici art arda cevap verince ekran bir kez çizilir; Aylık Analiz yalnızca açıkken
+const scheduleRender = oncePerFrame(() => {
+    if (!currentUid) return;
+    renderTransactions();
+    renderTxModalOptions();
+    renderFinanceSettings();
+    if (detailVisible()) renderFinanceDetail();
+});
+
+let listening = false;
+
+// Finans ile Aylık Analiz arasında geçerken dinleyiciler açık kalır, kayıtlar yeniden okunmaz
 function startFinanceListeners(uid) {
-    if (!uid) return;
+    if (!uid || listening) return;
+    listening = true;
 
     // 1. Load Categories
     const categoriesRef = collection(db, "users", uid, "finance_categories");
     registerFirestoreListener('fin_cat', onSnapshot(categoriesRef, (snap) => {
         financeCategories = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderTransactions();
-        renderTxModalOptions();
-        renderFinanceSettings();
-        renderFinanceDetail();
+        scheduleRender();
     }));
 
     // 2. Load Payment Methods
     const paymentMethodsRef = collection(db, "users", uid, "finance_payment_methods");
     registerFirestoreListener('fin_pm', onSnapshot(paymentMethodsRef, (snap) => {
         financePaymentMethods = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderTransactions();
-        renderTxModalOptions();
-        renderFinanceSettings();
-        renderFinanceDetail();
+        scheduleRender();
     }));
 
     // 3. Load Transactions
@@ -223,7 +231,7 @@ function startFinanceListeners(uid) {
         financeSubscriptions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         renderSubscriptions();
         renderUpcomingSubscriptions();
-        renderFinanceDetail();
+        scheduleRender();
     }));
 }
 
@@ -235,10 +243,7 @@ function applyFinanceTransactions() {
         if (byDate !== 0) return byDate;
         return a.id < b.id ? 1 : -1; // Firestore'un azalan sıralamasıyla aynı
     });
-    renderTransactions();
-    renderTxModalOptions();
-    renderFinanceSettings();
-    renderFinanceDetail();
+    scheduleRender();
 }
 
 // Seçili aylar + bir önceki ay + içinde bulunulan ay için 100 kayıt sınırı olmadan dinler
@@ -263,6 +268,7 @@ function listenFinanceMonths(uid, force = false) {
 }
 
 function stopFinanceListeners() {
+    listening = false;
     unregisterFirestoreListener('fin_tx_months');
     financeMonthWindowStart = null;
     unregisterFirestoreListener('fin_cat');
@@ -272,7 +278,8 @@ function stopFinanceListeners() {
 }
 
 document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && currentUid) {
+    // Sabit giderler günlüktür; uygulamaya her dönüşte değil, gün değişince yeniden bakılır
+    if (document.visibilityState === 'visible' && currentUid && _subsCheckedDay !== formatLocalDateYMD()) {
         processActiveSubscriptions(currentUid);
     }
 });
@@ -286,6 +293,7 @@ document.addEventListener('viewChanged', (e) => {
         }
         if (e.detail.viewId === 'view-finance-detail') {
             renderSubscriptions();
+            renderFinanceDetail();
         }
     } else {
         stopFinanceListeners();
@@ -295,6 +303,7 @@ document.addEventListener('viewChanged', (e) => {
 export function clearFinance() {
     stopFinanceListeners();
     currentUid = null;
+    _subsCheckedDay = null;
     financeCategories = [];
     financePaymentMethods = [];
     financeTransactions = [];
@@ -752,7 +761,7 @@ function renderTransactions(isFromScroll = false) {
         item.innerHTML = `
             <div class="flex items-center gap-3 min-w-0 pointer-events-none">
                 <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
-                    <span class="material-symbols-rounded ${iconColor}">${escapeHtml(cat.icon || 'category')}</span>
+                    <span class="material-symbols-rounded ${iconColor}">${escapeHtml(safeIcon(cat.icon))}</span>
                 </div>
                 <div class="flex flex-col min-w-0">
                     <p class="text-sm font-bold text-ink truncate">${escapeHtml(tx.title)}</p>
@@ -1258,6 +1267,8 @@ export function renderFinanceSettings() {
 // ==========================================
 // AYLIK ABONELİK GİDERLERİ (ÜRETİM VE YÖNETİM)
 // ==========================================
+let _subsCheckedDay = null;
+
 async function processActiveSubscriptions(uid) {
     if (!uid || isGeneratingSubscriptions) return;
     isGeneratingSubscriptions = true;
@@ -1266,10 +1277,13 @@ async function processActiveSubscriptions(uid) {
             collection(db, "users", uid, "finance_subscriptions"),
             where("active", "==", true)
         );
-        const subsSnap = await getDocs(subsQ);
-        if (subsSnap.empty) return;
-
         const now = new Date();
+        const subsSnap = await getDocs(subsQ);
+        if (subsSnap.empty) {
+            _subsCheckedDay = formatLocalDateYMD(now);
+            return;
+        }
+
         const thisMonth = monthKeyOf(now);
         let generatedInCurrentMonth = false;
 
@@ -1314,6 +1328,7 @@ async function processActiveSubscriptions(uid) {
         // Yalnızca mevcut aya ait yeni abonelik gideri üretildiyse Dashboard özetini güncelle
         // (geçmiş ay üretimleri bugünün özetini bozmaz)
         if (generatedInCurrentMonth) await refreshMonthlyBalance(uid);
+        _subsCheckedDay = formatLocalDateYMD(now);
     } catch (err) {
         console.error("Abonelik üretim hatası:", err);
     } finally {
@@ -1360,7 +1375,7 @@ function renderSubscriptions() {
         const card = document.createElement('div');
         card.className = `fin-row ${isActive ? '' : 'is-off'}`;
         card.innerHTML = `
-            <span class="fin-badge is-purple"><span class="material-symbols-rounded">${escapeHtml(cat.icon || 'receipt_long')}</span></span>
+            <span class="fin-badge is-purple"><span class="material-symbols-rounded">${escapeHtml(safeIcon(cat.icon, 'receipt_long'))}</span></span>
             <span class="fin-row-text"><b>${escapeHtml(sub.title || 'Sabit Gider')}</b><small>${escapeHtml(subMetaParts.join(' • '))}</small></span>
             <strong>${formatFinMoney(Number(sub.amount) || 0, false)}</strong>
         `;

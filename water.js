@@ -162,7 +162,6 @@ window.addEventListener('pagehide', flushPending);
 
 export function initWater(uid) {
     currentUid = uid;
-    startWaterListeners(uid);
 
     $("btn-water-250").onclick = () => addWater(250, 'Glass of Water', 'local_drink');
     $("btn-water-500").onclick = () => addWater(500, 'Water Bottle', 'water_bottle');

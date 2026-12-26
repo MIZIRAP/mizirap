@@ -257,7 +257,6 @@ export function initMovies(uid) {
     $('movie-add-save').onclick = saveNew;
     $('movie-edit-save').onclick = saveEdit;
     $('movie-edit-delete').onclick = () => { closeSheet('movie-edit-modal'); removeMovie(editId); };
-    startListener();
 }
 
 export function clearMovies() {

@@ -1,4 +1,4 @@
-import { formatDate, formatLocalDateYMD, parseLocalDate, formatMoney, getFinanceCurrency } from "./utils.js";
+import { formatDate, formatLocalDateYMD, parseLocalDate, formatMoney, getFinanceCurrency, oncePerFrame } from "./utils.js";
 import { db } from "./firebase-config.js";
 import { collection, query, orderBy, onSnapshot, where, doc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
@@ -13,9 +13,11 @@ let calorieGoal = 2000;
 
 export function initHistory(uid) {
     currentUid = uid;
-    startHistoryListeners(uid);
     renderHistory();
 }
+
+// Dört dinleyici art arda cevap verince ekran bir kez çizilir
+const scheduleRender = oncePerFrame(() => renderHistory());
 
 function startHistoryListeners(uid) {
     if (!uid) return;
@@ -29,7 +31,7 @@ function startHistoryListeners(uid) {
         const q = query(collection(db, "users", uid, colName), where(field, ">=", from), orderBy(field, "desc"));
         registerFirestoreListener(`history_${type}`, onSnapshot(q, snap => {
             raw[type] = snap.docs.map(d => d.data({ serverTimestamps: 'estimate' }));
-            renderHistory();
+            scheduleRender();
         }, err => console.error(`Geçmiş yüklenemedi [${colName}]:`, err)));
     };
     listen('calories', 'calorieLogs', 'createdAt', start);
@@ -38,7 +40,7 @@ function startHistoryListeners(uid) {
 
     registerFirestoreListener('history_goal', onSnapshot(doc(db, "users", uid, "settings", "calories"), snap => {
         calorieGoal = Number(snap.data()?.dailyCalorieGoal) || 2000;
-        renderHistory();
+        scheduleRender();
     }, () => {}));
 }
 

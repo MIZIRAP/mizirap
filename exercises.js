@@ -2,8 +2,9 @@
 import { escapeHtml, foldText } from "./utils.js";
 import { openSheet, closeSheet } from "./sheet.js";
 import { offerUndo } from "./undo.js";
+import { EXERCISE_LIST } from "./exercise-list.js";
 
-const MUSCLE_MAP_URL = 'assets/exercises/muscle-map.js';
+const MUSCLE_MAP_URL = 'assets/exercises/muscle-map.js?v=20261226-1';
 const PANZOOM_URL = 'https://cdn.jsdelivr.net/npm/@panzoom/panzoom@4.6.2/dist/panzoom.min.js';
 
 // Kas haritasındaki her kasın Türkçe adı ve uygulamadaki kategorisi
@@ -121,26 +122,37 @@ function unregisterCustom(name) {
 const items = () => Array.from(document.querySelectorAll('#exercise-list-container .exercise-item'));
 const nameOf = (item) => item.querySelector('h4').textContent.trim();
 
+const itemHtml = (name, muscle, custom = false) => `
+    <div ${custom ? 'data-custom="true" ' : ''}class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform exercise-item mb-3 cursor-pointer" style="box-shadow: var(--raised);">
+        <div class="flex items-center gap-4">
+            <div class="w-12 h-12 rounded-full bg-page flex items-center justify-center text-ink font-bold" style="box-shadow: var(--inset);">${escapeHtml(name.charAt(0).toLocaleUpperCase('tr-TR'))}</div>
+            <div>
+                <h4 class="font-semibold text-body-md text-ink tracking-tight">${escapeHtml(name)}</h4>
+                <p class="text-xs text-ink-2 capitalize">Ana Kas: ${escapeHtml(muscle)}</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <button type="button" class="p-2 text-ink-2 transition-colors exercise-fav-btn flex items-center justify-center" data-action="toggleFav" aria-label="Favori">
+                <span class="material-symbols-rounded text-xl">star</span>
+            </button>
+            <span class="material-symbols-rounded text-ink-2">chevron_right</span>
+        </div>
+    </div>`;
+
+// Hazır liste modül yüklenince bir kez çizilir; açılışta index.html'i büyütmez
+document.getElementById('exercise-list-container').innerHTML = Object.entries(EXERCISE_LIST).map(([group, list]) => `
+    <div class="mb-4 exercise-category" data-category="${group}">
+        <div class="flex items-center justify-between mb-2 py-1">
+            <h2 class="text-h2 font-bold text-ink">${group}</h2>
+        </div>
+        <div class="flex flex-col gap-2">${list.map(([name, muscle]) => itemHtml(name, muscle)).join('')}</div>
+    </div>`).join('');
+
 function addToLibrary({ name, muscleGroup }) {
     const group = Array.from(document.querySelectorAll('#exercise-list-container .exercise-category'))
         .find(g => g.dataset.category === muscleGroup);
     if (!group || items().some(i => nameOf(i) === name)) return;
-    group.querySelector('.flex.flex-col.gap-2').insertAdjacentHTML('beforeend', `
-        <div data-custom="true" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform exercise-item mb-3 cursor-pointer" style="box-shadow: var(--raised);">
-            <div class="flex items-center gap-4">
-                <div class="w-12 h-12 rounded-full bg-page flex items-center justify-center text-ink font-bold" style="box-shadow: var(--inset);">${escapeHtml(name.charAt(0).toLocaleUpperCase('tr-TR'))}</div>
-                <div>
-                    <h4 class="font-semibold text-body-md text-ink tracking-tight">${escapeHtml(name)}</h4>
-                    <p class="text-xs text-ink-2 capitalize">Ana Kas: ${escapeHtml(muscleGroup)}</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-2">
-                <button type="button" class="p-2 transition-colors exercise-fav-btn flex items-center justify-center" data-action="toggleFav" aria-label="Favori">
-                    <span class="material-symbols-rounded text-xl">star</span>
-                </button>
-                <span class="material-symbols-rounded text-ink-2">chevron_right</span>
-            </div>
-        </div>`);
+    group.querySelector('.flex.flex-col.gap-2').insertAdjacentHTML('beforeend', itemHtml(name, muscleGroup, true));
 }
 
 // ---------- Favoriler ----------

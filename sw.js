@@ -4,7 +4,11 @@
 // - Network-first (with cache fallback) for same-origin HTML & JS so updates appear immediately
 // - Never intercept Firestore / Auth / Gemini API calls
 
-const CACHE_NAME = 'mizirap-static-v41';
+const CACHE_NAME = 'mizirap-static-v42';
+// Yazı tipleri, Firebase ve jsDelivr dosyaları sürümlü adreslerden gelir; yeni yayında silinip yeniden indirilmez
+const VENDOR_CACHE = 'mizirap-vendor-v1';
+// Bağlantı yavaşsa kayıtlı sayfa en geç bu süre sonunda açılır (yenisi arkada iner, sonraki açılışta görünür)
+const SLOW_NETWORK_MS = 2500;
 
 self.addEventListener('install', (event) => {
     self.skipWaiting();
@@ -13,7 +17,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys().then((keys) =>
-            Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+            Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== VENDOR_CACHE).map((k) => caches.delete(k)))
         ).then(() => self.clients.claim())
     );
 });
@@ -59,7 +63,8 @@ self.addEventListener('fetch', (event) => {
                     const allowOpaque = url.hostname !== 'cdn.jsdelivr.net' && req.mode !== 'cors';
                     if (res && (res.status === 200 || (allowOpaque && res.type === 'opaque'))) {
                         const copy = res.clone();
-                        caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+                        const name = url.origin === self.location.origin ? CACHE_NAME : VENDOR_CACHE;
+                        caches.open(name).then((c) => c.put(req, copy));
                     }
                     return res;
                 });
@@ -69,16 +74,20 @@ self.addEventListener('fetch', (event) => {
     }
 
     if (isNetworkFirstRequest(url)) {
+        // Sayfa "?view=..." ile de açılır; hepsi aynı HTML olduğundan tek kopya tutulur
+        const key = req.mode === 'navigate' ? url.origin + url.pathname : req;
+        const network = fetch(req).then((res) => {
+            if (res && res.status === 200) {
+                const copy = res.clone();
+                caches.open(CACHE_NAME).then((c) => c.put(key, copy));
+            }
+            return res;
+        });
+        const slow = new Promise((resolve) => setTimeout(resolve, SLOW_NETWORK_MS)).then(() => caches.match(key));
+        event.waitUntil(network.catch(() => {}));
         event.respondWith(
-            fetch(req)
-                .then((res) => {
-                    if (res && res.status === 200) {
-                        const copy = res.clone();
-                        caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-                    }
-                    return res;
-                })
-                .catch(() => caches.match(req))
+            Promise.race([network, slow.then((cached) => cached || network)])
+                .catch(() => caches.match(key).then((cached) => cached || Response.error()))
         );
     }
 });

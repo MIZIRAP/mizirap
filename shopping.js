@@ -18,7 +18,6 @@ const failed = (text) => (err) => {
 export function initShopping(uid) {
     if (!uid) return;
     currentUid = uid;
-    startListener();
 
     $("shopping-form").onsubmit = (e) => {
         e.preventDefault();

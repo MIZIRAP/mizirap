@@ -661,8 +661,6 @@ export function initCalories(uid) {
     if (!uid) return;
     currentUid = uid;
     if (!steppers) bindEvents();
-    startDailyListeners(uid);
-    startLibraryListener(uid);
 }
 
 export function clearCalories() {

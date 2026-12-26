@@ -655,7 +655,6 @@ export function initStretch(uid) {
     currentUid = uid;
     bindEvents();
     syncVoice();
-    startListeners();
     render();
 }
 

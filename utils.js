@@ -10,7 +10,10 @@ export function parseLocalDate(value) {
 
 export const formatDate = (d, options = {}) => {
     const dateObj = parseLocalDate(d);
-    return dateObj ? dateObj.toLocaleDateString("tr-TR", options) : "";
+    if (!dateObj) return "";
+    const key = JSON.stringify(options) || "";
+    _dateFormats[key] ||= new Intl.DateTimeFormat("tr-TR", options);
+    return _dateFormats[key].format(dateObj);
 };
 
 // Türkçe harf ve büyük/küçük farkını yok sayan arama anahtarı: "İçecek" ve "icecek" aynı sayılır
@@ -35,10 +38,16 @@ export function getFinanceCurrency(uid) {
     }
 }
 
+// Biçimlendirici kurmak pahalıdır; uzun listelerde her satır için yeniden kurulmaz
+const _moneyFormats = {};
+const _dateFormats = {};
+
 export function formatMoney(value, currency = 'TRY', decimals = 2) {
-    return new Intl.NumberFormat('tr-TR', {
+    const key = `${currency}_${decimals}`;
+    _moneyFormats[key] ||= new Intl.NumberFormat('tr-TR', {
         style: 'currency', currency, minimumFractionDigits: decimals, maximumFractionDigits: decimals
-    }).format(Number(value) || 0);
+    });
+    return _moneyFormats[key].format(Number(value) || 0);
 }
 
 export function escapeHtml(str) {
@@ -442,4 +451,21 @@ export function pendingEdit(write, delay = 500) {
         },
         apply: (items) => (id ? items.map(i => i.id === id ? { ...i, ...data } : i) : items)
     };
+}
+
+// Aynı karede gelen birden çok çizim isteği tek çizimde birleşir
+export function oncePerFrame(draw) {
+    let waiting = false;
+    return () => {
+        if (waiting) return;
+        waiting = true;
+        requestAnimationFrame(() => { waiting = false; draw(); });
+    };
+}
+
+// Kayıttan gelen simge adı yazı tipinde yoksa (index.html #icon-font listesi) yedeği kullanılır
+let _icons = null;
+export function safeIcon(name, fallback = 'category') {
+    _icons ||= new Set((new URL(document.getElementById('icon-font').href).searchParams.get('icon_names') || '').split(','));
+    return _icons.has(name) ? name : fallback;
 }

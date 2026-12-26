@@ -1,5 +1,5 @@
 // Su ve kalori ekranlarının ortak parçaları: haftalık çubuklar, günlük kayıt satırı, +/− düğmeleri.
-import { escapeHtml, formatLocalDateYMD } from "./utils.js";
+import { escapeHtml, safeIcon, formatLocalDateYMD } from "./utils.js";
 import { swipeRow } from "./swipe.js";
 
 const DAY_LABELS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
@@ -54,7 +54,7 @@ export function swipeLogRow({ icon, color, title, sub, value, onDelete, onClick 
     card.innerHTML = `
             <div class="flex items-center gap-4 min-w-0">
                 <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
-                    <span class="material-symbols-rounded text-${color}">${escapeHtml(icon)}</span>
+                    <span class="material-symbols-rounded text-${color}">${escapeHtml(safeIcon(icon))}</span>
                 </div>
                 <div class="min-w-0 pr-2">
                     <p class="text-sm font-bold text-ink truncate">${escapeHtml(title)}</p>
