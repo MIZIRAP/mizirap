@@ -2,13 +2,15 @@
 // Her araç: description, props (JSON şeması), required, instant (onaysız çalışır, "Geri al" çıkar),
 // describe (onay kartı metni) ve run(args, ctx) -> modele dönen metin.
 import { db } from "./firebase-config.js";
-import { collection, doc, addDoc, deleteDoc, getDoc, getDocs, updateDoc, writeBatch, increment, serverTimestamp, Timestamp, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, doc, addDoc, deleteDoc, getDoc, getDocs, setDoc, updateDoc, writeBatch, increment, serverTimestamp, Timestamp, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { foldText, formatLocalDateYMD, parseLocalDate, getLastActiveBookId, pickActiveBook, bookSummary, pickActiveMovie, movieSummary, toMillisSafe } from "./utils.js";
 import { aiEnsureWorkoutLoaded, aiGetSplits, aiCreateFullProgram, aiDeleteProgram, aiActivateProgram } from "./workout.js";
 import { ensureMuscleMap, exerciseNames, exerciseInCategory, exerciseCategory } from "./exercises.js";
 import { normalizeTimes } from "./meds.js";
 import { deleteWithUndo, offerUndo } from "./undo.js";
 import { buildReminder, nextTime, repeatText, REMINDER_KINDS } from "./reminders.js";
+import { BUDGETS, TOTAL_BUDGET, budgetStatus, budgetText } from "./budget.js";
+import { MEALS, dayKcal, dayLabel, readPlan, savePlanDays } from "./meal-plan.js";
 import { AREAS, KINDS, MOVES, PRESETS, PROGRAMS, moveList, defaultItem, cleanItems, totalSeconds, minutesText, amountText, physioAdvice, scaleItems } from "./stretch-data.js";
 
 const STR = (description) => ({ type: "STRING", description });
@@ -157,6 +159,41 @@ const DAY_KEYS = { paz: 0, pzt: 1, pazartesi: 1, sal: 2, car: 3, per: 4, cum: 5,
 const dayNumbers = (days) => (days || []).map(d => foldText(String(d)).trim()).map(d => DAY_KEYS[d] ?? DAY_KEYS[d.slice(0, 3)]).filter(d => d !== undefined);
 const toMinutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
+// ---------- Her zamanki öğünler ----------
+const MEAL_IDS = Object.keys(MEALS);
+const mealOf = (log) => {
+    const h = new Date(toMillisSafe(log.createdAt)).getHours();
+    return h >= 4 && h < 11 ? 'kahvalti' : h >= 11 && h < 15 ? 'ogle' : h >= 15 && h < 18 ? 'ara' : 'aksam';
+};
+const logDay = (log) => formatLocalDateYMD(new Date(toMillisSafe(log.createdAt)));
+const foodLine = (l) => `${l.name} (${num(l.amount) || '?'} g, ${num(l.kcal)} kcal, P${num(l.protein)} K${carbsOf(l)} Y${fatOf(l)})`;
+const median = (list) => { const s = [...list].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+
+// ---------- Alanlar arası bağlantılar ----------
+const mean = (list) => list.reduce((n, v) => n + v, 0) / list.length;
+function pearson(pairs) {
+    const [mx, my] = [mean(pairs.map(p => p[0])), mean(pairs.map(p => p[1]))];
+    let xy = 0, xx = 0, yy = 0;
+    pairs.forEach(([x, y]) => { xy += (x - mx) * (y - my); xx += (x - mx) ** 2; yy += (y - my) ** 2; });
+    return xx && yy ? xy / Math.sqrt(xx * yy) : 0;
+}
+
+// ---------- Bütçe ----------
+/** Bu ayın bütçe durumu; hiç bütçe yoksa işlemler okunmaz */
+export async function monthBudgets(ctx, month = formatLocalDateYMD().slice(0, 7)) {
+    const budgets = await ctx.readAll(BUDGETS);
+    if (!budgets.length) return [];
+    const [txs, categories] = await Promise.all([
+        getDocs(query(ctx.userCol("finance_transactions"), where("dateStr", ">=", `${month}-01`), where("dateStr", "<=", `${month}-31`))).then(s => s.docs.map(d => d.data())),
+        ctx.readAll("finance_categories")
+    ]);
+    return budgetStatus(budgets, txs, categories);
+}
+async function budgetTarget(ctx, name) {
+    if (!textOf(name) || /^(toplam|hepsi|butun|tum)\b/.test(foldText(name))) return { id: TOTAL_BUDGET, name: 'Toplam gider' };
+    return ctx.findByName(await ctx.readAll("finance_categories"), name, 'harcama türü');
+}
+
 // Esneme ve fizyoterapi
 const STRETCH_MOVES = { type: "ARRAY", description: "Hareketler, yapılış sırasıyla", items: { type: "OBJECT", properties: { id: STR("Hareket id'si"), amount: NUM("Tutulan harekette saniye, tekrarlıda tekrar sayısı; boşsa önerilen"), sets: NUM("Set sayısı; boşsa önerilen") }, required: ["id"] } };
 function checkedMoves(moves) {
@@ -250,6 +287,216 @@ export const extraTools = {
                 stretch: stretch.map(s => `${s.name || 'Esneme'} ${Math.round(num(s.durationSeconds) / 60)} dk`),
                 transactions: txs.map(t => `${t.title || 'İşlem'} ${t.type === 'income' ? '+' : '-'}${ctx.money(t.amount)}`)
             });
+        }
+    },
+    get_usual_meals: {
+        description: "Kullanıcının bir öğünde genelde yediklerini son 30 günün kayıtlarından bulur. 'Her zamanki kahvaltım', 'hep yediğimden' dendiğinde önce bunu çağır, sonra dönen değerlerle addCalorieLog kullan.",
+        props: { meal: ONE_OF(MEAL_IDS, "Öğün") },
+        required: ["meal"],
+        async run(a, ctx) {
+            if (!MEALS[a.meal]) throw new Error("Hangi öğün olduğunu sor.");
+            const today = formatLocalDateYMD();
+            const logs = (await logsBetween(ctx, "calorieLogs", shiftDate(today, -30), shiftDate(today, 1))).filter(l => l.name && mealOf(l) === a.meal);
+            const days = new Map();
+            logs.forEach(l => days.set(logDay(l), [...(days.get(logDay(l)) || []), l]));
+            if (!days.size) return `Son 30 günde ${MEALS[a.meal][0].toLocaleLowerCase('tr-TR')} kaydı yok. Ne yediğini sor.`;
+            const byFood = new Map();
+            logs.forEach(l => { const key = foldText(l.name).trim(); byFood.set(key, [...(byFood.get(key) || []), l]); });
+            const least = Math.max(2, days.size * 0.4);
+            const usual = [...byFood.values()].map(list => ({ list, days: new Set(list.map(logDay)).size })).filter(f => f.days >= least)
+                .sort((x, y) => y.days - x.days).slice(0, 6)
+                .map(({ list, days: n }) => `${foodLine(list.find(l => num(l.kcal) === median(list.map(x => num(x.kcal)))) || list[0])}, ${days.size} günün ${n} gününde`);
+            const recent = [...days].slice(0, 3).map(([d, list]) => `${d}: ${list.map(foodLine).join(' + ')}`);
+            return usual.length ? `Her zamanki: ${usual.join(' ; ')}. Bunları kaydet.`
+                : `Belirgin bir alışkanlık yok. Son günler: ${recent.join(' ; ')}. Hangisi olduğunu sor.`;
+        }
+    },
+    copy_meals: {
+        description: "Geçmiş bir günün öğününü (ya da bütün öğünlerini) aynen başka güne kaydeder. 'Dünkü öğle yemeğinin aynısını yedim' dendiğinde kullan.",
+        props: { fromDateStr: STR("Kopyalanacak gün (YYYY-MM-DD)"), meal: ONE_OF(MEAL_IDS, "Yalnızca bu öğün; boşsa günün tamamı"), dateStr: DATE },
+        required: ["fromDateStr"], instant: true,
+        describe: a => `🍽️ Öğünü Kopyala: ${a.fromDateStr} ${MEALS[a.meal]?.[0] || 'bütün öğünler'} → ${a.dateStr || 'bugün'}`,
+        async run(a, ctx) {
+            const from = ctx.validDateStr(a.fromDateStr);
+            if (!from) throw new Error("Kopyalanacak gün geçersiz.");
+            const date = dayOf(a, ctx);
+            const logs = (await logsOfDay(ctx, "calorieLogs", from)).filter(l => !MEALS[a.meal] || mealOf(l) === a.meal);
+            if (!logs.length) throw new Error(`${from} gününde bu öğün için kayıt yok.`);
+            const refs = logs.map(() => doc(ctx.userCol("calorieLogs")));
+            const kcal = logs.reduce((n, l) => n + num(l.kcal), 0);
+            const isToday = date === formatLocalDateYMD();
+            const write = (step) => {
+                const batch = writeBatch(db);
+                step(batch);
+                return batch.commit();
+            };
+            await write(batch => {
+                logs.forEach((l, i) => {
+                    const time = new Date(toMillisSafe(l.createdAt)).toTimeString().slice(0, 5);
+                    batch.set(refs[i], { name: l.name || 'Öğün', kcal: num(l.kcal), protein: num(l.protein), karb: carbsOf(l), yag: fatOf(l), amount: num(l.amount) || 100, type: "Food", dateStr: date, createdAt: isToday ? serverTimestamp() : stampFor(date, time) });
+                });
+                batch.set(summaryOf(ctx, date), { caloriesConsumed: increment(kcal) }, { merge: true });
+            });
+            offerUndo(`${logs.length} kayıt eklendi`, () => ctx.quietly(write(batch => {
+                refs.forEach(ref => batch.delete(ref));
+                batch.set(summaryOf(ctx, date), { caloriesConsumed: increment(-kcal) }, { merge: true });
+            })));
+            return `${date} gününe eklendi: ${logs.map(foodLine).join(' + ')}. Toplam ${kcal} kcal.`;
+        }
+    },
+    // ---------- Yemek planı ----------
+    get_meal_plan: {
+        description: "Kayıtlı yemek planını okur. 'Bugün planda ne var' sorusunda ve planı değiştirmeden önce kullan.",
+        async run(a, ctx) {
+            const days = (await readPlan(ctx.uid)).filter(d => d.dateStr >= formatLocalDateYMD());
+            return days.length ? days.map(d => `${d.dateStr}: ${d.meals.map(m => `[${m.meal}] ${m.name} (${m.grams} g, ${m.kcal} kcal, P${m.protein} K${m.karb} Y${m.yag}${m.logged ? ', yendi' : ''})`).join(' + ')}`).join('\n') : "Kayıtlı yemek planı yok.";
+        }
+    },
+    save_meal_plan: {
+        description: "Yemek planını kaydeder ve malzemeleri alışveriş listesine ekler. Verilen günlerin tamamı yenisiyle değişir, öbür günler kalır. Tek öğün değişecekse önce get_meal_plan ile o günü oku ve günün bütün öğünlerini gönder.",
+        props: {
+            days: {
+                type: "ARRAY", description: "Plan günleri (en fazla 7)",
+                items: {
+                    type: "OBJECT", required: ["dateStr", "meals"],
+                    properties: {
+                        dateStr: STR("Gün (YYYY-MM-DD)"),
+                        meals: {
+                            type: "ARRAY", description: "Günün öğünleri",
+                            items: {
+                                type: "OBJECT", required: ["meal", "name", "kcal", "protein", "carbs", "fat", "grams"],
+                                properties: { meal: ONE_OF(MEAL_IDS, "Öğün"), name: STR("Yemek ve miktarı, kısa (örn. '2 yumurta, 60 g peynir, 2 dilim ekmek')"), kcal: NUM("Toplam kcal"), protein: NUM("g"), carbs: NUM("g"), fat: NUM("g"), grams: NUM("Toplam gram") }
+                            }
+                        }
+                    }
+                }
+            },
+            shoppingItems: LIST("Planın malzemeleri, toplam miktarıyla (örn. 'Yumurta (14 adet)'). Kullanıcı istemediyse boş bırak.")
+        },
+        required: ["days"],
+        describe: a => {
+            const days = Array.isArray(a.days) ? a.days : [];
+            const items = Array.isArray(a.shoppingItems) ? a.shoppingItems : [];
+            return `🍽️ Yemek Planı (${days.length} gün)\n${days.map(d => `${dayLabel(d.dateStr)}, ${Math.round(dayKcal(d))} kcal: ${d.meals.map(m => m.name).join(' • ')}`).join('\n')}${items.length ? `\n🛒 Listeye: ${items.join(', ')}` : ''}`;
+        },
+        async run(a, ctx) {
+            const today = formatLocalDateYMD();
+            const days = (Array.isArray(a.days) ? a.days : []).slice(0, 7);
+            if (!days.length || days.some(d => !ctx.validDateStr(d?.dateStr) || d.dateStr < today)) throw new Error("Plan günleri bugün ya da sonrası olmalı (YYYY-MM-DD).");
+            const saved = await savePlanDays(ctx.uid, days);
+            // Miktar parantez içinde farklı yazılsa da aynı ürün ikinci kez eklenmez
+            const bare = (name) => foldText(name.replace(/\(.*?\)/g, '')).trim();
+            const names = (Array.isArray(a.shoppingItems) ? a.shoppingItems : []).filter(i => typeof i === 'string' && i.trim()).map(i => i.trim().slice(0, 100)).slice(0, 50);
+            let added = [];
+            if (names.length) {
+                const seen = new Set((await ctx.readAll("shoppingList")).filter(i => !i.done).map(i => bare(titleOfItem(i))));
+                added = names.filter(n => !seen.has(bare(n)) && seen.add(bare(n)));
+                const refs = added.map(() => doc(ctx.userCol("shoppingList")));
+                const batch = writeBatch(db);
+                refs.forEach((ref, i) => batch.set(ref, { title: added[i], done: false, createdAt: serverTimestamp() }));
+                if (added.length) {
+                    await batch.commit();
+                    offerUndo(`${added.length} ürün listeye eklendi`, () => {
+                        const back = writeBatch(db);
+                        refs.forEach(ref => back.delete(ref));
+                        ctx.quietly(back.commit());
+                    });
+                }
+            }
+            return `${saved.length} günlük plan kaydedildi. Kalori ekranındaki takvim düğmesinden açılır.${added.length ? ` Alışveriş listesine ${added.length} ürün eklendi.` : names.length ? ' Malzemeler zaten listedeydi.' : ''}`;
+        }
+    },
+    // ---------- Alanlar arası bağlantılar ----------
+    get_connections: {
+        description: "Spor, beslenme, su, harcama, esneme, ilaç ve belirti kayıtlarını gün gün eşleştirip aralarındaki farkları hesaplar. 'Spor yaptığım günlerde daha mı iyi besleniyorum', 'baş ağrım neyle ilgili', 'hafta sonu daha mı çok harcıyorum' gibi iki alanı birlikte soran sorularda kullan.",
+        props: { days: NUM("Kaç gün (14-90, varsayılan 60)") },
+        async run(a, ctx) {
+            const count = Math.min(90, Math.max(14, Math.round(num(a.days)) || 60));
+            const today = formatLocalDateYMD();
+            const start = shiftDate(today, -count);          // bugün yarım olduğu için sayılmaz
+            const from = formatLocalDateYMD(start);
+            const since = (name) => getDocs(query(ctx.userCol(name), where("dateStr", ">=", from), where("dateStr", "<", today))).then(s => s.docs.map(d => d.data()));
+            const [foods, water, workouts, txs, stretch, meds, symptoms] = await Promise.all([
+                logsBetween(ctx, "calorieLogs", start, shiftDate(today, 0)), logsBetween(ctx, "waterLogs", start, shiftDate(today, 0)),
+                since("workout_logs"), since("finance_transactions"), since("stretch_sessions"), since("meds_logs"), ctx.readAll("meds_symptoms")
+            ]);
+            const rows = new Map();
+            const row = (d) => { if (!rows.has(d)) rows.set(d, {}); return rows.get(d); };
+            const add = (d, key, v) => { if (d >= from && d < today) row(d)[key] = (row(d)[key] || 0) + v; };
+            foods.forEach(l => { add(logDay(l), 'kcal', num(l.kcal)); add(logDay(l), 'protein', num(l.protein)); });
+            water.forEach(l => add(logDay(l), 'su_ml', num(l.amount)));
+            workouts.filter(w => w.status === 'completed').forEach(w => add(w.dateStr, 'spor', 1));
+            // Sabit giderler günün davranışını göstermez
+            txs.filter(t => t.type === 'expense' && !t.subscriptionId).forEach(t => add(t.dateStr, 'harcama', num(t.amount)));
+            stretch.forEach(s => add(s.dateStr, 'esneme', 1));
+            meds.filter(l => l.status === 'taken').forEach(l => add(l.dateStr, 'alinan_doz', 1));
+            symptoms.forEach(s => add(s.dateStr || logDay(s), 'belirti', num(s.severity) || 1));
+
+            // Kayıt girilmeyen gün beslenme ve suda "bilinmiyor"dur; spor, esneme, belirti ve harcamada "yok"tur
+            const all = Array.from({ length: count }, (_, i) => formatLocalDateYMD(shiftDate(from, i))).map(d => ({ d, weekend: [0, 6].includes(parseLocalDate(d).getDay()), ...(rows.get(d) || {}) }));
+            const has = (key) => all.some(r => r[key] !== undefined);
+            const active = all.slice(Math.max(0, all.findIndex(r => rows.has(r.d))));     // ilk kayıttan önceki boş günler sayılmaz
+            const unknown = new Set(['kcal', 'protein', 'su_ml']);
+            const valueOf = (r, key) => r[key] ?? (unknown.has(key) ? null : 0);
+            const measures = ['kcal', 'protein', 'su_ml', 'harcama', 'belirti'].filter(has);
+            const split = (title, test) => {
+                const parts = measures.map(key => {
+                    const [yes, no] = [true, false].map(side => active.filter(r => test(r) === side).map(r => valueOf(r, key)).filter(v => v !== null));
+                    if (yes.length < 3 || no.length < 3) return null;
+                    const [y, n] = [mean(yes), mean(no)];
+                    return `${key}: ${round1(y)} / ${round1(n)}${n ? ` (%${Math.round(((y - n) / n) * 100)})` : ''} [${yes.length}/${no.length} gün]`;
+                }).filter(Boolean);
+                return parts.length ? `${title}: ${parts.join(', ')}` : null;
+            };
+            const splits = [
+                has('spor') && split('Spor yapılan / yapılmayan gün', r => Boolean(r.spor)),
+                has('esneme') && split('Esneme yapılan / yapılmayan gün', r => Boolean(r.esneme)),
+                split('Hafta sonu / hafta içi', r => r.weekend)
+            ].filter(Boolean);
+            const links = [];
+            measures.forEach((x, i) => measures.slice(i + 1).forEach(y => {
+                if (x === 'kcal' && y === 'protein') return;
+                const pairs = active.map(r => [valueOf(r, x), valueOf(r, y)]).filter(p => p[0] !== null && p[1] !== null);
+                if (pairs.length < 10) return;
+                const r = pearson(pairs);
+                if (Math.abs(r) >= 0.3) links.push(`${x} ile ${y}: ${r > 0 ? 'birlikte artıyor' : 'biri artınca öbürü azalıyor'} (r=${r.toFixed(2)}, ${pairs.length} gün)`);
+            }));
+            if (!splits.length && !links.length) return "Karşılaştırma için yeterli kayıt yok (her grupta en az 3 gün gerekir).";
+            return `${from} sonrası, ${active.length} gün. Ortalamalar "ilk / ikinci" sırasıyla.\n${[...splits, links.length ? `İlişkiler: ${links.join(' ; ')}` : 'Günlük değerler arasında belirgin ilişki yok.'].join('\n')}\nBunlar yalnızca birlikte görülen farklardır, neden-sonuç değildir; az günlü grupları kesinmiş gibi anlatma.`;
+        }
+    },
+    // ---------- Bütçe ----------
+    get_budgets: {
+        description: "Aylık bütçe sınırlarını ve ne kadarının harcandığını okur. 'Market bütçem ne durumda', 'ne kadar harcayabilirim' sorularında kullan.",
+        async run(a, ctx) {
+            const list = await monthBudgets(ctx);
+            return list.length ? list.map(b => `${b.name}: sınır ${ctx.money(b.limit)}, harcanan ${ctx.money(b.spent)} (%${b.pct}), ${b.state === 'over' ? `${ctx.money(b.spent - b.limit)} aşıldı` : `${ctx.money(b.limit - b.spent)} kaldı`}`).join(' ; ') : "Tanımlı bütçe yok.";
+        }
+    },
+    set_budget: {
+        description: "Bir harcama türü ya da toplam gider için aylık bütçe sınırı koyar veya değiştirir ('Market için ayda 8000 TL sınır koy').",
+        props: { categoryName: STR("Harcama türünün adı; bütün giderler için 'Toplam'"), limit: NUM("Aylık sınır") },
+        required: ["categoryName", "limit"],
+        describe: (a, ctx) => `🎯 Aylık Bütçe: ${a.categoryName} ${ctx.money(a.limit)}`,
+        async run(a, ctx) {
+            const limit = num(a.limit);
+            if (!(limit > 0 && limit <= 999999999)) throw new Error("Bütçe sınırı sıfırdan büyük olmalı.");
+            const target = await budgetTarget(ctx, a.categoryName);
+            await setDoc(doc(ctx.userCol(BUDGETS), target.id), { limit, updatedAt: serverTimestamp() });
+            const now = (await monthBudgets(ctx)).find(b => b.id === target.id);
+            return `${target.name} için aylık sınır ${ctx.money(limit)} oldu.${now ? ` Bu ay: ${budgetText(now, ctx.money)}.` : ''}`;
+        }
+    },
+    delete_budget: {
+        description: "Bir bütçe sınırını kaldırır.",
+        props: { categoryName: STR("Harcama türünün adı ya da 'Toplam'") },
+        required: ["categoryName"],
+        describe: a => `🗑️ Bütçeyi Kaldır: ${a.categoryName}`,
+        async run(a, ctx) {
+            const target = await budgetTarget(ctx, a.categoryName);
+            if (!(await ctx.readAll(BUDGETS)).some(b => b.id === target.id)) throw new Error(`${target.name} için bütçe yok.`);
+            await deleteWithUndo([doc(ctx.userCol(BUDGETS), target.id)], { label: 'Bütçe silindi' });
+            return `${target.name} bütçesi kaldırıldı.`;
         }
     },
     get_nutrition_trend: {

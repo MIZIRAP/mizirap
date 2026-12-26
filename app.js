@@ -189,6 +189,7 @@ onAuthStateChanged(auth, async (user) => {
             setTimeout(() => initDashboard(user.uid), 0);
             setTimeout(() => startMedsInBackground(user.uid), 3000);   // ilk açılışı yavaşlatmasın
             setTimeout(() => startReminders(user.uid), 1500);
+            setTimeout(() => startBrief(user.uid), 600);
             try {
                 const medsRaw = localStorage.getItem(`miz_meds_dash_${user.uid}`);
                 const mTitle = document.getElementById('dashboard-meds-title');
@@ -330,6 +331,15 @@ async function lazyToggleAiChatPanel() {
 }
 window.toggleAiChatPanel = lazyToggleAiChatPanel;
 
+// Başka ekranlardan asistana hazır soru gönderir
+window.askAssistant = async function(text) {
+    if (!document.body.classList.contains('ai-chat-open')) await window.toggleAiChatPanel();
+    window.fillAiPrompt?.(text, true);
+};
+
+window.openMealPlan = () => import('./meal-plan.js').then(m => m.openMealPlan(localStorage.getItem('uid')))
+    .catch(err => console.error("Yemek planı açılamadı:", err));
+
 // ---------- Sekme (view) geçişleri (Uygulama İçi, History API Destekli) ----------
 // Her ekranın modülü ilk açılışta yüklenir
 const VIEW_MODULES = {
@@ -397,6 +407,11 @@ function startMedsInBackground(uid) {
     if (reminds || read(`miz_meds_dash_${uid}`).dateStr !== todayYMD()) {
         loadModule('meds', uid).catch(err => console.warn('İlaç takibi başlatılamadı:', err));
     }
+}
+
+function startBrief(uid) {
+    if (localStorage.getItem('uid') !== uid) return;
+    import('./brief.js').then(m => { _clearHooks.brief = m.clearBrief; m.initBrief(uid); }).catch(err => console.warn('Günlük özet başlatılamadı:', err));
 }
 
 function todayYMD() {

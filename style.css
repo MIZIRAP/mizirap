@@ -887,6 +887,12 @@ main .mzr-chips.is-scroll { margin-inline: -24px; padding-inline: 24px; }
 .fin-bar b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .fin-bar > div { grid-column: 1 / -1; height: 10px; border-radius: 5px; background: var(--fill); box-shadow: var(--inset-sm); }
 .fin-bar i { display: block; height: 100%; border-radius: 5px; background: var(--c1); }
+.fin-title .mzr-round { width: 44px; height: 44px; margin: -6px 0; }
+button.fin-bar { width: 100%; padding: 0; border: 0; background: none; text-align: left; }
+.fin-bar.is-near i { background: var(--amber); }
+.fin-bar.is-over i { background: var(--red); }
+.fin-bar.is-over small { color: var(--red); }
+.fin-bar em { grid-column: 1 / -1; font-style: normal; font-size: 13px; line-height: 18px; color: var(--label-2); }
 
 .fin-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 9px 14px; }
 .fin-row + .fin-row::before { content: ''; position: absolute; top: 0; left: 62px; right: 0; height: 0.5px; background: var(--sep); }
@@ -946,7 +952,9 @@ main .mzr-chips.is-scroll { margin-inline: -24px; padding-inline: 24px; }
     transition: opacity 0.25s ease, translate 0.36s var(--spring), visibility 0s 0.25s;
 }
 .mzr-undo.is-open { opacity: 1; translate: -50% 0; visibility: visible; transition-delay: 0s; }
-body.ai-chat-open .mzr-undo { bottom: calc(146px + var(--ai-kb-offset, 0px)); }
+#ai-undo-slot { flex: none; display: flex; justify-content: center; }
+#ai-undo-slot .mzr-undo { display: none; position: static; translate: none; margin: 4px 20px; }
+#ai-undo-slot .mzr-undo.is-open { display: flex; }
 .mzr-undo .material-symbols-rounded { font-size: 18px; }
 .mzr-undo [role] { overflow: hidden; text-overflow: ellipsis; }
 .mzr-undo b { font-weight: 600; }
@@ -1003,6 +1011,54 @@ body.ai-chat-open #main-bottom-navbar { opacity: 0 !important; visibility: hidde
 #ai-chat-input:focus:not(#_) { outline: none; box-shadow: 0 0 0 2px var(--blue) !important; }
 #ai-chat-messages { min-height: 0; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
 #ai-quick-chips { touch-action: pan-x; }
+.ai-table { margin: 6px 0; overflow-x: auto; touch-action: pan-x pan-y; }
+.ai-table table { border-collapse: collapse; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.ai-table :is(th, td) { padding: 6px 12px 6px 0; text-align: left; vertical-align: top; border-bottom: 0.5px solid var(--sep); }
+.ai-table th { font-weight: 600; color: var(--label-2); }
+.ai-table tr:last-child td { border-bottom: 0; }
+#ai-chat-messages a { color: var(--blue); font-weight: 600; text-decoration: underline; overflow-wrap: anywhere; }
+
+/* Onay kartı: her işlemin değerleri kartta düzeltilebilir */
+.ai-call { display: flex; align-items: center; gap: 8px; color: var(--label); font-size: 14px; line-height: 20px; }
+.ai-call > span { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ai-call > button { flex: none; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--blue); font-size: 14px; font-weight: 600; }
+.ai-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 4px 0 10px; }
+.ai-edit .is-wide { grid-column: 1 / -1; }
+.ai-edit .mzr-input { height: 44px; padding: 0 12px; font-size: 16px; }
+.ai-edit .mzr-input[aria-invalid="true"] { box-shadow: var(--inset), 0 0 0 2px var(--red); }
+
+/* Sesli mesaj: kayıt sürerken yazma alanının yerini alır */
+#ai-voice-bar { display: flex; align-items: center; gap: 10px; min-height: 46px; }
+#ai-voice-bar.hidden { display: none; }
+#ai-voice-bar .mzr-round[data-voice="cancel"] { color: var(--label-2); }
+#ai-voice-bar .mzr-round[data-voice="send"] { color: var(--purple); }
+#ai-voice-status { flex: 1; min-width: 0; text-align: center; font-size: 15px; font-weight: 600; color: var(--label); font-variant-numeric: tabular-nums; }
+#ai-voice-status::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: var(--red-fill); animation: ai-rec 1.2s ease-in-out infinite; }
+#ai-voice-bar.is-busy #ai-voice-status::before { background: var(--purple); }
+#ai-voice-bar.is-busy .mzr-round[data-voice="send"] { visibility: hidden; }
+@keyframes ai-rec { 50% { opacity: 0.3; } }
+
+/* ---------- Sabah ve akşam özeti (brief.js) ---------- */
+.brief { padding: 16px 18px 18px; }
+.brief-head { display: flex; align-items: center; gap: 10px; }
+.brief-head > .material-symbols-rounded { font-size: 22px; color: var(--amber); }
+.brief-head h2 { flex: 1; margin: 0; font-size: 19px; line-height: 24px; font-weight: 700; letter-spacing: -0.02em; color: var(--label); }
+.brief ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.brief li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 0; border: 0; background: none; color: var(--label); font-size: 15px; line-height: 20px; text-align: left; }
+.brief li .material-symbols-rounded { flex: none; font-size: 20px; color: var(--label-2); }
+.brief li span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.brief-tip { margin: 6px 0 0; font-size: 14px; line-height: 20px; color: var(--label-2); }
+.brief .mzr-btn { width: 100%; min-height: 46px; margin-top: 14px; font-size: 16px; }
+
+/* ---------- Yemek planı (meal-plan.js) ---------- */
+.plan-day + .plan-day { margin-top: 22px; }
+.plan-day h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 4px 10px; font-size: 17px; line-height: 22px; font-weight: 700; color: var(--label); }
+.plan-day h3 small { flex: none; font-size: 14px; font-weight: 500; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.plan-day .mzr-row-label { overflow-wrap: anywhere; }
+.plan-eat { flex: none; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--blue); font-size: 15px; font-weight: 600; }
+.plan-eat:disabled { opacity: 0.45; }
+.plan-done { flex: none; display: flex; align-items: center; gap: 4px; padding-right: 4px; font-size: 14px; font-weight: 600; color: var(--green); }
+.plan-done .material-symbols-rounded { font-size: 18px; }
 #ai-chat-input-area { padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
 #ai-chat-panel.ai-keyboard-open #ai-chat-input-area { padding-bottom: 0.75rem; }
 

@@ -17,7 +17,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
   - İlgili sekmeye veya özelliğe ilk girildiğinde dinamik `import()` ile yüklenen modüller: `water.js`, `profile.js`, `calories.js` (+ `photoCaloriesCore.js`), `finance.js`, `books.js`, `movies.js`, `shopping.js`, `history.js`, `tools.js`, `meds.js`, `workout.js` (+ `activeSession.js`), `challenges.js`, `exerciseDetail.js`, `ai-chat.js`, `tour.js` (+ `tourCore.js`).
   - Çıkış (logout) akışında tüm dinleyiciler temizlenir ve yüklenmiş modüllerin `_clearHooks` temizleyicileri çalıştırılır.
 - **Veri Akışı ve Önbellek:** Firebase Firestore v10.14.1 (`persistentLocalCache` + `persistentMultipleTabManager`) ile çevrimdışı destek aktiftir. Dashboard (`users/{uid}/summary/daily-{YYYY-MM-DD}`) gerçek zamanlı `onSnapshot` ile dinlenir. Ortak profil/durum `sharedState.js`, dinleyici iptalleri `listenerManager.js` ile yönetilir.
-- **PWA / Service Worker (`sw.js`):** `mizirap-static-v42` (yerel dosyalar) ve `mizirap-vendor-v1` (yazı tipleri, Firebase, jsDelivr; yeni yayında silinmez) önbellekleri ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli; yanıt 2,5 sn'yi aşarsa kayıtlı sayfa açılır, yenisi sonraki açılışta görünür) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
+- **PWA / Service Worker (`sw.js`):** `mizirap-static-v43` (yerel dosyalar) ve `mizirap-vendor-v1` (yazı tipleri, Firebase, jsDelivr; yeni yayında silinmez) önbellekleri ile Google Fonts, Firebase 10.14.1 SDK, sürümlü jsDelivr varlıkları, yerel statik varlıklar (`css`, görseller) **ve `?v=` parametreli yerel JS modülleri** için **cache-first**; sürümsüz aynı kök HTML/JS için **network-first** (önbellek yedekli; yanıt 2,5 sn'yi aşarsa kayıtlı sayfa açılır, yenisi sonraki açılışta görünür) strateji uygular. Firestore/Auth/Gemini isteklerine müdahale etmez.
 - **Koyu Tema & iOS PWA Uyumluluğu:** `index.html` içinde `window.toggleDarkTheme` ile açık/koyu tema geçişi ve çift `theme-color` desteği bulunur. Bütün ekranların üst çubuğu ortak `.page-bar` / `.page-btn` bileşenidir (style.css bölüm 6). `app.js` iOS Safari/PWA için `--app-vh` viewport senkronizasyonu, ilk açılış sticky/navbar repaint düzeltmesi ve `?debug=1` ölçüm paneli içerir. Durum çubuğu stili `default` (simge eklenirken okunur, değişirse simge yeniden eklenmeli); `black-translucent` iOS 26'da başlığı bulanıklaştırır ve altta boşluk bırakır. `#status-edge` durum çubuğuna tema rengini verir; iOS bunu yalnızca sabit öğe eklenip çıkınca okuduğu için `scheduleStatusEdge` (app.js) açılışta, öne dönünce ve tema değişince şeridi söküp takar; `html, body` yüksekliği ölçülen `--app-vh` değil tam ekran boyudur, yoksa iOS kısa açılan pencereyi uzatmaz.
 
 ---
@@ -28,7 +28,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 |---|---|---|
 | `index.html` | 3521 | Tüm görünümler, modallar, `importmap`, `modulepreload`, SRI script yükleyici, koyu tema geçişi |
 | `workout.js` | 1035 | Antrenman programı (split) yönetimi, ilerleme ekranı, AI program yardımcıları |
-| `ai-chat.js` | 2630 | Gemini sohbet paneli, mobil `visualViewport` klavye uyumu, bağlam toplama (`buildAiContext`), 83 araçlı Function Calling, onay kartı, Vision, sesli komut, Markdown ve kalıcı sohbet geçmişi |
+| `ai-chat.js` | 2630 | Gemini sohbet paneli, mobil `visualViewport` klavye uyumu, bağlam toplama (`buildAiContext`), 91 araçlı Function Calling, onay kartı, Vision, sesli komut, Markdown ve kalıcı sohbet geçmişi |
 | `ai-tools.js` | 887 | Asistanın ek araçları (tanım + onay metni + çalıştırma tek yerde). Yeni araç buraya eklenir; `ai-chat.js` kendiliğinden görür |
 | `finance.js` | 1698 | Gelir/gider, kategoriler, ödeme yöntemleri, para birimi/varsayılan ayarları, aylık sabit gider/abonelik motoru, Aylık Analiz arama/filtre/KPI ve CSV dışa aktarma |
 | `calories.js` | 678 | Günlük kalori/makro takibi, besin kütüphanesi (Firestore `foodLibrary`), fotoğraftan kalori akışı ve düzenlenebilir onay kartı |
@@ -65,8 +65,12 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 | `stretch-moves.js` | 71 | Hareketlerin çizim duruşları (`FIGS`) |
 | `stretch-figure.js` | 443 | Eklem açılarından gölgeli, giysili insan modeli çizer. `figureSvg` durağan çizim (önbellekli), `playFigure` canlandırma: saniyede en çok 30 kare, yalnızca görünürken, parçaların `transform` değeri değişir; oynatıcıda sayaçla aynı tempoda. Azaltılmış harekette durur |
 | `reminders.js` | 424 | Uygulama içi hatırlatıcılar: ekran, ekleme penceresi, üstte çıkan kart, 10 dk erteleme. Girişten 1,5 sn sonra her ekranda çalışır; uygulama kapalıyken uyarı veremez |
+| `brief.js` | 173 | Ana ekrandaki sabah (05-12) ve akşam (18-24) özeti. Kayıtlardan hesaplanır, Gemini kullanmaz; kapatma `localStorage` `miz_brief_closed_{uid}` |
+| `meal-plan.js` | 148 | Haftalık yemek planı penceresi (Kalori ekranı takvim düğmesi), "Yedim" ile günlüğe ekleme |
+| `budget.js` | 36 | Aylık bütçe hesabı ve uyarı metni (finans, asistan, özet ortak kullanır); %80 ve aşım uyarısı |
+| `voice.js` | 71 | Sesli mesaj kaydı, 16 kHz WAV. Asistan yazıya döktürüp mesaj olarak gönderir; ses saklanmaz |
 | `sharedState.js` | 40 | Paylaşımlı profil önbelleği (`fetchSharedProfile`/`updateSharedProfile`) ve modüller arası state |
-| `sw.js` | 103 | PWA Service Worker (`mizirap-static-v42`) |
+| `sw.js` | 103 | PWA Service Worker (`mizirap-static-v43`) |
 | `listenerManager.js` | 58 | `activeListeners` ve `firestoreListeners` (Map) merkezi dinleyici yönetimi |
 | `firebase-config.js` | 17 | Firebase başlatma ve çoklu sekme kalıcı önbellek |
 | `tailwind.config.js` / `input.css` / `tailwind-build.css` | — | Statik Tailwind v3 derlemesi (`build-css.bat` / `tailwind3-cli.exe` v3.4.1) |
@@ -109,6 +113,8 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 - `challenges`: Hedef modülleri (`pushup`, `situp`, `pullup` belge kimlikleri; başlangıç maksimumu, aktif gün, tamamlanan gün geçmişi).
 - `finance_transactions`: `title`, `amount`, `type` (`'income'|'expense'`), `categoryId`, `paymentMethodId`, `dateStr`, `createdAt`, isteğe bağlı `subscriptionId`, `subscriptionMonth`.
 - `finance_categories`, `finance_payment_methods`: Kullanıcı finans tanımları.
+- `finance_budgets`: Aylık bütçe sınırları. Belge kimliği harcama türünün kimliği ya da `total`; alanlar `limit`, `updatedAt`.
+- `settings/mealPlan`: `days: [{ dateStr, meals: [{ meal, name, kcal, protein, karb, yag, grams, logged }] }]`; geçmiş günler 7 gün sonra düşer.
 - `finance_subscriptions`: Aylık sabit giderler (`title`, `amount`, `categoryId`, `paymentMethodId`, `dayOfMonth` [1-31], `startDateStr`, `active`, `lastGeneratedMonth`, `createdAt`). Deterministik işlem üretimi: `sub_{subId}_{YYYY-MM}` (en fazla 24 ay geriye, yerel tarih motoru `utils.js`).
 - `stretch_routines`: Kullanıcının esneme seansları (`name`, `items: [{ id, amount, sets }]`, `createdAt`, `updatedAt`). `amount` tutulan harekette saniye, tekrarlıda tekrar sayısıdır; `id` `stretch-data.js` hareketidir.
 - `stretch_sessions`: Yapılan seanslar (`kind`: routine/preset/program/move/manual, `refId`, `name`, `phase` 0-2, `painBefore`, `painAfter`, `dateStr`, `durationSeconds`, `stepsDone`, `stepsTotal`, `createdAt`). Fizyoterapi aşaması buradan türetilir, ayrıca saklanmaz.
@@ -131,11 +137,12 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 - **Sohbet Özellikleri (`ai-chat.js`):**
   - `buildAiContext()` içinde Firestore okumaları `Promise.all` ile paralelleştirilmiştir; kullanıcı profili ve günlük hedefler bağlama dahildir.
   - Hızlı öneri çipleri, yemek fotoğrafı (Vision), sesli komut, Markdown biçimlendirme, boş durum rehberi ve kalıcı sohbet geçmişi (bağlam son 16 mesajdır, çok adımlı iş ortasından kesilmez; eski fotoğraflar yeniden gönderilmez; bir soruda en çok 12 araç turu).
+  - Onay kartında `EDIT_FIELDS` (`ai-chat.js`) alanları düzeltilebilir; gram değişince kalori ve makrolar oranlanır. "Geri al" bildirimi sohbet açıkken `#ai-undo-slot` içinde durur.
   - **Güvenli Araç Çalıştırma:** Salt-okunur araçlar ve `instant` işaretli küçük kayıtlar (su, öğün, alışveriş; "Geri al" ile) ile ekran/tema değişikliği onaysız çalışır. Finans, silme, program ve fotoğraftan çıkan kayıtlar onay kartı gösterir.
 - **Fotoğraftan Kalori Tahmini (`photoCaloriesCore.js` + `calories.js`):**
   - Yemek fotoğrafını (maks. ~2 MB base64) yapılandırılmış JSON şeması ile analiz eder, görsel içi prompt injection talimatlarını yok sayar ve kullanıcıya düzenlenebilir onay kartı sunar.
-- **Gerçek Araç Listesi (83 araç):**
-  - **`ai-tools.js` (40):** `add_reminder`, `update_reminder`, `list_reminders`, `delete_reminder`, `list_stretch_moves`, `create_stretch_routine`, `update_stretch_routine`, `delete_stretch_routine`, `start_stretch_session` (oynatıcıyı açar), `log_stretch_session`, `get_stretch_history`, `get_physio_program`, `addWaterLog`, `addCalorieLog` (geçmiş tarihli de olur), `get_day_details`, `get_nutrition_trend`, `search_foods`, `delete_calorie_log`, `delete_water_log`, `addShoppingItems`, `list_shopping_items`, `check_shopping_items`, `remove_shopping_items`, `update_finance_transaction`, `list_books`, `update_book`, `delete_book`, `list_media`, `delete_media`, `get_workout_history`, `list_exercises`, `create_full_program`, `activate_program`, `delete_program`, `update_med_item`, `list_med_symptoms`, `remember_note`, `forget_note`, `open_screen`, `set_theme`
+- **Gerçek Araç Listesi (91 araç):**
+  - **`ai-tools.js` (48):** `add_reminder`, `update_reminder`, `list_reminders`, `delete_reminder`, `list_stretch_moves`, `create_stretch_routine`, `update_stretch_routine`, `delete_stretch_routine`, `start_stretch_session` (oynatıcıyı açar), `log_stretch_session`, `get_stretch_history`, `get_physio_program`, `addWaterLog`, `addCalorieLog` (geçmiş tarihli de olur), `get_day_details`, `get_usual_meals`, `copy_meals`, `get_meal_plan`, `save_meal_plan`, `get_connections`, `get_budgets`, `set_budget`, `delete_budget`, `get_nutrition_trend`, `search_foods`, `delete_calorie_log`, `delete_water_log`, `addShoppingItems`, `list_shopping_items`, `check_shopping_items`, `remove_shopping_items`, `update_finance_transaction`, `list_books`, `update_book`, `delete_book`, `list_media`, `delete_media`, `get_workout_history`, `list_exercises`, `create_full_program`, `activate_program`, `delete_program`, `update_med_item`, `list_med_symptoms`, `remember_note`, `forget_note`, `open_screen`, `set_theme`
   - **Hedefler, Profil & Özet (6):** `get_calorie_goal`, `update_calorie_goal`, `get_water_goal`, `update_water_goal`, `update_profile_data`, `get_weekly_overview`
   - **Finans (15):** `addFinanceTransaction`, `get_finance_summary`, `get_finance_transactions`, `delete_finance_transaction`, `list_finance_categories`, `add_finance_category`, `delete_finance_category`, `list_payment_methods`, `add_payment_method`, `delete_payment_method`, `list_subscriptions`, `add_subscription`, `toggle_subscription`, `delete_subscription`, `set_finance_currency`
   - **Kitap & Medya (4):** `add_book`, `update_book_progress`, `add_media`, `update_media_status`
@@ -146,7 +153,7 @@ MIZIRAP; antrenman (split + 100 Şınav/100 Mekik/50 Barfiks hedef modülleri), 
 ---
 
 ## 7. `importmap` ve Sürümleme Kuralı
-`index.html` içindeki `<script type="importmap">`, tüm yerel ES modüllerini (`./app.js` dahil 39 modül) `?v=YYYYMMDD-N` sürüm parametresine eşler.
+`index.html` içindeki `<script type="importmap">`, tüm yerel ES modüllerini (`./app.js` dahil 43 modül) `?v=YYYYMMDD-N` sürüm parametresine eşler.
 - **Kural:** Yeni bir `.js` dosyası veya yerel `import` eklendiğinde, mutlaka `index.html` içindeki `importmap`'e `./dosya.js` anahtarı eklenmelidir (eksik anahtar aynı modülün hem sürümlü hem sürümsüz çift yüklenmesine yol açabilir).
 - **Önbellek Kırma:** `sw.js` sürümlü (`?v=...`) JS/CSS dosyalarını cache-first tuttuğu için, değişen her dosya için `index.html`'deki `?v=` değeri (`importmap`, `modulepreload`, `<script type="module">`, `tailwind-build.css?v=...`, `style.css?v=...`) ve `sw.js` içindeki `CACHE_NAME` tutarlı biçimde artırılmalıdır.
 

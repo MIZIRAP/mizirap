@@ -7,7 +7,8 @@ import {
 import { collection, doc, setDoc, getDocs, query, orderBy, limit, serverTimestamp, onSnapshot, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
-import { openSheet, closeSheet, showConfirm } from "./sheet.js";
+import { openSheet, closeSheet, showConfirm, showAlert } from "./sheet.js";
+import { BUDGETS, TOTAL_BUDGET, budgetStatus, budgetText, newlyCrossed } from "./budget.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
 import { setHtml, emptyNote, heroHtml, kpiHtml, cumulative, renderFlow, renderDonut, barsHtml, rowHtml } from "./finance-charts.js";
@@ -22,6 +23,8 @@ let financeRecentTxs = [];
 let financeMonthTxs = [];
 let financeMonthWindowStart = null;
 let financeSubscriptions = [];
+let financeBudgets = [];
+let editingBudgetId = null;
 let isGeneratingSubscriptions = false;
 let subDayManuallyChanged = false;
 let pendingDeleteSubId = null;
@@ -233,6 +236,63 @@ function startFinanceListeners(uid) {
         renderUpcomingSubscriptions();
         scheduleRender();
     }));
+
+    // 5. Aylık bütçe sınırları
+    registerFirestoreListener('fin_budgets', onSnapshot(collection(db, "users", uid, BUDGETS), (snap) => {
+        financeBudgets = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        scheduleRender();
+    }));
+}
+
+// ---------- Aylık bütçe ----------
+function renderBudgets(monthTxs, fmt) {
+    const el = document.getElementById('fd-budgets');
+    const list = budgetStatus(financeBudgets, monthTxs, financeCategories);
+    setHtml(el, list.length ? list.map(b => `
+        <button type="button" class="fin-bar is-${b.state}" data-budget="${escapeHtml(b.id)}" aria-label="${escapeHtml(b.name)} bütçesini düzenle">
+            <span>${escapeHtml(b.name)}</span><small>%${b.pct}</small><b>${escapeHtml(fmt(b.spent))}</b>
+            <div><i style="width:${Math.min(100, Math.max(b.pct, 1.5))}%"></i></div>
+            <em>${b.state === 'over' ? `Sınır ${escapeHtml(fmt(b.limit))}, ${escapeHtml(fmt(b.spent - b.limit))} aşıldı` : `Sınır ${escapeHtml(fmt(b.limit))}, ${escapeHtml(fmt(b.limit - b.spent))} kaldı`}</em>
+        </button>`).join('') : emptyNote('Bütçe yok. Artı düğmesiyle ya da asistana yazarak ekleyebilirsin.'));
+}
+
+function openBudget(id = null) {
+    editingBudgetId = id;
+    const used = new Set(financeBudgets.map(b => b.id));
+    const options = [{ id: TOTAL_BUDGET, name: 'Toplam gider' }, ...financeCategories].filter(c => id ? c.id === id : !used.has(c.id));
+    if (!options.length) return void showAlert('Bütün harcama türlerinin bütçesi var. Değiştirmek için listeden birine dokun.');
+    const select = document.getElementById('budget-category');
+    select.innerHTML = options.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name || '')}</option>`).join('');
+    select.disabled = Boolean(id);
+    document.getElementById('budget-limit').value = id ? financeBudgets.find(b => b.id === id)?.limit ?? '' : '';
+    document.getElementById('budget-delete').classList.toggle('hidden', !id);
+    openSheet('finance-budget-modal');
+}
+
+function setupBudgetEvents() {
+    const close = () => closeSheet('finance-budget-modal');
+    document.querySelector('#finance-budget-modal .mzr-scrim').addEventListener('click', close);
+    document.getElementById('fd-budget-add').addEventListener('click', () => openBudget());
+    document.getElementById('fd-budgets').addEventListener('click', (e) => {
+        const id = e.target.closest('[data-budget]')?.dataset.budget;
+        if (id) openBudget(id);
+    });
+    document.getElementById('budget-save').addEventListener('click', async () => {
+        const limit = parseFloat(document.getElementById('budget-limit').value);
+        if (!validatePositiveNumber(limit) || limit > 999999999) return void alert('Lütfen geçerli bir sınır gir.');
+        try {
+            await settleSave(setDoc(doc(db, "users", currentUid, BUDGETS, document.getElementById('budget-category').value), { limit, updatedAt: serverTimestamp() }));
+            close();
+        } catch (err) {
+            console.error("Bütçe kaydedilemedi:", err);
+            alert('Bütçe kaydedilemedi.');
+        }
+    });
+    document.getElementById('budget-delete').addEventListener('click', () => {
+        if (!editingBudgetId) return;
+        close();
+        deleteWithUndo([doc(db, "users", currentUid, BUDGETS, editingBudgetId)], { label: 'Bütçe silindi', errorText: 'Bütçe silinirken bir hata oluştu.' });
+    });
 }
 
 function applyFinanceTransactions() {
@@ -275,6 +335,7 @@ function stopFinanceListeners() {
     unregisterFirestoreListener('fin_pm');
     unregisterFirestoreListener('fin_tx');
     unregisterFirestoreListener('fin_subs');
+    unregisterFirestoreListener('fin_budgets');
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -310,6 +371,7 @@ export function clearFinance() {
     financeRecentTxs = [];
     financeMonthTxs = [];
     financeSubscriptions = [];
+    financeBudgets = [];
     _defaultsSeededCheckDone = false;
 
     const subsList = document.getElementById("finance-subscriptions-list");
@@ -341,6 +403,8 @@ function setupFinanceModals() {
     // Çıkış yapıp yeniden girince düğmeler ikinci kez bağlanmasın
     if (_financeModalsBound) return;
     _financeModalsBound = true;
+
+    setupBudgetEvents();
 
     // TX Amount Plus/Minus Buttons
     const amtMinus = document.getElementById('tx-amount-minus');
@@ -891,6 +955,8 @@ async function saveTransaction() {
         const createAsSubscription = Boolean(!isEditingSub && isNewFinanceTx && type === 'expense' && subCheckEl && subCheckEl.checked === true);
         const now = new Date();
         const batch = writeBatch(db);
+        const monthBefore = txsInMonth(now);
+        let saved = [];
         const pickedDay = parseInt(document.getElementById('tx-subscription-day')?.value, 10);
         const dayOfMonth = pickedDay >= 1 && pickedDay <= 31 ? pickedDay : Number(dateStr.slice(8, 10));
         const wasSubActive = Boolean(subCheckEl && subCheckEl.checked);
@@ -954,6 +1020,7 @@ async function saveTransaction() {
                 generated.push({ id: txDocId, ...genTxData });
             });
             writeMonthBalance(batch, { add: generated });
+            saved = generated;
         } else {
             const txData = {
                 title,
@@ -972,12 +1039,18 @@ async function saveTransaction() {
 
             batch.set(doc(db, "users", currentUid, "finance_transactions", currentEditFinanceTxId), txData, { merge: true });
 
-            writeMonthBalance(batch, { add: [{ id: currentEditFinanceTxId, ...txData }] });
+            saved = [{ id: currentEditFinanceTxId, ...txData }];
+            writeMonthBalance(batch, { add: saved });
         }
 
         await settleSave(batch.commit());
 
         closeSheet('finance-add-tx-modal');
+        const savedIds = new Set(saved.map(tx => tx.id));
+        const monthAfter = monthBefore.filter(tx => !savedIds.has(tx.id)).concat(saved.filter(tx => tx.dateStr.startsWith(monthKeyOf(now))));
+        const [before, after] = [monthBefore, monthAfter].map(txs => budgetStatus(financeBudgets, txs, financeCategories));
+        const crossed = newlyCrossed(before, after);
+        if (crossed.length) showAlert(`${crossed.map(b => budgetText(b, (v) => formatFinMoney(v, false))).join('. ')}.`, 'Bütçe uyarısı');
         if (isEditingSub && wasSubActive) processActiveSubscriptions(currentUid);
     } catch(err) {
         console.error(err);
@@ -1103,6 +1176,8 @@ export function renderFinanceDetail() {
         { ...fourth, tone: 'amber' }
     ]));
 
+    renderBudgets(monthTxs, formatTL);
+
     // 4. Harcama dağılımı ve ödeme yöntemleri
     renderDonut(document.getElementById('fd-category-distribution'), {
         items: groupExpenses(expenses, 'categoryId', financeCategories),
@@ -1198,10 +1273,10 @@ window.changeDetailMonth = function(dir) {
 
 async function resetFinanceData() {
     if (!currentUid) return;
-    if (!await showConfirm('Tüm kategoriler, ödeme yöntemleri ve işlemler kalıcı olarak silinecek. Aylık sabit giderlerin silinmez; onları Aylık Analiz ekranından silebilirsin.', { title: 'Finans verilerini sıfırla', ok: 'Sıfırla' })) return;
+    if (!await showConfirm('Tüm kategoriler, ödeme yöntemleri, bütçeler ve işlemler kalıcı olarak silinecek. Aylık sabit giderlerin silinmez; onları Aylık Analiz ekranından silebilirsin.', { title: 'Finans verilerini sıfırla', ok: 'Sıfırla' })) return;
 
     try {
-        const snaps = await Promise.all(["finance_transactions", "finance_payment_methods", "finance_categories"]
+        const snaps = await Promise.all(["finance_transactions", "finance_payment_methods", "finance_categories", BUDGETS]
             .map(name => getDocs(collection(db, "users", currentUid, name))));
         const uid = currentUid;
         await deleteWithUndo(snaps.flatMap(snap => snap.docs), {

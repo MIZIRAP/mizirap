@@ -17,8 +17,8 @@
         <script type="importmap">
     {
       "imports": {
-        "./app.js": "./app.js?v=20261225-23",
-        "./dashboard.js": "./dashboard.js?v=20261226-1",
+        "./app.js": "./app.js?v=20261226-2",
+        "./dashboard.js": "./dashboard.js?v=20261226-2",
         "./calories.js": "./calories.js?v=20261226-1",
         "./water.js": "./water.js?v=20261226-1",
         "./workout.js": "./workout.js?v=20261225-21",
@@ -26,10 +26,10 @@
         "./listenerManager.js": "./listenerManager.js?v=20261208-1",
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
         "./auth.js": "./auth.js?v=20261225-3",
-        "./profile.js": "./profile.js?v=20261226-1",
-        "./finance.js": "./finance.js?v=20261226-1",
+        "./profile.js": "./profile.js?v=20261226-2",
+        "./finance.js": "./finance.js?v=20261226-2",
         "./tools.js": "./tools.js?v=20261225-3",
-        "./ai-chat.js": "./ai-chat.js?v=20261225-20",
+        "./ai-chat.js": "./ai-chat.js?v=20261226-2",
         "./activeSession.js": "./activeSession.js?v=20261225-10",
         "./books.js": "./books.js?v=20261226-1",
         "./movies.js": "./movies.js?v=20261226-1",
@@ -50,23 +50,27 @@
         "./stretch-moves.js": "./stretch-moves.js?v=20261225-20",
         "./stretch-figure.js": "./stretch-figure.js?v=20261225-20",
         "./reminders.js": "./reminders.js?v=20261225-19",
-        "./ai-tools.js": "./ai-tools.js?v=20261225-20",
-        "./undo.js": "./undo.js?v=20261225-15",
+        "./ai-tools.js": "./ai-tools.js?v=20261226-2",
+        "./undo.js": "./undo.js?v=20261226-2",
         "./swipe.js": "./swipe.js?v=20261225-15",
         "./exercise-list.js": "./exercise-list.js?v=20261226-1",
         "./exercises.js": "./exercises.js?v=20261226-1",
-        "./daily-ui.js": "./daily-ui.js?v=20261226-1"
+        "./daily-ui.js": "./daily-ui.js?v=20261226-1",
+        "./budget.js": "./budget.js?v=20261226-2",
+        "./voice.js": "./voice.js?v=20261226-2",
+        "./brief.js": "./brief.js?v=20261226-2",
+        "./meal-plan.js": "./meal-plan.js?v=20261226-2"
       }
     }
     </script>
-    <link rel="modulepreload" href="app.js?v=20261225-23">
-    <link rel="modulepreload" href="dashboard.js?v=20261226-1">
+    <link rel="modulepreload" href="app.js?v=20261226-2">
+    <link rel="modulepreload" href="dashboard.js?v=20261226-2">
     <link rel="modulepreload" href="firebase-config.js?v=20261208-1">
     <link rel="modulepreload" href="auth.js?v=20261225-3">
     <link rel="modulepreload" href="utils.js?v=20261226-1">
     <link rel="modulepreload" href="sheet.js?v=20261225-3">
     <link rel="modulepreload" href="fluid.js?v=20261225-24">
-    <link rel="modulepreload" href="undo.js?v=20261225-15">
+    <link rel="modulepreload" href="undo.js?v=20261226-2">
     <link rel="modulepreload" href="sharedState.js?v=20261225-3">
     <link rel="modulepreload" href="listenerManager.js?v=20261208-1">
     <link rel="modulepreload" href="tourCore.js?v=20261225-24">
@@ -127,7 +131,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261225-24" rel="stylesheet" />
+    <link href="style.css?v=20261226-2" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -190,7 +194,7 @@
     <!-- Sortable, Muscle Map, Panzoom & Chart.js are lazy-loaded on demand via window.__loadScript -->
 
 
-    <script type="module" src="app.js?v=20261225-23"></script>
+    <script type="module" src="app.js?v=20261226-2"></script>
 
 
 </head>
@@ -293,6 +297,9 @@
         <main class="px-6 pt-4 pb-[100px] max-w-md mx-auto flex flex-col gap-6">
             <!-- Onboarding Checklist Slot (Outside Sortable Widget Grid) -->
             <div id="dashboard-onboarding-slot" class="hidden w-full"></div>
+
+            <!-- Sabah ve akşam özeti (brief.js) -->
+            <div id="dashboard-brief-slot" class="hidden w-full"></div>
 
             <!-- Featured Workout Card -->
             <div class="neon-box cursor-pointer nav-tab w-full" data-target="view-workout">
@@ -2170,6 +2177,11 @@
     <section id="fd-kpi-grid" class="fin-kpis" aria-label="Göstergeler"></section>
 
     <section class="fin-card">
+        <div class="fin-title"><h3>Aylık Bütçe</h3><button type="button" id="fd-budget-add" class="mzr-round" aria-label="Bütçe ekle"><span class="material-symbols-rounded">add</span></button></div>
+        <div id="fd-budgets" class="fin-bars"></div>
+    </section>
+
+    <section class="fin-card">
         <div class="fin-title"><h3>Harcama Dağılımı</h3></div>
         <div id="fd-category-distribution" class="fin-dist"></div>
     </section>
@@ -2213,6 +2225,7 @@
 <!-- Top App Bar -->
 <header class="page-bar">
             <h1>Kalori Takibi</h1>
+            <button type="button" class="page-btn" onclick="window.openMealPlan()" title="Yemek Planı" aria-label="Yemek Planı"><span class="material-symbols-rounded">calendar_today</span></button>
             <button type="button" class="page-btn" onclick="document.getElementById('calories-goal-btn')?.click()" title="Kalori Hedefi" aria-label="Kalori Hedefi"><span class="material-symbols-rounded">settings</span></button>
         </header>
 <!-- Main Content Container -->
@@ -2381,14 +2394,20 @@
                 <!-- Messages will be injected here -->
             </div>
 
+            <!-- "Geri al" bildirimi sohbet açıkken burada durur (undo.js) -->
+            <div id="ai-undo-slot"></div>
+
             <!-- Hızlı sorular: dokununca gönderilir -->
             <div id="ai-quick-chips" class="shrink-0 px-4 py-2 flex items-center gap-2 overflow-x-auto hide-scrollbar">
                 <button type="button" onclick="window.fillAiPrompt('Bugün nasıl gidiyorum? Kalan kalori, protein ve suyu söyle', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Bugün nasılım?</button>
                 <button type="button" onclick="window.fillAiPrompt('Kalan kalorime ve proteinime göre akşama ne yesem?', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Akşama ne yesem?</button>
+                <button type="button" onclick="window.fillAiPrompt('Her zamanki kahvaltımı yaptım', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Her zamanki kahvaltım</button>
                 <button type="button" onclick="window.fillAiPrompt('250 ml su içtim', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">250 ml su</button>
                 <button type="button" onclick="window.fillAiPrompt('Alışveriş listemde ne var?', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Alışveriş listem</button>
                 <button type="button" onclick="window.fillAiPrompt('Bu ay en çok neye harcadım?', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Bu ay harcamam</button>
                 <button type="button" onclick="window.fillAiPrompt('Bu haftam nasıl geçti?', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Haftam nasıldı?</button>
+                <button type="button" onclick="window.fillAiPrompt('Bugünden başlayarak 7 günlük yemek planı hazırla, malzemeleri alışveriş listeme ekle', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Yemek planı</button>
+                <button type="button" onclick="window.fillAiPrompt('Son iki ayıma bak: sporum, beslenmem, suyum ve harcamam arasında nasıl bir bağ var?', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Bağlantıları bul</button>
                 <button type="button" onclick="window.fillAiPrompt('Bugünkü durumuma göre bana kısa bir esneme seansı öner', true)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">🧘 Esneme öner</button>
                 <button type="button" onclick="window.fillAiPrompt('Bana hatırlat: ', false)" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">⏰ Hatırlat</button>
                 <button type="button" onclick="window.fillAiPrompt('Bana 3 günlük antrenman programı oluştur')" class="shrink-0 px-3 py-1.5 rounded-full bg-page text-xs font-semibold text-ink whitespace-nowrap active:scale-95 transition-transform" style="box-shadow: var(--raised-sm);">Program kur</button>
@@ -2405,13 +2424,18 @@
                         <span class="material-symbols-rounded text-[18px]">close</span>
                     </button>
                 </div>
+                <div id="ai-voice-bar" class="hidden">
+                    <button type="button" class="mzr-round" data-voice="cancel" aria-label="Kaydı iptal et"><span class="material-symbols-rounded">close</span></button>
+                    <span id="ai-voice-status" role="status"></span>
+                    <button type="button" class="mzr-round" data-voice="send" aria-label="Sesli mesajı gönder"><span class="material-symbols-rounded">send</span></button>
+                </div>
                 <form id="ai-chat-form" class="flex items-center gap-2 relative" onsubmit="event.preventDefault(); window.sendAiMessage();">
                     <input type="file" id="ai-chat-image-input" accept="image/*" class="hidden">
                     <button type="button" id="ai-chat-camera-btn" class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-ink-2 active:scale-95 transition-transform" aria-label="Fotoğraf ekle" title="Yemek, fiş ya da etiket fotoğrafı" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
                         <span class="material-symbols-rounded text-[20px]">photo_camera</span>
                     </button>
                     <input type="text" id="ai-chat-input" class="flex-1 min-w-0 h-11 bg-fill text-ink text-sm rounded-full px-4 border-0 focus:ring-2 focus:ring-purple transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Bir şey sor..." autocomplete="off">
-                    <button type="button" id="ai-chat-mic-btn" class="hidden w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-ink-2 active:scale-95 transition-transform" aria-label="Sesle yaz" title="Sesle yaz" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
+                    <button type="button" id="ai-chat-mic-btn" class="hidden w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-ink-2 active:scale-95 transition-transform" aria-label="Sesli mesaj" title="Sesli mesaj" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
                         <span class="material-symbols-rounded text-[20px]">mic</span>
                     </button>
                     <button type="submit" id="ai-chat-send" class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-purple transition-transform active:scale-95 disabled:opacity-50 disabled:active:scale-100" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
@@ -2810,6 +2834,41 @@
             <div class="mzr-foot">
                 <button type="button" id="movie-edit-delete" class="mzr-btn mzr-danger-soft">Sil</button>
                 <button type="button" id="movie-edit-save" class="mzr-btn mzr-primary">Güncelle</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="meal-plan-modal" class="mzr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="meal-plan-title">
+        <div class="mzr-scrim"></div>
+        <div class="mzr-sheet">
+            <div class="mzr-grab"></div>
+            <div class="mzr-head">
+                <h2 id="meal-plan-title">Yemek Planı</h2>
+                <button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button>
+            </div>
+            <div id="meal-plan-body" class="mzr-body"></div>
+            <div class="mzr-foot">
+                <button type="button" id="meal-plan-ask" class="mzr-btn mzr-primary">Plan hazırla</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="finance-budget-modal" class="mzr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="finance-budget-title">
+        <div class="mzr-scrim"></div>
+        <div class="mzr-sheet">
+            <div class="mzr-grab"></div>
+            <div class="mzr-head">
+                <h2 id="finance-budget-title">Aylık Bütçe</h2>
+                <button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button>
+            </div>
+            <div class="mzr-body mzr-stack">
+                <label class="mzr-field"><span class="mzr-label">Neyin bütçesi</span><select id="budget-category" class="mzr-input"></select></label>
+                <label class="mzr-field"><span class="mzr-label">Aylık sınır</span><input id="budget-limit" type="number" inputmode="decimal" min="1" class="mzr-input" placeholder="Örn. 8000" autocomplete="off"></label>
+                <p class="mzr-note">Harcama sınırın %80'ine gelince ve sınırı geçince uyarılırsın.</p>
+            </div>
+            <div class="mzr-foot">
+                <button type="button" id="budget-delete" class="mzr-btn mzr-danger-soft">Sil</button>
+                <button type="button" id="budget-save" class="mzr-btn mzr-primary">Kaydet</button>
             </div>
         </div>
     </div>

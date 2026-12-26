@@ -6,7 +6,7 @@ Ayrıntılı mimari, Firestore şeması, AI araç listesi ve geliştirici kurall
 
 ## Özellikler
 - **Dashboard:** Günlük özet kartları ve uzun basarak (500ms) sürükle-bırak ile widget sıralama.
-- **AI Asistan:** Doğal dille kalori, su, harcama, alışveriş, kitap/dizi ve antrenman programı yönetimi (Gemini API, 20 araç).
+- **AI Asistan:** Doğal dille ya da sesli mesajla kayıt, yemek planı, bütçe ve antrenman yönetimi (Gemini API).
 - **Antrenman (Workout):** Split/program yönetimi, etkileşimli SVG kas haritası, canlı antrenman oturumu ve ilerleme grafikleri.
 - **Kalori & Su:** Günlük makro/kalori ve su hedefleri, Türkçe besin veritabanı (`assets/foods-tr.json`) ve hızlı kayıt.
 - **Finans:** Gelir/gider takibi, aylık sabit gider (abonelik) otomatik dönem üretimi ve altın/gümüş kurları (CollectAPI).

@@ -11,9 +11,11 @@ import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { aiCreateNewProgram, aiAddDayToProgram, aiAddExerciseToDay, aiDeleteDay, aiGetSplits, aiGetUserWorkoutContext, aiRemoveExerciseFromDay, aiUpdateExerciseSets, aiEnsureWorkoutLoaded } from "./workout.js";
 import { CHALLENGE_CONFIGS, generateDaySets, isChallengeFinished, withCompletedDay } from "./challenges.js";
 import { buildDoses, writeDose, normalizeTimes, hasStock, isLowStock } from "./meds.js";
-import { openSheet, closeSheet, isSheetOpen } from "./sheet.js";
-import { deleteWithUndo } from "./undo.js";
-import { extraTools, extraDeclarations, AI_NOTES, bodyCareContext } from "./ai-tools.js";
+import { openSheet, closeSheet, isSheetOpen, showConfirm } from "./sheet.js";
+import { deleteWithUndo, placeUndo } from "./undo.js";
+import { extraTools, extraDeclarations, AI_NOTES, bodyCareContext, monthBudgets } from "./ai-tools.js";
+import { budgetText } from "./budget.js";
+import { canRecord, startRecording, MAX_SECONDS } from "./voice.js";
 
 // State
 let geminiApiKey = null;
@@ -24,8 +26,7 @@ let chatEpoch = 0;
 let currentUid = null;
 let pendingImageBase64 = null;
 let pendingImagePreviewUrl = null;
-let speechRecognition = null;
-let isListeningVoice = false;
+let voice = null;                // süren kayıt: { rec, timer, busy }
 let _uiListenersBound = false;
 const WELCOME_MSG = 'Merhaba! Ne yediğini, içtiğini, harcadığını yaz, kaydedeyim. Fiş ya da yemek fotoğrafı da gönderebilirsin.';
 const systemInstruction = `Sen MIZIRAP kişisel yaşam uygulamasının asistanısın: beslenme, su, antrenman, finans, alışveriş, ilaç, kitap ve film kayıtlarını yönetir, beslenme ve antrenmanda koçluk yaparsın. Yapıcı ve samimisin.
@@ -56,6 +57,10 @@ FİNANS KURALI:
 - Para birimi değişikliği için (TRY/USD/EUR/GBP) set_finance_currency kullan. Finans yanıtlarında kullanıcının aktif para birimini kullan.
 PROGRAM OLUŞTURMA KURALI: Kullanıcı program veya hareket oluşturmanı istediğinde (örn. 'PPL oluştur'), önce get_user_workout_context aracını çağırarak kullanıcının geçmiş antrenman verilerini ve mevcut programlarını incele. Kullanıcının daha önce yaptığı hareketleri dikkate alarak makul, kişiselleştirilmiş bir program/hareket seti oluştur. 'PPL oluştur' gibi kısa bir istekte detay sorma: list_exercises ile ilgili kas gruplarının hareket adlarını al, sonra create_full_program ile bütün günleri ve hareketleri TEK çağrıda oluştur. Var olan programa ekleme için add_day_to_program ve add_exercise_to_day kullan. Kullanıcının özel isteğine (örn. 'sadece dambıl', bel ağrısı) uy. İlerleme ve kilo önerisi sorularında get_workout_history çağır.
 HEDEF PROGRAMLAR (100 ŞINAV / 100 MEKİK / 50 BARFİKS) KURALI: Uygulamada pushup (100 Şınav), situp (100 Mekik) ve pullup (50 Barfiks) olmak üzere 3 adet 18 günlük 5 setlik hedef modülü vardır. Kullanıcı bunların durumunu/gününü/setlerini sorduğunda get_challenge_status, başlatmak/seviye belirlemek istediğinde start_challenge, bugünkü günü tamamladığını söylediğinde log_challenge_day aracını kullan.
+BÜTÇE KURALI: 'Market için ayda 8000 TL sınır' gibi isteklerde set_budget, durum sorusunda get_budgets, kaldırmada delete_budget kullan. Harcama ekleme sonucunda BÜTÇE uyarısı dönerse yanıtında kısaca söyle.
+HER ZAMANKİ KURALI: 'Her zamanki kahvaltım' gibi bir ifadede HATIRLANANLAR'da o öğünün tarifi varsa onu, yoksa get_usual_meals sonucunu addCalorieLog ile kaydet ve ne kaydettiğini söyle. 'Dünkü öğlenin aynısı' için copy_meals kullan.
+YEMEK PLANI KURALI: Plan isteğinde soru sorma; günlük kalori ve protein hedefine ±%10 yaklaşan, HATIRLANANLAR'a uyan, Türkiye'de kolay bulunan malzemelerle, günde kahvaltı, öğle, ara öğün ve akşam olacak biçimde planı kur ve save_meal_plan'ı TEK çağrıda gönder. Malzemeleri birkaç gün ortak kullan. Plandaki bir öğün yendiyse addCalorieLog ile planın değerlerini kaydet. Tek öğün değişikliğinde önce get_meal_plan çağır.
+BAĞLANTI KURALI: İki farklı alanı birlikte soran sorularda (spor ile beslenme, belirti ile su gibi) get_connections çağır; en belirgin 2-3 farkı gün sayısıyla söyle, neden-sonuç iddia etme.
 HAFTALIK ÖZET KURALI: Kullanıcı 'bu haftam nasıl geçti', 'son 7 gün özetim' veya 'haftalık değerlendirme' gibi genel haftalık özet istediğinde get_weekly_overview aracını çağır ve gerçek verilere göre kısa, motive edici bir değerlendirme sun.
 İLAÇ & TAKVİYE KURALI:
 - Bugünkü/belirli gündeki ilaç-takviye planı, alınan/kalan dozlar veya stok durumu sorulduğunda get_meds_plan, tüm kayıtlı ürünleri listelemek için list_meds_items aracını çağır.
@@ -86,15 +91,34 @@ const chatMicBtn = document.getElementById('ai-chat-mic-btn');
 
 const profileApiKeyInput = document.getElementById('profile-gemini-apikey');
 
-// Safe lightweight Markdown formatter (XSS-safe)
+// Güvenli, hafif Markdown: önce bütün metin kaçırılır, sonra yalnızca bilinen biçimler eklenir
+function inlineMarkdown(safe) {
+    return safe
+        .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>')
+        .replace(/`([^`\n]+?)`/g, '<code class="px-1 py-0.5 rounded bg-track text-xs">$1</code>');
+}
+
+const tableCells = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map(c => inlineMarkdown(c.trim()));
+
 function formatAiMarkdown(rawText) {
-    let safe = escapeHtml(String(rawText || ''));
-    safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-    safe = safe.replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>');
-    safe = safe.replace(/`([^`\n]+?)`/g, '<code class="px-1 py-0.5 rounded bg-track text-xs">$1</code>');
-    safe = safe.replace(/^(?:[-*])\s+/gm, '• ');
-    safe = safe.replace(/^#{1,4}\s+(.+)$/gm, '<strong>$1</strong>');
-    return safe.replace(/\n/g, '<br>');
+    const lines = escapeHtml(String(rawText || '')).split('\n');
+    let html = '';
+    for (let i = 0; i < lines.length; i++) {
+        const isTable = lines[i].includes('|') && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$/.test(lines[i + 1] || '');
+        if (isTable) {
+            const head = tableCells(lines[i]);
+            let body = '';
+            for (i += 2; i < lines.length && lines[i].includes('|'); i++) body += `<tr>${tableCells(lines[i]).map(c => `<td>${c}</td>`).join('')}</tr>`;
+            i--;
+            html += `<div class="ai-table"><table><thead><tr>${head.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+            continue;
+        }
+        const line = lines[i].replace(/^(\s*)[-*]\s+/, '$1• ').replace(/^#{1,4}\s+(.+)$/, '**$1**');
+        html += inlineMarkdown(line) + (i < lines.length - 1 ? '<br>' : '');
+    }
+    return html;
 }
 
 export function isReadOnlyAiToolCall(fc) {
@@ -310,7 +334,8 @@ window.clearAiPendingImage = function() {
     if (chatImagePreview) chatImagePreview.classList.add('hidden');
 };
 
-window.clearAiChat = function() {
+window.clearAiChat = async function() {
+    if (chatHistory.length && !await showConfirm('Bütün mesajlar silinecek. Kayıtların ve asistanın hatırladıkları kalır.', { title: 'Sohbet silinsin mi?' })) return;
     chatEpoch++;   // süren isteğin yanıtı temizlenen sohbete yazılmasın
     chatHistory = [];
     pendingFunctionCalls = [];
@@ -549,50 +574,101 @@ function setupChatInputEnhancements() {
         });
     }
 
-    // Voice Input (Web Speech API - tr-TR)
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRec && chatMicBtn) {
+    if (canRecord() && chatMicBtn) {
         chatMicBtn.classList.remove('hidden');
-        speechRecognition = new SpeechRec();
-        speechRecognition.lang = 'tr-TR';
-        speechRecognition.interimResults = true;
-        speechRecognition.continuous = false;
-
-        const setMicVisual = (active) => {
-            isListeningVoice = active;
-            chatMicBtn.style.color = active ? 'var(--red)' : '';
-            chatMicBtn.style.boxShadow = active
-                ? 'var(--inset)'
-                : 'var(--raised-sm)';
-        };
-
-        speechRecognition.onresult = (event) => {
-            let transcript = '';
-            for (let i = 0; i < event.results.length; i++) {
-                transcript += event.results[i][0].transcript;
-            }
-            if (chatInput) chatInput.value = transcript.trim();
-        };
-        speechRecognition.onerror = () => setMicVisual(false);
-        speechRecognition.onend = () => {
-            setMicVisual(false);
-            _safeFocusChatInput();
-        };
-
-        chatMicBtn.addEventListener('click', () => {
-            if (_isRequestInFlight) return;
-            if (isListeningVoice) {
-                try { speechRecognition.stop(); } catch (e) { setMicVisual(false); }
-            } else {
-                try {
-                    setMicVisual(true);
-                    speechRecognition.start();
-                } catch (e) {
-                    setMicVisual(false);
-                }
-            }
-        });
+        chatMicBtn.addEventListener('click', beginVoice);
+        voiceBar.querySelector('[data-voice="cancel"]').addEventListener('click', cancelVoice);
+        voiceBar.querySelector('[data-voice="send"]').addEventListener('click', sendVoice);
     }
+
+    // Alan daralınca (klavye, "Geri al" bildirimi) en alttaki mesaj ya da onay kartı görünür kalır
+    let atBottom = true;
+    chatMessages.addEventListener('scroll', () => { atBottom = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 60; }, { passive: true });
+    new ResizeObserver(() => { if (atBottom) chatMessages.scrollTop = chatMessages.scrollHeight; }).observe(chatMessages);
+}
+
+// ---------- Sesli mesaj ----------
+const voiceBar = document.getElementById('ai-voice-bar');
+const voiceStatus = document.getElementById('ai-voice-status');
+const chatForm = document.getElementById('ai-chat-form');
+const TRANSCRIBE_PROMPT = 'Bu Türkçe ses kaydını kelimesi kelimesine yazıya dök. Sayıları rakamla yaz. Yalnızca söylenenleri yaz; soruyu yanıtlama, açıklama ekleme. Anlaşılır konuşma yoksa yalnızca [BOŞ] yaz.';
+
+function showVoiceBar(on) {
+    voiceBar.classList.toggle('hidden', !on);
+    voiceBar.classList.remove('is-busy');
+    chatForm.classList.toggle('hidden', on);
+}
+
+async function beginVoice() {
+    if (voice || _isRequestInFlight || pendingFunctionCalls.length > 0) return;
+    if (!apiKeyLoaded && apiKeyLoadPromise) await apiKeyLoadPromise;
+    if (!geminiApiKey) return void appendMessage('model', 'Sohbeti kullanmak için önce Profil\'den Gemini anahtarı ekle.', true);
+    if (voice) return;
+    const mine = voice = { rec: null, timer: null, busy: false };
+    try {
+        mine.rec = await startRecording();
+    } catch (err) {
+        console.warn('Mikrofon açılamadı:', err);
+        if (voice === mine) voice = null;
+        alert(err.name === 'NotAllowedError' ? 'Mikrofon izni kapalı. Telefonun ayarlarından bu uygulamaya mikrofon izni ver.' : 'Mikrofon açılamadı.');
+        return;
+    }
+    if (voice !== mine) return void mine.rec.cancel();      // izin beklenirken sohbet kapandı
+    chatInput.blur();
+    const started = Date.now();
+    const tick = () => {
+        const seconds = Math.floor((Date.now() - started) / 1000);
+        voiceStatus.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+        if (seconds >= MAX_SECONDS) sendVoice();
+    };
+    tick();
+    mine.timer = setInterval(tick, 250);
+    showVoiceBar(true);
+    // Telefon görüşmesi gibi bir durumda sistem kaydı keserse o ana kadarki ses gönderilir
+    mine.rec.stopped.then(() => { if (voice === mine && !mine.busy) sendVoice(); });
+}
+
+function cancelVoice() {
+    if (!voice) return;
+    clearInterval(voice.timer);
+    const { rec } = voice;
+    voice = null;
+    rec?.cancel();
+    showVoiceBar(false);
+}
+
+async function sendVoice() {
+    const mine = voice;
+    if (!mine?.rec || mine.busy) return;
+    mine.busy = true;
+    clearInterval(mine.timer);
+    voiceBar.classList.add('is-busy');
+    voiceStatus.textContent = 'Yazıya dökülüyor';
+    let text = '';
+    let problem = '';
+    try {
+        const { base64, seconds, silent } = await mine.rec.finish();
+        if (voice !== mine) return;
+        if (seconds >= 0.5 && !silent) {
+            const data = await _geminiRequestWithRetry({
+                contents: [{ role: 'user', parts: [{ text: TRANSCRIBE_PROMPT }, { inline_data: { mime_type: 'audio/wav', data: base64 } }] }],
+                generationConfig: { maxOutputTokens: 2048, temperature: 0 }
+            });
+            text = extractCandidateText(data.candidates?.[0]).replace(/^\[BOŞ\]\.?$/i, '').trim();
+        }
+        if (!text) problem = 'Seni duyamadım. Telefona biraz daha yakın konuşup tekrar dene.';
+    } catch (err) {
+        console.error('Sesli mesaj işlenemedi:', err);
+        problem = navigator.onLine === false ? 'İnternet bağlantısı yok. Bağlanınca tekrar dene.'
+            : err.status === 429 ? 'Gemini\'nin ücretsiz kullanım sınırına ulaşıldı. Birkaç dakika sonra tekrar dene.' : 'Sesli mesaj işlenemedi, tekrar dene.';
+    }
+    _removeRetryToast();
+    if (voice !== mine) return;          // bu arada iptal edildi
+    voice = null;
+    showVoiceBar(false);
+    if (problem) return void appendMessage('model', problem);
+    chatInput.value = [chatInput.value.trim(), text].filter(Boolean).join(' ');
+    window.sendAiMessage();
 }
 
 // Initialize AI Chat
@@ -606,6 +682,7 @@ export async function initAiChat(uid) {
     geminiApiKey = null;
     apiKeyLoaded = false;
     window.clearAiPendingImage();
+    cancelVoice();
     setupChatInputEnhancements();
     chatMessages.innerHTML = ''; // clear old messages
     
@@ -658,6 +735,7 @@ window.toggleAiChatPanel = function() {
         _resetChatPanelLayout();
 
         openSheet(chatPanel);
+        placeUndo();
 
         _attachChatViewportListeners();
         _scheduleAiChatViewportSync([0, 320]);
@@ -686,10 +764,12 @@ window.toggleAiChatPanel = function() {
             _chatFocusTimer = null;
         }
         _detachChatViewportListeners();
+        cancelVoice();
         if (chatInput) chatInput.blur();
         closeSheet(chatPanel, () => {
             _resetChatPanelLayout();
             document.body.classList.remove('ai-chat-open');
+            placeUndo();
             const curViewId = document.querySelector('#app-screen .view:not(.hidden)')?.id || null;
             if (appContainer && (!_savedActiveViewId || curViewId === _savedActiveViewId)) {
                 appContainer.scrollTop = _savedAppScrollTop;
@@ -1636,7 +1716,7 @@ async function runModelTurn() {
             // Geçmiş, bir functionResponse sahipsiz kalmayacak biçimde kısaltılır
             contents: getSafeTrimmedHistory(),
             tools: aiTools,
-            generationConfig: { maxOutputTokens: 4096, temperature: 0.7 }
+            generationConfig: { maxOutputTokens: 8192, temperature: 0.7 }
         };
         // Model araçlar arasında dönüp durursa elindekiyle yanıt vermesi istenir
         if (toolRounds() >= MAX_TOOL_ROUNDS) payload.tool_config = { function_calling_config: { mode: 'NONE' } };
@@ -1659,7 +1739,8 @@ async function runModelTurn() {
         const calls = callsOf(candidate);
         const text = extractCandidateText(candidate);
         if (calls.length > 0) {
-            pendingFunctionCalls = calls.map(p => p.functionCall);
+            // Kopya: onay kartındaki düzeltme modelin geçmişteki çağrısını değiştirmesin
+            pendingFunctionCalls = calls.map(p => structuredClone(p.functionCall));
             // Modelin çağrısı geçmişe olduğu gibi eklenir (Gemini şartı)
             chatHistory.push({ role: "model", parts: candidate.content.parts });
             if (runsWithoutApproval(pendingFunctionCalls)) window.confirmFunctionCall(true);
@@ -1696,122 +1777,214 @@ async function runModelTurn() {
     }
 }
 
-function showFunctionConfirmation(funcCalls) {
-    let combinedTitle = "Çoklu İşlem Onayı";
-    if (funcCalls.length === 1) combinedTitle = "İşlem Onayı";
-    let descriptions = [];
-    
-    funcCalls.forEach((funcCall, index) => {
-        // Eksik alanlar kartta "undefined" yerine boş görünür
-        const args = new Proxy(funcCall.args || {}, { get: (o, k) => o[k] ?? '' });
-        let desc;
+function describeCall(funcCall) {
+    // Eksik alanlar kartta "undefined" yerine boş görünür
+    const args = new Proxy(funcCall.args || {}, { get: (o, k) => o[k] ?? '' });
+    let desc;
 
-        const extra = extraTools[funcCall.name];
-        if (extra) {
-            // Beklenmedik biçimde gelen bir alan sohbeti kilitlemesin
-            try { desc = extra.describe(args, toolContext()); } catch { desc = `⚙️ İşlem: ${funcCall.name}`; }
-        } else if (funcCall.name === "addFinanceTransaction") {
-            const t = args.type === 'expense' ? 'Gider' : 'Gelir';
-            const datePart = args.dateStr ? `, ${args.dateStr}` : '';
-            const notePart = args.note ? ` [${args.note}]` : '';
-            desc = `💰 Finans: ${formatAiMoney(args.amount)} ${t} (${args.description}${datePart})${notePart}`;
-        } else if (funcCall.name === "delete_finance_transaction") {
-            const amtPart = args.amount ? ` (${formatAiMoney(args.amount)})` : '';
-            const datePart = args.dateStr ? ` [${args.dateStr}]` : '';
-            desc = `🗑️ İşlem Sil: ${args.title || ''}${amtPart}${datePart}`;
-        } else if (funcCall.name === "add_finance_category") {
-            desc = `🏷️ Harcama Türü Ekle: ${args.name || ''}`;
-        } else if (funcCall.name === "delete_finance_category") {
-            desc = `🗑️ Harcama Türü Sil: ${args.name || ''}`;
-        } else if (funcCall.name === "add_payment_method") {
-            const pmType = args.type ? ` (${args.type})` : '';
-            desc = `💳 Ödeme Yöntemi Ekle: ${args.name || ''}${pmType}`;
-        } else if (funcCall.name === "delete_payment_method") {
-            desc = `🗑️ Ödeme Yöntemi Sil: ${args.name || ''}`;
-        } else if (funcCall.name === "get_calorie_goal" || funcCall.name === "get_water_goal") {
-            desc = `🔍 Veri Okuma: ${funcCall.name}`;
-        } else if (funcCall.name === "update_calorie_goal") {
-            desc = `🎯 Kalori Hedefi: ${args.calories} kcal`;
-        } else if (funcCall.name === "update_water_goal") {
-            desc = `💧 Su Hedefi: ${args.waterGoal} ml`;
-        } else if (funcCall.name === "add_book") {
-            desc = `📚 Kitap Ekle: ${args.title}`;
-        } else if (funcCall.name === "update_book_progress") {
-            desc = `📖 Kitap İlerlemesi: ${args.title} (${args.page}. sayfa)`;
-        } else if (funcCall.name === "add_media") {
-            desc = `🎬 Medya Ekle: ${args.title}`;
-        } else if (funcCall.name === "update_media_status") {
-            desc = `📺 Film/Dizi: ${args.title} → ${[{ watchlist: 'izlenecek', watching: 'izleniyor', completed: 'bitti' }[args.status], args.season && `${args.season}. sezon`, args.episode && `${args.episode}. bölüm`].filter(Boolean).join(', ')}`;
-        } else if (funcCall.name === "add_subscription") {
-            const dayText = args.dayOfMonth ? `her ayın ${args.dayOfMonth}. günü` : 'bugünden itibaren';
-            desc = `🔁 Sabit Gider Ekle: ${args.title} (${formatAiMoney(args.amount)}, ${dayText})`;
-        } else if (funcCall.name === "toggle_subscription") {
-            const actionText = args.active ? 'Aktif Et' : 'Durdur';
-            desc = `🔁 Sabit Gider ${actionText}: ${args.title || ''}`;
-        } else if (funcCall.name === "delete_subscription") {
-            const extra = args.deleteTransactions ? ' (üretilen işlemler dahil)' : ' (sadece sabit gider)';
-            desc = `🗑️ Sabit Gider Sil: ${args.title || ''}${extra}`;
-        } else if (funcCall.name === "set_finance_currency") {
-            desc = `💱 Para Birimi Değiştir: ${String(args.currency || '').toUpperCase()}`;
-        } else if (funcCall.name === "update_profile_data") {
-            const labels = { weight: 'Kilo', height: 'Boy', age: 'Yaş', gender: 'Cinsiyet', goal: 'Hedef', activity: 'Aktivite', waist: 'Bel', neck: 'Boyun', hip: 'Kalça', wrist: 'Bilek' };
-            const parts = Object.entries(args || {})
-                .filter(([k, v]) => labels[k] && v !== undefined && v !== null && v !== '')
-                .map(([k, v]) => `${labels[k]}: ${v}`);
-            desc = `👤 Profil Güncelle: ${parts.join(', ') || 'Bilgiler'}`;
-        } else if (funcCall.name === "start_challenge") {
-            desc = `💪 Hedef Program Başlat: ${CHALLENGE_CONFIGS[args.type]?.title || args.type} (Başlangıç max: ${args.initialMax})`;
-        } else if (funcCall.name === "log_challenge_day") {
-            const setsInfo = Array.isArray(args.sets) && args.sets.length ? ` (${args.sets.join('-')})` : ' (hedef setler)';
-            desc = `✅ Hedef Gün Kaydet: ${CHALLENGE_CONFIGS[args.type]?.title || args.type}${setsInfo}`;
-        } else if (funcCall.name === "create_new_program") {
-            desc = `🏋️ Yeni Program: ${args.name || 'Program'}`;
-        } else if (funcCall.name === "add_day_to_program") {
-            desc = `📅 Gün Ekle: ${args.program_name || ''} → ${args.day_name || ''}`;
-        } else if (funcCall.name === "add_exercise_to_day") {
-            desc = `➕ Hareket Ekle: ${args.exercise_name || ''} (${args.program_name || ''} / ${args.day_name || ''})`;
-        } else if (funcCall.name === "delete_day") {
-            desc = `🗑️ Gün Sil: ${args.program_name || ''} → ${args.day_name || ''}`;
-        } else if (funcCall.name === "remove_exercise_from_day") {
-            desc = `🗑️ Hareket Sil: ${args.exercise_name || ''} (${args.program_name || ''} / ${args.day_name || ''})`;
-        } else if (funcCall.name === "update_exercise_sets") {
-            desc = `✏️ Set Güncelle: ${args.exercise_name || ''} → ${args.new_sets ?? args.sets ?? ''} set`;
-        } else if (funcCall.name === "add_med_item") {
-            const cLabels = { ilac: 'İlaç', takviye: 'Takviye', vitamin: 'Vitamin' };
-            const tStr = Array.isArray(args.times) && args.times.length ? args.times.join(', ') : '';
-            const stStr = args.stockCount !== undefined && args.stockCount !== null && args.stockCount !== '' ? `, Stok: ${args.stockCount}` : '';
-            desc = `💊 ${cLabels[args.category] || 'Ürün'} Ekle: ${args.name || ''} (${args.timing || 'Fark etmez'}${tStr ? ', ' + tStr : ''}${stStr})`;
-        } else if (funcCall.name === "delete_med_item") {
-            desc = `🗑️ İlaç/Takviye Sil: ${args.name || ''}`;
-        } else if (funcCall.name === "log_med_dose") {
-            const sLabels = { taken: 'Alındı', snoozed: '15 dk Ertelendi', skipped: 'Atlandı' };
-            desc = `✅ Doz İşaretle: ${args.name || ''} → ${sLabels[args.status] || args.status}${args.time ? ` (${args.time})` : ''}`;
-        } else if (funcCall.name === "restock_med_item") {
-            desc = `📦 Stok Ekle: ${args.name || ''} (+${args.amount || 0})`;
-        } else if (funcCall.name === "add_med_symptom") {
-            desc = `🩺 Belirti Kaydet: ${args.name || ''} (Şiddet ${args.severity || 3}/5)`;
-        } else {
-            desc = `⚙️ İşlem: ${funcCall.name}`;
+    const extra = extraTools[funcCall.name];
+    if (extra) {
+        // Beklenmedik biçimde gelen bir alan sohbeti kilitlemesin
+        try { desc = extra.describe(args, toolContext()); } catch { desc = `⚙️ İşlem: ${funcCall.name}`; }
+    } else if (funcCall.name === "addFinanceTransaction") {
+        const t = args.type === 'expense' ? 'Gider' : 'Gelir';
+        const datePart = args.dateStr ? `, ${args.dateStr}` : '';
+        const notePart = args.note ? ` [${args.note}]` : '';
+        desc = `💰 Finans: ${formatAiMoney(args.amount)} ${t} (${args.description}${datePart})${notePart}`;
+    } else if (funcCall.name === "delete_finance_transaction") {
+        const amtPart = args.amount ? ` (${formatAiMoney(args.amount)})` : '';
+        const datePart = args.dateStr ? ` [${args.dateStr}]` : '';
+        desc = `🗑️ İşlem Sil: ${args.title || ''}${amtPart}${datePart}`;
+    } else if (funcCall.name === "add_finance_category") {
+        desc = `🏷️ Harcama Türü Ekle: ${args.name || ''}`;
+    } else if (funcCall.name === "delete_finance_category") {
+        desc = `🗑️ Harcama Türü Sil: ${args.name || ''}`;
+    } else if (funcCall.name === "add_payment_method") {
+        const pmType = args.type ? ` (${args.type})` : '';
+        desc = `💳 Ödeme Yöntemi Ekle: ${args.name || ''}${pmType}`;
+    } else if (funcCall.name === "delete_payment_method") {
+        desc = `🗑️ Ödeme Yöntemi Sil: ${args.name || ''}`;
+    } else if (funcCall.name === "get_calorie_goal" || funcCall.name === "get_water_goal") {
+        desc = `🔍 Veri Okuma: ${funcCall.name}`;
+    } else if (funcCall.name === "update_calorie_goal") {
+        desc = `🎯 Kalori Hedefi: ${args.calories} kcal`;
+    } else if (funcCall.name === "update_water_goal") {
+        desc = `💧 Su Hedefi: ${args.waterGoal} ml`;
+    } else if (funcCall.name === "add_book") {
+        desc = `📚 Kitap Ekle: ${args.title}`;
+    } else if (funcCall.name === "update_book_progress") {
+        desc = `📖 Kitap İlerlemesi: ${args.title} (${args.page}. sayfa)`;
+    } else if (funcCall.name === "add_media") {
+        desc = `🎬 Medya Ekle: ${args.title}`;
+    } else if (funcCall.name === "update_media_status") {
+        desc = `📺 Film/Dizi: ${args.title} → ${[{ watchlist: 'izlenecek', watching: 'izleniyor', completed: 'bitti' }[args.status], args.season && `${args.season}. sezon`, args.episode && `${args.episode}. bölüm`].filter(Boolean).join(', ')}`;
+    } else if (funcCall.name === "add_subscription") {
+        const dayText = args.dayOfMonth ? `her ayın ${args.dayOfMonth}. günü` : 'bugünden itibaren';
+        desc = `🔁 Sabit Gider Ekle: ${args.title} (${formatAiMoney(args.amount)}, ${dayText})`;
+    } else if (funcCall.name === "toggle_subscription") {
+        const actionText = args.active ? 'Aktif Et' : 'Durdur';
+        desc = `🔁 Sabit Gider ${actionText}: ${args.title || ''}`;
+    } else if (funcCall.name === "delete_subscription") {
+        const extra = args.deleteTransactions ? ' (üretilen işlemler dahil)' : ' (sadece sabit gider)';
+        desc = `🗑️ Sabit Gider Sil: ${args.title || ''}${extra}`;
+    } else if (funcCall.name === "set_finance_currency") {
+        desc = `💱 Para Birimi Değiştir: ${String(args.currency || '').toUpperCase()}`;
+    } else if (funcCall.name === "update_profile_data") {
+        const labels = { weight: 'Kilo', height: 'Boy', age: 'Yaş', gender: 'Cinsiyet', goal: 'Hedef', activity: 'Aktivite', waist: 'Bel', neck: 'Boyun', hip: 'Kalça', wrist: 'Bilek' };
+        const parts = Object.entries(args || {})
+            .filter(([k, v]) => labels[k] && v !== undefined && v !== null && v !== '')
+            .map(([k, v]) => `${labels[k]}: ${v}`);
+        desc = `👤 Profil Güncelle: ${parts.join(', ') || 'Bilgiler'}`;
+    } else if (funcCall.name === "start_challenge") {
+        desc = `💪 Hedef Program Başlat: ${CHALLENGE_CONFIGS[args.type]?.title || args.type} (Başlangıç max: ${args.initialMax})`;
+    } else if (funcCall.name === "log_challenge_day") {
+        const setsInfo = Array.isArray(args.sets) && args.sets.length ? ` (${args.sets.join('-')})` : ' (hedef setler)';
+        desc = `✅ Hedef Gün Kaydet: ${CHALLENGE_CONFIGS[args.type]?.title || args.type}${setsInfo}`;
+    } else if (funcCall.name === "create_new_program") {
+        desc = `🏋️ Yeni Program: ${args.name || 'Program'}`;
+    } else if (funcCall.name === "add_day_to_program") {
+        desc = `📅 Gün Ekle: ${args.program_name || ''} → ${args.day_name || ''}`;
+    } else if (funcCall.name === "add_exercise_to_day") {
+        desc = `➕ Hareket Ekle: ${args.exercise_name || ''} (${args.program_name || ''} / ${args.day_name || ''})`;
+    } else if (funcCall.name === "delete_day") {
+        desc = `🗑️ Gün Sil: ${args.program_name || ''} → ${args.day_name || ''}`;
+    } else if (funcCall.name === "remove_exercise_from_day") {
+        desc = `🗑️ Hareket Sil: ${args.exercise_name || ''} (${args.program_name || ''} / ${args.day_name || ''})`;
+    } else if (funcCall.name === "update_exercise_sets") {
+        desc = `✏️ Set Güncelle: ${args.exercise_name || ''} → ${args.new_sets ?? args.sets ?? ''} set`;
+    } else if (funcCall.name === "add_med_item") {
+        const cLabels = { ilac: 'İlaç', takviye: 'Takviye', vitamin: 'Vitamin' };
+        const tStr = Array.isArray(args.times) && args.times.length ? args.times.join(', ') : '';
+        const stStr = args.stockCount !== undefined && args.stockCount !== null && args.stockCount !== '' ? `, Stok: ${args.stockCount}` : '';
+        desc = `💊 ${cLabels[args.category] || 'Ürün'} Ekle: ${args.name || ''} (${args.timing || 'Fark etmez'}${tStr ? ', ' + tStr : ''}${stStr})`;
+    } else if (funcCall.name === "delete_med_item") {
+        desc = `🗑️ İlaç/Takviye Sil: ${args.name || ''}`;
+    } else if (funcCall.name === "log_med_dose") {
+        const sLabels = { taken: 'Alındı', snoozed: '15 dk Ertelendi', skipped: 'Atlandı' };
+        desc = `✅ Doz İşaretle: ${args.name || ''} → ${sLabels[args.status] || args.status}${args.time ? ` (${args.time})` : ''}`;
+    } else if (funcCall.name === "restock_med_item") {
+        desc = `📦 Stok Ekle: ${args.name || ''} (+${args.amount || 0})`;
+    } else if (funcCall.name === "add_med_symptom") {
+        desc = `🩺 Belirti Kaydet: ${args.name || ''} (Şiddet ${args.severity || 3}/5)`;
+    } else {
+        desc = `⚙️ İşlem: ${funcCall.name}`;
+    }
+    return desc;
+}
+
+// Onay kartında düzeltilebilen alanlar: [alan, etiket, tür]. "+" işaretli sayı sıfırdan büyük olmalıdır.
+const EDIT_FIELDS = {
+    addFinanceTransaction: [['amount', 'Tutar', 'number+'], ['description', 'Ad', 'text'], ['categoryId', 'Harcama türü', 'finance_categories'], ['paymentMethodId', 'Ödeme yöntemi', 'finance_payment_methods'], ['dateStr', 'Tarih', 'date']],
+    update_finance_transaction: [['newAmount', 'Yeni tutar', 'number+'], ['newTitle', 'Yeni ad', 'text'], ['newDateStr', 'Yeni tarih', 'date']],
+    add_subscription: [['title', 'Ad', 'text'], ['amount', 'Aylık tutar', 'number+'], ['dayOfMonth', 'Ayın günü', 'number+'], ['categoryId', 'Harcama türü', 'finance_categories'], ['paymentMethodId', 'Ödeme yöntemi', 'finance_payment_methods']],
+    set_budget: [['limit', 'Aylık sınır', 'number+']],
+    addCalorieLog: [['foodName', 'Yiyecek', 'text'], ['grams', 'Gram', 'number+'], ['kcal', 'Kalori', 'number+'], ['protein', 'Protein (g)', 'number'], ['carbs', 'Karbonhidrat (g)', 'number'], ['fat', 'Yağ (g)', 'number']],
+    addWaterLog: [['amount', 'Miktar (ml)', 'number+']],
+    addShoppingItems: [['items', 'Ürünler (virgülle ayır)', 'list']],
+    update_calorie_goal: [['calories', 'Kalori', 'number+'], ['protein', 'Protein (g)', 'number+'], ['carbs', 'Karbonhidrat (g)', 'number+'], ['fat', 'Yağ (g)', 'number+']],
+    update_water_goal: [['waterGoal', 'Su hedefi (ml)', 'number+']],
+    add_med_item: [['name', 'Ad', 'text'], ['times', 'Saatler (virgülle ayır)', 'list'], ['timing', 'Alım zamanı', 'text'], ['stockCount', 'Stok', 'number']],
+    add_book: [['title', 'Kitap', 'text'], ['totalPages', 'Sayfa sayısı', 'number+']]
+};
+const SCALED = ['kcal', 'protein', 'carbs', 'fat'];
+const ALWAYS_EDITABLE = new Set(['categoryId', 'paymentMethodId', 'dateStr']);      // model boş bıraksa da seçilebilir
+const isBlank = (v) => v === undefined || v === null || v === '';
+
+function editableFields(call) {
+    return (EDIT_FIELDS[call.name] || []).filter(([key, , type]) =>
+        !(call.args?.type === 'income' && type.startsWith('finance_')) && (ALWAYS_EDITABLE.has(key) || !isBlank(call.args?.[key])));
+}
+
+async function buildEditor(box, call, onChange) {
+    const args = call.args;
+    const options = {};
+    await Promise.all(editableFields(call).filter(f => f[2].startsWith('finance_')).map(async ([, , col]) => { options[col] = await readAll(col); }));
+    box.innerHTML = editableFields(call).map(([key, label, type]) => {
+        const wide = ['text', 'list', 'date'].includes(type) ? ' is-wide' : '';
+        const value = type === 'list' ? [].concat(args[key]).join(', ') : key === 'dateStr' && isBlank(args[key]) ? formatLocalDateYMD() : args[key] ?? '';
+        const field = options[type]
+            ? `<select class="mzr-input" data-key="${key}"><option value="">Seçilmedi</option>${options[type].map(o => `<option value="${escapeHtml(o.id)}"${o.id === value ? ' selected' : ''}>${escapeHtml(o.name || '')}</option>`).join('')}</select>`
+            : `<input class="mzr-input" data-key="${key}" autocomplete="off" ${type.startsWith('number') ? 'type="number" inputmode="decimal" step="any" min="0"' : type === 'date' ? 'type="date"' : 'type="text"'} value="${escapeHtml(String(value))}">`;
+        return `<label class="mzr-field${wide}"><span class="mzr-label">${label}</span>${field}</label>`;
+    }).join('');
+
+    // Gram değişince kalori ve makrolar aynı oranda değişir
+    let base = { ...args };
+    box.addEventListener('input', (e) => {
+        const input = e.target.closest('[data-key]');
+        if (!input) return;
+        const key = input.dataset.key;
+        const type = editableFields(call).find(f => f[0] === key)?.[2] || 'text';
+        const raw = input.value.trim();
+        const number = Number.parseFloat(raw);
+        const valid = type === 'number+' ? number > 0 : type === 'number' ? number >= 0 : type === 'text' || type === 'list' || type === 'date' ? Boolean(raw) : true;
+        input.setAttribute('aria-invalid', String(!valid));
+        if (valid) args[key] = type.startsWith('number') ? number : type === 'list' ? raw.split(',').map(v => v.trim()).filter(Boolean) : raw;
+        if (valid && call.name === 'addCalorieLog') {
+            if (key === 'grams' && Number(base.grams) > 0) SCALED.forEach(k => {
+                if (isBlank(base[k])) return;
+                args[k] = Math.round(base[k] * number / base.grams * (k === 'kcal' ? 1 : 10)) / (k === 'kcal' ? 1 : 10);
+                const other = box.querySelector(`[data-key="${k}"]`);
+                if (other) { other.value = args[k]; other.setAttribute('aria-invalid', 'false'); }
+            });
+            else base = { ...args };
         }
-        descriptions.push(`${index + 1}) ${desc}`);
+        onChange();
     });
+}
 
+function showFunctionConfirmation(funcCalls) {
     const msgDiv = document.createElement('div');
     msgDiv.id = "pending-func-card";
     msgDiv.className = `flex flex-col gap-2 p-4 rounded-2xl bg-page border border-sep w-[85%] mx-auto my-2`;
     msgDiv.style.boxShadow = "var(--raised)";
-    
     msgDiv.innerHTML = `
         <div class="flex items-center gap-2 mb-1">
             <span class="material-symbols-rounded text-purple text-lg">psychology</span>
-            <span class="font-bold text-sm text-ink">${combinedTitle}</span>
+            <span class="font-bold text-sm text-ink">${funcCalls.length === 1 ? 'Bu işlem yapılsın mı?' : 'Bu işlemler yapılsın mı?'}</span>
         </div>
-        <p class="text-sm text-ink-2 mb-2 whitespace-pre-wrap">Bu işlemler yapılsın mı?\n${escapeHtml(descriptions.join('\n'))}</p>
+        ${funcCalls.map((call, i) => `
+            <div>
+                <div class="ai-call"><span></span>${editableFields(call).length ? `<button type="button" data-edit="${i}" aria-expanded="false">Düzelt</button>` : ''}</div>
+                <div class="ai-edit" hidden></div>
+            </div>`).join('')}
         <div class="flex gap-3">
-            <button onclick="window.confirmFunctionCall()" class="flex-1 py-2 rounded-xl bg-purple text-white text-xs font-bold transition-transform active:scale-95" style="box-shadow: var(--raised-sm);">Evet</button>
-            <button onclick="window.rejectFunctionCall()" class="flex-1 py-2 rounded-xl bg-page text-ink-2 text-xs font-bold transition-transform active:scale-95" style="box-shadow: var(--inset);">Hayır</button>
+            <button type="button" data-ok class="flex-1 py-2 rounded-xl bg-purple text-white text-xs font-bold transition-transform active:scale-95" style="box-shadow: var(--raised-sm);">Evet</button>
+            <button type="button" data-no class="flex-1 py-2 rounded-xl bg-page text-ink-2 text-xs font-bold transition-transform active:scale-95" style="box-shadow: var(--inset);">Hayır</button>
         </div>
     `;
+    const texts = msgDiv.querySelectorAll('.ai-call > span');
+    const editors = msgDiv.querySelectorAll('.ai-edit');
+    const okBtn = msgDiv.querySelector('[data-ok]');
+    const describe = () => {
+        funcCalls.forEach((call, i) => { texts[i].textContent = describeCall(call); });
+        okBtn.disabled = Boolean(msgDiv.querySelector('[aria-invalid="true"]'));
+        okBtn.style.opacity = okBtn.disabled ? '0.45' : '';
+    };
+    describe();
+    okBtn.addEventListener('click', () => window.confirmFunctionCall());
+    msgDiv.querySelector('[data-no]').addEventListener('click', () => window.rejectFunctionCall());
+    msgDiv.querySelectorAll('[data-edit]').forEach(btn => btn.addEventListener('click', async () => {
+        const i = Number(btn.dataset.edit);
+        const box = editors[i];
+        const open = box.hidden;
+        btn.disabled = true;
+        try {
+            if (open && !box.childElementCount) {
+                funcCalls[i]._asked = { ...funcCalls[i].args };
+                await buildEditor(box, funcCalls[i], describe);
+            }
+            box.hidden = !open;
+            btn.textContent = open ? 'Kapat' : 'Düzelt';
+            btn.setAttribute('aria-expanded', String(open));
+            if (open) box.scrollIntoView({ block: 'nearest' });
+        } catch (err) {
+            console.error('Düzeltme alanları açılamadı:', err);
+            alert('Alanlar açılamadı. Bağlantını kontrol et.');
+        } finally {
+            btn.disabled = false;
+        }
+    }));
 
     chatMessages.appendChild(msgDiv);
     setTimeout(() => { chatMessages.scrollTop = chatMessages.scrollHeight; }, 50);
@@ -1834,6 +2007,8 @@ window.confirmFunctionCall = async function(isSilent = false) {
     for (const funcCall of calls) {
         let status = "success";
         let message = "İşlem başarıyla tamamlandı.";
+        const changes = (EDIT_FIELDS[funcCall.name] || []).filter(([key]) => funcCall._asked && String(funcCall._asked[key] ?? '') !== String(funcCall.args[key] ?? ''));
+        const edited = changes.length ? ` Kullanıcı onay kartında düzeltti: ${changes.map(([key, label]) => `${label} = ${funcCall.args[key]}`).join(', ')}.` : '';
 
         try {
             funcCall.args = funcCall.args || {};
@@ -1876,6 +2051,11 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 await addDoc(userCol("finance_transactions"), txData);
                 await refreshBalance();
                 message = `${formatAiMoney(amount)} ${txType === 'income' ? 'gelir' : 'gider'} (${txData.title}, ${reqDate}) eklendi.`;
+                if (txType === 'expense' && reqDate.startsWith(monthKey())) {
+                    // Kayıt yapıldı; bütçe okunamazsa işlem başarısız sayılmaz
+                    const tight = (await monthBudgets(toolContext()).catch(() => [])).filter(b => b.state !== 'ok' && (b.id === categoryId || b.id === 'total'));
+                    if (tight.length) message += ` BÜTÇE: ${tight.map(b => budgetText(b, formatAiMoney)).join('. ')}.`;
+                }
 
             } else if (funcCall.name === "get_finance_summary") {
                 const now = new Date();
@@ -2573,6 +2753,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
         }
         
         if (!isReadOnlyAiToolCall(funcCall)) invalidateAiContextCache();
+        message += edited;
 
         const responsePart = {
             functionResponse: {

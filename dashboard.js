@@ -86,6 +86,7 @@ function startDashboardListener(uid) {
                 currentDashboardData = { ...currentDashboardData, ...docSnap.data() };
             }
             renderDashboard();
+            document.dispatchEvent(new Event('mizirap:summaryChanged'));
         } catch (err) {
             console.error("Dashboard render error:", err);
         }

@@ -1303,7 +1303,7 @@ function serializeDocData(obj) {
 // Yedeğe giren koleksiyonlar (dışa ve içe aktarma aynı listeyi kullanır)
 const BACKUP_COLLECTIONS = [
     'splits', 'challenges', 'books', 'movies', 'shoppingList',
-    'finance_categories', 'finance_payment_methods', 'finance_subscriptions', 'finance_transactions',
+    'finance_categories', 'finance_payment_methods', 'finance_subscriptions', 'finance_transactions', 'finance_budgets',
     'calorieLogs', 'foodLibrary', 'waterLogs', 'workout_logs', 'exerciseProgress', 'summary',
     'meds_items', 'meds_logs', 'meds_symptoms', 'ai_notes', 'reminders', 'stretch_routines', 'stretch_sessions'
 ];
@@ -1352,10 +1352,11 @@ async function exportUserDataJson() {
 
     try {
         // Sunucudan okunur ve hata yutulmaz: eksik yedek sessizce "başarılı" görünmesin
-        const [profileSnap, waterSetSnap, calSetSnap, ...colSnaps] = await Promise.all([
+        const [profileSnap, waterSetSnap, calSetSnap, mealPlanSnap, ...colSnaps] = await Promise.all([
             getDocFromServer(doc(db, 'users', currentUid, 'profile', 'data')),
             getDocFromServer(doc(db, 'users', currentUid, 'settings', 'water')),
             getDocFromServer(doc(db, 'users', currentUid, 'settings', 'calories')),
+            getDocFromServer(doc(db, 'users', currentUid, 'settings', 'mealPlan')),
             ...BACKUP_COLLECTIONS.map(c => getDocsFromServer(collection(db, 'users', currentUid, c)))
         ]);
 
@@ -1366,7 +1367,8 @@ async function exportUserDataJson() {
             docs: {
                 'profile/data': profileSnap && profileSnap.exists() ? serializeDocData(profileSnap.data()) : null,
                 'settings/water': waterSetSnap && waterSetSnap.exists() ? serializeDocData(waterSetSnap.data()) : null,
-                'settings/calories': calSetSnap && calSetSnap.exists() ? serializeDocData(calSetSnap.data()) : null
+                'settings/calories': calSetSnap && calSetSnap.exists() ? serializeDocData(calSetSnap.data()) : null,
+                'settings/mealPlan': mealPlanSnap && mealPlanSnap.exists() ? serializeDocData(mealPlanSnap.data()) : null
             },
             collections: {},
             exercises: backupExercises(currentUid)   // yalnızca cihazda durur
@@ -1428,7 +1430,7 @@ async function importUserDataJson(file) {
 
     const ops = [];
     if (parsed.docs && typeof parsed.docs === 'object') {
-        ['profile/data', 'settings/water', 'settings/calories'].forEach(pathKey => {
+        ['profile/data', 'settings/water', 'settings/calories', 'settings/mealPlan'].forEach(pathKey => {
             const val = parsed.docs[pathKey];
             if (val && typeof val === 'object') {
                 const [colName, docId] = pathKey.split('/');
@@ -1529,7 +1531,7 @@ async function deleteAccountAndAllData() {
         if (msgEl) msgEl.textContent = 'Verilerin siliniyor...';
         const subcollections = [
             'profile', 'settings', 'summary', 'calorieLogs', 'foodLibrary', 'waterLogs',
-            'finance_categories', 'finance_payment_methods', 'finance_transactions', 'finance_subscriptions',
+            'finance_categories', 'finance_payment_methods', 'finance_transactions', 'finance_subscriptions', 'finance_budgets',
             'books', 'movies', 'shoppingList', 'splits', 'workout_logs',
             'stretch_sessions', 'exercise_progress', 'exerciseProgress', 'challenges',
             'meds_items', 'meds_logs', 'meds_symptoms', 'ai_notes', 'reminders', 'stretch_routines'

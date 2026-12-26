@@ -28,14 +28,22 @@ function show() {
             show();
             last?.undo();
         };
-        document.body.appendChild(el);
-        void el.offsetWidth;
     }
+    placeUndo();
     el.querySelector('[role]').textContent = top.label;
     el.querySelector('b').textContent = stack.length > 1 ? `Geri al (${stack.length})` : 'Geri al';
     el.classList.add('is-open');
     clearTimeout(timer);
     timer = setTimeout(hide, SHOW_MS);
+}
+
+/** Sohbet açıkken bildirim mesajların altındaki kendi yerinde durur; onay düğmelerini örtmez. */
+export function placeUndo() {
+    if (!el) return;
+    const host = (document.body.classList.contains('ai-chat-open') && document.getElementById('ai-undo-slot')) || document.body;
+    if (el.parentElement === host) return;
+    host.appendChild(el);
+    void el.offsetWidth;            // açılış geçişi kapalı konumdan başlasın
 }
 
 /** Silme zaten yapıldıysa yalnızca geri alma düğmesini gösterir. Geri çekmek için kullanılan işlevi döndürür. */
