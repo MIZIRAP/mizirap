@@ -17,10 +17,10 @@ const unitName = (u) => { const i = UNITS.indexOf(u); return i < 9 ? 'satır' : 
 
 // clues: en az kaç ipucu kalsın, grade: çözmek için gereken en zor yöntem (1 tekli, 2 ikili ve kilitli aday, 3 üçlü ve X kanadı)
 export const SUDOKU_LEVELS = {
-    kolay: { name: 'Kolay', clues: 42, grade: 1 },
-    orta: { name: 'Orta', clues: 32, grade: 1 },
-    zor: { name: 'Zor', clues: 27, grade: 2 },
-    uzman: { name: 'Uzman', clues: 21, grade: 3 }
+    kolay: { name: 'Kolay', about: 'Yarısı dolu başlar', clues: 42, grade: 1 },
+    orta: { name: 'Orta', about: '32 rakamla başlar', clues: 32, grade: 1 },
+    zor: { name: 'Zor', about: 'Az rakam, daha çok düşünme', clues: 27, grade: 2 },
+    uzman: { name: 'Uzman', about: 'En az rakamla başlar', clues: 21, grade: 3 }
 };
 
 // Aynı tohum aynı diziyi verir (mulberry32)

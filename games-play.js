@@ -1,4 +1,4 @@
-// Oyun tahtaları: Sudoku ve Mayın Tarlası'nın çizimi ve dokunuşları. Kayıt ve hikâye games.js dosyasındadır.
+// Oyun tahtaları: Sudoku ve Mayın Tarlası'nın çizimi ve dokunuşları. Kayıt ve süre games.js dosyasındadır.
 //
 // Her tahta aynı biçimde kurulur: mountX(root, { spec, state, onChange(state, infoText), onEnd({ won, faults }) })
 // ve { press(key), stop() } döndürür. state düz veridir, olduğu gibi saklanıp geri verilebilir.
