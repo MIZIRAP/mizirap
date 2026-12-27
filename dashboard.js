@@ -1,13 +1,42 @@
 import { db } from "./firebase-config.js";
-import { collection, doc, setDoc, getDoc, getDocFromCache, getDocs, onSnapshot, query, where, limit, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, doc, setDoc, getDoc, getDocFromCache, getDocs, onSnapshot, query, where, limit, increment, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import {
-    formatLocalDateYMD, escapeHtml, evaluateOnboardingProgress,
+    formatLocalDateYMD, parseLocalDate, escapeHtml, evaluateOnboardingProgress,
     pickActiveBook, getLastActiveBookId, bookSummary, pickActiveMovie, movieSummary, calcBalance
 } from "./utils.js";
 import { shouldAutoStartTour } from "./tourCore.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { registerFirestoreListener } from "./listenerManager.js";
 import { openSheet, closeSheet } from "./sheet.js";
+
+// Silinen kaydı günün özetinden düşer. Özet bu kaydı içermiyorsa (alan yok ya da küçük) eksiye düşmesin diye
+// günün kalan kayıtlarından fark hesaplanıp increment ile yazılır; böylece o sırada eklenen başka kayıt ezilmez.
+export async function prepareDayRemoval(uid, { col, field, sumField, logId, amount, dateStr = formatLocalDateYMD() }) {
+    const summary = doc(db, 'users', uid, 'summary', `daily-${dateStr}`);
+    const from = parseLocalDate(dateStr);
+    const to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1);
+    const [sumSnap, logsSnap] = await Promise.all([
+        getDocFromCache(summary).catch(() => getDoc(summary)).catch(() => null),
+        getDocs(query(collection(db, 'users', uid, col), where('createdAt', '>=', from), where('createdAt', '<', to)))
+    ]);
+    const target = logsSnap.docs.find(s => s.id === logId) || doc(db, 'users', uid, col, logId);
+    const current = sumSnap?.exists() ? sumSnap.data()?.[field] : undefined;
+    let delta;
+    if (typeof current === 'number' && current >= amount) {
+        delta = -amount;
+    } else {
+        const rest = logsSnap.docs
+            .filter(s => s.id !== logId)
+            .reduce((sum, s) => sum + (Number(s.data({ serverTimestamps: 'estimate' })[sumField]) || 0), 0);
+        const base = typeof current === 'number' ? current : 0;
+        delta = Math.max(0, rest) - base;
+    }
+    return {
+        target,
+        extra: batch => batch.set(summary, { [field]: increment(delta) }, { merge: true }),
+        undoExtra: batch => batch.set(summary, { [field]: increment(amount) }, { merge: true })
+    };
+}
 
 // Helper for other modules to get the current daily summary doc reference
 export function getDailySummaryRef(uid) {
@@ -42,7 +71,8 @@ export async function initDashboard(uid) {
     initWidgetSorting(uid);
 
     // Bugünün özeti yoksa ya da eksikse kayıtlardan hazırlanır; dinleyici sonucu kendiliğinden çizer
-    const dailyRef = getDailySummaryRef(uid);
+    const openedDay = formatLocalDateYMD();
+    const dailyRef = doc(db, 'users', uid, 'summary', `daily-${openedDay}`);
     try {
         // Fallback: 3 saniye içinde yanıt gelmezse sayfa kitlenmesin
         const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 3000));
@@ -54,7 +84,7 @@ export async function initDashboard(uid) {
             // Auto-heal calories if they fell out of sync due to previous bugs
             setTimeout(async () => {
                 try {
-                    const todayCals = await sumToday(uid, 'calorieLogs', 'kcal');
+                    const todayCals = await sumDay(uid, 'calorieLogs', 'kcal', openedDay);
 
                     // Re-read dailyRef to avoid overwriting recent increments
                     const freshSnap = await getDoc(dailyRef);
@@ -144,11 +174,11 @@ function checkAndRefreshDashboardListener() {
     }
 }
 
-// Yalnızca bugünün kayıtları okunur
-async function sumToday(uid, colName, field) {
-    const now = new Date();
-    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const snap = await getDocs(query(collection(db, "users", uid, colName), where("createdAt", ">=", start)));
+// Yalnızca seçilen günün kayıtları okunur
+async function sumDay(uid, colName, field, dateStr = formatLocalDateYMD()) {
+    const start = parseLocalDate(dateStr);
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
+    const snap = await getDocs(query(collection(db, "users", uid, colName), where("createdAt", ">=", start), where("createdAt", "<", end)));
     return snap.docs.reduce((sum, d) => sum + Number(d.data()[field] || 0), 0);
 }
 
@@ -163,8 +193,8 @@ async function runDashboardMigration(uid, dailyRef, force = false) {
     const [waterSettings, calSettings, todayWater, todayCals, booksSnap, moviesSnap, monthTxs] = await Promise.all([
         getDoc(doc(db, "users", uid, "settings", "water")),
         getDoc(doc(db, "users", uid, "settings", "calories")),
-        sumToday(uid, 'waterLogs', 'amount'),
-        sumToday(uid, 'calorieLogs', 'kcal'),
+        sumDay(uid, 'waterLogs', 'amount'),
+        sumDay(uid, 'calorieLogs', 'kcal'),
         getDocs(userCol("books")),
         getDocs(userCol("movies")),
         getDocs(query(userCol("finance_transactions"), where("dateStr", ">=", `${month}-01`), where("dateStr", "<=", `${month}-31`)))

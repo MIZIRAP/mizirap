@@ -2,6 +2,7 @@
 // Hiçbir yerde ayrıca saklanmaz: bildirim kapanınca ya da oturum değişince geri alma hakkı biter.
 import { db } from "./firebase-config.js";
 import { getDoc, getDocFromCache, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { settleSave } from "./utils.js";
 
 const SHOW_MS = 7000;
 const CHUNK = 400;              // tek toplu yazmanın sınırı 500
@@ -97,7 +98,7 @@ export async function deleteWithUndo(targets, { label, extra, undoExtra, onUndo,
             });
             onUndo?.(data);
         });
-        await saved;
+        await settleSave(saved);
         return true;
     } catch (err) {
         withdraw();

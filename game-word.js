@@ -40,7 +40,8 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
         const [y, m, d] = today.split('-').map(Number);
         return answers[Math.floor(Date.UTC(y, m - 1, d) / 86400000) % answers.length];
     };
-    const state = saved && (!spec.daily || saved.day === today) ? saved : { answer: pick(), guesses: [], day: today, done: false };
+    const keep = saved && (spec.daily ? saved.day === today : !saved.done);
+    const state = keep ? saved : { answer: pick(), guesses: [], day: today, done: false };
     let typed = '', timer = null, busy = false;
 
     root.innerHTML = `

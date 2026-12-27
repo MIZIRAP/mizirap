@@ -68,7 +68,7 @@ export function initMarket(uid) {
     };
     $('market-list').onclick = (e) => {
         const add = e.target.closest('[data-add]');
-        if (add) return addToList(add.dataset.add);
+        if (add) { if (add.disabled) return; add.disabled = true; return addToList(add.dataset.add, add); }
         const item = e.target.closest('[data-compare]');
         if (item) return openCompare(item.dataset.compare);
         const category = e.target.closest('[data-category]')?.dataset.category;
@@ -166,10 +166,17 @@ export function clearMarket() {
     filter = 'all';
 }
 
-function addToList(name) {
+function addToList(name, btn) {
     if (inList(name)) return;
+    list = [...list, name];
     addDoc(collection(db, "users", currentUid, "shoppingList"), { title: name.slice(0, 100), done: false, createdAt: serverTimestamp() })
-        .catch(err => { console.error("Ürün eklenemedi:", err); alert('Ürün eklenemedi.'); });
+        .catch(err => {
+            console.error("Ürün eklenemedi:", err);
+            list = list.filter(l => foldText(l) !== foldText(name));
+            if (btn) btn.disabled = false;
+            render();
+            alert('Ürün eklenemedi.');
+        });
 }
 
 async function render() {

@@ -5,7 +5,7 @@ import {
     query, where, orderBy, onSnapshot, serverTimestamp, writeBatch, getDocs
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
-import { escapeHtml, formatLocalDateYMD, toMillisSafe } from "./utils.js";
+import { escapeHtml, formatLocalDateYMD, settleSave, toMillisSafe } from "./utils.js";
 import { openSheet, closeSheet } from "./sheet.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
@@ -574,12 +574,25 @@ export async function writeDose(uid, dose, status) {
 
     // Stok: alındı → 1 azalır, alındı geri alınınca 1 artar
     let stock = hasStock(med) ? Number(med.stockCount) || 0 : null;
+    const prevStock = med.stockCount;
+    const prevStatus = dose.status;
+    const cached = medsItems.find(m => m.id === med.id);
     const delta = (dose.status === 'taken' ? 1 : 0) - (status === 'taken' ? 1 : 0);
     if (stock !== null && delta !== 0) {
         stock = Math.max(0, stock + delta);
+        med.stockCount = stock;
+        if (cached) cached.stockCount = stock;
         batch.update(doc(db, "users", uid, "meds_items", med.id), { stockCount: stock, updatedAt: serverTimestamp() });
     }
-    await batch.commit();
+    dose.status = status;
+    try {
+        await batch.commit();
+    } catch (err) {
+        med.stockCount = prevStock;
+        if (cached) cached.stockCount = prevStock;
+        dose.status = prevStatus;
+        throw err;
+    }
     return { snoozedUntil, stock };
 }
 
@@ -789,6 +802,8 @@ export function normalizeTimes(parts) {
 
 async function saveMedItem() {
     if (!currentUid) return;
+    const btn = document.getElementById('meds-item-save-btn');
+    if (btn?.disabled) return;
     const name = (document.getElementById('med-form-name')?.value || '').trim();
     const category = document.getElementById('med-form-category')?.value || 'ilac';
     const timing = document.getElementById('med-form-timing')?.value || 'Tok karnına';
@@ -827,43 +842,51 @@ async function saveMedItem() {
         updatedAt: serverTimestamp()
     };
 
+    if (btn) btn.disabled = true;
     try {
         if (editingMedId) {
-            await updateDoc(doc(db, "users", currentUid, "meds_items", editingMedId), payload);
+            await settleSave(updateDoc(doc(db, "users", currentUid, "meds_items", editingMedId), payload));
         } else {
             payload.createdAt = serverTimestamp();
-            await addDoc(collection(db, "users", currentUid, "meds_items"), payload);
+            await settleSave(addDoc(collection(db, "users", currentUid, "meds_items"), payload));
         }
         editingMedId = null;
         closeSheet('meds-item-modal');
     } catch (err) {
         console.error('İlaç kaydı hatası:', err);
         alert('Kayıt sırasında bir hata oluştu.');
+    } finally {
+        if (btn) btn.disabled = false;
     }
 }
 
 async function saveSymptomEntry() {
     if (!currentUid) return;
+    const btn = document.getElementById('med-symp-save-btn');
+    if (btn?.disabled) return;
     const name = (document.getElementById('med-symp-name')?.value || '').trim();
     const severity = Math.min(5, Math.max(1, parseInt(document.getElementById('med-symp-severity')?.value, 10) || 3));
     const timeStr = (document.getElementById('med-symp-time')?.value || '').trim() || toHHMM(new Date());
     const note = (document.getElementById('med-symp-note')?.value || '').trim().slice(0, 200);
 
     if (!name) { alert('Lütfen bir belirti seç ya da yaz.'); return; }
+    if (btn) btn.disabled = true;
     try {
-        await addDoc(collection(db, "users", currentUid, "meds_symptoms"), {
+        await settleSave(addDoc(collection(db, "users", currentUid, "meds_symptoms"), {
             dateStr: selectedDateStr,
             timeStr,
             name,
             severity,
             note,
             createdAt: serverTimestamp()
-        });
+        }));
         document.getElementById('med-symp-name').value = '';
         document.getElementById('med-symp-note').value = '';
     } catch (err) {
         console.error('Belirti kaydı hatası:', err);
         alert('Belirti kaydedilemedi.');
+    } finally {
+        if (btn) btn.disabled = false;
     }
 }
 

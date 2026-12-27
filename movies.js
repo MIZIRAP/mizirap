@@ -4,7 +4,7 @@ import { collection, onSnapshot, serverTimestamp, doc, writeBatch, query, orderB
 import { escapeHtml, foldText, toMillisSafe, pickActiveMovie, movieSummary, pendingEdit } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
-import { openSheet, closeSheet } from "./sheet.js";
+import { openSheet, closeSheet, isSheetOpen } from "./sheet.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
 import { markChip } from "./exercises.js";
@@ -138,6 +138,7 @@ function openEdit(movie) {
 }
 
 async function saveNew() {
+    if (!isSheetOpen('movie-add-modal')) return;
     const data = currentUid && readForm('add');
     if (!data) return;
     const ref = doc(collection(db, "users", currentUid, "movies"));
@@ -154,6 +155,7 @@ async function saveNew() {
 }
 
 async function saveEdit() {
+    if (!isSheetOpen('movie-edit-modal')) return;
     const id = editId;
     const data = movies.some(m => m.id === id) && readForm('edit');
     if (!data) return;

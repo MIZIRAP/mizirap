@@ -2,7 +2,7 @@ import "./screens/water.js";
 import { db } from "./firebase-config.js";
 import { collection, doc, increment, onSnapshot, query, orderBy, serverTimestamp, writeBatch, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
-import { getDailySummaryRef } from "./dashboard.js";
+import { getDailySummaryRef, prepareDayRemoval } from "./dashboard.js";
 import { openSheet, closeSheet } from "./sheet.js";
 import { bindStepper, isToday, logDate, renderWeekBars, startOfWeek, swipeLogRow } from "./daily-ui.js";
 import { deleteWithUndo, offerUndo } from "./undo.js";
@@ -16,12 +16,10 @@ const TYPE_LABELS = { 'Glass of Water': 'Bardak su', 'Water Bottle': 'Şişe su'
 let currentUid = null;
 let dailyGoal = DEFAULT_GOAL;
 let waterLogs = [];         // bu haftanın kayıtları
-let loaded = false;         // kayıtlar gelmeden toplam hesaplanamaz
 let pending = null;         // { amount, type, icon, timer }: henüz yazılmamış dokunuşlar
 
 const $ = (id) => document.getElementById(id);
 const amountOf = (log) => Number(log.amount) || 0;
-const todayTotal = (exceptId) => waterLogs.filter(l => isToday(l) && l.id !== exceptId).reduce((sum, l) => sum + amountOf(l), 0);
 
 // ---------- Kaydetme ----------
 function commitWater(change, total) {
@@ -35,7 +33,7 @@ function saveLog(amount, type, icon) {
     if (!currentUid || amount <= 0) return;
     const ref = doc(collection(db, "users", currentUid, "waterLogs"));
     // Beklenmez: çevrimdışıyken de kayıt sıraya girer ve ekranda hemen görünür
-    commitWater(batch => batch.set(ref, { amount, type, icon, createdAt: serverTimestamp() }), loaded ? todayTotal(ref.id) + amount : increment(amount))
+    commitWater(batch => batch.set(ref, { amount, type, icon, createdAt: serverTimestamp() }), increment(amount))
         .catch(err => {
             console.error("Su kaydı hatası:", err);
             alert("Su eklenirken bir hata oluştu.");
@@ -61,14 +59,20 @@ function flushPending() {
     render();
 }
 
-function removeLog(log) {
-    const summary = getDailySummaryRef(currentUid);
-    return deleteWithUndo([doc(db, "users", currentUid, "waterLogs", log.id)], {
-        label: 'Su kaydı silindi',
-        errorText: 'Kayıt silinemedi. Bağlantını kontrol edip yeniden dene.',
-        extra: batch => batch.set(summary, { waterAmount: todayTotal(log.id) }, { merge: true }),
-        undoExtra: batch => batch.set(summary, { waterAmount: increment(amountOf(log)) }, { merge: true })
-    });
+async function removeLog(log) {
+    try {
+        const p = await prepareDayRemoval(currentUid, { col: 'waterLogs', field: 'waterAmount', sumField: 'amount', logId: log.id, amount: amountOf(log) });
+        return deleteWithUndo([p.target], {
+            label: 'Su kaydı silindi',
+            errorText: 'Kayıt silinemedi. Bağlantını kontrol edip yeniden dene.',
+            extra: p.extra,
+            undoExtra: p.undoExtra
+        });
+    } catch (err) {
+        console.error('Kayıt silinemedi:', err);
+        alert('Kayıt silinemedi. Bağlantını kontrol edip yeniden dene.');
+        return false;
+    }
 }
 
 // Henüz yazılmamış dokunuş: silmek yalnızca bekleyeni bırakır
@@ -136,7 +140,6 @@ function startWaterListeners(uid) {
     const q = query(collection(db, "users", uid, "waterLogs"), where("createdAt", ">=", startOfWeek()), orderBy("createdAt", "desc"));
     registerFirestoreListener('water_logs', onSnapshot(q, (snap) => {
         // 'estimate': çevrimdışıyken sunucu saati bekleyen kayıtlar da bugüne sayılır
-        loaded = true;
         waterLogs = snap.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }));
         render();
     }, err => console.error("Su kayıtları alınamadı:", err)));
@@ -191,6 +194,5 @@ export function clearWater() {
     stopWaterListeners();
     currentUid = null;
     waterLogs = [];
-    loaded = false;
     dailyGoal = DEFAULT_GOAL;
 }

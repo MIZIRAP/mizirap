@@ -1,7 +1,7 @@
 // Oyunlar: oyun kutuları, zorluk seçimi, süre, rekor ve kayıt. Oyunların listesi games-list.js, her oyun kendi dosyasındadır.
 import "./screens/games.js";
 import { db } from "./firebase-config.js";
-import { doc, increment, onSnapshot, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { doc, getDoc, getDocFromCache, increment, onSnapshot, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { closeSheet, openSheet, showConfirm } from "./sheet.js";
 import { GAMES } from "./games-list.js";
@@ -45,13 +45,18 @@ const saveGame = () => { if (game?.state) writeSave(game.id, { state: game.state
 // ---------- İlerleme ----------
 const progressDoc = () => doc(db, 'users', currentUid, 'games', 'progress');
 
-function saveResult({ id, kind }, won, value) {
-    const old = progress.best[id];
+async function saveResult({ id, kind }, won, value) {
+    const ref = progressDoc();
+    let old = progress.best[id];
+    if (!loaded) {
+        const snap = await getDoc(ref).catch(() => getDocFromCache(ref)).catch(() => null);
+        old = snap?.data()?.best?.[id];
+    }
     const best = old === undefined ? value : RECORDS[GAMES[kind].record].better(value, old);
     const change = { best: { [id]: best }, updatedAt: serverTimestamp() };
     if (won) change.wins = { [kind]: increment(1) };
     // Çevrimdışıyken de hemen yerel kopyaya işlenir, sunucuya bağlantı gelince gider
-    setDoc(progressDoc(), change, { merge: true }).catch(err => {
+    setDoc(ref, change, { merge: true }).catch(err => {
         console.error('Oyun sonucu kaydedilemedi:', err);
         alert('Sonucun kaydedilemedi. İnternet bağlantını kontrol et.');
     });
@@ -123,7 +128,7 @@ function dropGame() {
 function startGame(next) {
     game?.board?.stop();
     let saved = readSaves()[next.id];
-    if (saved?.daily && saved.state?.day !== formatLocalDateYMD()) saved = null;      // dünün kelimesi
+    if (saved && (saved.daily ? saved.state?.day !== formatLocalDateYMD() : saved.state?.done)) saved = null;      // dünün ya da bitmiş oyun
     game = { ...next, state: saved?.state || null, seconds: saved?.seconds || 0, board: null, ended: false };
     if (history.state?.view !== 'view-game') history.pushState({ view: 'view-game' }, '', '?view=view-game');
     window.showView('view-game');

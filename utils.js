@@ -373,6 +373,40 @@ export async function settleSave(saving) {
     alert("Çevrimdışı görünüyorsun. Kayıt cihazda tutuldu, bağlantı gelince eşitlenecek.");
 }
 
+// Su hedefini ml'ye çevirir (0.5-10 arası litre sayılır); 500-10000 ml dışındaysa null döner
+export function toWaterGoalMl(value) {
+    const raw = String(value ?? '').trim().toLowerCase().replace(',', '.');
+    const m = raw.match(/^(-?\d+(?:\.\d+)?)\s*(ml|l|lt|litre)?$/i);
+    let n = m ? Number(m[1]) : Number(raw);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    const unit = m?.[2];
+    if (unit && unit !== 'ml') n *= 1000;
+    else if (!unit && n <= 10) n *= 1000;
+    n = Math.round(n);
+    return n >= 500 && n <= 10000 ? n : null;
+}
+
+const DAY_PREFIXES = [
+    ['pazartesi', 1], ['cumartesi', 6], ['carsamba', 3], ['persembe', 4],
+    ['pazar', 0], ['sali', 2], ['cuma', 5]
+];
+const DAY_ABBR = { pzt: 1, sal: 2, car: 3, per: 4, cum: 5, cmt: 6, paz: 0 };
+
+// Gün adlarını (tam ad, kısaltma, "günleri" vb.) 0=Pazar..6=Cumartesi dizisine çevirir
+export function parseDayNames(days) {
+    const out = [];
+    for (const item of (days || [])) {
+        for (const raw of foldText(String(item)).split(/[\s,]+/)) {
+            const token = raw.replace(/[.;:!?]+$/g, '');
+            if (!token) continue;
+            const hit = DAY_PREFIXES.find(([prefix]) => token.startsWith(prefix));
+            const day = hit ? hit[1] : DAY_ABBR[token];
+            if (day !== undefined && !out.includes(day)) out.push(day);
+        }
+    }
+    return out;
+}
+
 // Gelir eksi gider
 export function calcBalance(txs) {
     if (!txs) return 0;

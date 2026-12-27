@@ -3,7 +3,7 @@ import { db } from "./firebase-config.js";
 import { collection, doc, getDoc, setDoc, onSnapshot, query, orderBy, where, serverTimestamp, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, foldText, formatLocalDateYMD, settleSave, toMillisSafe } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
-import { getDailySummaryRef } from "./dashboard.js";
+import { getDailySummaryRef, prepareDayRemoval } from "./dashboard.js";
 import { analyzeFoodPhotoWithGemini, computePhotoTotals, createSaveGuard, estimateBase64Bytes, PHOTO_MAX_BASE64_BYTES } from "./photoCaloriesCore.js";
 import { openSheet, closeSheet } from "./sheet.js";
 import { bindStepper, isToday, logDate, renderWeekBars, startOfWeek, swipeLogRow } from "./daily-ui.js";
@@ -207,15 +207,20 @@ async function addPortionToLog() {
 }
 
 // ---------- Günlük ekran ----------
-function removeLog(log) {
-    const summary = getDailySummaryRef(currentUid);
-    const addKcal = (n) => (batch) => batch.set(summary, { caloriesConsumed: increment(n) }, { merge: true });
-    return deleteWithUndo([doc(db, "users", currentUid, "calorieLogs", log.id)], {
-        label: 'Öğün silindi',
-        errorText: 'Kayıt silinemedi.',
-        extra: addKcal(-num(log.kcal)),
-        undoExtra: addKcal(num(log.kcal))
-    });
+async function removeLog(log) {
+    try {
+        const p = await prepareDayRemoval(currentUid, { col: 'calorieLogs', field: 'caloriesConsumed', sumField: 'kcal', logId: log.id, amount: num(log.kcal) });
+        return deleteWithUndo([p.target], {
+            label: 'Öğün silindi',
+            errorText: 'Kayıt silinemedi.',
+            extra: p.extra,
+            undoExtra: p.undoExtra
+        });
+    } catch (err) {
+        console.error('Kayıt silinemedi:', err);
+        alert('Kayıt silinemedi.');
+        return false;
+    }
 }
 
 function render() {

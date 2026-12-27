@@ -6,7 +6,7 @@ import {
     escapeHtml, foldText, formatLocalDateYMD, parseLocalDate, calculateAgeFromDob, buildProfileContextLine,
     CURRENCY_SYMBOLS, getFinanceCurrency, formatMoney,
     getPendingSubscriptionOccurrences, getUpcomingSubscriptions, resumedGeneratedMonth,
-    pickActiveBook, getLastActiveBookId, bookSummary, pickActiveMovie, movieSummary
+    pickActiveBook, getLastActiveBookId, bookSummary, pickActiveMovie, movieSummary, toWaterGoalMl
 } from "./utils.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { aiCreateNewProgram, aiAddDayToProgram, aiAddExerciseToDay, aiDeleteDay, aiGetSplits, aiGetUserWorkoutContext, aiRemoveExerciseFromDay, aiUpdateExerciseSets, aiEnsureWorkoutLoaded } from "./workout.js";
@@ -1220,7 +1220,7 @@ const aiTools = [{
             parameters: {
                 type: "OBJECT",
                 properties: {
-                    waterGoal: { type: "NUMBER", description: "Günlük su hedefi (ml cinsinden, örn: 3000)" }
+                    waterGoal: { type: "NUMBER", description: "Günlük su hedefi (ml cinsinden; litre söylenirse 1000 ile çarp, örn: 3 litre = 3000)" }
                 },
                 required: ["waterGoal"]
             }
@@ -1831,7 +1831,7 @@ function describeCall(funcCall) {
     } else if (funcCall.name === "update_calorie_goal") {
         desc = `🎯 Kalori Hedefi: ${args.calories} kcal`;
     } else if (funcCall.name === "update_water_goal") {
-        desc = `💧 Su Hedefi: ${args.waterGoal} ml`;
+        desc = `💧 Su Hedefi: ${toWaterGoalMl(args.waterGoal) ?? args.waterGoal} ml`;
     } else if (funcCall.name === "add_book") {
         desc = `📚 Kitap Ekle: ${args.title}`;
     } else if (funcCall.name === "update_book_progress") {
@@ -2412,8 +2412,8 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 if (sumSnap.exists() && sumSnap.data().waterAmount) consumed = sumSnap.data().waterAmount;
                 message = JSON.stringify({ dailyWaterGoal: goal, waterConsumedToday: consumed });
             } else if (funcCall.name === "update_water_goal") {
-                const newGoal = Math.round(Number(funcCall.args.waterGoal));
-                if (!newGoal || newGoal <= 0) throw new Error("Geçersiz su hedefi.");
+                const newGoal = toWaterGoalMl(funcCall.args.waterGoal);
+                if (!newGoal) throw new Error("Su hedefi 500-10000 ml arasında olmalı (litre söylendiyse ml'ye çevir).");
                 const batch = writeBatch(db);
                 batch.set(doc(db, "users", currentUid, "settings", "water"), { dailyGoal: newGoal, updatedAt: serverTimestamp() }, { merge: true });
                 batch.set(getDailySummaryRef(currentUid), { waterGoal: newGoal }, { merge: true });

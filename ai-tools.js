@@ -3,7 +3,8 @@
 // describe (onay kartı metni) ve run(args, ctx) -> modele dönen metin.
 import { db } from "./firebase-config.js";
 import { collection, doc, addDoc, deleteDoc, getDoc, getDocs, setDoc, updateDoc, writeBatch, increment, serverTimestamp, Timestamp, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { calculateAgeFromDob, foldText, formatLocalDateYMD, parseLocalDate, getLastActiveBookId, pickActiveBook, bookSummary, pickActiveMovie, movieSummary, toMillisSafe } from "./utils.js";
+import { calculateAgeFromDob, foldText, formatLocalDateYMD, parseDayNames, parseLocalDate, getLastActiveBookId, pickActiveBook, bookSummary, pickActiveMovie, movieSummary, toMillisSafe } from "./utils.js";
+import { prepareDayRemoval } from "./dashboard.js";
 import { aiEnsureWorkoutLoaded, aiGetSplits, aiCreateFullProgram, aiDeleteProgram, aiActivateProgram, aiStartWorkout, aiRenameProgram } from "./workout.js";
 import { logWorkout } from "./activeSession.js";
 import { restoreExercises, ensureMuscleMap, exerciseNames, exerciseInCategory, exerciseCategory } from "./exercises.js";
@@ -83,11 +84,10 @@ async function addDayLog(ctx, { col, data, date, field, amount, label }) {
     });
 }
 
-const removeDayLog = (ctx, { col, log, date, field, amount, label }) => deleteWithUndo([doc(ctx.userCol(col), log.id)], {
-    label,
-    extra: batch => batch.set(summaryOf(ctx, date), { [field]: increment(-amount) }, { merge: true }),
-    undoExtra: batch => batch.set(summaryOf(ctx, date), { [field]: increment(amount) }, { merge: true })
-});
+async function removeDayLog(ctx, { col, log, date, field, sumField, amount, label }) {
+    const p = await prepareDayRemoval(ctx.uid, { col, field, sumField, logId: log.id, amount, dateStr: date });
+    return deleteWithUndo([p.target], { label, extra: p.extra, undoExtra: p.undoExtra });
+}
 
 // ---------- Alışveriş ----------
 const titleOfItem = (item) => String(item.title || item.name || '').trim();
@@ -158,9 +158,6 @@ const SCREENS = {
     esneme: ['view-stretch', 'Esneme ve Fizyoterapi'], hatirlaticilar: ['view-reminders', 'Hatırlatıcılar'],
     oyunlar: ['view-games', 'Oyunlar'], hizli_okuma: ['view-reading', 'Hızlı Okuma'], ingilizce: ['view-english', 'İngilizce'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
 };
-// Gün adı kısa ya da uzun yazılabilir
-const DAY_KEYS = { paz: 0, pzt: 1, pazartesi: 1, sal: 2, car: 3, per: 4, cum: 5, cmt: 6, cumartesi: 6 };
-const dayNumbers = (days) => (days || []).map(d => foldText(String(d)).trim()).map(d => DAY_KEYS[d] ?? DAY_KEYS[d.slice(0, 3)]).filter(d => d !== undefined);
 const toMinutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
 // ---------- Her zamanki öğünler ----------
@@ -617,7 +614,7 @@ export const extraTools = {
         async run(a, ctx) {
             const date = dayOf(a, ctx);
             const log = ctx.findByName(await logsOfDay(ctx, "calorieLogs", date), a.foodName, 'öğün');
-            await removeDayLog(ctx, { col: "calorieLogs", log, date, field: 'caloriesConsumed', amount: num(log.kcal), label: 'Öğün silindi' });
+            await removeDayLog(ctx, { col: "calorieLogs", log, date, field: 'caloriesConsumed', sumField: 'kcal', amount: num(log.kcal), label: 'Öğün silindi' });
             return `'${log.name}' (${num(log.kcal)} kcal) ${date} gününden silindi.`;
         }
     },
@@ -630,7 +627,7 @@ export const extraTools = {
             const logs = await logsOfDay(ctx, "waterLogs", date);
             const log = num(a.amount) > 0 ? logs.find(l => num(l.amount) === num(a.amount)) : logs[0];
             if (!log) throw new Error(`Eşleşen su kaydı yok. O günün kayıtları: ${logs.map(l => `${num(l.amount)} ml`).join(', ') || 'boş'}.`);
-            await removeDayLog(ctx, { col: "waterLogs", log, date, field: 'waterAmount', amount: num(log.amount), label: 'Su kaydı silindi' });
+            await removeDayLog(ctx, { col: "waterLogs", log, date, field: 'waterAmount', sumField: 'amount', amount: num(log.amount), label: 'Su kaydı silindi' });
             return `${num(log.amount)} ml su kaydı silindi.`;
         }
     },
@@ -1124,7 +1121,7 @@ export const extraTools = {
         required: ["title", "time", "repeat"], instant: true,
         describe: a => `⏰ Hatırlatıcı: ${a.title} (${a.time})`,
         async run(a, ctx) {
-            const days = a.repeat === 'her_gun' ? [] : a.repeat === 'gunler' ? dayNumbers(a.days) : undefined;
+            const days = a.repeat === 'her_gun' ? [] : a.repeat === 'gunler' ? parseDayNames(a.days) : undefined;
             if (a.repeat === 'gunler' && !days.length) throw new Error("Gün listesi gerekli.");
             const data = buildReminder({ title: a.title, kind: a.kind, time: a.time, days, dateStr: textOf(a.date), everyHours: a.every_hours, until: a.until });
             const ref = await addDoc(ctx.userCol("reminders"), { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
@@ -1162,7 +1159,7 @@ export const extraTools = {
                 ? { active: r.active }
                 : buildReminder({
                     title: a.new_title || r.title, kind: r.kind, time: a.time || r.times[0], routineId: r.routineId, everyHours, until: a.until || (gap ? r.times.at(-1) : null),
-                    days: repeat === 'her_gun' ? [] : repeat === 'gunler' ? (a.days?.length ? dayNumbers(a.days) : r.days || []) : undefined,
+                    days: repeat === 'her_gun' ? [] : repeat === 'gunler' ? (a.days?.length ? parseDayNames(a.days) : r.days || []) : undefined,
                     // Geçmişte kalan tek seferlik hatırlatıcı en yakın uygun güne kurulur
                     dateStr: textOf(a.date) || (r.dateStr >= formatLocalDateYMD() && !a.time ? r.dateStr : r.dateStr > formatLocalDateYMD() ? r.dateStr : '')
                 });
@@ -1178,7 +1175,7 @@ export const extraTools = {
     },
     delete_reminder: {
         description: "Bir hatırlatıcıyı siler.",
-        props: { title: STR("Hatırlatıcının metni") }, required: ["title"], instant: true,
+        props: { title: STR("Hatırlatıcının metni") }, required: ["title"],
         describe: a => `🗑️ Hatırlatıcıyı Sil: ${a.title}`,
         async run(a, ctx) {
             const r = ctx.findByName(await ctx.readAll("reminders"), a.title, 'hatırlatıcı', 'title');
@@ -1228,7 +1225,7 @@ export const extraTools = {
     },
     delete_stretch_routine: {
         description: "Kayıtlı bir esneme seansını siler.",
-        props: { name: STR("Seansın adı") }, required: ["name"], instant: true,
+        props: { name: STR("Seansın adı") }, required: ["name"],
         describe: a => `🗑️ Esneme Seansını Sil: ${a.name}`,
         async run(a, ctx) {
             const r = ctx.findByName(await ctx.readAll("stretch_routines"), a.name, 'seans', 'name');

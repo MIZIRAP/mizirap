@@ -4,7 +4,7 @@ import { collection, doc, getDoc, setDoc, getDocs, query, orderBy, limit, onSnap
 import { escapeHtml, foldText, formatDate, formatLocalDateYMD, parseLocalDate } from "./utils.js";
 import { registerListener } from "./listenerManager.js";
 import { openActiveSession, closeActiveSession, getActiveSessionDayId } from "./activeSession.js";
-import { openSheet, closeSheet, showConfirm } from "./sheet.js";
+import { openSheet, closeSheet, isSheetOpen, showConfirm } from "./sheet.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo, offerUndo } from "./undo.js";
 import { initExercises, clearExercises, ensureMuscleMap, exerciseNames, exerciseRegion, exerciseCategory, exerciseInCategory, markChip } from "./exercises.js";
@@ -582,7 +582,7 @@ window.fillSplitTemplate = (type) => {
 };
 
 window.createNewSplitFromPopup = async () => {
-    if (!currentUid) return;
+    if (!currentUid || !isSheetOpen('modal-new-split')) return;
     const name = document.getElementById('new-split-name-input').value.trim();
     const note = document.getElementById('new-split-note-input').value.trim();
     if (!name) {
@@ -618,6 +618,7 @@ window.openNewDayModal = (splitId) => {
 window.closeNewDayModal = () => closeSheet('modal-new-day');
 
 window.createNewDayFromPopup = async () => {
+    if (!isSheetOpen('modal-new-day')) return;
     const name = document.getElementById('new-day-name-input').value.trim();
     if (!name) {
         alert("Lütfen bir gün adı gir.");
