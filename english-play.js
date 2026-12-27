@@ -269,7 +269,7 @@ export function play({ root, bar, questions, mode = 'lesson', onAnswer, onDone }
         if (q.k === 'card') main('Devam', submit);
         else if (!ui.auto) main('Kontrol et', submit, !ui.ready());
         else if (q.k !== 'match') foot.innerHTML = '';
-        if (['type', 'dictation', 'fix', 'build'].includes(q.k)) {
+        if (['type', 'dictation', 'fix', 'build'].includes(q.k) || (mode === 'test' && q.k === 'choice')) {
             foot.insertAdjacentHTML('beforeend', '<button type="button" class="mzr-link" data-skip>Bilmiyorum</button>');
             foot.lastChild.onclick = () => { if (!answered) { answered = true; settle({ ok: false, given: '' }); } };
         }

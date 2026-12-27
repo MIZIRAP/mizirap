@@ -1,9 +1,12 @@
 // Renk sıralama: tüplerdeki renkleri ayırma. Bölümler numaradan üretilir, aynı numara hep aynı bölümdür.
 import { seededRandom, shuffle } from "./sudoku.js";
+import { burst } from "./game-fx.js";
 
 const CAP = 4;
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
 const NAMES = ['mavi', 'turuncu', 'yeşil', 'sarı', 'pembe', 'koyu yeşil', 'mor', 'kırmızı', 'gri'];
+const COLORS = ['#2F86EE', '#FF7A1F', '#21C08B', '#FFC414', '#FF7DB8', '#0C7A22', '#8453F0', '#F0383F', '#9AA3B5'];
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 // Renkleri ayırt etmek zor gelirse diye her rengin bir de işareti var
 const MARKS = ['●', '▲', '■', '◆', '✚', '▼', '◐', '✖', '○'];
 
@@ -57,7 +60,7 @@ export function createTubes([low, high], section) {
 export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
     const state = saved || { section, tubes: createTubes(spec.colors, section), moves: 0, extra: false, hints: 0 };
     const history = [];
-    let picked = -1, over = false, timer = null, message = '';
+    let picked = -1, over = false, timer = null, sparkle = null, message = '';
 
     root.innerHTML = `
         <div class="tb-rack"></div>
@@ -72,24 +75,51 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
     const first = () => history[0]?.tubes;
 
     const paint = (fresh = []) => {
-        const count = state.tubes.length;
-        rack.style.setProperty('--per', count > 6 ? Math.ceil(count / 2) : count);
-        rack.innerHTML = state.tubes.map((t, i) => `<button type="button" class="tb-tube${i === picked ? ' is-picked' : ''}${t.length && isDone(t) ? ' is-done' : ''}" data-tube="${i}" aria-label="${i + 1}. tüp: ${t.length ? [...t].reverse().map(c => NAMES[c]).join(', ') : 'boş'}">${t.map((c, k) => `<i style="--ball:${c < 8 ? `var(--c${c + 1})` : 'var(--label-3)'}"${fresh[0] === i && k >= t.length - fresh[1] ? ' class="is-new"' : ''}>${MARKS[c]}\uFE0E</i>`).join('')}</button>`).join('');
+        const count = state.tubes.length, per = count > 6 ? Math.ceil(count / 2) : count;
+        rack.style.setProperty('--per', per);
+        const drawn = state.tubes.map((t, i) => `<button type="button" class="tb-tube${i === picked ? ' is-picked' : ''}${t.length && isDone(t) ? ` is-done${fresh[0] === i ? ' is-fresh' : ''}` : ''}" data-tube="${i}" style="--free:${CAP - t.length}" aria-label="${i + 1}. tüp: ${t.length ? [...t].reverse().map(c => NAMES[c]).join(', ') : 'boş'}">${t.map((c, k) => `<i style="--ball:${COLORS[c]}"${i === picked && k === t.length - 1 ? ' class="is-up"' : ''}>${MARKS[c]}\uFE0E</i>`).join('')}</button>`);
+        rack.innerHTML = Array.from({ length: Math.ceil(count / per) }, (_, r) => `<div class="tb-row">${drawn.slice(r * per, r * per + per).join('')}</div>`).join('');
         root.querySelector('[data-key="undo"]').disabled = root.querySelector('[data-key="restart"]').disabled = !history.length;
         root.querySelector('[data-key="extra"]').disabled = state.extra;
         root.querySelector('.gm-tip').textContent = message || 'Bir tüpe dokun, sonra dökeceğin tüpe. Renk yalnızca aynı rengin üstüne ya da boş tüpe dökülür.';
         onChange(state, `${state.section}. bölüm · ${state.moves} hamle`);
     };
+    const tubeAt = (i) => rack.querySelector(`[data-tube="${i}"]`);
+    // Bilyeler eski yerinden kalkar, tüplerin üstünden geçip sırayla düşer
+    const fly = (from, a, b) => {
+        const to = tubeAt(b), landed = [...to.children].slice(-from.length);
+        if (calm.matches || !to.animate) return;
+        const top = Math.min(from.mouth, to.getBoundingClientRect().top) - from.spots[0].height - 6;
+        to.classList.add('is-landing');
+        landed.forEach((el, k) => {
+            const now = el.getBoundingClientRect(), was = from.spots[k];
+            const dx = was.left - now.left, up = top - now.top;
+            el.animate([
+                { translate: `${dx}px ${was.top - now.top}px`, easing: 'ease-out' },
+                { translate: `${dx}px ${up}px`, offset: 0.3, easing: 'ease-in-out' },
+                { translate: `0 ${up}px`, offset: 0.62, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
+                { translate: '0 0', offset: 0.88, easing: 'ease-out' }, { translate: '0 -5px', offset: 0.94, easing: 'ease-in' }, { translate: '0 0' }
+            ], { duration: 400, delay: k * 55, fill: 'backwards' });
+        });
+        setTimeout(() => to.classList.remove('is-landing'), 400 + landed.length * 55);
+        try { navigator.vibrate?.(12); } catch {}
+    };
     const move = (a, b) => {
+        const source = tubeAt(a);
         const count = Math.min(topRun(state.tubes[a]), CAP - state.tubes[b].length);
+        // Üstteki bilye ilk kalkar, en alta o düşer
+        const from = { length: count, mouth: source.getBoundingClientRect().top, spots: [...source.children].slice(-count).reverse().map(el => el.getBoundingClientRect()) };
         history.push({ tubes: state.tubes, moves: state.moves, extra: state.extra });
+        const color = state.tubes[a].at(-1);
         state.tubes = pour(state.tubes, a, b);
         state.moves++;
         picked = -1;
         paint([b, count]);
+        fly(from, a, b);
+        if (isDone(state.tubes[b])) sparkle = setTimeout(() => burst(tubeAt(b), [COLORS[color], '#fff', '#FFD23F'], 18, 90), 560);
         if (isWon(state.tubes)) {
             over = true;
-            timer = setTimeout(() => onEnd({ won: true, record: state.section, title: `${state.section}. bölüm bitti`, stars: state.extra || state.hints > 1 ? 1 : state.hints ? 2 : 3, text: `${state.moves} hamlede ayırdın.` }), 800);
+            timer = setTimeout(() => onEnd({ won: true, record: state.section, title: `${state.section}. bölüm bitti`, stars: state.extra || state.hints > 1 ? 1 : state.hints ? 2 : 3, text: `${state.moves} hamlede ayırdın.` }), 1300);
         }
     };
 
@@ -125,5 +155,5 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
         if (key) paint();
     };
     paint();
-    return { stop: () => clearTimeout(timer) };
+    return { stop: () => { clearTimeout(timer); clearTimeout(sparkle); } };
 }

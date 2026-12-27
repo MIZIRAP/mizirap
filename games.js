@@ -5,6 +5,7 @@ import { doc, increment, onSnapshot, serverTimestamp, setDoc } from "https://www
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { closeSheet, openSheet, showConfirm } from "./sheet.js";
 import { GAMES } from "./games-list.js";
+import { TILES, confetti } from "./game-fx.js";
 import { formatLocalDateYMD } from "./utils.js";
 
 const EMPTY = { best: {}, wins: {} };
@@ -67,7 +68,7 @@ function listen() {
 
 // ---------- Oyun kutuları ve zorluk seçimi ----------
 function drawHub() {
-    $('games-grid').innerHTML = Object.entries(GAMES).map(([kind, g]) => `<button type="button" class="tool-card-item" data-game="${kind}"><span class="mzr-icon ${g.tint}">${icon(g.icon)}</span><strong>${g.name}</strong><small id="games-sub-${kind}"></small></button>`).join('');
+    $('games-grid').innerHTML = Object.entries(GAMES).map(([kind, g]) => `<button type="button" class="tool-card-item gm-tile" data-game="${kind}" style="--a:${TILES[kind][0]};--b:${TILES[kind][1]};--edge:${TILES[kind][2]}">${TILES[kind][3]}<strong>${g.name}</strong><small id="games-sub-${kind}"></small></button>`).join('');
 }
 
 function renderHub() {
@@ -130,6 +131,7 @@ function startGame(next) {
 
 function mountGame() {
     const g = game;
+    $('view-game').dataset.kind = g.kind;       // sahnenin renkleri (games.css)
     $('game-title').textContent = GAMES[g.kind].name;
     $('game-info').textContent = '';
     $('game-time').textContent = clock(g.seconds);
@@ -202,6 +204,7 @@ function endGame(g, result) {
         startLevel(g.kind, g.level);
     };
     openSheet('game-end-modal');
+    if (won) confetti();
 }
 
 function tick() {

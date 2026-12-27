@@ -8,7 +8,7 @@ import { closeSheet, openSheet, showConfirm } from "./sheet.js";
 import { escapeHtml as esc, foldText, formatLocalDateYMD } from "./utils.js";
 import {
     INTERVALS, LEVELS, PASS, STEPS, UNITS, buildDictionary, dayNumber, dueWords, graded, grammarLesson, ieltsBand, levelDone, levelUnits, listeningLesson, lookup,
-    nextStep, pack, parseExam, parseLevel, parsePacks, pictureLesson, reviewQuestion, shuffle, spellingLesson, streak, testFrom, unitDone, unpack, wordGoal, wordLesson, wordStats, ydsLevel
+    nextStep, pack, PLACE_SIZE, parseExam, parseLevel, parsePacks, pictureLesson, placementRound, placementVerdict, reviewQuestion, shuffle, spellingLesson, streak, testFrom, unitDone, unpack, wordGoal, wordLesson, wordStats, ydsLevel
 } from "./english-core.js";
 import { canSpeak, hush, say } from "./english-speech.js";
 import { examQuestions, icon, play, playExam, reviewHtml, speakButton } from "./english-play.js";
@@ -493,25 +493,39 @@ async function startReview(chained = false) {
     });
 }
 
-// Düzey testi: her düzeyden altı soru, dördünü bilen bir üst düzeyin sorularını görür
+// Düzey testi: bir düzeyi geçen sonrakinin sorularını görür, geçemediği ilk düzeyden başlar. Kural english-core.js placementVerdict'te
 function startPlacement() {
     return begin('Düzey testi', (r) => {
-        const round = async (n) => {
+        const scores = [];
+        const round = async (n, used = new Set(), before = []) => {
             const list = await units(LEVELS[n].id);
             if (run !== r) return;
-            const choices = testFrom(list, 80).filter(q => q.k === 'choice' && !q.listen);
-            const picked = [...choices.filter(q => q.word).slice(0, 3), ...choices.filter(q => !q.word).slice(0, 3)];
-            r.stop = play({ ...kit(), mode: 'test', questions: shuffle(picked), onDone: ({ right }) => {
-                if (right >= 4 && n < LEVELS.length - 1) { round(n + 1).catch(() => done(n)); return; }
+            r.stop = play({ ...kit(), mode: 'test', questions: placementRound(list, used), onDone: ({ review }) => {
+                const all = [...before, ...review], verdict = placementVerdict(all);
+                if (verdict === 'more') { round(n, used, all).catch(failed); return; }
+                scores.push([LEVELS[n], Math.round(all.filter(x => x.ok).length / all.length * 100)]);
+                if (verdict === 'pass' && n < LEVELS.length - 1) { round(n + 1).catch(failed); return; }
                 done(n);
             } });
+        };
+        const failed = (err) => {
+            console.error('Düzey testi sürdürülemedi:', err);
+            if (run === r) result({ value: 'Yarım kaldı', unit: '', lines: ['Sorular yüklenemedi. İnternet bağlantını kontrol edip testi yeniden başlat.'] });
         };
         const done = (n) => {
             const l = LEVELS[n];
             store('progress', { level: l.id });
-            result({ value: l.id.toUpperCase(), unit: l.name, lines: [`Programın ${l.id.toUpperCase()} düzeyinden başlıyor.`, 'Kolay ya da zor gelirse istediğin an başka bir düzeyi açıp oradan sürdürebilirsin.'], next: { label: 'İlk derse başla', go: () => startNext(nextStep(data.steps, l.id), true) } });
+            result({ value: l.id.toUpperCase(), unit: l.name, lines: [
+                `Doğru oranın: ${scores.map(([x, p]) => `${x.id.toUpperCase()} %${p}`).join(', ')}.`,
+                `Programın ${l.id.toUpperCase()} düzeyinden başlıyor. ${n ? `${LEVELS[n - 1].id.toUpperCase()} sorularını geçtin, ${l.id.toUpperCase()} içinde henüz eksiklerin var.` : 'Temelden başlamak sonraki dersleri kolaylaştırır.'}`,
+                'Bu test kelime ve dil bilgisini ölçer, konuşmayı ölçmez. Kolay ya da zor gelirse ayarlardan düzeyi değiştirebilirsin.'
+            ], next: { label: 'İlk derse başla', go: () => startNext(nextStep(data.steps, l.id), true) } });
         };
-        return round(0);
+        const { root } = kit();
+        root.innerHTML = `<p class="rd-lead">Gerçek düzeyini bulalım</p>
+            <ul class="rd-steps"><li>Her düzeyden ${PLACE_SIZE} soru gelir, sınırda kalırsan bir tur daha sorulur.</li><li>Soruların çoğunu yazarak yanıtlarsın, ilk harf verilir.</li><li>Emin değilsen tahmin etme, "Bilmiyorum" de. Şansla geçilen düzeyin dersleri ağır gelir.</li><li>Sözlük ya da çeviri kullanma.</li></ul>
+            <div class="en-foot">${primary('Başla', 'data-go')}</div>`;
+        root.querySelector('[data-go]').onclick = () => round(0).catch(failed);
     });
 }
 

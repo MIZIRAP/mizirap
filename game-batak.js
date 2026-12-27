@@ -17,7 +17,7 @@ export function mount(root, { spec, state, onChange, onEnd }) {
 
     root.innerHTML = `
         <div class="bt-table">
-            ${[2, 3, 1].map(p => `<div class="bt-seat is-${p}" data-seat="${p}"><strong>${NAMES[p]}</strong><small></small></div>`).join('')}
+            ${[2, 3, 1].map(p => `<div class="bt-seat is-${p}" data-seat="${p}" data-initial="${NAMES[p][0]}"><strong>${NAMES[p]}</strong><small></small></div>`).join('')}
             <div class="bt-trick"></div>
             <div class="bt-panel"></div>
         </div>

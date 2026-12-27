@@ -1,0 +1,66 @@
+// Oyunların görsel ekleri: kutulardaki üç boyutlu çizimler, patlama ve konfeti parçacıkları. Görünüm kuralları games.css dosyasındadır.
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const CONFETTI = ['#FFC21A', '#FF5F7E', '#3ED598', '#4DA3FF', '#B57BFF', '#FF934F'];
+
+function layer(ms) {
+    const el = document.createElement('div');
+    el.className = 'fx-layer';
+    el.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), ms);
+    return el;
+}
+const between = (a, b) => a + Math.random() * (b - a);
+
+/** Bir öğenin ortasından saçılan parçacıklar */
+export function burst(target, colors, count = 14, reach = 70) {
+    if (calm.matches || !target?.getBoundingClientRect || !target.animate) return;
+    const r = target.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const root = layer(900);
+    for (let k = 0; k < count; k++) {
+        const el = document.createElement('i'), size = between(5, 11), turn = Math.PI * 2 * k / count + between(-0.3, 0.3), far = between(0.45, 1) * reach;
+        el.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,${colors[k % colors.length]} 45%)`;
+        root.appendChild(el);
+        el.animate([
+            { transform: `translate(${x}px,${y}px) scale(1)`, opacity: 1 },
+            { transform: `translate(${x + Math.cos(turn) * far}px,${y + Math.sin(turn) * far + 26}px) scale(0.2)`, opacity: 0 }
+        ], { duration: between(480, 820), easing: 'cubic-bezier(0.15, 0.8, 0.4, 1)', fill: 'both' });
+    }
+}
+
+/** Oyun kazanılınca yukarıdan yağan konfeti */
+export function confetti(count = 70) {
+    if (calm.matches || !document.body.animate) return;
+    const root = layer(3600), w = innerWidth, h = innerHeight;
+    for (let k = 0; k < count; k++) {
+        const el = document.createElement('i'), x = between(0, w), size = between(7, 13);
+        el.style.cssText = `width:${size}px;height:${size * between(0.4, 1)}px;border-radius:${k % 3 ? 2 : 50}${k % 3 ? 'px' : '%'};background:${CONFETTI[k % CONFETTI.length]}`;
+        root.appendChild(el);
+        el.animate([
+            { transform: `translate3d(${x}px,-30px,0) rotate3d(1,1,0,0deg)`, opacity: 1 },
+            { opacity: 1, offset: 0.8 },
+            { transform: `translate3d(${x + between(-90, 90)}px,${h + 30}px,0) rotate3d(${between(0, 1)},1,${between(0, 1)},${between(540, 1400)}deg)`, opacity: 0.6 }
+        ], { duration: between(1700, 3100), delay: between(0, 450), easing: 'cubic-bezier(0.3, 0.5, 0.6, 1)', fill: 'both' });
+    }
+}
+
+// ---------- Kutu çizimleri ----------
+const ball = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${r}" fill="#000" opacity=".16"/><circle cx="${x - r * 0.12}" cy="${y - r * 0.14}" r="${r * 0.84}" fill="${c}"/><ellipse cx="${x - r * 0.32}" cy="${y - r * 0.4}" rx="${r * 0.3}" ry="${r * 0.2}" fill="#fff" opacity=".85"/>`;
+const block = (x, y, s, c, edge, text = '', ink = '#fff') => `<rect x="${x}" y="${y + s * 0.13}" width="${s}" height="${s}" rx="${s * 0.2}" fill="${edge}"/><rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${s * 0.2}" fill="${c}"/><rect x="${x + s * 0.09}" y="${y + s * 0.07}" width="${s * 0.82}" height="${s * 0.34}" rx="${s * 0.15}" fill="#fff" opacity=".3"/>${text !== '' ? `<text x="${x + s / 2}" y="${y + s * 0.53}" font-size="${s * (String(text).length > 2 ? 0.38 : 0.58)}" fill="${ink}">${text}</text>` : ''}`;
+const tube = (x, colors) => `<rect x="${x}" y="10" width="24" height="72" rx="12" fill="#fff" opacity=".28"/>${colors.map((c, i) => ball(x + 12, 70 - i * 19, 9.5, c)).join('')}<rect x="${x + 3}" y="16" width="3.5" height="50" rx="2" fill="#fff" opacity=".7"/><ellipse cx="${x + 12}" cy="11" rx="14.5" ry="4" fill="none" stroke="#fff" stroke-width="2.4" opacity=".9"/>`;
+const card = (x, y, turn, mark, red) => `<g transform="rotate(${turn} ${x + 19} ${y + 60})"><rect x="${x}" y="${y + 3}" width="38" height="54" rx="6" fill="#B9B4A6"/><rect x="${x}" y="${y}" width="38" height="54" rx="6" fill="#FFFDF7"/><text x="${x + 19}" y="${y + 29}" font-size="27" fill="${red ? '#C8172E' : '#1E222B'}">${mark}\uFE0E</text></g>`;
+const art = (inner) => `<svg viewBox="0 0 128 88" aria-hidden="true">${inner}</svg>`;
+
+/** Oyun kutusunun renkleri (üst, alt, kenar) ve çizimi */
+export const TILES = {
+    batak: ['#2FA36D', '#0E5437', '#083A25', art(card(18, 17, -16, '♠') + card(45, 11, 0, '♥', true) + card(72, 17, 16, '♣'))],
+    sudoku: ['#C98A4E', '#7A4A22', '#4F2D11', art([[28, 5, 5], [53, 5, ''], [78, 5, 9], [28, 31, ''], [53, 31, 1], [78, 31, ''], [28, 57, 7], [53, 57, ''], [78, 57, 3]].map(([x, y, t]) => block(x, y, 23, t === '' ? '#E9D6B4' : '#FFF6E2', '#A8763F', t, '#33210F')).join(''))],
+    mines: ['#4BA6E8', '#17649F', '#0E4570', art([0, 1, 2, 3, 4, 5].map(i => block(22 + (i % 3) * 29, 14 + Math.floor(i / 3) * 31, 27, i % 2 ? '#79C23C' : '#8AD04B', '#4C8A22')).join('') + '<path d="M62 12v30" stroke="#5B3414" stroke-width="3.4" stroke-linecap="round"/><path d="M63 11l21 8-21 9z" fill="#E3262B"/><path d="M63 11l21 8-21 3z" fill="#fff" opacity=".28"/><circle cx="93" cy="61" r="11" fill="#23262D"/><path d="M93 46v30M78 61h30M83 51l20 20M103 51l-20 20" stroke="#23262D" stroke-width="3" stroke-linecap="round"/><circle cx="89" cy="57" r="3" fill="#fff"/>')],
+    nonogram: ['#5B7FD0', '#25407F', '#182C5C', art(['01010', '11111', '11111', '01110', '00100'].flatMap((row, y) => [...row].map((on, x) => block(25 + x * 16, 3 + y * 16, 14.5, on === '1' ? '#FF6B8B' : '#3C5AA0', on === '1' ? '#B02C52' : '#2B4279'))).join(''))],
+    n2048: ['#C64FA0', '#6A1F60', '#471240', art(block(16, 8, 34, '#FFBE5C', '#B87416', 8, '#4C2A12') + block(56, 8, 34, '#E5533D', '#962A1A', 32) + block(36, 47, 34, '#6B4DF0', '#3E27A8', 256) + block(76, 47, 34, '#FFC21A', '#B57F00', 2048, '#5A3200'))],
+    kelime: ['#5C86E8', '#23409A', '#172C6E', art(block(8, 26, 34, '#1E8E3E', '#0F5723', 'O') + block(47, 26, 34, '#B26A00', '#6E4100', 'Y') + block(86, 26, 34, '#F7F2E6', '#A9AFC4', 'U', '#23304F'))],
+    tubes: ['#8A66F0', '#43289E', '#2C1872', art(tube(16, ['#2F86EE', '#FF5F57', '#2F86EE']) + tube(52, ['#FFB31A', '#FFB31A', '#FFB31A', '#FFB31A']) + tube(88, ['#21C08B', '#FF5F57']) + '<rect x="8" y="80" width="112" height="7" rx="3" fill="#C98A4C"/>')],
+    solitaire: ['#3C9FC4', '#12536F', '#0B394E', art(card(24, 6, -10, 'K') + card(45, 14, 0, 'Q', true) + card(66, 22, 10, 'J'))],
+    memory: ['#FF9A5C', '#C2366C', '#8A2049', art(`<g transform="rotate(-9 44 48)"><rect x="20" y="16" width="44" height="56" rx="9" fill="#0C6370"/><rect x="20" y="12" width="44" height="56" rx="9" fill="#1E9FAE"/><rect x="24.500" y="16.500" width="35" height="47" rx="6" fill="none" stroke="#fff" stroke-width="2" opacity=".8"/><rect x="35" y="33" width="14" height="14" rx="3" transform="rotate(45 42 40)" fill="#FFD23F"/></g><g transform="rotate(9 86 48)"><rect x="64" y="20" width="44" height="56" rx="9" fill="#C4B8A0"/><rect x="64" y="16" width="44" height="56" rx="9" fill="#FFFDF7"/><path d="M86 58c-15-10-16-24-7-25 4 0 6 3 7 5 1-2 3-5 7-5 9 1 8 15-7 25z" fill="#E8365D"/><ellipse cx="79" cy="39" rx="3" ry="2" fill="#fff" opacity=".8"/></g>`)]
+};

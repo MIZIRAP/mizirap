@@ -3,6 +3,7 @@
 // Her tahta aynı biçimde kurulur: mountX(root, { spec, state, onChange(state, infoText), onEnd({ won, faults }) })
 // ve { press(key), stop() } döndürür. state düz veridir, olduğu gibi saklanıp geri verilebilir.
 import { PEERS, UNITS_OF, createSudoku, nextHint } from "./sudoku.js";
+import { burst } from "./game-fx.js";
 import { countsOf, deduce, layMines, neighborsOf, reveal } from "./mines.js";
 
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
@@ -170,7 +171,7 @@ export function mountMines(root, { spec, state: saved, onChange, onEnd }) {
             const isOpen = open.has(i), boom = hit.has(i), flag = flags.has(i);
             const showMine = boom || (lost && mines.has(i) && !flag);
             const n = isOpen ? counts[i] : 0;
-            el.className = [isOpen ? 'is-open' : '', n ? `n${n}` : '', flag ? 'is-flag' : '', boom ? 'is-hit' : '', showMine ? 'is-mine' : '', lost && flag && !mines.has(i) ? 'is-wrong' : '', i === hinted ? 'is-hinted' : ''].filter(Boolean).join(' ');
+            el.className = [(i % w + Math.floor(i / w)) % 2 ? 'is-alt' : '', isOpen ? 'is-open' : '', n ? `n${n}` : '', flag ? 'is-flag' : '', boom ? 'is-hit' : '', showMine ? 'is-mine' : '', lost && flag && !mines.has(i) ? 'is-wrong' : '', i === hinted ? 'is-hinted' : ''].filter(Boolean).join(' ');
             const html = showMine ? MINE_SVG : flag ? icon('flag') : n ? String(n) : '';
             if (el._html !== html) { el.innerHTML = html; el._html = html; }
             el.setAttribute('aria-label', `${Math.floor(i / w) + 1}. satır ${i % w + 1}. sütun, ${isOpen ? n || 'boş' : showMine ? 'mayın' : flag ? 'bayraklı' : 'kapalı'}`);
@@ -203,6 +204,7 @@ export function mountMines(root, { spec, state: saved, onChange, onEnd }) {
         }
         if (mines.has(i)) {
             hit.add(i);
+            burst(cells[i], ['#FFD23F', '#F2541B', '#5B4632'], 22, 110);
             buzz([80, 50, 120]);
             animate(board, [{ translate: '0' }, { translate: '-6px 2px' }, { translate: '5px -2px' }, { translate: '0' }], { duration: 260 });
             if (hit.size > 1) { message = 'İkinci mayın da patladı.'; finish(false); }

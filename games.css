@@ -1,0 +1,215 @@
+/* Oyun sahneleri: üç boyutlu parçalar, her oyunun kendi ortamı. Uygulamanın kabartmalı dilinin bilerek dışındadır.
+   Yerleşim ve ölçüler style.css "Oyunlar" bölümünde, buradaki kurallar yalnızca görünümdür. Açık ve koyu temada aynıdır. */
+#view-game {
+    /* Sahnedeki ortak renkler: yazılar açık, düğmeler kalın kenarlı */
+    --label: #fff; --label-2: rgba(255, 255, 255, 0.82); --label-3: rgba(255, 255, 255, 0.55);
+    --sky: #4A3B9E; --ground: #1C1748; --btn: #6B5BD0; --btn-d: #40349A;
+    --bg: transparent; --fill: rgba(0, 0, 0, 0.24); --sep: rgba(255, 255, 255, 0.16); --card: color-mix(in srgb, var(--ground) 70%, var(--sky));
+    --blue: #9FD0FF; --green: #5BE08A; --red: #FF6B6B; --amber: #FFC44D; --purple: #C9A2FF;
+    --face: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 52%);
+    --thick: inset 0 1.5px 0 rgba(255, 255, 255, 0.45), 0 4px 0 var(--btn-d), 0 8px 12px rgba(0, 0, 0, 0.28);
+    --pushed: inset 0 1.5px 0 rgba(255, 255, 255, 0.3), 0 1px 0 var(--btn-d), 0 2px 4px rgba(0, 0, 0, 0.3);
+    position: relative; isolation: isolate; background: none;
+}
+#view-game::before {
+    content: ''; position: fixed; inset: -60px 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(120% 60% at 50% 8%, color-mix(in srgb, var(--sky) 82%, #fff) 0, transparent 62%), linear-gradient(180deg, var(--sky), var(--ground) 86%);
+}
+#view-game[data-kind="tubes"] { --sky: #5A3FB8; --ground: #17103F; --btn: #7C5CE8; --btn-d: #4A2FA6; }
+#view-game[data-kind="n2048"] { --sky: #8E3B7C; --ground: #2B0F33; --btn: #C04E9C; --btn-d: #7E2A67; }
+#view-game[data-kind="memory"] { --sky: #14808C; --ground: #06303F; --btn: #1E9FAE; --btn-d: #0C6370; }
+#view-game[data-kind="sudoku"] { --sky: #8A5A34; --ground: #2F1B10; --btn: #B57A45; --btn-d: #704420; }
+#view-game[data-kind="mines"] { --sky: #2F86C9; --ground: #0E3F63; --btn: #3E9BE0; --btn-d: #1D659C; }
+#view-game[data-kind="nonogram"] { --sky: #3A5794; --ground: #111D3D; --btn: #4F75C6; --btn-d: #2C4A8C; }
+#view-game[data-kind="kelime"] { --sky: #355BB5; --ground: #14214F; --btn: #4C78DE; --btn-d: #2A4C9C; }
+#view-game:is([data-kind="batak"], [data-kind="solitaire"]) { --sky: #1F8455; --ground: #06331F; --btn: #2FA36D; --btn-d: #146341; }
+
+#view-game .page-bar { background: none; }
+#view-game .page-bar::after { display: none; }
+#view-game .page-bar h1 { text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); font-weight: 800; }
+#view-game .gm-info { font-weight: 600; }
+
+/* Düğmeler: basınca aşağı iner */
+#view-game :is(.page-btn, .gm-tools > button, .gm-pad button, .wd-keys button, .bt-bids button, .bt-suits button, .bt-panel .mzr-btn) {
+    background: var(--face), var(--btn); color: var(--btn-ink, #fff); box-shadow: var(--thick); transition: translate 0.09s ease-out, box-shadow 0.09s ease-out;
+}
+#view-game :is(.page-btn, .gm-tools > button, .gm-pad button, .wd-keys button, .bt-bids button, .bt-suits button, .bt-panel .mzr-btn):active,
+#view-game .gm-tools > button.is-on { translate: 0 3px; box-shadow: var(--pushed) !important; }
+#view-game .gm-tools > button { min-height: 54px; font-weight: 600; }
+#view-game .gm-tools > button.is-on { --btn: #F0A31C; --btn-d: #A2650A; --btn-ink: #2E1B02; }
+#view-game .gm-tools > button:disabled { opacity: 1; filter: saturate(0.35) brightness(0.72); color: rgba(255, 255, 255, 0.6); }
+#view-game .mzr-seg { background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.35); }
+#view-game .mzr-seg button { color: rgba(255, 255, 255, 0.85); }
+#view-game .mzr-seg button.is-on { background: var(--face), var(--btn); color: #fff; box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.45), 0 3px 0 var(--btn-d); }
+
+/* ---------- Oyun kutuları ---------- */
+.gm-cards .tool-card-item.gm-tile {
+    position: relative; min-height: 176px; padding: 14px 16px 16px; overflow: hidden; color: #fff; border-radius: 26px;
+    background: radial-gradient(90% 70% at 30% 0, rgba(255, 255, 255, 0.35), transparent 70%), linear-gradient(160deg, var(--a), var(--b));
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 6px 0 var(--edge), 0 14px 22px rgba(0, 0, 0, 0.2);
+    transition: translate 0.1s ease-out, box-shadow 0.1s ease-out;
+}
+.gm-cards .tool-card-item.gm-tile:active { translate: 0 5px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 1px 0 var(--edge), 0 3px 6px rgba(0, 0, 0, 0.25) !important; }
+.gm-tile svg { display: block; align-self: center; width: 100%; max-width: 128px; height: 88px; margin-bottom: auto; filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.28)); }
+.gm-tile svg text { font-family: var(--font); font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+.gm-cards .gm-tile strong { color: #fff; font-weight: 700; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+.gm-cards .gm-tile small { color: rgba(255, 255, 255, 0.94); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+
+/* ---------- Renk sıralama: cam tüpler, parlak bilyeler, ahşap raf ---------- */
+.tb-rack.tb-rack { display: flex; flex-direction: column; gap: 34px; padding: 34px 0 14px; }
+.tb-row { position: relative; display: flex; justify-content: center; gap: 10px; padding: 0 12px 7px; }
+.tb-row::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -9px; height: 18px; border-radius: 7px; z-index: -1;
+    background: linear-gradient(180deg, #E0A266, #B87437 40%, #8A5122); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 5px 0 #5E3413, 0 14px 18px rgba(0, 0, 0, 0.4);
+}
+#view-game .tb-tube {
+    position: relative; gap: 1px; padding: 4px; width: calc(var(--ball-s) + 10px); height: calc(var(--ball-s) * 4 + 20px); border: 1.5px solid rgba(255, 255, 255, 0.5); border-top: 0; border-radius: 4px 4px 999px 999px; outline: none;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.07) 24%, rgba(255, 255, 255, 0.03) 68%, rgba(255, 255, 255, 0.24));
+    box-shadow: inset 0 -8px 12px rgba(255, 255, 255, 0.14), 0 8px 12px rgba(0, 0, 0, 0.25);
+}
+/* Cam ağız ve bilyelerin önündeki parıltı */
+.tb-tube::before { content: ''; position: absolute; z-index: 3; left: -5px; right: -5px; top: -6px; height: 11px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.75); background: rgba(255, 255, 255, 0.12); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.2); }
+.tb-tube::after { content: ''; position: absolute; z-index: 3; left: 5px; top: 12px; bottom: 20px; width: 5px; border-radius: 4px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.12)); pointer-events: none; }
+#view-game .tb-tube i {
+    position: relative; color: rgba(255, 255, 255, 0.8); text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
+    background: radial-gradient(circle at 34% 24%, #fff 0 5%, rgba(255, 255, 255, 0.55) 13%, transparent 34%), radial-gradient(circle at 44% 36%, color-mix(in srgb, var(--ball) 78%, #fff), var(--ball) 46%, color-mix(in srgb, var(--ball) 52%, #000) 100%);
+    box-shadow: inset 0 -3px 5px rgba(255, 255, 255, 0.22), 0 2px 3px rgba(0, 0, 0, 0.3); transition: translate 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+#view-game .tb-tube.is-picked { outline: none; z-index: 4; border-color: #fff; }
+#view-game .tb-tube.is-picked i.is-up { translate: 0 calc(var(--ball-s) * (var(--free) + 1) * -1 - 6px); z-index: 4; }
+.tb-tube.is-landing { z-index: 6; }
+.tb-tube.is-landing::before, .tb-tube.is-landing::after { z-index: 0; }
+/* Biten tüp mantarla kapanır */
+#view-game .tb-tube.is-done { background: linear-gradient(90deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.14) 30%, rgba(255, 255, 255, 0.3)); }
+#view-game .tb-tube.is-done::before { left: 0; right: 0; top: -17px; height: 21px; border: 0; border-radius: 6px 6px 9px 9px; background: linear-gradient(90deg, #A5682F, #DDA468 35%, #C98A4C 65%, #8C5423); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 3px 4px rgba(0, 0, 0, 0.35); }
+.tb-tube.is-fresh::before { animation: tb-cork 0.36s 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+@keyframes tb-cork { from { translate: 0 -34px; opacity: 0; } }
+
+/* ---------- 2048: kalın, parlak taşlar ---------- */
+#view-game .tz-board { background: linear-gradient(180deg, #3B1546, #4C1C58); box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.55), 0 0 0 5px #7B3A84, 0 10px 0 5px #47194F, 0 22px 26px rgba(0, 0, 0, 0.4); margin: 6px 5px 14px; --gap: 9px; }
+#view-game .tz-board > i { background: rgba(0, 0, 0, 0.26); box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.4); }
+#view-game .tz-tile {
+    --t: #F6E7CC; --ink: #4C2A12; color: var(--ink); font-weight: 800;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 45%), var(--t);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.6), inset 0 calc(var(--s) * -0.09) 0 color-mix(in srgb, var(--t) 70%, #40104A), 0 4px 7px rgba(0, 0, 0, 0.35);
+    padding-bottom: calc(var(--s) * 0.07);
+}
+#view-game .v4 { --t: #FFDC8F; } #view-game .v8 { --t: #FFBE5C; } #view-game .v16 { --t: #FF9F5A; }
+#view-game :is(.v32, .v64, .v128, .v256, .v512, .v1024) { --ink: #fff; text-shadow: 0 2px 2px rgba(0, 0, 0, 0.3); }
+#view-game .v32 { --t: #E5533D; } #view-game .v64 { --t: #D92D6E; } #view-game .v128 { --t: #A63BE0; } #view-game .v256 { --t: #6B4DF0; } #view-game .v512 { --t: #2C74E8; } #view-game .v1024 { --t: #0B8A8F; }
+#view-game :is(.v2048, .v4096, .v8192).tz-tile { --t: #FFC21A; --ink: #5A3200; background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0) 50%), linear-gradient(135deg, #FFE27A, #FFB300); }
+
+/* ---------- Hafıza: dönen kalın kartlar ---------- */
+#view-game .mm-board { perspective: 900px; gap: 12px 10px; }
+#view-game .mm-board button { perspective: none; transform-style: preserve-3d; }
+#view-game .mm-board button > span { border-radius: 16px; transition: transform 0.46s cubic-bezier(0.3, 1.35, 0.5, 1); }
+#view-game .mm-back {
+    background: radial-gradient(circle at 50% 50%, transparent 0 24%, rgba(255, 255, 255, 0.28) 25% 29%, transparent 30%), repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.1) 0 5px, transparent 5px 10px), linear-gradient(160deg, #FF9A5C, #E2487B);
+    box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.85), inset 0 0 0 5.5px rgba(120, 20, 60, 0.35), 0 5px 0 #A92B57, 0 10px 12px rgba(0, 0, 0, 0.35);
+}
+#view-game .mm-back::after { width: 26%; border-radius: 28%; rotate: 45deg; background: linear-gradient(135deg, #FFE48A, #F2A21C); box-shadow: inset 0 2px 1px rgba(255, 255, 255, 0.7), 0 2px 3px rgba(0, 0, 0, 0.3); }
+#view-game .mm-face { background: linear-gradient(170deg, #fff, #EFE9DC); box-shadow: inset 0 0 0 1.5px #fff, 0 5px 0 #C4B8A0, 0 10px 12px rgba(0, 0, 0, 0.32); }
+#view-game .mm-face .material-symbols-rounded { filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.16)); }
+#view-game .mm-board .is-found .mm-face { background: linear-gradient(170deg, #F0FFE9, #BDEBB0); box-shadow: inset 0 0 0 2.5px #5CC56B, 0 5px 0 #3F9A4E, 0 10px 12px rgba(0, 0, 0, 0.28); }
+
+/* ---------- Sudoku: ahşap çerçevede fildişi taşlar ---------- */
+#view-game .gm-sudoku {
+    --label: #33210F; --label-2: #6B4A2C; --label-3: #8A5C33; --blue: #0B5FB8; --card: #FBF3E2; --sep: #DCC6A2; --red: #C4161C; --amber: #E08A00; --green: #35A853;
+    overflow: visible; margin: 8px 0 14px; border-radius: 6px; background: #FBF3E2;
+    box-shadow: 0 0 0 3px #5D3617, 0 0 0 10px #A9692F, 0 0 0 11px #D79A5B, 0 9px 0 10px #59320F, 0 24px 26px 6px rgba(0, 0, 0, 0.45);
+}
+#view-game .gm-sudoku button { background: linear-gradient(180deg, #FFFBF1, #F3E6CC); box-shadow: inset 0 1.5px 0 #fff, inset 0 -2px 0 rgba(120, 78, 32, 0.16); }
+#view-game .gm-sudoku :is(.is-near) { background: linear-gradient(180deg, #E9EEEA, #D6E0DF); }
+#view-game .gm-sudoku .is-given { font-weight: 700; }
+#view-game .gm-sudoku .is-same { background: linear-gradient(180deg, #BFDDFB, #9CC8F2); }
+#view-game .gm-sudoku .is-marked { background: linear-gradient(180deg, #FFE9B8, #FFD988); }
+#view-game .gm-sudoku .is-wrong { background: linear-gradient(180deg, #FFD9D3, #F8B8AF); }
+#view-game .gm-sudoku .is-selected { box-shadow: inset 0 0 0 3px #0B6FD6, inset 0 2px 5px rgba(11, 95, 184, 0.4); }
+#view-game .gm-sudoku .gm-notes i { background: none; box-shadow: none; }
+#view-game .gm-pad button { --btn: #FBEFD8; --btn-d: #B98C55; --btn-ink: #0B5FB8; }
+#view-game .gm-pad small { color: #6B4A2C; }
+#view-game .gm-pad button:disabled { opacity: 0.3; }
+
+/* ---------- Mayın tarlası: çim ve toprak ---------- */
+#view-game .gm-mines {
+    --s: min(calc((min(100vw, 420px) - 44px) / var(--w)), calc((var(--app-vh, 100dvh) - 262px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / var(--h)), 42px);
+    margin: 4px 0 12px; padding: 5px; border-radius: 14px; background: #B98A54; box-shadow: 0 0 0 3px #7C5229, 0 9px 0 3px #56371A, 0 20px 22px rgba(0, 0, 0, 0.35);
+}
+#view-game .gm-mines button { --g: #8AD04B; margin: 0.5px; border-radius: 6px; background: linear-gradient(180deg, color-mix(in srgb, var(--g) 80%, #fff), var(--g) 40%); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), inset 0 -4px 0 color-mix(in srgb, var(--g) 66%, #0F4A12); }
+#view-game .gm-mines .is-alt { --g: #79C23C; }
+#view-game .gm-mines .is-open { background: #EBD5AC; box-shadow: inset 0 3px 4px rgba(110, 70, 25, 0.32); }
+#view-game .gm-mines .is-open.is-alt { background: #E1C797; }
+#view-game .gm-mines .n1 { color: #0D55B0; } #view-game .gm-mines .n2 { color: #1F6B25; } #view-game .gm-mines .n3 { color: #BC1D1D; }
+#view-game .gm-mines .n4 { color: #6A1B9A; } #view-game .gm-mines .n5 { color: #8A3B00; } #view-game .gm-mines :is(.n6, .n7, .n8) { color: #23262D; }
+#view-game .gm-mines .is-flag .material-symbols-rounded { color: #D3161B; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.28)); animation: gm-plant 0.22s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes gm-plant { from { translate: 0 -12px; scale: 1.3; } }
+#view-game .gm-mines svg { fill: #23262D; stroke: #23262D; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.35)); }
+#view-game .gm-mines .is-hit { background: radial-gradient(circle, #FFD23F, #F2541B 60%, #B3200E); box-shadow: inset 0 3px 5px rgba(80, 0, 0, 0.5); }
+#view-game .gm-mines .is-hit svg { fill: #1A1114; stroke: #1A1114; }
+#view-game .gm-mines .is-wrong { background: #E58E83; opacity: 0.8; }
+#view-game .gm-mines .is-hinted { box-shadow: 0 0 0 3px #FFD23F, inset 0 -4px 0 rgba(0, 0, 0, 0.12); background: #FFF0A6; z-index: 1; }
+
+/* ---------- Nonogram: küpler ---------- */
+.ng-board .is-full { background: linear-gradient(180deg, #7FE0FF, #1E9BE6 45%, #1580CC); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.75), inset 1.5px 0 0 rgba(255, 255, 255, 0.35), inset -1.5px 0 0 #0B5B9A, inset 0 calc(var(--cell) * -0.12) 0 #0B5B9A; }
+#view-game .ng-board { background: #0B1530; box-shadow: 0 0 0 3px #6C8AC8, 0 7px 0 3px #2B4478, 0 18px 20px rgba(0, 0, 0, 0.4); --sep: rgba(255, 255, 255, 0.13); --label-3: rgba(180, 205, 255, 0.72); }
+#view-game .ng { margin-bottom: 12px; }
+#view-game .ng-board .is-full { animation: gm-plant 0.18s ease-out; }
+#view-game .ng-board .is-marked { background: #FFE27A; box-shadow: inset 0 0 0 2px #FF9F1C; }
+
+/* ---------- İskambil: çuha masa, kalın kartlar ---------- */
+.pc { background: linear-gradient(170deg, #fff, #F1F0EA); box-shadow: inset 0 0 0 0.5px rgba(20, 24, 34, 0.25), 0 1.5px 0 #C9C5B8, 0 3px 5px rgba(0, 0, 0, 0.32); }
+#view-game .bt-table {
+    margin: 10px 0 14px; width: calc(100% - 20px); border-radius: 60px;
+    background: radial-gradient(80% 70% at 50% 45%, #35A873, #17734A 70%, #0F5A39);
+    box-shadow: inset 0 6px 16px rgba(0, 0, 0, 0.45), 0 0 0 3px #4A2A12, 0 0 0 11px #9A5F2C, 0 0 0 12px #CF9254, 0 9px 0 11px #512E12, 0 24px 26px 8px rgba(0, 0, 0, 0.4);
+}
+#view-game .bt-seat { padding: 6px 12px 6px 8px; border-radius: 16px; background: rgba(4, 34, 21, 0.78); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 8px rgba(0, 0, 0, 0.3); }
+#view-game .bt-seat::before { content: attr(data-initial); display: grid; place-items: center; width: 34px; height: 34px; margin: -22px 0 2px; border-radius: 50%; background: radial-gradient(circle at 35% 25%, #fff8, transparent 45%), var(--who); color: #fff; font-size: 17px; font-weight: 800; box-shadow: 0 0 0 2.5px #fff, 0 4px 6px rgba(0, 0, 0, 0.4); }
+#view-game .bt-seat.is-1 { --who: #C2447E; } #view-game .bt-seat.is-2 { --who: #2F6FD0; top: 26px; } #view-game .bt-seat.is-3 { --who: #B8651B; }
+#view-game .bt-seat.is-turn { box-shadow: 0 0 0 2.5px #FFD23F, 0 4px 14px rgba(255, 210, 63, 0.45); }
+#view-game .bt-seat.is-bidder strong { color: #FFD97A; }
+.bt-trick .is-0 { rotate: 2deg; } .bt-trick .is-1 { rotate: 7deg; } .bt-trick .is-2 { rotate: -3deg; } .bt-trick .is-3 { rotate: -8deg; }
+#view-game .bt-trick .pc { box-shadow: 0 2px 0 #C9C5B8, 0 8px 12px rgba(0, 0, 0, 0.42); }
+#view-game .bt-trick .is-won { box-shadow: 0 0 0 3px #FFD23F, 0 8px 18px rgba(255, 210, 63, 0.55); }
+#view-game .bt-panel { background: linear-gradient(180deg, #17573B, #0C3B27); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.25), 0 0 0 2px #CF9254, 0 16px 30px rgba(0, 0, 0, 0.5); }
+#view-game .bt-panel h3 { color: #fff; }
+#view-game .bt-panel .mzr-btn { margin-bottom: 4px; }
+#view-game .bt-panel :is(.mzr-primary, [data-bid="0"]) { --btn: #E9A21C; --btn-d: #96620A; --btn-ink: #2E1B02; }
+#view-game .bt-suits button { --btn: #FDFBF5; --btn-d: #BDB6A3; --label: #1E222B; --label-2: #4C5261; --red: #C2142B; --btn-ink: #1E222B; }
+#view-game .bt-me .bt-suit { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; background: #fff; color: #1E222B; } #view-game .bt-me .bt-suit.is-red { color: #C2142B; }
+#view-game .bt-hand { padding-top: 6px; }
+#view-game .bt-hand .pc { transition: translate 0.16s ease-out; }
+#view-game .bt-hand .pc.is-legal { translate: 0 -6px; box-shadow: 0 0 0 2px #FFD23F, 0 2.5px 0 1px #C9C5B8, 0 9px 12px rgba(0, 0, 0, 0.4); }
+#view-game .bt-hand .pc.is-off { filter: brightness(0.7); opacity: 1; }
+
+#view-game .sl-table .pc.is-back { background: radial-gradient(circle at 50% 50%, #F3C45B 0 11%, transparent 12%), repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.16) 0 2px, transparent 2px 7px), repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.16) 0 2px, transparent 2px 7px), linear-gradient(160deg, #B3283F, #7A1029); box-shadow: inset 0 0 0 2.5px #FDFBF5, inset 0 0 0 3.5px rgba(80, 0, 20, 0.5), 0 1.5px 0 #C9C5B8, 0 2px 4px rgba(0, 0, 0, 0.35); }
+#view-game .sl-table .pc.is-under { box-shadow: inset 0 0 0 2.5px #FDFBF5; }
+#view-game .sl-table .pc.is-drag { box-shadow: 0 3px 0 #C9C5B8, 0 20px 26px rgba(0, 0, 0, 0.5); scale: 1.06; }
+#view-game .sl-table .pc.is-glow { box-shadow: 0 0 0 3px #FFD23F, 0 0 18px rgba(255, 210, 63, 0.7); }
+#view-game .sl-slot { background: rgba(0, 0, 0, 0.18); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.3), inset 0 4px 8px rgba(0, 0, 0, 0.3); color: rgba(255, 255, 255, 0.5); }
+
+/* ---------- Kelime tahmini: harf blokları ---------- */
+#view-game .wd-board { gap: 9px; margin: 4px 0 8px; --s: min(calc((min(100vw, 420px) - 64px) / var(--n)), calc((var(--app-vh, 100dvh) - 396px) / 6), 58px); }
+#view-game .wd-board i { --t: #F7F2E6; border-radius: 12px; background: rgba(0, 0, 0, 0.24); box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.12); color: #fff; font-weight: 800; }
+#view-game .wd-board :is(.is-typed, .is-hit, .is-near, .is-none) { background: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 48%), var(--t); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.6), 0 4px 0 color-mix(in srgb, var(--t) 62%, #0B1330), 0 7px 8px rgba(0, 0, 0, 0.3); }
+#view-game .wd-board .is-typed { color: #23304F; animation: gm-plant 0.16s ease-out; }
+#view-game .wd-board .is-hit { --t: #1E8E3E; } #view-game .wd-board .is-near { --t: #B26A00; } #view-game .wd-board .is-none { --t: #5B6785; }
+#view-game .wd-board :is(.is-hit, .is-near, .is-none) { text-shadow: 0 1.5px 1px rgba(0, 0, 0, 0.35); }
+#view-game .wd-keys { gap: 11px; }
+#view-game .wd-keys button { --btn: #F4F1EA; --btn-d: #A9AFC4; --btn-ink: #23304F; font-weight: 700; }
+#view-game .wd-keys .is-wide { --btn: #F0A31C; --btn-d: #A2650A; --btn-ink: #2E1B02; }
+#view-game .wd-keys .is-hit.is-hit { --btn: #1E8E3E; --btn-d: #0F5723; --btn-ink: #fff; background: var(--face), var(--btn); box-shadow: var(--thick); }
+#view-game .wd-keys .is-near.is-near { --btn: #B26A00; --btn-d: #6E4100; --btn-ink: #fff; background: var(--face), var(--btn); box-shadow: var(--thick); }
+#view-game .wd-keys .is-none { --btn: #4B577A; --btn-d: #2E3857; --btn-ink: rgba(255, 255, 255, 0.8); opacity: 1; }
+
+/* Parçacıklar (game-fx.js) */
+.fx-layer { position: fixed; inset: 0; z-index: 9999; overflow: hidden; pointer-events: none; }
+.fx-layer i { position: absolute; left: 0; top: 0; }
+
+@media (max-height: 600px) {
+    #view-game .bt-table { min-height: 214px; border-radius: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #view-game :is(.tb-tube, .mm-board, .ng-board, .wd-board, .gm-mines) * { animation: none !important; }
+    #view-game .mm-board button > span { transition-duration: 0.01s; }
+}

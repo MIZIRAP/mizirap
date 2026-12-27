@@ -1,5 +1,6 @@
 // Nonogram: resmi sayılara bakarak doldurma. Çözüm motoru nonogram.js, resimler nonogram-pictures.js dosyasındadır.
 import { cluesOf, colOf, nextCell, rowOf } from "./nonogram.js";
+import { burst } from "./game-fx.js";
 import { PICTURES } from "./nonogram-pictures.js";
 
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
@@ -58,6 +59,7 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
             stroke = null;
             message = `Resim ortaya çıktı: ${title}.`;
             board.classList.add('is-solved');
+            burst(board, ['#7FE0FF', '#FFD23F', '#fff'], 26, 190);
             timer = setTimeout(() => onEnd({ won: true, faults: state.mistakes + state.hints, record: state.section, title, picture: board.outerHTML }), 1300);
         }
     };

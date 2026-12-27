@@ -174,11 +174,12 @@ function dealRow(d) {
 
 function dealsHtml(deals, query) {
     let rows = filter === 'mine' ? [...new Set(list.flatMap(name => dealsFor(name, deals)))] : STORES[filter] ? deals.filter(d => d.m === filter) : deals;
-    if (query) rows = searchProducts(query, rows);
+    const found = query ? searchProducts(query, rows) : null;
+    if (found) rows = found.main;
     if (!rows.length) {
         return note(filter === 'a101' ? 'A101 kampanyaları aranamıyor. Ürünü Tüm ürünler bölümünde ara.' : query ? 'Bu aramaya uyan kampanya yok.' : filter === 'mine' ? (list.length ? 'Listendeki ürünlerde şu an kampanya yok.' : 'Alışveriş listen boş. Listene ürün ekleyince kampanyaları burada görünür.') : 'Şu an kampanya yok.');
     }
-    rows = [...rows].sort((a, b) => discount(b) - discount(a));
+    rows = [...rows].sort((a, b) => (found ? (found.score.get(b) || 0) - (found.score.get(a) || 0) : 0) || discount(b) - discount(a));
     return group(rows, dealRow);
 }
 
@@ -286,8 +287,12 @@ async function drawPrices(stored, query, current) {
     const draw = (items) => {
         const source = STORES[filter] ? items.filter(i => i.p[filter]) : items;
         // Birden çok markette satılanlar önce gelir; asıl karşılaştırılabilenler onlardır
-        const rows = searchProducts(query, source).sort((a, b) => Object.keys(b.p).length - Object.keys(a.p).length || byPrice(a)[0][1] - byPrice(b)[0][1]);
-        box.innerHTML = rows.length ? group(rows, priceRow) : note('Bu aramaya uyan ürün yok.');
+        const { main, shelf, score } = searchProducts(query, source);
+        const order = (a, b) => Object.keys(b.p).length - Object.keys(a.p).length || byPrice(a)[0][1] - byPrice(b)[0][1];
+        const rows = [...main].sort((a, b) => (score.get(b) || 0) - (score.get(a) || 0) || order(a, b));
+        // Aynı rafın öbür ürünleri ancak aranan ürünler bitince, ayrı başlıkla görünür
+        const near = shelf.length && rows.length <= shown ? `<h2 class="text-h2">${rows.length ? 'Aynı raftaki başka ürünler' : 'Yakın ürünler'}</h2><div class="mzr-group">${[...shelf].sort(order).slice(0, 15).map(priceRow).join('')}</div>` : '';
+        box.innerHTML = (rows.length ? group(rows, priceRow) : near ? '' : note('Bu aramaya uyan ürün yok.')) + near;
     };
     try {
         const fresh = await liveProducts(query);

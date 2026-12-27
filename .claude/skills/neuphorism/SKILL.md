@@ -93,6 +93,10 @@ Bileşene belirli bir temanın rengini yazma.
 
 Yeni pencere için `sheet.js` kabuğunu (`mzr-modal > mzr-sheet`) kullan, pencereye özel görünüm yazma.
 
+## Oyunlar istisnadır
+
+`view-game` ve oyun kutuları bu dilin dışındadır: üç boyutlu sahneleri `games.css` tanımlar. Oyun pencereleri (zorluk, sonuç) yine `sheet.js` kabuğunu ve bu dili kullanır.
+
 ## 8. Bitirmeden önce
 
 - [ ] Açık ve koyu temada ekran görüntüsüne bak: kesilen gölge, birbirine yapışan kart var mı?

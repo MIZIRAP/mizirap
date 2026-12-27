@@ -1090,7 +1090,7 @@ body.ai-chat-open #main-bottom-navbar { opacity: 0 !important; visibility: hidde
 .mk-hint b { color: var(--label); font-variant-numeric: tabular-nums; }
 .mk-hint .material-symbols-rounded { font-size: 20px; color: var(--label-3); }
 
-/* Oyunlar (games.js, games-play.js) */
+/* Oyunlar (games.js, games-play.js): yerleşim ve ölçüler. Sahnelerin görünümü games.css'te, sonra yüklenir ve bunları ezer */
 .gm-cards .tool-card-item { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; min-height: 164px; padding: 20px; border: 0; text-align: left; }
 .gm-cards .mzr-icon { margin-bottom: auto; }
 .gm-cards strong { font-size: 16px; line-height: 21px; font-weight: 600; color: var(--label); }
@@ -1279,8 +1279,6 @@ body.gm-playing #main-bottom-navbar { visibility: hidden; opacity: 0; pointer-ev
 .tb-tube i { flex: none; display: grid; place-items: center; width: var(--ball-s); height: var(--ball-s); border-radius: 50%; background: var(--ball); color: rgba(255, 255, 255, 0.85); font-size: calc(var(--ball-s) * 0.38); font-style: normal; line-height: 1; box-shadow: inset 2px 3px 4px rgba(255, 255, 255, 0.35), inset -2px -3px 5px rgba(0, 0, 0, 0.18); transition: translate 0.2s var(--spring); }
 .tb-tube.is-picked { outline: 2px solid var(--blue); outline-offset: 2px; } .tb-tube.is-picked i:last-child { translate: 0 -14px; }
 .tb-tube.is-done { background: color-mix(in srgb, var(--green) 20%, transparent); }
-.tb-tube .is-new { animation: tb-drop 0.24s ease-out; }
-@keyframes tb-drop { from { translate: 0 -46px; opacity: 0.2; } }
 
 /* Hafıza kartları */
 .mm-board { --s: min(calc((min(100vw, 420px) - 24px) / var(--w) - 10px), calc((var(--app-vh, 100dvh) - 190px) / var(--h) - 10px), 104px); display: grid; grid-template-columns: repeat(var(--w), var(--s)); gap: 10px; margin: auto 0; }

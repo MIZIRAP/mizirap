@@ -1,7 +1,9 @@
 // Hafıza kartları: eş simgeleri bulma
 import { shuffle } from "./sudoku.js";
+import { burst } from "./game-fx.js";
 
 const SYMBOLS = ['pets', 'flight', 'coffee', 'music_note', 'star', 'favorite', 'bolt', 'water_drop', 'local_fire_department', 'sports_esports', 'sports_tennis', 'directions_car', 'menu_book', 'wb_sunny', 'bedtime', 'shopping_cart', 'photo_camera', 'home'];
+const INKS = ['#1F6FD6', '#D9571A', '#0A8A68', '#A86A00', '#CC3B7E', '#177A25', '#6A3FE0', '#CF2A30'];
 const NAMES = ['pati', 'uçak', 'kahve', 'nota', 'yıldız', 'kalp', 'şimşek', 'damla', 'ateş', 'oyun kolu', 'tenis', 'araba', 'kitap', 'güneş', 'ay', 'alışveriş arabası', 'fotoğraf makinesi', 'ev'];
 
 export function mount(root, { spec, state: saved, onChange, onEnd }) {
@@ -13,7 +15,7 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
     };
     let open = [], timer = null, endTimer = null;
 
-    root.innerHTML = `<div class="mm-board" style="--w:${w};--h:${h}">${state.cards.map((c, i) => `<button type="button" data-card="${i}"><span class="mm-back"></span><span class="mm-face" style="color:var(--c${c % 8 + 1})"><span class="material-symbols-rounded" aria-hidden="true">${SYMBOLS[c]}</span></span></button>`).join('')}</div><p class="gm-tip mzr-note mzr-center">İki karta dokun, aynıysa açık kalır.</p>`;
+    root.innerHTML = `<div class="mm-board" style="--w:${w};--h:${h}">${state.cards.map((c, i) => `<button type="button" data-card="${i}"><span class="mm-back"></span><span class="mm-face" style="color:${INKS[c % 8]}"><span class="material-symbols-rounded" aria-hidden="true">${SYMBOLS[c]}</span></span></button>`).join('')}</div><p class="gm-tip mzr-note mzr-center">İki karta dokun, aynıysa açık kalır.</p>`;
     const cards = [...root.querySelectorAll('[data-card]')];
 
     const paint = () => {
@@ -40,6 +42,7 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
             const [a, b] = open;
             if (state.cards[a] === state.cards[b]) {
                 state.found.push(state.cards[a]);
+                setTimeout(() => [a, b].forEach(k => burst(cards[k], ['#FFD23F', '#5CC56B', '#fff'], 10, 60)), 380);
                 open = [];
                 if (state.found.length === pairs) {
                     const rate = state.moves / pairs;

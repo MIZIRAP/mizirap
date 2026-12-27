@@ -1,4 +1,6 @@
 // 2048: aynı sayıları kaydırıp birleştirme
+import { burst } from "./game-fx.js";
+
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
 const DIRS = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
 
@@ -103,7 +105,10 @@ export function mount(root, { spec, state: saved, best, onChange, onEnd }) {
         state.cells = cells;
         tiles = tiles.filter(t => !gone.includes(t));
         gone.forEach(t => setTimeout(() => t.el.remove(), 110));
-        merged.forEach(([cell, value]) => add(cell, value, 'merge'));
+        merged.forEach(([cell, value]) => {
+            const t = add(cell, value, 'merge');
+            if (value >= 64) setTimeout(() => burst(t.el, [getComputedStyle(t.el).getPropertyValue('--t'), '#FFE27A'], value >= 512 ? 20 : 12, 60), 90);
+        });
         if (!state.reached && cells.some(v => v >= target)) {
             state.reached = true;
             try { navigator.vibrate?.(40); } catch {}

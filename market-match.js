@@ -106,14 +106,54 @@ export function findProducts(query, items) {
     return byCategory.length ? byCategory : inTitle;
 }
 
-/** Elle arama: sözcüklerin baş harfleri yeterlidir, tür aranmaz */
+// ---------- Elle arama ----------
+// "Yağ" ile "yağı", "su" ile "suyu" aynı sözcük sayılır
+const SHORT = { suy: 'su', suyu: 'su', unu: 'un', eti: 'et', cayi: 'cay', bali: 'bal' };
+const norm = (w) => SHORT[w] || soften(w);
+// Aranmadığı hâlde adda geçerse ürünü sade olanın arkasına atar
+const FLAVOUR = /(aroma|kakao|cikolata|cilek|muz|meyve|vanilya|karamel|orman)l[iu]$/;
+
+function look(item) {
+    if (item._q) return item._q;
+    const list = words(item.t).map(norm);
+    const value = { list, set: new Set(list), head: list.at(-1), text: ` ${clean(item.t)}`, shelf: new Set(words(item.c || '').map(norm)), size: parseSize(item.t), flavour: clean(item.t).split(/\s+/).some(w => FLAVOUR.test(w)) };
+    Object.defineProperty(item, '_q', { value });
+    return value;
+}
+
+/**
+ * Elle arama. Önce aranan ürünün kendisi, sonra adında geçenler gelir. Rafı uyup adında geçmeyenler ayrı döner:
+ * raf adları birleşiktir, "Mantı Makarna ve Erişte" rafındaki her ürün mantı değildir.
+ * @returns {{ main: object[], shelf: object[], score: Map<object, number> }}
+ */
 export function searchProducts(query, items) {
-    const parts = clean(query).split(/\s+/).filter(Boolean);
-    if (!parts.length) return items;
-    return items.filter(item => {
-        const text = item._s ?? Object.defineProperty(item, '_s', { value: ` ${clean(`${item.t} ${item.c || ''}`)}` })._s;
-        return parts.every(p => text.includes(` ${p}`));
-    });
+    const parts = clean(query).replace(/[^a-z0-9%.,]+/g, ' ').trim().split(' ').filter(Boolean);
+    const score = new Map();
+    if (!parts.length) return { main: items, shelf: [], score };
+    const wanted = words(query).map(norm), size = parseSize(query), numbered = parts.some(p => /\d/.test(p));     // "7 up"
+    if (!wanted.length) return { main: items.filter(i => parts.every(p => look(i).text.includes(` ${p}`))), shelf: [], score };   // "%100" gibi
+    // Ayrı bir ürünü anlatan sözcükler, raflardan öğrenilir: makarna, sos, çorba, cips...
+    const kinds = new Set(items.flatMap(i => [...look(i).shelf]));
+    // Tam sözcük, "zeytinyağı" içindeki "yağ" gibi birleşik ya da yazmayı bitirmemiş kullanıcı için baş harfler
+    const fit = (q, l) => l.set.has(q) ? 3 : q.length > 2 && l.list.some(w => w.length > q.length && w.endsWith(q)) && l.shelf.has(q) ? 2 : l.text.includes(` ${q}`) || l.list.some(w => w.startsWith(q)) ? 1 : 0;
+    const main = [], loose = [], shelf = [];
+    for (const item of items) {
+        const l = look(item), fits = wanted.map(q => fit(q, l)), least = Math.min(...fits);
+        if (!least) {
+            if (wanted.every((q, i) => fits[i] || [...l.shelf].some(w => q.length > 2 ? w.startsWith(q) : w === q))) shelf.push(item);
+            continue;
+        }
+        const whole = least > 1;
+        const isHead = wanted.some(q => whole ? l.head === q || (q.length > 2 && l.head?.endsWith(q)) : l.head?.startsWith(q));
+        const onShelf = wanted.some(q => whole ? l.shelf.has(q) : [...l.shelf].some(w => w.startsWith(q)));
+        // Rafın tek adı buysa ("Su") birleşik raflardan ("Limon Suyu") öndedir
+        score.set(item, (item.f && !l.shelf.has('su') ? 4 : 0) + (isHead ? 3 : kinds.has(l.head) ? -2 : 0) + (onShelf ? 2 : 0) + (onShelf && l.shelf.size === 1 ? 1 : 0)
+            + (size && l.size?.base === size.base && l.size.amount === size.amount ? 3 : 0) + (numbered && parts.every(p => l.text.includes(` ${p}`)) ? 3 : 0) - (l.flavour ? 1 : 0));
+        (whole ? main : loose).push(item);
+    }
+    const rank = (a, b) => score.get(b) - score.get(a);
+    // Yalnızca baş harfi tutanlar ("mantı" için "mantar"), yeterince tam eşleşen varken gösterilmez
+    return main.length ? { main: main.sort(rank), shelf: [...(main.length < 3 ? loose.sort(rank) : []), ...shelf], score } : { main: loose.sort(rank), shelf, score };
 }
 
 /** Fiyat servisine sorulacak ad: "2 kg domates (yerli)" → "domates" */

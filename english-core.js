@@ -342,6 +342,34 @@ export function testFrom(units, total) {
     ]);
 }
 
+// ---------- Düzey testi ----------
+export const PLACE_SIZE = 12;
+const PRODUCED = ['type', 'fix', 'build'];
+/**
+ * Bir düzeyin soruları. On ikinin en az yedisi yazarak yanıtlanır: şıklı soruda bilmeyen de tahminle geçer.
+ * `used` önceki turda sorulanlardır, yinelenmez.
+ */
+export function placementRound(units, used = new Set()) {
+    const words = shuffle(units.flatMap(u => u.words)).filter(w => !used.has(w.w));
+    const pool = (w) => units.find(u => u.id === w.unit).words;
+    const cloze = words.filter(canCloze).slice(0, 4), rest = words.filter(w => !cloze.includes(w));
+    const ex = shuffle(units.flatMap(u => u.ex)).filter(q => !used.has(q.q));
+    const written = ex.filter(q => PRODUCED.includes(q.k)).slice(0, 2), chosen = ex.filter(q => q.k === 'choice').slice(0, 2);
+    [...cloze, ...rest.slice(0, 4)].forEach(w => used.add(w.w));
+    [...written, ...chosen].forEach(q => used.add(q.q));
+    return shuffle([
+        ...cloze.map((w, i) => askCloze(w, pool(w), i < 2)), ...rest.slice(0, 3).map(w => askTyped(w, pool(w))), askMeaning(rest[3], pool(rest[3])),
+        ...[...written, ...chosen].map(labelled)
+    ]);
+}
+/** Yanıtlardan karar: 'pass', 'fail' ya da sınırdaysa 'more' (bir tur daha sorulur) */
+export function placementVerdict(review) {
+    const right = review.filter(r => r.ok).length, produced = review.filter(r => r.ok && PRODUCED.includes(r.q.k)).length;
+    if (review.length > PLACE_SIZE) return right >= 18 && produced >= 9 ? 'pass' : 'fail';
+    if (right >= 10 && produced >= 5) return 'pass';
+    return right >= 7 ? 'more' : 'fail';
+}
+
 /** Tekrar oturumu: kutu yükseldikçe soru zorlaşır. */
 export function reviewQuestion(word, pool, box) {
     if (box <= 1) return Math.random() < 0.5 ? askMeaning(word, pool) : askEnglish(word, pool);
