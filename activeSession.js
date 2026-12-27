@@ -70,11 +70,17 @@ const STALE_SESSION_MS = 6 * 60 * 60 * 1000;
 const SESSION_VIEW = 'view-active-session';
 
 function showWorkoutHome() {
-    document.getElementById('view-active-session').classList.add('hidden');
-    document.getElementById('view-workout').classList.remove('hidden');
+    // Biten antrenmanın geçmiş kaydı yerine Spor yazılır; nereden açılırsa açılsın Spor açılır ve Geri tuşu seansı yeniden açmaz
+    if (history.state?.view === SESSION_VIEW) {
+        history.replaceState({ view: 'view-workout' }, '', '?view=view-workout');
+    }
+    if (typeof window.showView === 'function') {
+        window.showView('view-workout');
+    } else {
+        document.getElementById('view-active-session')?.classList.add('hidden');
+        document.getElementById('view-workout')?.classList.remove('hidden');
+    }
     window.renderSplitView?.();
-    // Biten antrenmanın geçmiş kaydı kalmasın; geri hareketi boş seansa dönmesin
-    if (history.state?.view === SESSION_VIEW) history.back();
 }
 
 function resetFinishButton() {

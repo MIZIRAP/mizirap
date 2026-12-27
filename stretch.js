@@ -200,8 +200,13 @@ function openRoutine(r, kind) {
     ]);
     $('stretch-detail-body').querySelector('[data-remind-me]').onclick = async () => {
         closeDetail();
-        const m = await import('./reminders.js');
-        m.openReminderSheet(null, { title: r.name, kind: 'esneme', time: '19:00', repeat: 'daily', routineId: `${kind}:${r.id}` });
+        try {
+            const m = await import('./reminders.js');
+            m.openReminderSheet(null, { title: r.name, kind: 'esneme', time: '19:00', repeat: 'daily', routineId: `${kind}:${r.id}` });
+        } catch (err) {
+            console.error('Hatırlatıcı açılamadı:', err);
+            alert('Hatırlatıcı penceresi açılamadı. Bağlantını kontrol edip yeniden dene.');
+        }
     };
 }
 

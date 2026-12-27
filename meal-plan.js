@@ -13,8 +13,11 @@ const planRef = (uid) => doc(db, "users", uid, "settings", "mealPlan");
 const num = (v) => Math.max(0, Number(v) || 0);
 const round1 = (n) => Math.round(n * 10) / 10;
 
-export const dayLabel = (dateStr) => parseLocalDate(dateStr).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
-export const dayKcal = (day) => day.meals.reduce((n, m) => n + num(m.kcal), 0);
+export const dayLabel = (dateStr) => {
+    const d = parseLocalDate(dateStr);
+    return d ? d.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }) : (String(dateStr || '').trim() || 'Tarih yok');
+};
+export const dayKcal = (day) => (Array.isArray(day?.meals) ? day.meals : []).reduce((n, m) => n + num(m?.kcal), 0);
 export async function readPlan(uid) {
     const days = (await getDoc(planRef(uid))).data()?.days;
     return Array.isArray(days) ? days : [];
@@ -58,7 +61,7 @@ async function eat(uid, dateStr, index) {
     const meal = days.find(d => d.dateStr === dateStr)?.meals[index];
     if (!meal || meal.logged) return;
     const isToday = dateStr === formatLocalDateYMD();
-    const at = parseLocalDate(dateStr);
+    const at = parseLocalDate(dateStr) || new Date();
     at.setHours(MEALS[meal.meal][1]);
     const log = doc(collection(db, "users", uid, "calorieLogs"));
     const summary = doc(db, "users", uid, "summary", `daily-${dateStr}`);
@@ -101,18 +104,28 @@ async function render(uid) {
     const today = formatLocalDateYMD();
     const from = parseLocalDate(today);
     from.setDate(from.getDate() - 1);          // dünü unutan da işaretleyebilsin
-    const shown = days.filter(d => d.dateStr >= formatLocalDateYMD(from));
+    const fromStr = formatLocalDateYMD(from);
+    const shown = days.filter(d => {
+        if (!d || typeof d !== 'object') return false;
+        const ds = String(d.dateStr || '');
+        return !parseLocalDate(ds) || ds >= fromStr;
+    });
     const top = body.scrollTop;
-    body.innerHTML = shown.length ? shown.map(d => `
+    body.innerHTML = shown.length ? shown.map(d => {
+        const ds = String(d.dateStr || '');
+        const meals = Array.isArray(d.meals) ? d.meals : [];
+        const validDate = Boolean(parseLocalDate(ds));
+        return `
         <section class="plan-day">
-            <h3><span>${d.dateStr === today ? 'Bugün' : escapeHtml(dayLabel(d.dateStr))}</span><small>${dayKcal(d).toLocaleString('tr-TR')} kcal</small></h3>
-            <div class="mzr-group">${d.meals.map((m, i) => `
+            <h3><span>${ds === today ? 'Bugün' : escapeHtml(dayLabel(ds))}</span><small>${dayKcal(d).toLocaleString('tr-TR')} kcal</small></h3>
+            <div class="mzr-group">${meals.map((m, i) => `
                 <div class="mzr-row">
-                    <span class="mzr-row-label">${escapeHtml(m.name)}<small>${MEALS[m.meal]?.[0] || 'Öğün'} • ${num(m.kcal)} kcal • ${num(m.protein)} g protein</small></span>
-                    ${m.logged ? '<span class="plan-done"><span class="material-symbols-rounded" aria-hidden="true">check</span>Yendi</span>'
-        : d.dateStr <= today ? `<button type="button" class="plan-eat" data-day="${escapeHtml(d.dateStr)}" data-i="${i}" aria-label="${escapeHtml(m.name)} yedim">Yedim</button>` : ''}
+                    <span class="mzr-row-label">${escapeHtml(m?.name || '')}<small>${MEALS[m?.meal]?.[0] || 'Öğün'} • ${num(m?.kcal)} kcal • ${num(m?.protein)} g protein</small></span>
+                    ${m?.logged ? '<span class="plan-done"><span class="material-symbols-rounded" aria-hidden="true">check</span>Yendi</span>'
+        : validDate && ds <= today ? `<button type="button" class="plan-eat" data-day="${escapeHtml(ds)}" data-i="${i}" aria-label="${escapeHtml(m?.name || '')} yedim">Yedim</button>` : ''}
                 </div>`).join('')}</div>
-        </section>`).join('')
+        </section>`;
+    }).join('')
         : '<p class="mzr-text">Henüz plan yok. Asistan hedeflerine göre haftalık planını hazırlar, malzemeleri alışveriş listene ekler.</p>';
     body.scrollTop = top;
     document.getElementById('meal-plan-ask').textContent = shown.length ? 'Yeni plan hazırla' : 'Plan hazırla';

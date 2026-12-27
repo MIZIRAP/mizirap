@@ -503,7 +503,7 @@ async function savePhotoCalItemsToFirestore() {
             karb: Math.min(500, Math.max(0, Math.round(Number(it.karb) || 0))),
             yag: Math.min(500, Math.max(0, Math.round(Number(it.yag) || 0)))
         }))
-        .filter(it => it.name && it.kcal > 0);
+        .filter(it => it.name && it.kcal >= 0);
 
     if (validToSave.length === 0) {
         alert('Kaydedilecek geçerli bir öğün bulunamadı.');

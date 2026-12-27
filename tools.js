@@ -1,7 +1,7 @@
 import "./screens/tools.js";
 import { db } from "./firebase-config.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
-import { doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { doc, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { calculateE1RM } from './activeSession.js';
 import { openSheet, closeSheet } from "./sheet.js";
 import { calculateAgeFromDob } from "./utils.js";
@@ -613,7 +613,7 @@ async function initToolsSorting(uid) {
                         if (currentToolsUid) {
                             try {
                                 const docRef = doc(db, "users", currentToolsUid, "profile", "data");
-                                await updateDoc(docRef, updates);
+                                await setDoc(docRef, updates, { merge: true });
                                 updateSharedProfile(updates);
                             } catch(err) {
                                 console.error("Araç sıralaması kaydedilemedi", err);

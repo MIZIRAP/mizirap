@@ -253,7 +253,7 @@ const insertAt = (list, i, item) => list.some(x => x.id === item.id) ? list : [.
 
 // Anlık güncelleme listeyi yenilemiş olabilir; silinen parça güncel programa geri konur
 function offerRestore(label, splitId, restore) {
-    offerUndo(label, async () => {
+    return offerUndo(label, async () => {
         const split = findSplit(splitId);
         if (!split) return;
         const before = daysOf(split);
@@ -278,8 +278,9 @@ async function removeDay(split, dayId) {
     const before = split.days;
     split.days = before.filter(d => d.id !== dayId);
     renderSplitView();
-    offerRestore("Gün silindi", split.id, days => insertAt(days, before.findIndex(d => d.id === dayId), before.find(d => d.id === dayId)));
+    const withdraw = offerRestore("Gün silindi", split.id, days => insertAt(days, before.findIndex(d => d.id === dayId), before.find(d => d.id === dayId)));
     if (!await saveSplit(split)) {
+        withdraw();
         split.days = before;
         renderSplitView();
     }
@@ -350,8 +351,9 @@ async function removeExercise(splitId, dayId, exId) {
     if (at < 0) return;
     day.exercises = before.filter(e => e.id !== exId);
     renderSplitView();
-    offerRestore('Hareket silindi', splitId, restoreExercise(dayId, at, before[at]));
+    const withdraw = offerRestore('Hareket silindi', splitId, restoreExercise(dayId, at, before[at]));
     if (!await saveSplit(split)) {
+        withdraw();
         day.exercises = before;
         renderSplitView();
     }

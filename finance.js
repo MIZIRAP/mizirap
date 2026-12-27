@@ -23,6 +23,7 @@ let financeTransactions = [];
 let financeRecentTxs = [];
 let financeMonthTxs = [];
 let financeMonthWindowStart = null;
+let financeMonthLoaded = false;
 let financeSubscriptions = [];
 let financeBudgets = [];
 let editingBudgetId = null;
@@ -39,30 +40,47 @@ const formatFinMoney = (val, showDecimals = true) => formatMoney(val, getFinance
 
 // ---------- Ay hesabı: tarihler "YYYY-AA-GG" metni olarak karşılaştırılır (saat dilimi kaymaz) ----------
 const monthKeyOf = (date) => formatLocalDateYMD(date).slice(0, 7);
+const safeDayLabel = (dateStr, withWeekday = false) => {
+    const d = parseLocalDate(dateStr);
+    if (!d) return String(dateStr || '').trim() || 'Tarih yok';
+    return withWeekday
+        ? `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}, ${DAY_NAMES[d.getDay()]}`
+        : `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
+};
 const txsInMonth = (date) => {
     const key = monthKeyOf(date);
-    return financeTransactions.filter(tx => String(tx.dateStr || '').startsWith(key));
+    const includeUndated = key === monthKeyOf(new Date());
+    return financeTransactions.filter(tx => {
+        const ds = String(tx.dateStr || '');
+        return ds.startsWith(key) || (includeUndated && !parseLocalDate(ds));
+    });
 };
 const newId = (prefix) => `${prefix}_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
 
-// Ana sayfadaki bu ayın bakiyesi: ekrandaki kayıtlar + az önce eklenen / silinenler
+// Ana sayfadaki bu ayın bakiyesi: yalnızca ayın verisi geldikten sonra doğrudan toplu yazımda güncellenir
 function writeMonthBalance(batch, { without = [], add = [] } = {}) {
+    if (!financeMonthLoaded) return false;
     const key = monthKeyOf(new Date());
     const skip = new Set([...without, ...add.map(tx => tx.id)]);
     const txs = txsInMonth(new Date()).filter(tx => !skip.has(tx.id))
         .concat(add.filter(tx => String(tx.dateStr || '').startsWith(key)));
     batch.set(getDailySummaryRef(currentUid), { monthlyBalance: calcBalance(txs) }, { merge: true });
+    return true;
 }
 
 const refreshBalanceQuietly = (uid) => refreshMonthlyBalance(uid).catch(err => console.error("Bakiye güncellenemedi:", err));
 
 function removeTx(id) {
     const uid = currentUid;
+    let wroteBalance = false;
     return deleteWithUndo([doc(db, "users", uid, "finance_transactions", id)], {
         label: 'İşlem silindi',
         errorText: 'İşlem silinemedi. Bağlantını kontrol edip yeniden dene.',
-        extra: batch => writeMonthBalance(batch, { without: [id] }),
+        extra: batch => { wroteBalance = writeMonthBalance(batch, { without: [id] }); },
         onUndo: () => refreshBalanceQuietly(uid)
+    }).then((ok) => {
+        if (ok && !wroteBalance) refreshBalanceQuietly(uid);
+        return ok;
     });
 }
 
@@ -316,6 +334,7 @@ function listenFinanceMonths(uid, force = false) {
     const startStr = formatLocalDateYMD(earliest);
     if (!force && financeMonthWindowStart && startStr >= financeMonthWindowStart) return;
     financeMonthWindowStart = startStr;
+    financeMonthLoaded = false;
 
     const q = query(
         collection(db, "users", uid, "finance_transactions"),
@@ -324,12 +343,14 @@ function listenFinanceMonths(uid, force = false) {
     );
     registerFirestoreListener('fin_tx_months', onSnapshot(q, (snap) => {
         financeMonthTxs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        financeMonthLoaded = true;
         applyFinanceTransactions();
     }));
 }
 
 function stopFinanceListeners() {
     listening = false;
+    financeMonthLoaded = false;
     unregisterFirestoreListener('fin_tx_months');
     financeMonthWindowStart = null;
     unregisterFirestoreListener('fin_cat');
@@ -961,6 +982,7 @@ async function saveTransaction() {
         const batch = writeBatch(db);
         const monthBefore = txsInMonth(now);
         let saved = [];
+        let wroteBalance = true;
         const pickedDay = parseInt(document.getElementById('tx-subscription-day')?.value, 10);
         const dayOfMonth = pickedDay >= 1 && pickedDay <= 31 ? pickedDay : Number(dateStr.slice(8, 10));
         const wasSubActive = Boolean(subCheckEl && subCheckEl.checked);
@@ -1023,7 +1045,7 @@ async function saveTransaction() {
 
                 generated.push({ id: txDocId, ...genTxData });
             });
-            writeMonthBalance(batch, { add: generated });
+            wroteBalance = writeMonthBalance(batch, { add: generated });
             saved = generated;
         } else {
             const txData = {
@@ -1044,10 +1066,11 @@ async function saveTransaction() {
             batch.set(doc(db, "users", currentUid, "finance_transactions", currentEditFinanceTxId), txData, { merge: true });
 
             saved = [{ id: currentEditFinanceTxId, ...txData }];
-            writeMonthBalance(batch, { add: saved });
+            wroteBalance = writeMonthBalance(batch, { add: saved });
         }
 
         await settleSave(batch.commit());
+        if (!wroteBalance) refreshBalanceQuietly(currentUid);
 
         closeSheet('finance-add-tx-modal');
         const savedIds = new Set(saved.map(tx => tx.id));
@@ -1195,8 +1218,7 @@ export function renderFinanceDetail() {
     const top3 = [...expenses].sort((a, b) => parseFloat(b.amount || 0) - parseFloat(a.amount || 0)).slice(0, 3);
     setHtml(document.getElementById('fd-top-expenses'), top3.length ? top3.map(tx => {
         const cat = catOf(tx);
-        const d = parseLocalDate(tx.dateStr);
-        return rowHtml({ iconName: cat.icon || 'payments', title: tx.title, sub: `${cat.name} • ${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`, amount: formatTL(tx.amount || 0) });
+        return rowHtml({ iconName: cat.icon || 'payments', title: tx.title, sub: `${cat.name} • ${safeDayLabel(tx.dateStr)}`, amount: formatTL(tx.amount || 0) });
     }).join('') : emptyNote('Harcama bulunmuyor.'));
 
     // 6. İşlemler: arama ve filtre
@@ -1232,17 +1254,16 @@ export function renderFinanceDetail() {
     }
 
     const byDay = new Map();
-    [...filtered].sort((a, b) => String(b.dateStr).localeCompare(String(a.dateStr))).forEach(tx => {
-        const key = String(tx.dateStr).slice(0, 10);
+    [...filtered].sort((a, b) => String(b.dateStr || '').localeCompare(String(a.dateStr || ''))).forEach(tx => {
+        const key = String(tx.dateStr || '').slice(0, 10) || '__undated__';
         if (!byDay.has(key)) byDay.set(key, []);
         byDay.get(key).push(tx);
     });
     const txListEl = document.getElementById('fd-tx-list');
     const drawn = setHtml(txListEl, byDay.size === 0 ? `<div class="mzr-group">${emptyNote('Kayıt yok.')}</div>` : [...byDay.values()].map(txs => {
-        const d = parseLocalDate(txs[0].dateStr);
         return `
             <div class="fin-day" data-ids="${escapeHtml(txs.map(tx => tx.id).join(' '))}">
-                <h4><span>${d.getDate()} ${MONTH_NAMES[d.getMonth()]}, ${DAY_NAMES[d.getDay()]}</span><span>${escapeHtml(signed(calcBalance(txs)))}</span></h4>
+                <h4><span>${escapeHtml(safeDayLabel(txs[0].dateStr, true))}</span><span>${escapeHtml(signed(calcBalance(txs)))}</span></h4>
                 <div class="mzr-group">${txs.map(tx => {
                     const isIncome = tx.type === 'income';
                     const pm = financePaymentMethods.find(p => p.id === tx.paymentMethodId);
@@ -1493,7 +1514,8 @@ async function executeDeleteSubscription(deleteGeneratedTxs) {
 }
 
 window.exportFinanceCsv = function() {
-    const monthTxs = txsInMonth(currentDetailDate);
+    const targetDate = detailVisible() ? currentDetailDate : currentMainFinanceMonth;
+    const monthTxs = txsInMonth(targetDate);
     if (monthTxs.length === 0) {
         alert("Bu ay için dışa aktarılacak işlem bulunamadı.");
         return;
@@ -1521,7 +1543,7 @@ window.exportFinanceCsv = function() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `mizirap-finans-${monthKeyOf(currentDetailDate)}.csv`;
+    a.download = `mizirap-finans-${monthKeyOf(targetDate)}.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1776,8 +1798,9 @@ function renderUpcomingSubscriptions() {
     totalEl.textContent = formatFinMoney(sumAmounts(upcoming));
     listEl.innerHTML = upcoming.slice(0, 3).map(s => {
         const date = parseLocalDate(s.dateStr);
-        const diffDays = Math.round((date - today) / 86400000);
-        const whenLabel = diffDays === 0 ? 'Bugün' : `${formatDate(date, { day: 'numeric', month: 'short' })} (${diffDays} gün)`;
+        const diffDays = date ? Math.round((date - today) / 86400000) : null;
+        const whenLabel = diffDays === null ? (String(s.dateStr || '').trim() || 'Tarih yok')
+            : diffDays === 0 ? 'Bugün' : `${formatDate(date, { day: 'numeric', month: 'short' })} (${diffDays} gün)`;
         return `
         <div class="flex items-center justify-between text-xs py-1">
             <span class="font-semibold text-ink truncate pr-2">${escapeHtml(s.title || 'Sabit Gider')}</span>

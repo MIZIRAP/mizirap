@@ -4,7 +4,7 @@ import { doc, setDoc, getDoc, getDocs, getDocFromServer, getDocsFromServer, coll
 import { updatePassword, EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, deleteUser } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { CalculatorEngine } from './tools.js';
 import { fetchSharedProfile, updateSharedProfile } from './sharedState.js';
-import { formatLocalDateYMD, calculateAgeFromDob, settleSave } from './utils.js';
+import { formatLocalDateYMD, calculateAgeFromDob, settleSave, toMillisSafe } from './utils.js';
 import { rebuildTodaySummary } from './dashboard.js';
 import { backupExercises, restoreExercises } from './exercises.js';
 import { openSheet, closeSheet, showConfirm, showPrompt } from "./sheet.js";
@@ -406,11 +406,22 @@ function readPendingProfile(uid) {
     try {
         const raw = localStorage.getItem(pendingProfileKey(uid));
         const parsed = raw ? JSON.parse(raw) : null;
-        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+        if (parsed.updates && typeof parsed.updates === 'object' && !Array.isArray(parsed.updates)) {
+            return { updates: parsed.updates, at: Number(parsed.at) || 0 };
+        }
+        return { updates: parsed, at: 0 };
     } catch { return null; }
 }
-function clearPendingProfile(uid) {
-    try { if (uid) localStorage.removeItem(pendingProfileKey(uid)); } catch {}
+function clearPendingProfile(uid, expectedAt = null) {
+    try {
+        if (!uid) return;
+        if (expectedAt !== null) {
+            const cur = readPendingProfile(uid);
+            if (cur && cur.at !== expectedAt) return;
+        }
+        localStorage.removeItem(pendingProfileKey(uid));
+    } catch {}
 }
 
 async function loadProfile() {
@@ -428,15 +439,32 @@ async function loadProfile() {
     }
 
     try {
-        const remote = await fetchSharedProfile(uid).catch(e => { console.error('DB Error:', e); alert('Veritabanı işlemi sırasında bir hata oluştu.'); throw e; });
+        let remote = await fetchSharedProfile(uid).catch(e => { console.error('DB Error:', e); alert('Veritabanı işlemi sırasında bir hata oluştu.'); throw e; });
         if (currentUid !== uid) return;
         const pending = readPendingProfile(uid);
-        const data = pending ? { ...(remote || {}), ...pending } : remote;
-        if (pending && Object.keys(pending).length > 0) {
-            updateSharedProfile(pending);
-            settleSave(setDoc(doc(db, "users", uid, "profile", "data"), { ...pending, updatedAt: new Date() }, { merge: true }))
-                .then(() => { if (currentUid === uid) clearPendingProfile(uid); })
-                .catch(err => console.warn('Bekleyen profil değişikliği yazılamadı:', err));
+        let data = remote;
+        if (pending && Object.keys(pending.updates).length > 0) {
+            // Başka cihazda daha yeni bir kayıt yapılmış olabilir: sunucudan güncel belgeyi oku
+            const freshSnap = await getDocFromServer(doc(db, "users", uid, "profile", "data"))
+                .catch(() => getDoc(doc(db, "users", uid, "profile", "data")))
+                .catch(() => null);
+            if (currentUid !== uid) return;
+            if (freshSnap?.exists()) {
+                remote = freshSnap.data();
+                data = remote;
+                updateSharedProfile(remote);
+            }
+            const remoteUpdatedMs = toMillisSafe(remote?.updatedAt);
+            if (remoteUpdatedMs > 0 && pending.at > 0 && pending.at <= remoteUpdatedMs) {
+                clearPendingProfile(uid, pending.at);
+            } else {
+                data = { ...(remote || {}), ...pending.updates };
+                updateSharedProfile(pending.updates);
+                const writtenAt = pending.at || Date.now();
+                const writing = setDoc(doc(db, "users", uid, "profile", "data"), { ...pending.updates, updatedAt: new Date(writtenAt) }, { merge: true });
+                writing.then(() => clearPendingProfile(uid, pending.at))
+                    .catch(err => console.warn('Bekleyen profil değişikliği yazılamadı:', err));
+            }
         }
 
         if (data && Object.keys(data).length > 0) {
@@ -668,9 +696,11 @@ async function autoSaveProfile({ section = null } = {}) {
     const savePromise = (async () => {
         try {
             const uid = currentUid;
-            await settleSave(setDoc(doc(db, "users", uid, "profile", "data"), { ...updates, updatedAt: new Date() }, { merge: true }));
+            const stashedAt = readPendingProfile(uid)?.at ?? null;
+            const writing = setDoc(doc(db, "users", uid, "profile", "data"), { ...updates, updatedAt: new Date() }, { merge: true });
+            writing.then(() => { clearPendingProfile(uid, stashedAt); }).catch(() => {});
+            await settleSave(writing);
             if (currentUid !== uid) return { ok: true };
-            clearPendingProfile(uid);
             updateSharedProfile(updates);
             _lastSavedProfile = { ..._lastSavedProfile, ...updates };
             if (updates.gender) _profileHasSavedGender = true;
@@ -937,7 +967,7 @@ function setupProfileEvents() {
         }
         const updates = changedFields(section, cur);
         if (Object.keys(updates).length > 0) {
-            try { localStorage.setItem(pendingProfileKey(currentUid), JSON.stringify(updates)); } catch {}
+            try { localStorage.setItem(pendingProfileKey(currentUid), JSON.stringify({ updates, at: Date.now() })); } catch {}
         }
     };
     const flushIfPending = () => {
@@ -1286,8 +1316,14 @@ async function loadProfileStreaks(uid, force = false) {
         const now = new Date();
         const dayAgo = (n) => formatLocalDateYMD(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
         const challengeDates = new Set();
-        const challengeSnap = await getDocs(collection(db, "users", uid, "challenges")).catch(() => null);
+        const [challengeSnap, calSetSnap, waterSetSnap] = await Promise.all([
+            getDocs(collection(db, "users", uid, "challenges")).catch(() => null),
+            getDoc(doc(db, "users", uid, "settings", "calories")).catch(() => null),
+            getDoc(doc(db, "users", uid, "settings", "water")).catch(() => null)
+        ]);
         challengeSnap?.forEach(d => (d.data().history || []).forEach(h => { if (h?.dateStr) challengeDates.add(h.dateStr); }));
+        const fallbackCalGoal = Number(calSetSnap?.data()?.dailyCalorieGoal) || 2000;
+        const fallbackWaterGoal = Number(waterSetSnap?.data()?.dailyGoal) || 2000;
 
         const calFlags = [], waterFlags = [], workoutFlags = [];
         const unbroken = (flags) => countConsecutiveDays(flags) >= flags.length - 1;
@@ -1306,10 +1342,11 @@ async function loadProfileStreaks(uid, force = false) {
                 const ds = dayAgo(i);
                 const d = summaries.get(`daily-${ds}`) || {};
                 const cal = Number(d.caloriesConsumed || d.consumedCalories || 0);
-                const calGoal = Number(d.caloriesGoal || 2000);
+                const calGoal = Number(d.caloriesGoal) || fallbackCalGoal;
                 const water = Number(d.waterAmount || 0);
+                const waterGoal = Number(d.waterGoal) || fallbackWaterGoal;
                 calFlags.push(cal > 0 && cal >= calGoal * 0.70 && cal <= calGoal * 1.15);
-                waterFlags.push(water > 0 && water >= Number(d.waterGoal || 2000) * 0.90);
+                waterFlags.push(water > 0 && water >= waterGoal * 0.90);
                 workoutFlags.push(workoutDates.has(ds) || challengeDates.has(ds));
             }
             if (![calFlags, waterFlags, workoutFlags].some(unbroken)) break;

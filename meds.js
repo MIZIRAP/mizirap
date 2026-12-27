@@ -292,6 +292,9 @@ export function clearMeds() {
     editingMedId = null;
 }
 
+const HISTORY_WINDOW_DAYS = 35;
+const minSelectableDateStr = () => addDaysYMD(formatLocalDateYMD(), -HISTORY_WINDOW_DAYS);
+
 function startMedsListeners(uid) {
     const itemsQ = query(collection(db, "users", uid, "meds_items"));
     registerFirestoreListener('meds_items', onSnapshot(itemsQ, snap => {
@@ -301,7 +304,7 @@ function startMedsListeners(uid) {
         document.dispatchEvent(new CustomEvent('mizirap:planChanged'));
     }, err => console.error('meds_items listener error:', err)));
 
-    const startWindow = addDaysYMD(formatLocalDateYMD(), -35);
+    const startWindow = minSelectableDateStr();
     const logsQ = query(
         collection(db, "users", uid, "meds_logs"),
         where("dateStr", ">=", startWindow),
@@ -435,7 +438,12 @@ function renderAllMedsViews() {
 function renderCalendarStrip() {
     const strip = document.getElementById('meds-calendar-strip');
     const dateInput = document.getElementById('meds-date-picker');
-    if (dateInput && dateInput.value !== selectedDateStr) dateInput.value = selectedDateStr;
+    const minDate = minSelectableDateStr();
+    if (selectedDateStr < minDate) selectedDateStr = minDate;
+    if (dateInput) {
+        dateInput.min = minDate;
+        if (dateInput.value !== selectedDateStr) dateInput.value = selectedDateStr;
+    }
     if (!strip) return;
 
     const todayStr = formatLocalDateYMD();
@@ -450,6 +458,7 @@ function renderCalendarStrip() {
     strip.innerHTML = days.map(ds => {
         const dObj = parseYMDLocal(ds);
         const isSel = ds === selectedDateStr;
+        const tooOld = ds < minDate;
         const label = ds === todayStr
             ? 'Bugün'
             : ds === yesterdayStr
@@ -458,7 +467,7 @@ function renderCalendarStrip() {
                     ? 'Yarın'
                     : `${dObj.getDate()} ${MONTH_SHORT_TR[dObj.getMonth()]}`;
 
-        const doses = getCountableDosesForDate(ds);
+        const doses = tooOld ? [] : getCountableDosesForDate(ds);
         const taken = doses.filter(d => d.status === 'taken').length;
         let dotColor = '';
         if (doses.length > 0) {
@@ -468,7 +477,7 @@ function renderCalendarStrip() {
         }
 
         return `
-            <button type="button" data-date="${ds}" class="meds-cal-day whitespace-nowrap px-5 py-2 rounded-full bg-page text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 ${isSel ? 'text-blue' : 'text-ink-2'}"
+            <button type="button" data-date="${ds}" ${tooOld ? 'disabled' : ''} class="meds-cal-day whitespace-nowrap px-5 py-2 rounded-full bg-page text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 ${isSel ? 'text-blue' : 'text-ink-2'} ${tooOld ? 'opacity-50 pointer-events-none' : ''}"
                 style="box-shadow:${isSel ? 'var(--inset)' : 'var(--raised)'};">
                 <span>${escapeHtml(label)}</span>
                 ${dotColor ? `<span class="w-1.5 h-1.5 rounded-full shrink-0 bg-${dotColor}"></span>` : ''}
@@ -476,8 +485,9 @@ function renderCalendarStrip() {
         `;
     }).join('');
 
-    strip.querySelectorAll('.meds-cal-day').forEach(btn => {
+    strip.querySelectorAll('.meds-cal-day:not([disabled])').forEach(btn => {
         btn.addEventListener('click', () => {
+            if (btn.dataset.date < minSelectableDateStr()) return;
             selectedDateStr = btn.dataset.date;
             renderAllMedsViews();
         });
@@ -1049,7 +1059,9 @@ function setupMedsEvents() {
 
     document.getElementById('meds-date-picker')?.addEventListener('change', (e) => {
         if (e.target.value) {
-            selectedDateStr = e.target.value;
+            const minDate = minSelectableDateStr();
+            selectedDateStr = e.target.value < minDate ? minDate : e.target.value;
+            e.target.value = selectedDateStr;
             renderAllMedsViews();
         }
     });

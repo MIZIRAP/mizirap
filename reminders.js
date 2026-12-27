@@ -318,6 +318,11 @@ function fillForm({ title = '', kind = 'genel', time, repeat = 'once', days = []
 }
 
 export function openReminderSheet(r = null, preset = null) {
+    if (!bound) bindEvents();
+    if (!currentUid) {
+        const uid = localStorage.getItem('uid');
+        if (uid) initReminders(uid);
+    }
     editingId = r?.id || null;
     routineLink = r?.routineId || preset?.routineId || null;
     $('reminder-modal-title').textContent = r ? 'Hatırlatıcıyı Düzenle' : 'Yeni Hatırlatıcı';
