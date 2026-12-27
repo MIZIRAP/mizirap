@@ -15,7 +15,7 @@ mountScreen(/* html */`
     <!-- Quick Add Section -->
     <section class="flex flex-col gap-4">
         <form id="shopping-form" class="mzr-search is-add">
-            <button type="submit" class="flex items-center justify-center w-10 h-10 shrink-0 rounded-full bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);">
+            <button type="submit" aria-label="Listeye ekle" class="flex items-center justify-center w-10 h-10 shrink-0 rounded-full bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);">
                 <span class="material-symbols-rounded text-green text-[16px]">add</span>
             </button>
             <input id="shopping-input" type="text" placeholder="Ürün ekle" class="bg-transparent border-none outline-none font-[400] text-[14px] leading-[18px] text-ink w-full focus:ring-0 px-3 h-[36px]">

@@ -159,7 +159,7 @@ mountScreen(/* html */`
                                 </div>
                                 <!-- Actions -->
                                 <div class="flex items-center gap-3">
-                                    <button id="active-split-edit-btn" class="w-9 h-9 flex items-center justify-center rounded-2xl bg-page active:scale-95 transition-transform text-ink-2 hover:text-ink" style="box-shadow: var(--raised);">
+                                    <button id="active-split-edit-btn" aria-label="Programı düzenle" class="w-9 h-9 flex items-center justify-center rounded-2xl bg-page active:scale-95 transition-transform text-ink-2 hover:text-ink" style="box-shadow: var(--raised);">
                                         <span class="material-symbols-rounded text-[15px]">edit</span>
                                     </button>
                                 </div>

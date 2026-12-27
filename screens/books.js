@@ -31,10 +31,10 @@ mountScreen(/* html */`
                     </div>
                 </div>
                 <div class="flex gap-6 mt-8">
-                    <button id="book-active-minus" class="w-12 h-12 flex items-center justify-center rounded-2xl bg-page text-ink font-bold text-xl active:scale-95 transition-transform focus:outline-none" style="background-color: var(--bg); box-shadow: var(--raised);">
+                    <button id="book-active-minus" aria-label="Sayfayı azalt" class="w-12 h-12 flex items-center justify-center rounded-2xl bg-page text-ink font-bold text-xl active:scale-95 transition-transform focus:outline-none" style="background-color: var(--bg); box-shadow: var(--raised);">
                         <span class="material-symbols-rounded">remove</span>
                     </button>
-                    <button id="book-active-plus" class="w-12 h-12 flex items-center justify-center rounded-2xl bg-page text-ink font-bold text-xl active:scale-95 transition-transform focus:outline-none" style="background-color: var(--bg); box-shadow: var(--raised);">
+                    <button id="book-active-plus" aria-label="Sayfayı artır" class="w-12 h-12 flex items-center justify-center rounded-2xl bg-page text-ink font-bold text-xl active:scale-95 transition-transform focus:outline-none" style="background-color: var(--bg); box-shadow: var(--raised);">
                         <span class="material-symbols-rounded">add</span>
                     </button>
                 </div>

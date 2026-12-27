@@ -147,6 +147,10 @@ export function loadShelf(part) {
     return s.loading;
 }
 
+// A101 fırsatları için taranan kategoriler
+export const SCAN_PAGES = 8;
+export const SCAN = ['Kahve', 'Peynir', 'Çamaşır Temizlik Ürünleri', 'Çikolata', 'Çay ve Bitki Çayları', 'Yoğurt', 'Bisküvi ve Kraker', 'Saç Bakım', 'Kahvaltılık Gevrek Bar ve Granola', 'Sıvı Yağlar',
+    'Bulaşık Temizlik Ürünleri', 'Tıraş Ürünleri', 'Süt', 'Bakliyat', 'Tuvalet Kağıtları', 'Kek', 'Cilt Bakımı', 'Gazlı İçecekler', 'Şarküteri', 'Mantı Makarna ve Erişte', 'Ağız Bakım', 'Kuruyemiş ve Kuru Meyve', 'Meyve', 'Sebze'];
 const CHEAPER = 0.9;        // en az %10 ucuz olan fırsat sayılır
 /** Marketin öbürlerinden belirgin ucuz sattığı ürünler: [{ item, price, other, store }] */
 export const bargainsOf = (store, items) => items.flatMap(item => {

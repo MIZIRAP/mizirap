@@ -6,16 +6,13 @@ import { addDoc, collection, onSnapshot, serverTimestamp } from "https://www.gst
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { escapeHtml, foldText, formatDate, formatLocalDateYMD, formatMoney } from "./utils.js";
 import { searchProducts, unitPrice } from "./market-match.js";
-import { STORES, bargainsOf, dealsFor, fetchOffers, isLive, liveProducts, loadCategories, loadDeals, loadPrices, loadShelf, mergeItems, offersFor, searchReady, shelfOf, storeUrl, titleOf } from "./market-data.js";
+import { SCAN, SCAN_PAGES, STORES, bargainsOf, dealsFor, fetchOffers, isLive, liveProducts, loadCategories, loadDeals, loadPrices, loadShelf, mergeItems, offersFor, searchReady, shelfOf, storeUrl, titleOf } from "./market-data.js";
 import { closeSheet, openSheet } from "./sheet.js";
 
 const PAGE = 40;
 // A101 kampanya sayfasını otomatik okumaya kapatmış; bunun yerine raf fiyatı öbürlerinden ucuz olan ürünler gösterilir.
 // Her dokunuşta birkaç kategori taranır ki servise bir anda çok istek gitmesin.
 const SCAN_STEP = 3;
-const SCAN_PAGES = 8;
-const SCAN = ['Kahve', 'Peynir', 'Çamaşır Temizlik Ürünleri', 'Çikolata', 'Çay ve Bitki Çayları', 'Yoğurt', 'Bisküvi ve Kraker', 'Saç Bakım', 'Kahvaltılık Gevrek Bar ve Granola', 'Sıvı Yağlar',
-    'Bulaşık Temizlik Ürünleri', 'Tıraş Ürünleri', 'Süt', 'Bakliyat', 'Tuvalet Kağıtları', 'Kek', 'Cilt Bakımı', 'Gazlı İçecekler', 'Şarküteri', 'Mantı Makarna ve Erişte', 'Ağız Bakım', 'Kuruyemiş ve Kuru Meyve', 'Meyve', 'Sebze'];
 const A101_LINK = `<a class="mzr-btn mzr-secondary" href="https://www.a101.com.tr/aldin-aldin" target="_blank" rel="noopener noreferrer">A101 broşürünü aç</a>`;
 let currentUid = null;
 let list = [];              // alınacaklar (ürün adları)

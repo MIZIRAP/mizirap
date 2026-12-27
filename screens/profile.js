@@ -461,7 +461,7 @@ mountScreen(/* html */`
                         </span>
                         <div class="flex flex-col min-w-0">
                             <span class="text-ink font-title-md text-title-md font-bold">Veri Yedekleme (JSON)</span>
-                            <span class="text-xs text-ink-2">Finans, kalori, su, antrenman, ilaç, kitap, film, profil ve eklediğin/favori hareketler</span>
+                            <span class="text-xs text-ink-2">Bütün kayıtların: finans, beslenme, spor, ilaç, listeler, hatırlatıcılar, İngilizce, okuma ve oyunlar</span>
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-3 pt-1">

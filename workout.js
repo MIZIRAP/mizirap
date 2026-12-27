@@ -972,6 +972,21 @@ export async function aiCreateFullProgram(name, note, days) {
     return split;
 }
 
+/** Programın gününü canlı antrenman olarak açar */
+export async function aiStartWorkout(splitId, dayId) {
+    if (splitId !== activeSplitId) await makeSplitActive(splitId);
+    selectActiveDay(dayId);
+    startActiveSession();
+}
+
+export async function aiRenameProgram(splitId, { name, note, dayIdx, dayName }) {
+    const { split, day } = aiDay(splitId, dayIdx);
+    const next = { ...(name && { name }), ...(note !== undefined && { note }), ...(day && dayName && { days: daysOf(split).map(d => d === day ? { ...d, name: dayName } : d) }) };
+    await setDoc(splitRef(split.id), next, { merge: true });
+    Object.assign(findSplit(split.id) || {}, next);
+    renderSplitView();
+}
+
 export const aiActivateProgram = (splitId) => makeSplitActive(splitId);
 
 export async function aiAddDayToProgram(splitId, dayName) {

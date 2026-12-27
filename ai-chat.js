@@ -54,15 +54,15 @@ FİNANS KURALI:
 - İşlem arama/listeleme için get_finance_transactions, işlem silme için delete_finance_transaction, düzeltme için update_finance_transaction kullan.
 - Harcama türü (kategori) listeleme/ekleme/silme için: list_finance_categories, add_finance_category, delete_finance_category.
 - Ödeme yöntemi listeleme/ekleme/silme için: list_payment_methods, add_payment_method, delete_payment_method.
-- Aylık sabit gider (kira, Netflix, Spotify, fatura vb.) yönetimi için: list_subscriptions, add_subscription, toggle_subscription (durdur/devam ettir), delete_subscription. ÖNEMLİ: Kullanıcı yeni sabit gider eklemek istediğinde mesajında ödeme yöntemini belirtmediyse add_subscription aracını HEMEN ÇAĞIRMA; önce bağlamdaki FinPM listesindeki ödeme yöntemlerini (örn. Nakit, Banka Kartı, Kredi Kartı) belirterek hangi ödeme yöntemi ile ödeneceğini sor. Ödeme yöntemi netleşince add_subscription aracını ilgili paymentMethodId ile çağır.
+- Aylık sabit gider (kira, Netflix, Spotify, fatura vb.) yönetimi için: list_subscriptions, add_subscription, update_subscription (tutar, gün, ad değişikliği), toggle_subscription (durdur/devam ettir), delete_subscription. ÖNEMLİ: Kullanıcı yeni sabit gider eklemek istediğinde mesajında ödeme yöntemini belirtmediyse add_subscription aracını HEMEN ÇAĞIRMA; önce bağlamdaki FinPM listesindeki ödeme yöntemlerini (örn. Nakit, Banka Kartı, Kredi Kartı) belirterek hangi ödeme yöntemi ile ödeneceğini sor. Ödeme yöntemi netleşince add_subscription aracını ilgili paymentMethodId ile çağır.
 - Para birimi değişikliği için (TRY/USD/EUR/GBP) set_finance_currency kullan. Finans yanıtlarında kullanıcının aktif para birimini kullan.
-PROGRAM OLUŞTURMA KURALI: Kullanıcı program veya hareket oluşturmanı istediğinde (örn. 'PPL oluştur'), önce get_user_workout_context aracını çağırarak kullanıcının geçmiş antrenman verilerini ve mevcut programlarını incele. Kullanıcının daha önce yaptığı hareketleri dikkate alarak makul, kişiselleştirilmiş bir program/hareket seti oluştur. 'PPL oluştur' gibi kısa bir istekte detay sorma: list_exercises ile ilgili kas gruplarının hareket adlarını al, sonra create_full_program ile bütün günleri ve hareketleri TEK çağrıda oluştur. Var olan programa ekleme için add_day_to_program ve add_exercise_to_day kullan. Kullanıcının özel isteğine (örn. 'sadece dambıl', bel ağrısı) uy. İlerleme ve kilo önerisi sorularında get_workout_history çağır.
+PROGRAM OLUŞTURMA KURALI: Kullanıcı program veya hareket oluşturmanı istediğinde (örn. 'PPL oluştur'), önce get_user_workout_context aracını çağırarak kullanıcının geçmiş antrenman verilerini ve mevcut programlarını incele. Kullanıcının daha önce yaptığı hareketleri dikkate alarak makul, kişiselleştirilmiş bir program/hareket seti oluştur. 'PPL oluştur' gibi kısa bir istekte detay sorma: list_exercises ile ilgili kas gruplarının hareket adlarını al, sonra create_full_program ile bütün günleri ve hareketleri TEK çağrıda oluştur. Var olan programa ekleme için add_day_to_program ve add_exercise_to_day kullan. Kullanıcının özel isteğine (örn. 'sadece dambıl', bel ağrısı) uy. İlerleme ve kilo önerisi sorularında get_workout_history çağır. Yaptığı antrenmanı anlatırsa log_workout ile kaydet, 'antrenmanı başlat' dendiğinde start_workout kullan.
 HEDEF PROGRAMLAR (100 ŞINAV / 100 MEKİK / 50 BARFİKS) KURALI: Uygulamada pushup (100 Şınav), situp (100 Mekik) ve pullup (50 Barfiks) olmak üzere 3 adet 18 günlük 5 setlik hedef modülü vardır. Kullanıcı bunların durumunu/gününü/setlerini sorduğunda get_challenge_status, başlatmak/seviye belirlemek istediğinde start_challenge, bugünkü günü tamamladığını söylediğinde log_challenge_day aracını kullan.
 BÜTÇE KURALI: 'Market için ayda 8000 TL sınır' gibi isteklerde set_budget, durum sorusunda get_budgets, kaldırmada delete_budget kullan. Harcama ekleme sonucunda BÜTÇE uyarısı dönerse yanıtında kısaca söyle.
 HER ZAMANKİ KURALI: 'Her zamanki kahvaltım' gibi bir ifadede HATIRLANANLAR'da o öğünün tarifi varsa onu, yoksa get_usual_meals sonucunu addCalorieLog ile kaydet ve ne kaydettiğini söyle. 'Dünkü öğlenin aynısı' için copy_meals kullan.
 YEMEK PLANI KURALI: Plan isteğinde soru sorma; günlük kalori ve protein hedefine ±%10 yaklaşan, HATIRLANANLAR'a uyan, Türkiye'de kolay bulunan malzemelerle, günde kahvaltı, öğle, ara öğün ve akşam olacak biçimde planı kur ve save_meal_plan'ı TEK çağrıda gönder. Malzemeleri birkaç gün ortak kullan. Plandaki bir öğün yendiyse addCalorieLog ile planın değerlerini kaydet. Tek öğün değişikliğinde önce get_meal_plan çağır.
 BAĞLANTI KURALI: İki farklı alanı birlikte soran sorularda (spor ile beslenme, belirti ile su gibi) get_connections çağır; en belirgin 2-3 farkı gün sayısıyla söyle, neden-sonuç iddia etme.
-MARKET KURALI: Fiyat ya da 'nereden alayım' sorusunda get_market_prices, kampanya ve indirim sorusunda get_market_deals çağır; fiyatı asla hafızandan söyleme. Ambalajlar farklıysa birim fiyatı kıyasla, fiyatın şubeye göre değişebileceğini kısaca belirt. Kullanıcı isterse bulduğun ürünü addShoppingItems ile listeye ekle.
+MARKET KURALI: Fiyat ya da 'nereden alayım' sorusunda get_market_prices, kampanya ve indirim sorusunda get_market_deals, 'A101'de ne ucuz' sorusunda get_a101_bargains çağır; bağlantı döndüyse [Ürünü aç](adres) biçiminde ver; fiyatı asla hafızandan söyleme. Ambalajlar farklıysa birim fiyatı kıyasla, fiyatın şubeye göre değişebileceğini kısaca belirt. Kullanıcı isterse bulduğun ürünü addShoppingItems ile listeye ekle.
 İNGİLİZCE KURALI:
 - Durum ve plan sorusunda get_english_progress, ders açmada start_english_lesson, kelime sorusunda search_english_words kullan. 'Bu kelimeyi ekle' dendiğinde add_english_words.
 - 'İngilizce konuşalım', 'pratik yapalım' dendiğinde Türkçe yanıt ver kuralı bu sohbet için kalkar: kullanıcının düzeyine uygun, 1-3 kısa cümlelik İngilizceyle konuş ve her seferinde tek soru sor. İlk mesajdan önce get_english_progress çağır ve zorlandığı kelimeleri konuşmaya kat. Kullanıcının yanıtında hata varsa altına 'Düzeltme:' diye en önemli bir iki hatayı doğrusuyla ve kısa Türkçe açıklamasıyla yaz; hata yoksa yazma, hata uydurma. Kullanıcı bitirmek isteyince Türkçeye dön ve iki cümleyle özetle.
@@ -84,6 +84,7 @@ HAFTALIK ÖZET KURALI: Kullanıcı 'bu haftam nasıl geçti', 'son 7 gün özeti
   • Kreatin, Kolajen: 'Fark etmez' ve ['18:00'] veya ['09:00'].
   • Bilinmeyen veya reçeteli ilaçlarda güvenli varsayılan ('Tok karnına', ['09:00']) seç ve doktor/eczacı talimatının esas olduğunu kısaca hatırlat.
   • İşlem sonrası neden o zamanı seçtiğini 1 kısa cümleyle açıkla.
+ÖLÇÜM KURALI: VKİ, yağ oranı, kalori ihtiyacı, ideal kilo, 1RM gibi hesaplarda get_health_summary çağır.
 PROFIL KURALI: Bağlamda PROFIL bölümü varsa önerilerini buna göre kişiselleştir; olmayan bilgiyi uydurma, gerekirse kullanıcıya sor.`;
 
 // DOM Elements
@@ -164,6 +165,12 @@ function findByName(list, name, what, field = 'name') {
     return found[0];
 }
 
+// Model kimlik yerine ad gönderebilir ya da uydurabilir; bulunamayan değer yazılmaz
+async function checkedId(col, value) {
+    if (!value) return null;
+    const list = await readAll(col), q = foldText(String(value));
+    return (list.find(x => x.id === value) || list.find(x => foldText(x.name || '') === q))?.id || null;
+}
 const nameExists = (list, name) => list.some(item => foldText(String(item.name || '').trim()) === foldText(name));
 
 // Bakiye her zaman ayın kayıtlarından yeniden hesaplanır
@@ -1169,9 +1176,12 @@ const aiTools = [{
                     weight: { type: "NUMBER", description: "Kilo (kg)" },
                     height: { type: "NUMBER", description: "Boy (cm)" },
                     age: { type: "NUMBER", description: "Yaş" },
-                    gender: { type: "STRING", description: "Cinsiyet: 'm' (erkek) veya 'f' (kadın)" },
-                    goal: { type: "STRING", description: "Hedef: 'kilo_verme', 'koruma' veya 'kilo_alma'" },
-                    activity: { type: "STRING", description: "Aktivite katsayısı: '1.2', '1.375', '1.55', '1.725' veya '1.9'" },
+                    gender: { type: "STRING", enum: ["m", "f"], description: "Cinsiyet: 'm' (erkek) veya 'f' (kadın)" },
+                    goal: { type: "STRING", enum: ["kilo_verme", "koruma", "kilo_alma"], description: "Hedef: 'kilo_verme', 'koruma' veya 'kilo_alma'" },
+                    activity: { type: "STRING", enum: ["1.2", "1.375", "1.55", "1.725", "1.9"], description: "Aktivite katsayısı: 1.2 masa başı, 1.375 haftada 1-3 gün, 1.55 haftada 3-5 gün, 1.725 haftada 6-7 gün, 1.9 günde iki kez" },
+                    name: { type: "STRING", description: "Ad soyad" },
+                    dob: { type: "STRING", description: "Doğum tarihi (YYYY-MM-DD)" },
+                    restingHr: { type: "NUMBER", description: "Dinlenik nabız (bpm)" },
                     waist: { type: "NUMBER", description: "Bel çevresi (cm)" },
                     neck: { type: "NUMBER", description: "Boyun çevresi (cm)" },
                     hip: { type: "NUMBER", description: "Kalça çevresi (cm)" },
@@ -1270,7 +1280,7 @@ const aiTools = [{
         },
         {
             name: "create_new_program",
-            description: "Yeni bir antrenman programı (split) oluşturur.",
+            description: "Günleri olmayan BOŞ bir program açar. Hazır program isteğinde (PPL, Full Body...) bunu değil create_full_program kullan.",
             parameters: {
                 type: "OBJECT",
                 properties: {
@@ -1842,10 +1852,10 @@ function describeCall(funcCall) {
     } else if (funcCall.name === "set_finance_currency") {
         desc = `💱 Para Birimi Değiştir: ${String(args.currency || '').toUpperCase()}`;
     } else if (funcCall.name === "update_profile_data") {
-        const labels = { weight: 'Kilo', height: 'Boy', age: 'Yaş', gender: 'Cinsiyet', goal: 'Hedef', activity: 'Aktivite', waist: 'Bel', neck: 'Boyun', hip: 'Kalça', wrist: 'Bilek' };
+        const labels = { weight: 'Kilo', height: 'Boy', age: 'Yaş', gender: 'Cinsiyet', goal: 'Hedef', activity: 'Aktivite', waist: 'Bel', neck: 'Boyun', hip: 'Kalça', wrist: 'Bilek', name: 'Ad', dob: 'Doğum tarihi', restingHr: 'Nabız' };
         const parts = Object.entries(args || {})
             .filter(([k, v]) => labels[k] && v !== undefined && v !== null && v !== '')
-            .map(([k, v]) => `${labels[k]}: ${v}`);
+            .map(([k, v]) => `${labels[k]}: ${{ m: 'erkek', f: 'kadın', kilo_verme: 'kilo vermek', koruma: 'kilosunu korumak', kilo_alma: 'kilo almak' }[v] || v}`);
         desc = `👤 Profil Güncelle: ${parts.join(', ') || 'Bilgiler'}`;
     } else if (funcCall.name === "start_challenge") {
         desc = `💪 Hedef Program Başlat: ${CHALLENGE_CONFIGS[args.type]?.title || args.type} (Başlangıç max: ${args.initialMax})`;
@@ -2035,8 +2045,8 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 let pmId = null;
 
                 if (txType === 'expense') {
-                    categoryId = funcCall.args.categoryId || null;
-                    pmId = funcCall.args.paymentMethodId || null;
+                    categoryId = await checkedId("finance_categories", funcCall.args.categoryId);
+                    pmId = await checkedId("finance_payment_methods", funcCall.args.paymentMethodId);
                     if (!pmId) {
                         const pmSnap = await getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(1)));
                         if (!pmSnap.empty) {
@@ -2242,12 +2252,12 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 const parsedDay = parseInt(funcCall.args?.dayOfMonth, 10);
                 const dayOfMonth = (!isNaN(parsedDay) && parsedDay >= 1 && parsedDay <= 31) ? parsedDay : now.getDate();
 
-                let pmId = funcCall.args?.paymentMethodId || null;
+                let pmId = await checkedId("finance_payment_methods", funcCall.args?.paymentMethodId);
                 if (!pmId) {
                     const pmSnap = await getDocs(query(collection(db, "users", currentUid, "finance_payment_methods"), limit(1)));
                     if (!pmSnap.empty) pmId = pmSnap.docs[0].id;
                 }
-                const categoryId = funcCall.args?.categoryId || null;
+                const categoryId = await checkedId("finance_categories", funcCall.args?.categoryId);
 
                 const subId = "sub_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
                 const occurrences = getPendingSubscriptionOccurrences({
@@ -2332,7 +2342,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 const args = funcCall.args || {};
                 const updates = {};
                 // Profil ekranındaki sınırlarla aynı
-                const limits = { weight: [30, 300], height: [100, 250], age: [1, 120], waist: [40, 200], neck: [20, 60], hip: [40, 200], wrist: [10, 25] };
+                const limits = { weight: [30, 300], height: [100, 250], age: [1, 120], waist: [40, 200], neck: [20, 60], hip: [40, 200], wrist: [10, 25], restingHr: [30, 200] };
                 Object.entries(limits).forEach(([field, [min, max]]) => {
                     if (args[field] === undefined || args[field] === null || args[field] === '') return;
                     const v = parseFloat(args[field]);
@@ -2342,6 +2352,16 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 if (args.gender === 'm' || args.gender === 'f') updates.gender = args.gender;
                 if (['kilo_verme', 'koruma', 'kilo_alma'].includes(args.goal)) updates.goal = args.goal;
                 if (['1.2', '1.375', '1.55', '1.725', '1.9'].includes(String(args.activity))) updates.activity = String(args.activity);
+
+                if (typeof args.name === 'string' && args.name.trim()) updates.name = args.name.trim().slice(0, 80);
+                if (args.dob) {
+                    const dob = validDateStr(args.dob);
+                    if (!dob || dob > formatLocalDateYMD()) throw new Error("Doğum tarihi YYYY-MM-DD biçiminde ve geçmişte olmalı.");
+                    updates.dob = dob;
+                    delete updates.age;
+                }
+                const ignored = ['gender', 'goal', 'activity'].filter(k => args[k] && updates[k] === undefined);
+                if (ignored.length) throw new Error(`Geçersiz değer: ${ignored.map(k => `${k}=${args[k]}`).join(', ')}.`);
 
                 let ageNote = '';
                 if (updates.age) {

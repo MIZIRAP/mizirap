@@ -523,11 +523,11 @@ function _activeSetHTML(exId, setIdx, set, isCurrent = false, isCompleted = fals
                         <div class="flex-1 flex flex-col items-center">
                             <span class="font-label-sm text-label-sm text-ink-2 mb-2">Ağırlık (kg)</span>
                             <div class="flex items-center justify-center gap-2 w-full">
-                                <button data-action="sessionStepWeight" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="-2.5" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
+                                <button data-action="sessionStepWeight" aria-label="Ağırlığı azalt" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="-2.5" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
                                     <span class="material-symbols-rounded text-lg" data-icon="remove">remove</span>
                                 </button>
                                 <input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="6" class="session-num" aria-label="Ağırlık (kg)" id="weight-val-${exId}-${setIdx}" data-num="weight" data-ex-id="${exId}" data-set-idx="${setIdx}" value="${formatWeight(set.weight)}" ${isFuture ? 'disabled' : ''}>
-                                <button data-action="sessionStepWeight" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="2.5" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
+                                <button data-action="sessionStepWeight" aria-label="Ağırlığı artır" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="2.5" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
                                     <span class="material-symbols-rounded text-lg" data-icon="add">add</span>
                                 </button>
                             </div>
@@ -538,11 +538,11 @@ function _activeSetHTML(exId, setIdx, set, isCurrent = false, isCompleted = fals
                         <div class="flex-1 flex flex-col items-center">
                             <span class="font-label-sm text-label-sm text-ink-2 mb-2">Tekrar</span>
                             <div class="flex items-center justify-center gap-2 w-full">
-                                <button data-action="sessionStepReps" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="-1" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
+                                <button data-action="sessionStepReps" aria-label="Tekrarı azalt" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="-1" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
                                     <span class="material-symbols-rounded text-lg" data-icon="remove">remove</span>
                                 </button>
                                 <input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" class="session-num" aria-label="Tekrar" id="reps-val-${exId}-${setIdx}" data-num="reps" data-ex-id="${exId}" data-set-idx="${setIdx}" value="${set.reps}" ${isFuture ? 'disabled' : ''}>
-                                <button data-action="sessionStepReps" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="1" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
+                                <button data-action="sessionStepReps" aria-label="Tekrarı artır" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="1" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
                                     <span class="material-symbols-rounded text-lg" data-icon="add">add</span>
                                 </button>
                             </div>
@@ -678,6 +678,211 @@ function getSafeExerciseId(exName) {
     return slug(exName.toLowerCase()) || slug(foldText(exName)) || 'hareket';
 }
 
+// Tamamlanan setleri hareketin günlük toplamına ekler
+function addProgress(progressUpdates, name, sets) {
+    const volume = sets.reduce((sum, s) => sum + (s.weight > 0 && s.reps > 0 ? s.weight * s.reps : 0), 0);
+    const p = progressUpdates[getSafeExerciseId(name)] ||= { name, totalVolume: 0, maxWeight: 0, maxRepsAtMaxWeight: 0, sets: [] };
+    p.totalVolume += volume;
+    sets.forEach(s => {
+        if (s.weight > p.maxWeight) [p.maxWeight, p.maxRepsAtMaxWeight] = [s.weight, s.reps];
+        else if (s.weight === p.maxWeight && s.reps > p.maxRepsAtMaxWeight) p.maxRepsAtMaxWeight = s.reps;
+    });
+    p.sets.push(...sets);
+}
+
+// Hareket ilerlemesini, dizini ve günün özetini yazan toplu işlem; kaydın kendisini çağıran ekler
+async function progressBatch(uid, { sessionId, sessionName, dateStr, progressUpdates, inOrder = false }) {
+    const currentMonthStr = dateStr.substring(0, 7);
+    await ensureMuscleMap().catch(() => {});
+
+    // PRE-READ PHASE
+    const indexRef = doc(db, 'users', uid, 'summary', 'exerciseProgressIndex');
+    const indexSnap = await getDoc(indexRef);
+    let indexData = indexSnap.exists() ? indexSnap.data() : {
+        trackedExerciseCount: 0,
+        totalSessions: 0,
+        thisMonthVolume: 0,
+        lastMonthVolume: 0,
+        volumeChangePercent: 0,
+        lastMonthStr: currentMonthStr,
+        exercises: []
+    };
+    
+    if(!indexData.exercises) indexData.exercises = [];
+    if(!indexData.lastMonthStr) indexData.lastMonthStr = currentMonthStr;
+    if(typeof indexData.thisMonthVolume === 'undefined') indexData.thisMonthVolume = 0;
+    if(typeof indexData.lastMonthVolume === 'undefined') indexData.lastMonthVolume = 0;
+    if(typeof indexData.totalSessions === 'undefined') indexData.totalSessions = 0;
+    if(typeof indexData.trackedExerciseCount === 'undefined') indexData.trackedExerciseCount = 0;
+    
+    const progressDocs = {};
+    for (const safeId of Object.keys(progressUpdates)) {
+        const docRef = doc(db, 'users', uid, 'exerciseProgress', safeId);
+        const docSnap = await getDoc(docRef);
+        progressDocs[safeId] = docSnap.exists() ? docSnap.data() : null;
+    }
+    
+    // Geçmiş gün eklenirken sonraki kayıtların sırası ve ay toplamı bozulmasın
+    if (inOrder && (indexData.lastMonthStr > currentMonthStr || Object.values(progressDocs).some(p => p?.entries?.at(-1)?.date > dateStr))) {
+        throw new Error('Bu hareketlerde daha yeni bir antrenman kayıtlı; eski tarihli antrenman eklenemez.');
+    }
+
+    // BATCH PHASE
+    const batch = writeBatch(db);
+
+    // Month transition logic
+    if (indexData.lastMonthStr !== currentMonthStr) {
+        const lastDateObj = new Date(indexData.lastMonthStr + "-01T00:00:00");
+        const currDateObj = new Date(currentMonthStr + "-01T00:00:00");
+        const monthDiff = (currDateObj.getFullYear() - lastDateObj.getFullYear()) * 12 + (currDateObj.getMonth() - lastDateObj.getMonth());
+        
+        if (monthDiff === 1) {
+            indexData.lastMonthVolume = indexData.thisMonthVolume || 0;
+        } else {
+            indexData.lastMonthVolume = 0; // Skipped months
+        }
+        indexData.thisMonthVolume = 0;
+        indexData.lastMonthStr = currentMonthStr;
+    }
+
+    let sessionTotalVolume = 0;
+    
+    // 2. Exercise Progress Details & Index Updates
+    for (const [safeId, update] of Object.entries(progressUpdates)) {
+        sessionTotalVolume += update.totalVolume;
+        
+        const existing = progressDocs[safeId];
+        const meta = getCategoryAndEquipment(update.name);
+        
+        let entries = existing && existing.entries ? existing.entries : [];
+        let mergedThisDay = false;
+        let combinedVolumeForToday = update.totalVolume;
+        
+        if (entries.length > 0 && entries[entries.length - 1].date === dateStr) {
+            mergedThisDay = true;
+            combinedVolumeForToday = entries[entries.length - 1].totalVolume + update.totalVolume;
+        }
+        
+        // Check PR
+        let isPR = false;
+        let currentPR = existing && existing.personalRecord ? existing.personalRecord : { weight: 0, reps: 0 };
+        if (update.maxWeight > currentPR.weight) {
+            isPR = true;
+            currentPR = { weight: update.maxWeight, reps: update.maxRepsAtMaxWeight, date: dateStr };
+        } else if (update.maxWeight === currentPR.weight && update.maxRepsAtMaxWeight > currentPR.reps) {
+            isPR = true;
+            currentPR = { weight: update.maxWeight, reps: update.maxRepsAtMaxWeight, date: dateStr };
+        }
+        
+        // Check Max Volume (based on combined daily volume)
+        let maxVolume = existing && existing.maxVolume ? existing.maxVolume : { value: 0 };
+        if (combinedVolumeForToday > maxVolume.value) {
+            maxVolume = { value: combinedVolumeForToday, date: dateStr };
+        }
+        
+        if (mergedThisDay) {
+            let lastEntry = entries[entries.length - 1];
+            lastEntry.sets.push(...update.sets);
+            lastEntry.totalVolume = combinedVolumeForToday;
+            lastEntry.isPR = lastEntry.isPR || isPR;
+        } else {
+            const newEntry = {
+                date: dateStr,
+                sessionId: sessionId,
+                sessionName: sessionName,
+                sets: update.sets,
+                totalVolume: update.totalVolume,
+                isPR: isPR
+            };
+            entries.push(newEntry);
+        }
+        
+        const progressRef = doc(db, 'users', uid, 'exerciseProgress', safeId);
+        batch.set(progressRef, {
+            exerciseName: update.name,
+            category: meta.category,
+            equipment: meta.equipment,
+            firstLoggedDate: existing && existing.firstLoggedDate ? existing.firstLoggedDate : dateStr,
+            personalRecord: currentPR,
+            maxVolume: maxVolume,
+            entries: entries
+        }, { merge: true });
+        
+        // Update Index for this exercise
+        let idxEx = indexData.exercises.find(e => e.exerciseId === safeId);
+        if (!idxEx) {
+            idxEx = {
+                exerciseId: safeId,
+                exerciseName: update.name,
+                category: meta.category,
+                sparkline: []
+            };
+            indexData.exercises.push(idxEx);
+            indexData.trackedExerciseCount++;
+        }
+        
+        if (!idxEx.sparkline) idxEx.sparkline = [];
+        
+        if (mergedThisDay && idxEx.sparkline.length > 0) {
+            idxEx.sparkline[idxEx.sparkline.length - 1] += update.totalVolume;
+            idxEx.lastVolume = (idxEx.lastVolume || 0) + update.totalVolume;
+            
+            if (idxEx.sparkline.length > 1) {
+                const prevVol = idxEx.sparkline[idxEx.sparkline.length - 2];
+                idxEx.changePercent = prevVol > 0 ? Math.round(((idxEx.lastVolume - prevVol) / prevVol) * 100) : 0;
+            } else {
+                idxEx.changePercent = 0;
+            }
+            idxEx.isNewPR = idxEx.isNewPR || isPR;
+        } else {
+            const lastVol = idxEx.lastVolume || 0;
+            idxEx.changePercent = lastVol > 0 ? Math.round(((update.totalVolume - lastVol) / lastVol) * 100) : 0;
+            idxEx.lastVolume = update.totalVolume;
+            idxEx.isNewPR = isPR;
+            
+            idxEx.sparkline.push(update.totalVolume);
+            if (idxEx.sparkline.length > 8) {
+                idxEx.sparkline.shift();
+            }
+        }
+        
+        idxEx.lastDate = dateStr;
+        idxEx.personalRecord = { weight: currentPR.weight, reps: currentPR.reps };
+    }
+    
+    // Finalize index updates
+    indexData.totalSessions++;
+    indexData.thisMonthVolume += sessionTotalVolume;
+    if (indexData.lastMonthVolume > 0) {
+        indexData.volumeChangePercent = Math.round(((indexData.thisMonthVolume - indexData.lastMonthVolume) / indexData.lastMonthVolume) * 100);
+    } else {
+        indexData.volumeChangePercent = indexData.thisMonthVolume > 0 ? 100 : 0;
+    }
+    
+    batch.set(indexRef, indexData, { merge: true });
+
+    if (dateStr === formatLocalDateYMD()) batch.set(getDailySummaryRef(uid), {
+        activeSplitName: sessionName
+    }, { merge: true });
+    return batch;
+}
+
+/** Uygulama dışında yapılan antrenmanı bitmiş olarak kaydeder (asistan). exercises: [{ name, sets: [{ weight, reps, rpe }] }] */
+export async function logWorkout(uid, { dateStr, sessionName, splitId = null, dayId = null, minutes = 0, exercises }) {
+    const progressUpdates = {}, log = {};
+    exercises.forEach(({ name, sets }, i) => {
+        log[`ai_${i}`] = { name, sets, completedCount: sets.length };
+        addProgress(progressUpdates, name, sets);
+    });
+    const sessionId = `ai_${dateStr}_${Date.now()}`;
+    const batch = await progressBatch(uid, { sessionId, sessionName, dateStr, progressUpdates, inOrder: true });
+    batch.set(doc(db, 'users', uid, 'workout_logs', sessionId), {
+        splitId, dayId, dayName: sessionName, dateStr, status: 'completed', durationSeconds: Math.round(minutes * 60),
+        createdAt: serverTimestamp(), startedAt: serverTimestamp(), exercises: log
+    });
+    await batch.commit();
+}
+
 async function finishSession() {
     if (!auth.currentUser || !_uid || !_sessionId) return;
     
@@ -698,7 +903,6 @@ async function finishSession() {
             
         // Fix: Use local time for calendar day grouping (prevents UTC shift bugs where morning/afternoon split across UTC midnight)
         const dateStr = formatLocalDateYMD();
-        const currentMonthStr = dateStr.substring(0, 7);
         const sessionName = _day ? _day.name : "İsimsiz Antrenman";
 
         // Build exercises summary and calculate progress updates
@@ -752,228 +956,25 @@ async function finishSession() {
                     continue; // No completed sets to add to progress/volume index
                 }
                 
-                // Progress calculations ONLY use completed sets
-                let totalVolume = 0;
-                let maxWeight = 0;
-                let maxRepsAtMaxWeight = 0;
-                
-                for (const s of completedSets) {
-                    if (s.weight > 0 && s.reps > 0) {
-                        totalVolume += (s.weight * s.reps);
-                    }
-                    if (s.weight > maxWeight) {
-                        maxWeight = s.weight;
-                        maxRepsAtMaxWeight = s.reps;
-                    } else if (s.weight === maxWeight && s.reps > maxRepsAtMaxWeight) {
-                        maxRepsAtMaxWeight = s.reps;
-                    }
-                }
-                
-                const safeId = getSafeExerciseId(ex.name);
-                if (!progressUpdates[safeId]) {
-                    progressUpdates[safeId] = {
-                        name: ex.name,
-                        totalVolume: 0,
-                        maxWeight: 0,
-                        maxRepsAtMaxWeight: 0,
-                        sets: []
-                    };
-                }
-                
-                // Aggregate in case the same exercise is in the split multiple times
-                progressUpdates[safeId].totalVolume += totalVolume;
-                if (maxWeight > progressUpdates[safeId].maxWeight) {
-                    progressUpdates[safeId].maxWeight = maxWeight;
-                    progressUpdates[safeId].maxRepsAtMaxWeight = maxRepsAtMaxWeight;
-                } else if (maxWeight === progressUpdates[safeId].maxWeight && maxRepsAtMaxWeight > progressUpdates[safeId].maxRepsAtMaxWeight) {
-                    progressUpdates[safeId].maxRepsAtMaxWeight = maxRepsAtMaxWeight;
-                }
-                progressUpdates[safeId].sets.push(...completedSets);
+                addProgress(progressUpdates, ex.name, completedSets);
             }
         }
 
-        await ensureMuscleMap().catch(() => {});
-
-        // PRE-READ PHASE
-        const indexRef = doc(db, 'users', _uid, 'summary', 'exerciseProgressIndex');
-        const indexSnap = await getDoc(indexRef);
-        let indexData = indexSnap.exists() ? indexSnap.data() : {
-            trackedExerciseCount: 0,
-            totalSessions: 0,
-            thisMonthVolume: 0,
-            lastMonthVolume: 0,
-            volumeChangePercent: 0,
-            lastMonthStr: currentMonthStr,
-            exercises: []
-        };
-        
-        if(!indexData.exercises) indexData.exercises = [];
-        if(!indexData.lastMonthStr) indexData.lastMonthStr = currentMonthStr;
-        if(typeof indexData.thisMonthVolume === 'undefined') indexData.thisMonthVolume = 0;
-        if(typeof indexData.lastMonthVolume === 'undefined') indexData.lastMonthVolume = 0;
-        if(typeof indexData.totalSessions === 'undefined') indexData.totalSessions = 0;
-        if(typeof indexData.trackedExerciseCount === 'undefined') indexData.trackedExerciseCount = 0;
-        
-        const progressDocs = {};
-        for (const safeId of Object.keys(progressUpdates)) {
-            const docRef = doc(db, 'users', _uid, 'exerciseProgress', safeId);
-            const docSnap = await getDoc(docRef);
-            progressDocs[safeId] = docSnap.exists() ? docSnap.data() : null;
-        }
-        
-        // BATCH PHASE
-        const batch = writeBatch(db);
-        
-        // 1. Session Log
         const sessionRef = doc(db, 'users', _uid, 'workout_logs', _sessionId);
-        
         if (Object.keys(exercises).length === 0) {
-            batch.delete(sessionRef);
-            const saving = batch.commit();
+            const removing = writeBatch(db);
+            removing.delete(sessionRef);
+            const saving = removing.commit();
             closeActiveSession();
             resetFinishButton();
             showWorkoutHome();
             await saving;
-            return; // EXIT EARLY! No progress/index updates.
+            return; // Hiçbir harekete dokunulmadı; ilerleme güncellenmez
         }
 
+        const batch = await progressBatch(_uid, { sessionId: _sessionId, sessionName, dateStr, progressUpdates });
         batch.set(sessionRef, { status: 'completed', durationSeconds: elapsed, exercises }, { merge: true });
-        
-        // Month transition logic
-        if (indexData.lastMonthStr !== currentMonthStr) {
-            const lastDateObj = new Date(indexData.lastMonthStr + "-01T00:00:00");
-            const currDateObj = new Date(currentMonthStr + "-01T00:00:00");
-            const monthDiff = (currDateObj.getFullYear() - lastDateObj.getFullYear()) * 12 + (currDateObj.getMonth() - lastDateObj.getMonth());
-            
-            if (monthDiff === 1) {
-                indexData.lastMonthVolume = indexData.thisMonthVolume || 0;
-            } else {
-                indexData.lastMonthVolume = 0; // Skipped months
-            }
-            indexData.thisMonthVolume = 0;
-            indexData.lastMonthStr = currentMonthStr;
-        }
 
-        let sessionTotalVolume = 0;
-        
-        // 2. Exercise Progress Details & Index Updates
-        for (const [safeId, update] of Object.entries(progressUpdates)) {
-            sessionTotalVolume += update.totalVolume;
-            
-            const existing = progressDocs[safeId];
-            const meta = getCategoryAndEquipment(update.name);
-            
-            let entries = existing && existing.entries ? existing.entries : [];
-            let mergedThisDay = false;
-            let combinedVolumeForToday = update.totalVolume;
-            
-            if (entries.length > 0 && entries[entries.length - 1].date === dateStr) {
-                mergedThisDay = true;
-                combinedVolumeForToday = entries[entries.length - 1].totalVolume + update.totalVolume;
-            }
-            
-            // Check PR
-            let isPR = false;
-            let currentPR = existing && existing.personalRecord ? existing.personalRecord : { weight: 0, reps: 0 };
-            if (update.maxWeight > currentPR.weight) {
-                isPR = true;
-                currentPR = { weight: update.maxWeight, reps: update.maxRepsAtMaxWeight, date: dateStr };
-            } else if (update.maxWeight === currentPR.weight && update.maxRepsAtMaxWeight > currentPR.reps) {
-                isPR = true;
-                currentPR = { weight: update.maxWeight, reps: update.maxRepsAtMaxWeight, date: dateStr };
-            }
-            
-            // Check Max Volume (based on combined daily volume)
-            let maxVolume = existing && existing.maxVolume ? existing.maxVolume : { value: 0 };
-            if (combinedVolumeForToday > maxVolume.value) {
-                maxVolume = { value: combinedVolumeForToday, date: dateStr };
-            }
-            
-            if (mergedThisDay) {
-                let lastEntry = entries[entries.length - 1];
-                lastEntry.sets.push(...update.sets);
-                lastEntry.totalVolume = combinedVolumeForToday;
-                lastEntry.isPR = lastEntry.isPR || isPR;
-            } else {
-                const newEntry = {
-                    date: dateStr,
-                    sessionId: _sessionId,
-                    sessionName: sessionName,
-                    sets: update.sets,
-                    totalVolume: update.totalVolume,
-                    isPR: isPR
-                };
-                entries.push(newEntry);
-            }
-            
-            const progressRef = doc(db, 'users', _uid, 'exerciseProgress', safeId);
-            batch.set(progressRef, {
-                exerciseName: update.name,
-                category: meta.category,
-                equipment: meta.equipment,
-                firstLoggedDate: existing && existing.firstLoggedDate ? existing.firstLoggedDate : dateStr,
-                personalRecord: currentPR,
-                maxVolume: maxVolume,
-                entries: entries
-            }, { merge: true });
-            
-            // Update Index for this exercise
-            let idxEx = indexData.exercises.find(e => e.exerciseId === safeId);
-            if (!idxEx) {
-                idxEx = {
-                    exerciseId: safeId,
-                    exerciseName: update.name,
-                    category: meta.category,
-                    sparkline: []
-                };
-                indexData.exercises.push(idxEx);
-                indexData.trackedExerciseCount++;
-            }
-            
-            if (!idxEx.sparkline) idxEx.sparkline = [];
-            
-            if (mergedThisDay && idxEx.sparkline.length > 0) {
-                idxEx.sparkline[idxEx.sparkline.length - 1] += update.totalVolume;
-                idxEx.lastVolume = (idxEx.lastVolume || 0) + update.totalVolume;
-                
-                if (idxEx.sparkline.length > 1) {
-                    const prevVol = idxEx.sparkline[idxEx.sparkline.length - 2];
-                    idxEx.changePercent = prevVol > 0 ? Math.round(((idxEx.lastVolume - prevVol) / prevVol) * 100) : 0;
-                } else {
-                    idxEx.changePercent = 0;
-                }
-                idxEx.isNewPR = idxEx.isNewPR || isPR;
-            } else {
-                const lastVol = idxEx.lastVolume || 0;
-                idxEx.changePercent = lastVol > 0 ? Math.round(((update.totalVolume - lastVol) / lastVol) * 100) : 0;
-                idxEx.lastVolume = update.totalVolume;
-                idxEx.isNewPR = isPR;
-                
-                idxEx.sparkline.push(update.totalVolume);
-                if (idxEx.sparkline.length > 8) {
-                    idxEx.sparkline.shift();
-                }
-            }
-            
-            idxEx.lastDate = dateStr;
-            idxEx.personalRecord = { weight: currentPR.weight, reps: currentPR.reps };
-        }
-        
-        // Finalize index updates
-        indexData.totalSessions++;
-        indexData.thisMonthVolume += sessionTotalVolume;
-        if (indexData.lastMonthVolume > 0) {
-            indexData.volumeChangePercent = Math.round(((indexData.thisMonthVolume - indexData.lastMonthVolume) / indexData.lastMonthVolume) * 100);
-        } else {
-            indexData.volumeChangePercent = indexData.thisMonthVolume > 0 ? 100 : 0;
-        }
-        
-        batch.set(indexRef, indexData, { merge: true });
-
-        batch.set(getDailySummaryRef(auth.currentUser.uid), {
-            activeSplitName: sessionName
-        }, { merge: true });
-        
         // Yerel kayıt hemen işlenir; ekran sunucu yanıtını beklemeden kapanır
         const saving = batch.commit();
         closeActiveSession();

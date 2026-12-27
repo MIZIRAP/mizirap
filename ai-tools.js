@@ -3,9 +3,10 @@
 // describe (onay kartı metni) ve run(args, ctx) -> modele dönen metin.
 import { db } from "./firebase-config.js";
 import { collection, doc, addDoc, deleteDoc, getDoc, getDocs, setDoc, updateDoc, writeBatch, increment, serverTimestamp, Timestamp, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { foldText, formatLocalDateYMD, parseLocalDate, getLastActiveBookId, pickActiveBook, bookSummary, pickActiveMovie, movieSummary, toMillisSafe } from "./utils.js";
-import { aiEnsureWorkoutLoaded, aiGetSplits, aiCreateFullProgram, aiDeleteProgram, aiActivateProgram } from "./workout.js";
-import { ensureMuscleMap, exerciseNames, exerciseInCategory, exerciseCategory } from "./exercises.js";
+import { calculateAgeFromDob, foldText, formatLocalDateYMD, parseLocalDate, getLastActiveBookId, pickActiveBook, bookSummary, pickActiveMovie, movieSummary, toMillisSafe } from "./utils.js";
+import { aiEnsureWorkoutLoaded, aiGetSplits, aiCreateFullProgram, aiDeleteProgram, aiActivateProgram, aiStartWorkout, aiRenameProgram } from "./workout.js";
+import { logWorkout } from "./activeSession.js";
+import { restoreExercises, ensureMuscleMap, exerciseNames, exerciseInCategory, exerciseCategory } from "./exercises.js";
 import { normalizeTimes } from "./meds.js";
 import { deleteWithUndo, offerUndo } from "./undo.js";
 import { buildReminder, isPast, nextTime, repeatText, REMINDER_KINDS } from "./reminders.js";
@@ -138,6 +139,8 @@ function loadCatalog() {
 }
 
 // ---------- Hareket ----------
+const loggedSets = (e) => (Array.isArray(e?.setList) && e.setList.length ? e.setList : Array.from({ length: Math.min(20, Math.round(num(e?.sets)) || (num(e?.reps) ? 1 : 0)) }, () => e))
+    .map(s => ({ weight: Math.min(1000, Math.max(0, round1(num(s?.weight)))), reps: Math.min(1000, Math.round(num(s?.reps))), rpe: null })).filter(s => s.reps > 0);
 const EXERCISE_GROUPS = ['Göğüs', 'Sırt', 'Omuz', 'Biceps', 'Triceps', 'Karın', 'Bacak', 'Kalça'];
 
 async function libraryName(name) {
@@ -151,6 +154,7 @@ const SCREENS = {
     spor: ['view-workout', 'Spor'], programlar: ['view-my-splits', 'Programlarım'], ilerleme: ['view-progress', 'İlerleme'], hareketler: ['view-exercise-library', 'Hareket kütüphanesi'],
     finans: ['view-finance', 'Finans'], finans_analiz: ['view-finance-detail', 'Finans analizi'], alisveris: ['view-shopping', 'Alışveriş listesi'], market: ['view-market', 'Market fiyatları'],
     ilac: ['view-meds', 'İlaç ve takviye'], kitaplar: ['view-books', 'Kitaplar'], filmler: ['view-movies', 'Film ve dizi'],
+    sinav: ['view-challenge', '100 Şınav', 'pushup'], mekik: ['view-challenge', '100 Mekik', 'situp'], barfiks: ['view-challenge', '50 Barfiks', 'pullup'],
     esneme: ['view-stretch', 'Esneme ve Fizyoterapi'], hatirlaticilar: ['view-reminders', 'Hatırlatıcılar'],
     oyunlar: ['view-games', 'Oyunlar'], hizli_okuma: ['view-reading', 'Hızlı Okuma'], ingilizce: ['view-english', 'İngilizce'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
 };
@@ -580,6 +584,30 @@ export const extraTools = {
             return rows.length ? `100 g/ml değerleri: ${rows.join(' ; ')}` : "Eşleşen besin yok; ortalama değerlerle tahmin et.";
         }
     },
+    save_food: {
+        description: "Kullanıcının kayıtlı besinlerine yeni besin ekler; Öğün Ekle ekranında görünür. Değerler 100 g/ml içindir. 'Bunu besinlerime kaydet' dendiğinde kullan; yenen öğün için addCalorieLog kullan.",
+        props: { name: STR("Besin adı"), kcal: NUM("100 g'da kalori"), protein: NUM("Protein (g)"), carbs: NUM("Karbonhidrat (g)"), fat: NUM("Yağ (g)") },
+        required: ["name", "kcal"],
+        describe: a => `🥗 Besin Kaydet: ${a.name}, 100 g ${num(a.kcal)} kcal (P${num(a.protein)} K${num(a.carbs)} Y${num(a.fat)})`,
+        async run(a, ctx) {
+            const name = textOf(a.name, 100), kcal = Math.round(num(a.kcal));
+            if (!name || kcal < 0 || kcal > 900) throw new Error("Ad ve 100 g için 0-900 arası kalori gerekli.");
+            if ((await ctx.readAll("foodLibrary")).some(f => foldText(f.name || '') === foldText(name))) throw new Error("Bu adda bir besin zaten kayıtlı.");
+            const gram = (v) => Math.min(100, Math.max(0, round1(num(v))));
+            await addDoc(ctx.userCol("foodLibrary"), { name, kcal, protein: gram(a.protein), karb: gram(a.carbs), yag: gram(a.fat), createdAt: serverTimestamp() });
+            return `'${name}' kayıtlı besinlere eklendi.`;
+        }
+    },
+    delete_food: {
+        description: "Kayıtlı besinlerden bir besini siler. Günlükteki öğünler etkilenmez.",
+        props: { name: STR("Besin adı") }, required: ["name"],
+        describe: a => `🗑️ Kayıtlı Besin Sil: ${a.name}`,
+        async run(a, ctx) {
+            const food = ctx.findByName(await ctx.readAll("foodLibrary"), a.name, 'kayıtlı besin');
+            await deleteWithUndo([doc(ctx.userCol("foodLibrary"), food.id)], { label: 'Besin silindi' });
+            return `'${food.name}' kayıtlı besinlerden silindi.`;
+        }
+    },
     delete_calorie_log: {
         description: "Günlükten bir öğünü siler (örn. 'elmayı yanlış ekledim, sil').",
         props: { foodName: STR("Silinecek öğünün adı"), dateStr: DATE },
@@ -712,6 +740,24 @@ export const extraTools = {
     },
 
     // ---------- Kitap, film ve dizi ----------
+    update_subscription: {
+        description: "Var olan aylık sabit gideri düzeltir (ad, tutar, ayın günü, harcama türü, ödeme yöntemi). 'Netflix 300 lira oldu' dendiğinde silip yeniden ekleme, bunu kullan. Geçmişte ürettiği işlemler değişmez.",
+        props: { title: STR("Sabit giderin adı"), newTitle: STR("Yeni ad"), newAmount: NUM("Yeni aylık tutar"), dayOfMonth: NUM("Yeni gün (1-31)"), categoryName: STR("Yeni harcama türü"), paymentMethodName: STR("Yeni ödeme yöntemi") },
+        required: ["title"],
+        describe: a => `🔁 Sabit Gider Düzelt: ${a.title} → ${[a.newTitle, given(a.newAmount) && lira(a.newAmount), given(a.dayOfMonth) && `ayın ${a.dayOfMonth}. günü`, a.categoryName, a.paymentMethodName].filter(Boolean).join(', ')}`,
+        async run(a, ctx) {
+            const sub = ctx.findByName(await ctx.readAll("finance_subscriptions"), a.title, 'sabit gider', 'title');
+            const next = {};
+            if (textOf(a.newTitle)) next.title = textOf(a.newTitle);
+            if (given(a.newAmount)) { if (!(num(a.newAmount) > 0)) throw new Error("Geçersiz tutar."); next.amount = num(a.newAmount); }
+            if (given(a.dayOfMonth)) { const d = Math.round(num(a.dayOfMonth)); if (d < 1 || d > 31) throw new Error("Gün 1-31 arasında olmalı."); next.dayOfMonth = d; }
+            if (textOf(a.categoryName)) next.categoryId = ctx.findByName(await ctx.readAll("finance_categories"), a.categoryName, 'harcama türü').id;
+            if (textOf(a.paymentMethodName)) next.paymentMethodId = ctx.findByName(await ctx.readAll("finance_payment_methods"), a.paymentMethodName, 'ödeme yöntemi').id;
+            if (!Object.keys(next).length) throw new Error("Değişecek alan belirtilmedi.");
+            await updateDoc(doc(ctx.userCol("finance_subscriptions"), sub.id), { ...next, updatedAt: serverTimestamp() });
+            return `'${next.title || sub.title}' sabit gideri güncellendi.`;
+        }
+    },
     list_books: {
         description: "Bütün kitapları durum ve sayfa bilgisiyle listeler.",
         async run(a, ctx) {
@@ -801,6 +847,80 @@ export const extraTools = {
             return JSON.stringify({ sessions, records });
         }
     },
+    start_workout: {
+        description: "Kayıtlı programdaki bir günü canlı antrenman olarak açar; sohbet kapanır. 'Antrenmanı başlat', 'bugünkü antrenmanı aç' dendiğinde kullan. Program ve gün boşsa aktif programın sıradaki seçili günü açılır.",
+        props: { program_name: STR("Program adı"), day_name: STR("Gün adı") }, instant: true,
+        describe: a => `🏋️ Antrenmanı Başlat${a.day_name ? `: ${a.day_name}` : ''}`,
+        async run(a, ctx) {
+            await aiEnsureWorkoutLoaded();
+            const splits = aiGetSplits();
+            if (!splits.length) throw new Error("Kayıtlı program yok. Önce program kurulmalı.");
+            const saved = localStorage.getItem(`miz_activeSplit_${ctx.uid}`);
+            const split = textOf(a.program_name) ? ctx.findByName(splits, a.program_name, 'program')
+                : textOf(a.day_name) && !(splits.find(s => s.id === saved)?.days || []).some(d => foldText(d.name).includes(foldText(a.day_name))) ? splits.find(s => (s.days || []).some(d => foldText(d.name).includes(foldText(a.day_name)))) || splits[0]
+                : splits.find(s => s.id === saved) || splits[0];
+            const days = split.days || [];
+            const day = textOf(a.day_name) ? ctx.findByName(days, a.day_name, 'gün') : days.find(d => d.id === localStorage.getItem(`miz_activeDay_${ctx.uid}`)) || days[0];
+            if (!day?.exercises?.length) throw new Error("Bu günde hareket yok. Önce hareket eklenmeli.");
+            await openView(ctx, 'view-workout');
+            await aiStartWorkout(split.id, day.id);
+            return `${split.name}, ${day.name} antrenmanı açıldı (${day.exercises.length} hareket).`;
+        }
+    },
+    log_workout: {
+        description: "Kullanıcının yaptığını söylediği antrenmanı setleriyle kaydeder; rekorlar ve ilerleme güncellenir. 'Bench 3x10 60 kilo yaptım' gibi ifadelerde kullan. Kilo ya da tekrar söylenmediyse uydurma, sor. Hareket adını list_exercises'teki yazımıyla ver.",
+        props: {
+            exercises: { type: "ARRAY", description: "Yapılan hareketler", items: { type: "OBJECT", properties: { name: STR("Hareket adı"), sets: NUM("Set sayısı"), reps: NUM("Her setteki tekrar"), weight: NUM("Kilo (kg); vücut ağırlığıyla 0"), setList: { type: "ARRAY", description: "Setler farklıysa sets/reps/weight yerine", items: { type: "OBJECT", properties: { reps: NUM("Tekrar"), weight: NUM("Kilo (kg)") }, required: ["reps"] } } }, required: ["name"] } },
+            name: STR("Antrenmanın adı ya da program günü (örn. 'İtiş')"), minutes: NUM("Süre (dakika)"), dateStr: DATE
+        },
+        required: ["exercises"],
+        describe: a => `🏋️ Antrenman Kaydet${a.name ? ` (${a.name})` : ''}${datePart(a)}\n${(a.exercises || []).map(e => `• ${e?.name}: ${loggedSets(e).map(s => `${s.weight}kgx${s.reps}`).join(', ') || 'set bilgisi yok'}`).join('\n')}`,
+        async run(a, ctx) {
+            const dateStr = dayOf(a, ctx);
+            const exercises = [];
+            for (const e of Array.isArray(a.exercises) ? a.exercises : []) {
+                const name = textOf(e?.name, 80), sets = loggedSets(e);
+                if (!name) throw new Error("Hareket adı eksik.");
+                if (!sets.length) throw new Error(`${name} için set ve tekrar gerekli.`);
+                exercises.push({ name: await libraryName(name), sets });
+            }
+            if (!exercises.length) throw new Error("En az bir hareket gerekli.");
+            await aiEnsureWorkoutLoaded();
+            const day = aiGetSplits().flatMap(s => (s.days || []).map(d => ({ splitId: s.id, dayId: d.id, name: d.name }))).find(d => a.name && foldText(d.name) === foldText(textOf(a.name)));
+            await logWorkout(ctx.uid, { dateStr, exercises, sessionName: day?.name || textOf(a.name, 60) || 'Antrenman', splitId: day?.splitId, dayId: day?.dayId, minutes: Math.min(600, Math.max(0, num(a.minutes))) });
+            return `Antrenman ${dateStr} gününe kaydedildi: ${exercises.map(e => `${e.name} ${e.sets.length} set`).join(', ')}.`;
+        }
+    },
+    rename_program: {
+        description: "Bir antrenman programının adını, notunu ya da içindeki bir günün adını değiştirir.",
+        props: { program_name: STR("Program adı"), new_name: STR("Programın yeni adı"), note: STR("Yeni not"), day_name: STR("Adı değişecek gün"), new_day_name: STR("Günün yeni adı") },
+        required: ["program_name"],
+        describe: a => `✏️ Program Düzelt: ${a.program_name} → ${[a.new_name, a.note && `not: ${a.note}`, a.new_day_name && `${a.day_name} günü: ${a.new_day_name}`].filter(Boolean).join(', ')}`,
+        async run(a, ctx) {
+            await aiEnsureWorkoutLoaded();
+            const split = ctx.findByName(aiGetSplits(), a.program_name, 'program');
+            const dayName = textOf(a.new_day_name, 60), day = dayName ? ctx.findByName(split.days || [], a.day_name, 'gün') : null;
+            const name = textOf(a.new_name, 80), note = given(a.note) ? textOf(a.note, 200) : undefined;
+            if (!name && note === undefined && !day) throw new Error("Değişecek alan belirtilmedi.");
+            await aiRenameProgram(split.id, { name, note, dayIdx: day ? split.days.indexOf(day) : undefined, dayName });
+            return "Program güncellendi.";
+        }
+    },
+    add_library_exercise: {
+        description: "Hareket kütüphanesine kullanıcının kendi hareketini ekler ve/veya bir hareketi favorilere alır. Bu kayıtlar yalnızca bu cihazda durur.",
+        props: { name: STR("Hareket adı"), muscleGroup: ONE_OF(EXERCISE_GROUPS, "Yeni hareketse ana kas grubu"), favorite: { type: "BOOLEAN", description: "true: favorilere al" } },
+        required: ["name"],
+        describe: a => `💪 Hareket Kütüphanesi: ${a.name}${a.muscleGroup ? ` (${a.muscleGroup})` : ''}${a.favorite ? ', favori' : ''}`,
+        async run(a, ctx) {
+            const asked = textOf(a.name, 80), name = await libraryName(asked);
+            const known = exerciseNames().some(n => foldText(n) === foldText(asked));
+            if (!known && !EXERCISE_GROUPS.includes(a.muscleGroup)) throw new Error("Bu hareket kütüphanede yok; eklemek için ana kas grubu gerekli.");
+            if (known && !a.favorite) throw new Error("Bu adda bir hareket zaten var.");
+            await openView(ctx, 'view-exercise-library');
+            restoreExercises(ctx.uid, { custom: known ? [] : [{ name, muscleGroup: a.muscleGroup }], favorites: a.favorite ? [name] : [] });
+            return `${name} ${known ? 'favorilere alındı' : `kütüphaneye eklendi${a.favorite ? ' ve favorilere alındı' : ''}`}.`;
+        }
+    },
     list_exercises: {
         description: "Uygulamanın hareket kütüphanesindeki adları listeler. Program kurmadan ya da hareket eklemeden önce çağır ve adları AYNEN kullan; böylece görsel ve kas bilgisi eşleşir.",
         props: { categories: { type: "ARRAY", items: ONE_OF(EXERCISE_GROUPS, "Kas grubu"), description: "Kas grupları (boşsa hepsi)" }, queryText: STR("Opsiyonel arama") },
@@ -873,10 +993,10 @@ export const extraTools = {
 
     // ---------- İlaç ----------
     update_med_item: {
-        description: "Kayıtlı ilaç/takviyenin saatini, alım zamanını, notunu, stok sayısını değiştirir; kullanımı durdurur ya da yeniden başlatır (active).",
-        props: { name: STR("Ürün adı"), times: LIST("Yeni saatler (SS:DD)"), timing: STR("Örn. 'Tok karnına', 'Yatmadan önce'"), stockCount: NUM("Eldeki stok (toplam)"), note: STR("Not"), active: { type: "BOOLEAN", description: "Kullanımda mı" } },
+        description: "Kayıtlı ilaç/takviyenin adını, sıklığını, saatini, alım zamanını, notunu, stok sayısını değiştirir; kullanımı durdurur ya da yeniden başlatır (active).",
+        props: { name: STR("Ürün adı"), newName: STR("Yeni ad"), frequency: ONE_OF(["daily", "weekly", "as_needed"], "Yeni sıklık"), weekDays: { type: "ARRAY", items: { type: "NUMBER" }, description: "weekly ise günler (0=Pazar..6=Cumartesi)" }, times: LIST("Yeni saatler (SS:DD)"), timing: STR("Örn. 'Tok karnına', 'Yatmadan önce'"), stockCount: NUM("Eldeki stok (toplam)"), note: STR("Not"), active: { type: "BOOLEAN", description: "Kullanımda mı" } },
         required: ["name"],
-        describe: a => `💊 İlaç/Takviye Düzelt: ${a.name} → ${[Array.isArray(a.times) && a.times.join(', '), a.timing, given(a.stockCount) && `stok ${a.stockCount}`, a.note, given(a.active) && (a.active ? 'kullanımda' : 'durduruldu')].filter(Boolean).join(', ')}`,
+        describe: a => `💊 İlaç/Takviye Düzelt: ${a.name} → ${[a.newName, { daily: 'her gün', weekly: 'haftalık', as_needed: 'ihtiyaç halinde' }[a.frequency], Array.isArray(a.times) && a.times.join(', '), a.timing, given(a.stockCount) && `stok ${a.stockCount}`, a.note, given(a.active) && (a.active ? 'kullanımda' : 'durduruldu')].filter(Boolean).join(', ')}`,
         async run(a, ctx) {
             const med = ctx.findByName(await ctx.readAll("meds_items"), a.name, 'ilaç/takviye');
             const next = {};
@@ -884,6 +1004,15 @@ export const extraTools = {
                 next.times = normalizeTimes(a.times.filter(Boolean));
                 if (!next.times) throw new Error("Saatler SS:DD biçiminde olmalı (örn. 09:00).");
             }
+            if (textOf(a.newName)) next.name = textOf(a.newName, 80);
+            const days = [...new Set((Array.isArray(a.weekDays) ? a.weekDays : []).map(Number).filter(d => d >= 0 && d <= 6))];
+            if (['daily', 'weekly', 'as_needed'].includes(a.frequency)) {
+                next.frequency = a.frequency;
+                if (a.frequency === 'weekly' && !days.length && !med.weekDays?.length) throw new Error("Haftalık ürün için en az bir gün gerekli.");
+                if (a.frequency === 'as_needed') next.times = [];
+                else if (!next.times && !med.times?.length) next.times = ['09:00'];
+            }
+            if (days.length) next.weekDays = days;
             if (textOf(a.timing)) next.timing = textOf(a.timing, 40);
             if (given(a.stockCount) && Number(a.stockCount) >= 0) next.stockCount = Math.round(Number(a.stockCount));
             if (given(a.note)) next.note = textOf(a.note, 200);
@@ -902,6 +1031,45 @@ export const extraTools = {
             const rows = (await getDocs(query(collection(db, "users", ctx.uid, "meds_symptoms"), where("dateStr", ">=", from)))).docs.map(d => d.data())
                 .sort((x, y) => `${y.dateStr} ${y.timeStr}`.localeCompare(`${x.dateStr} ${x.timeStr}`)).slice(0, 40);
             return rows.length ? rows.map(s => `${s.dateStr} ${s.timeStr || ''} ${s.name} (${num(s.severity)}/5)${s.note ? `: ${s.note}` : ''}`).join(' ; ') : `Son ${days} günde belirti kaydı yok.`;
+        }
+    },
+
+    delete_med_symptom: {
+        description: "Belirti günlüğünden bir kaydı siler (en son eşleşen).",
+        props: { name: STR("Belirti adı"), dateStr: STR("Tarih (YYYY-MM-DD); boşsa en sonuncusu") }, required: ["name"],
+        describe: a => `🗑️ Belirti Kaydı Sil: ${a.name}${datePart(a)}`,
+        async run(a, ctx) {
+            const q = foldText(textOf(a.name));
+            const row = (await ctx.readAll("meds_symptoms")).filter(s => foldText(s.name || '').includes(q) && (!a.dateStr || s.dateStr === a.dateStr))
+                .sort((x, y) => `${y.dateStr} ${y.timeStr}`.localeCompare(`${x.dateStr} ${x.timeStr}`))[0];
+            if (!q || !row) throw new Error("Eşleşen belirti kaydı yok.");
+            await deleteWithUndo([doc(ctx.userCol("meds_symptoms"), row.id)], { label: 'Belirti silindi' });
+            return `${row.dateStr} ${row.name} kaydı silindi.`;
+        }
+    },
+    get_health_summary: {
+        description: "Araçlar ekranındaki hesapları profildeki ölçülerle yapar: VKİ, ideal kilo, bel-kalça oranı, vücut yağı, bazal ve günlük enerji, hedef kalori, protein, makrolar, su ihtiyacı, nabız bölgeleri. 'VKİ'm kaç', 'günde kaç kalori almalıyım', 'yağ oranım' sorularında kendin hesaplama, bunu kullan. Tek tekrar maksimumu için kilo ve tekrar ver.",
+        props: { liftWeight: NUM("1RM için kaldırılan kilo"), liftReps: NUM("1RM için tekrar") },
+        async run(a, ctx) {
+            const [{ CalculatorEngine: C }, { calculateE1RM }] = await Promise.all([import("./tools.js"), import("./activeSession.js")]);
+            const p = (await getDoc(doc(ctx.userCol("profile"), "data"))).data() || {};
+            const [w, h] = [num(p.weight), num(p.height)], g = p.gender === 'f' ? 'f' : 'm', act = Number(p.activity) || 1.2, age = calculateAgeFromDob(p.dob) ?? (num(p.age) || null);
+            const say = (label, r) => `${label}: ${r.value} ${r.unit} (${r.text})`;
+            const out = [], missing = [!w && 'kilo', !h && 'boy', !p.gender && 'cinsiyet', !age && 'yaş ya da doğum tarihi', !p.goal && 'hedef'].filter(Boolean);
+            if (w && h) out.push(say('VKİ', C.calculateBMI(w, h)));
+            if (h && p.gender) out.push(say('İdeal kilo', C.calculateIdealWeight(h, g)));
+            if (w) out.push(say('Su ihtiyacı', C.calculateWater(w, 0)));
+            if (w && h && age && p.gender) {
+                const tdee = C.calculateTDEE(w, h, age, g, act);
+                out.push(say('Günlük enerji', tdee));
+                if (p.goal) { const cal = C.calculateCalorie(tdee.value, p.goal), pro = C.calculateProtein(w, p.goal, act); out.push(say('Hedef kalori', cal), say('Protein', pro), `Makrolar: ${C.calculateMacro(cal.value, pro.value).text}`); }
+            }
+            if (p.waist && p.hip && p.gender) out.push(say('Bel-kalça oranı', C.calculateWHR(p.waist, p.hip, g)));
+            if (p.waist && p.neck && h && p.gender && (g === 'm' || p.hip)) out.push(say('Vücut yağı', C.calculateBodyFat(p.waist, p.neck, h, p.hip, g)));
+            else if (p.gender) missing.push('vücut yağı için bel, boyun ve (kadınsa) kalça ölçüsü');
+            if (age) out.push(say('En yüksek nabız', C.calculateHeartRate(age)));
+            if (num(a.liftWeight) > 0 && num(a.liftReps) > 0) out.push(`Tahmini 1RM: ${calculateE1RM(num(a.liftWeight), num(a.liftReps), null)} kg`);
+            return `${out.join('\n') || 'Hesap için bilgi yok.'}${missing.length ? `\nProfilde eksik: ${missing.join(', ')}.` : ''}`;
         }
     },
 
@@ -1157,7 +1325,7 @@ export const extraTools = {
         description: "Ürünlerin A101, BİM, Migros ve ŞOK'taki canlı raf fiyatını karşılaştırır. 'Süt en ucuz nerede', 'listemi nereden alayım' sorularında kullan. products boşsa alışveriş listesine bakar.",
         props: { products: LIST("Kısa ürün adları, en çok 12 (örn. ['süt', 'zeytinyağı'])") },
         async run(a, ctx) {
-            const { STORES, fetchOffers, offersFor, isLive } = await import("./market-data.js");
+            const { STORES, fetchOffers, offersFor, isLive, storeUrl } = await import("./market-data.js");
             const asked = splitNames(a.products || []);
             const names = [...new Set(asked.length ? asked : await openItems(ctx))];
             if (!names.length) return "Alışveriş listesi boş. Hangi ürüne bakılacağını sor.";
@@ -1168,10 +1336,26 @@ export const extraTools = {
                 const offers = offersFor(name) || [];
                 if (!offers.length) return `${name}: eşleşen ürün yok`;
                 best[offers[0].store] = (best[offers[0].store] || 0) + 1;
-                return `${name}: ${offers.map(o => `${STORES[o.store]} ${lira(o.price)} (${o.item.t}${o.unit ? `, ${lira(o.unit.value)}/${o.unit.base}` : ''})`).join(' | ')}`;
+                return `${name}: ${offers.map(o => `${STORES[o.store]} ${lira(o.price)} (${o.item.t}${o.unit ? `, ${lira(o.unit.value)}/${o.unit.base}` : ''})`).join(' | ')}${storeUrl(offers[0].store, offers[0].item) ? ` [bağlantı](${storeUrl(offers[0].store, offers[0].item)})` : ''}`;
             });
             const wins = Object.entries(best).sort((x, y) => y[1] - x[1]).map(([s, n]) => `${STORES[s]} ${n}`).join(', ');
             return `Ucuzdan pahalıya, birim fiyata göre. İstanbul şubeleri, şubeye göre değişir.${looked.some(isLive) ? '' : ' Canlı fiyat alınamadı; yalnızca Migros ve kampanya fiyatları.'}\n${lines.join('\n')}${wins ? `\nEn uygun olduğu ürün sayısı: ${wins}` : ''}${names.length > looked.length ? `\nBakılmayan: ${names.slice(12).join(', ')}` : ''}`;
+        }
+    },
+
+    get_a101_bargains: {
+        description: "A101'in öbür marketlerden en az %10 ucuz sattığı ürünleri canlı raf fiyatlarından bulur. 'A101'de ne ucuz', 'A101 fırsatları' sorularında kullan. Kategori verilmezse ilk altı kategoriye bakar.",
+        props: { category: STR("Opsiyonel kategori (örn. 'Kahve', 'Peynir', 'Çikolata')") },
+        async run(a) {
+            const { SCAN, STORES, bargainsOf, loadShelf, shelfOf } = await import("./market-data.js");
+            const q = foldText(textOf(a.category));
+            const parts = q ? SCAN.filter(p => foldText(p).includes(q)).slice(0, 3) : SCAN.slice(0, 6);
+            if (!parts.length) throw new Error(`Bu kategori taranmıyor. Olanlar: ${SCAN.join(', ')}.`);
+            let failed = 0;
+            await Promise.all(parts.map(async p => { try { while (!shelfOf(p).done && shelfOf(p).page < 3) await loadShelf(p); } catch { failed++; } }));
+            if (failed === parts.length) throw new Error("Canlı fiyat servisine ulaşılamadı.");
+            const rows = parts.flatMap(p => bargainsOf('a101', shelfOf(p).items)).sort((x, y) => x.price / x.other - y.price / y.other).slice(0, 15);
+            return `Bakılan kategoriler: ${parts.join(', ')}.\n${rows.length ? rows.map(r => `${r.item.t}: A101 ${lira(r.price)}, ${STORES[r.store]} ${lira(r.other)} (%${Math.round((1 - r.price / r.other) * 100)} ucuz)`).join('\n') : "A101 bu kategorilerde belirgin ucuz değil."}`;
         }
     },
 
@@ -1336,7 +1520,8 @@ export const extraTools = {
         async run(a, ctx) {
             const screen = SCREENS[a.screen];
             if (!screen) throw new Error("Böyle bir ekran yok.");
-            await openView(ctx, screen[0]);
+            if (screen[2]) { ctx.closePanel(); await window.openChallenge(screen[2]); }
+            else await openView(ctx, screen[0]);
             return `${screen[1]} açıldı.`;
         }
     },

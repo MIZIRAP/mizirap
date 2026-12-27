@@ -64,7 +64,7 @@ mountScreen(/* html */`
                     <button type="button" id="ai-chat-mic-btn" class="hidden w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-ink-2 active:scale-95 transition-transform" aria-label="Sesli mesaj" title="Sesli mesaj" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
                         <span class="material-symbols-rounded text-[20px]">mic</span>
                     </button>
-                    <button type="submit" id="ai-chat-send" class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-purple transition-transform active:scale-95 disabled:opacity-50 disabled:active:scale-100" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
+                    <button type="submit" id="ai-chat-send" aria-label="Gönder" class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-purple transition-transform active:scale-95 disabled:opacity-50 disabled:active:scale-100" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
                         <span class="material-symbols-rounded text-[20px]">send</span>
                     </button>
                 </form>
