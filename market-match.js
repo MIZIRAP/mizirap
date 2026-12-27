@@ -13,16 +13,21 @@ const NOISE = new Set(['ve', 'ile', 'veya', 'kg', 'adet', 'tane', 'paket', 'kutu
 // Aynı ürünün marketlerdeki farklı adı
 const ALIAS = { pilic: 'tavuk', spagetti: 'makarna', tuvaletkagidi: 'tuvalet' };
 
-const clean = (text) => foldText(text).replace(/[’`´]/g, "'");
+// Bir ürün adı anahtar, arama ve eşleştirme için üst üste çözülür; son sonuç akılda tutulur
+function rememberLast(fn) {
+    let key = null, value = null;
+    return (text) => { if (text !== key) { value = fn(text); key = text; } return value; };
+}
+const clean = rememberLast((text) => foldText(text).replace(/[’`´]/g, "'"));
 const number = (text) => Number(String(text).replace(',', '.'));
 
 /** Addaki ambalaj miktarı: { base: 'kg' | 'L' | 'adet', amount } ya da null */
-export function parseSize(name) {
+export const parseSize = rememberLast((name) => {
     const text = clean(name);
     // "30'lu (53-63 G)": ambalaj 30 adettir, ayraç içi yalnızca başka ölçü yoksa kullanılır
     const outside = text.replace(/\([^)]*\)/g, ' ');
     return readSize(outside) || (outside !== text ? readSize(text) : null);
-}
+});
 function readSize(text) {
     let m = text.match(MULTI);
     if (m) return { base: UNITS[m[3]][0], amount: round(Number(m[1]) * number(m[2]) * UNITS[m[3]][1]) };
@@ -36,7 +41,12 @@ function readSize(text) {
 const round = (n) => Math.round(n * 1e5) / 1e5;
 
 // "Peyniri", "ekmekler", "kolası" gibi ekleri atar. İki tarafa da uygulandığından kökün sözlükte olması gerekmez.
+const stems = new Map();
 function stem(word) {
+    if (!stems.has(word)) stems.set(word, findStem(word));
+    return stems.get(word);
+}
+function findStem(word) {
     let w = word;
     for (let i = 0; i < 2; i++) {
         if (w.length >= 6 && /l[ea]r$/.test(w)) w = w.slice(0, -3);
@@ -48,10 +58,11 @@ function stem(word) {
 const HARD = { g: 'k', b: 'p', d: 't' };
 const soften = (w) => HARD[w.at(-1)] && /[aeiou].$/.test(w) ? w.slice(0, -1) + HARD[w.at(-1)] : w;
 
-export function words(text) {
+/** Dönen dizi paylaşılır, değiştirilmez */
+export const words = rememberLast((text) => {
     return clean(text).replace(/\([^)]*\)/g, ' ').replace(SIZES, ' ').replace(/[^a-z0-9]+/g, ' ').trim().split(' ')
         .filter(w => w && !/^\d+$/.test(w) && !NOISE.has(w)).map(stem);
-}
+});
 
 /** Aynı markanın aynı boy ürünü her markette aynı anahtarı alır */
 export function productKey(name, brand = '') {
@@ -120,6 +131,20 @@ function look(item) {
     Object.defineProperty(item, '_q', { value });
     return value;
 }
+
+async function inSlices(items, work, slice = 8) {
+    for (let i = 0; i < items.length;) {
+        const end = performance.now() + slice;
+        while (i < items.length && performance.now() < end) work(items[i++]);
+        await new Promise(done => setTimeout(done));
+    }
+}
+/** Ürünleri aramaya önden, ekranı kilitlemeden hazırlar */
+export const prepareSearch = (items) => inSlices(items, item => { keyOf(item); look(item); });
+/** Aynısı findProducts için */
+export const prepareMatch = (items) => inSlices(items, prepare);
+/** Toplanmış ürünün anahtarı, bir kez hesaplanır */
+export const keyOf = (item) => item._k ?? Object.defineProperty(item, '_k', { value: productKey(item.t) })._k;
 
 /**
  * Elle arama. Önce aranan ürünün kendisi, sonra adında geçenler gelir. Rafı uyup adında geçmeyenler ayrı döner:

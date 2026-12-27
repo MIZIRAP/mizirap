@@ -18,12 +18,9 @@ export const formatDate = (d, options = {}) => {
 
 // Türkçe harf ve büyük/küçük farkını yok sayan arama anahtarı: "İçecek" ve "icecek" aynı sayılır
 export function foldText(value) {
-    return String(value ?? '')
-        .toLocaleLowerCase('tr-TR')
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/ı/g, 'i')
-        .trim();
+    // I, İ, ı ve i sonuçta aynı harfe iner; bu yüzden çok daha yavaş olan toLocaleLowerCase gerekmez
+    const low = String(value ?? '').toLowerCase();
+    return (/[^\x00-\x7f]/.test(low) ? low.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i') : low).trim();
 }
 
 export const CURRENCY_SYMBOLS = { TRY: '₺', USD: '$', EUR: '€', GBP: '£' };

@@ -17,10 +17,11 @@ const now = new Date().toISOString(), today = now.slice(0, 10);
 const oldDeals = await readOld("deals.json"), oldPrices = await readOld("prices.json");
 
 const deals = [], prices = new Map(), stores = {};
-// Aynı marka+ad+ölçü tek satırda birleşir
-function addPrice({ t, b, c, f }, store, price) {
+// Aynı marka+ad+ölçü tek satırda birleşir. `link` ürünün sayfasıdır: Migros'ta ürün numarası, öbürlerinde sitedeki yol (storeUrl okur)
+function addPrice({ t, b, c, f }, store, price, link) {
     const key = productKey(t, b);
     const row = prices.get(key) || { t, c, f, p: {} };
+    if (link && !(row.p[store] <= price)) row.u = { ...row.u, [store]: link };
     row.p[store] = Math.min(price, row.p[store] ?? Infinity);
     prices.set(key, row);
 }
@@ -41,16 +42,16 @@ if (!results.some(Boolean)) throw new Error("Hiçbir marketten veri alınamadı,
 names.forEach((store, i) => {
     const found = results[i];
     if (found) {
-        found.prices.forEach(x => addPrice(x, store, x.p));
+        found.prices.forEach(x => addPrice(x, store, x.p, x.u));
         found.deals.forEach(d => {
             deals.push({ ...d, m: store });
             // Yalnızca broşürde olan ürünler de karşılaştırmaya girer; henüz başlamamış kampanyalar girmez
-            if (!d.s || d.s <= today) addPrice(d, store, d.p);
+            if (!d.s || d.s <= today) addPrice(d, store, d.p, store === 'migros' ? Number(d.id.split('-')[1]) : d.u?.replace(/^https:\/\/[^/]+\//, ''));
         });
     } else {
         // Yanıt vermeyen marketin son bilinen verisi kalır, uygulama tarihini gösterir
         oldDeals?.deals.filter(d => d.m === store).forEach(d => deals.push(d));
-        oldPrices?.items.filter(x => x.p[store]).forEach(({ p, ...info }) => addPrice(info, store, p[store]));
+        oldPrices?.items.filter(x => x.p[store]).forEach(({ p, ...info }) => addPrice(info, store, p[store], info.u?.[store]));
     }
     stores[store] = { ok: Boolean(found), at: found ? now : oldDeals?.stores?.[store]?.at || null, deals: deals.filter(d => d.m === store).length };
 });

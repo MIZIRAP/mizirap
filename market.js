@@ -6,7 +6,7 @@ import { addDoc, collection, onSnapshot, serverTimestamp } from "https://www.gst
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { escapeHtml, foldText, formatDate, formatLocalDateYMD, formatMoney } from "./utils.js";
 import { searchProducts, unitPrice } from "./market-match.js";
-import { STORES, bargainsOf, dealsFor, fetchOffers, isLive, liveProducts, loadCategories, loadDeals, loadPrices, loadShelf, mergeItems, offersFor, shelfOf, titleOf } from "./market-data.js";
+import { STORES, bargainsOf, dealsFor, fetchOffers, isLive, liveProducts, loadCategories, loadDeals, loadPrices, loadShelf, mergeItems, offersFor, searchReady, shelfOf, storeUrl, titleOf } from "./market-data.js";
 import { closeSheet, openSheet } from "./sheet.js";
 
 const PAGE = 40;
@@ -128,6 +128,7 @@ async function render() {
     if (mine !== run) return;
     if (filter === 'mine' && tab !== 'deals') filter = 'all';
     drawFilters();
+    if (data.items) searchReady(data.items);
     const query = $('market-search').value.trim();
     if (tab === 'deals' && filter === 'a101' && !query) await drawBargains(() => mine === run && isShown());
     else if (tab === 'deals') {
@@ -190,10 +191,25 @@ function group(rows, draw) {
 // ---------- Fiyatlar ----------
 const byPrice = (item) => Object.entries(item.p).sort((a, b) => a[1] - b[1]);
 
+const outside = (url) => `href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"`;
+const webUrl = (item) => `https://www.google.com/search?q=${encodeURIComponent(`BİM ${item.t}`)}`;
+/** Satırın açacağı sayfa: seçili market, yoksa sitesi olan en ucuz market. Yalnızca BİM'de varsa web araması. */
+function rowUrl(item) {
+    if (STORES[filter] && storeUrl(filter, item)) return { store: STORES[filter], url: storeUrl(filter, item) };
+    const hit = byPrice(item).find(([s]) => storeUrl(s, item));
+    return hit && filter !== 'bim' ? { store: STORES[hit[0]], url: storeUrl(hit[0], item) } : { store: 'Google', url: webUrl(item) };
+}
+// Bağlantı satırı kaplar; market adları ayrıca kendi sayfasını açar
+const rowLink = (item, { store, url } = rowUrl(item)) => `<a class="mk-go" ${outside(url)} aria-label="${escapeHtml(item.t)}, ${store} sitesinde aç"></a>`;
+const storeTag = (item, store, price, best) => {
+    const url = storeUrl(store, item), body = `${STORES[store]} <b>${formatMoney(price)}</b>`;
+    return url ? `<a class="${best ? 'is-best' : ''}" ${outside(url)}>${body}</a>` : `<span class="${best ? 'is-best' : ''}">${body}</span>`;
+};
+
 function priceRow(item) {
     const offers = byPrice(item);
-    return `<div class="mzr-row mk-row"><div class="mk-link">${picture(item.i)}<span class="mzr-row-label">${escapeHtml(item.t)}<small>${escapeHtml([unitText(item.t, offers[0][1]), item.c].filter(Boolean).join(' · '))}</small>
-        <span class="mk-stores">${offers.map(([store, price], i) => `<span class="${offers.length > 1 && i === 0 ? 'is-best' : ''}">${STORES[store]} <b>${formatMoney(price)}</b></span>`).join('')}</span></span></div>
+    return `<div class="mzr-row mk-row">${rowLink(item)}<div class="mk-link">${picture(item.i)}<span class="mzr-row-label">${escapeHtml(item.t)}<small>${escapeHtml([unitText(item.t, offers[0][1]), item.c].filter(Boolean).join(' · '))}</small>
+        <span class="mk-stores">${offers.map(([store, price], i) => storeTag(item, store, price, offers.length > 1 && i === 0)).join('')}</span></span></div>
         <button type="button" class="mzr-round mk-add" data-add="${escapeHtml(item.t)}" ${inList(item.t) ? 'disabled' : ''} aria-label="${inList(item.t) ? 'Listende var' : 'Listeye ekle'}: ${escapeHtml(item.t)}">${icon(inList(item.t) ? 'check' : 'add')}</button></div>`;
 }
 
@@ -245,7 +261,7 @@ async function drawShelf(current, more = false) {
 // ---------- A101 fırsatları ----------
 function bargainRow({ item, price, store, other }) {
     const added = inList(item.t);
-    return `<div class="mzr-row mk-row"><div class="mk-link">${picture(item.i)}<span class="mzr-row-label">${escapeHtml(item.t)}<small>En yakın fiyat ${STORES[store]}: ${formatMoney(other)}</small>
+    return `<div class="mzr-row mk-row">${rowLink(item, { store: 'A101', url: storeUrl('a101', item) })}<div class="mk-link">${picture(item.i)}<span class="mzr-row-label">${escapeHtml(item.t)}<small>En yakın fiyat ${STORES[store]}: ${formatMoney(other)}</small>
         <span class="mk-price"><b>${formatMoney(price)}</b><em>%${Math.round((1 - price / other) * 100)} ucuz</em></span></span></div>
         <button type="button" class="mzr-round mk-add" data-add="${escapeHtml(item.t)}" ${added ? 'disabled' : ''} aria-label="${added ? 'Listende var' : 'Listeye ekle'}: ${escapeHtml(item.t)}">${icon(added ? 'check' : 'add')}</button></div>`;
 }
@@ -295,12 +311,13 @@ async function drawPrices(stored, query, current) {
         box.innerHTML = (rows.length ? group(rows, priceRow) : near ? '' : note('Bu aramaya uyan ürün yok.')) + near;
     };
     try {
-        const fresh = await liveProducts(query);
+        const [fresh] = await Promise.all([liveProducts(query), searchReady(stored)]);
         if (!current()) return;
         draw(mergeItems(stored, fresh));
         $('market-info').textContent = LIVE_INFO;
     } catch (err) {
         console.warn('Canlı fiyat alınamadı:', err);
+        await searchReady(stored);
         if (!current()) return;
         draw(stored);
         $('market-info').textContent = LIVE_DOWN;
@@ -308,6 +325,7 @@ async function drawPrices(stored, query, current) {
 }
 
 // ---------- Karşılaştırma penceresi (alışveriş listesi de açar) ----------
+const sheetRow = (url) => `<a class="mzr-row mk-sheet-row" ${url ? outside(url) : ''}>`;
 export async function openCompare(name) {
     $('market-compare-title').textContent = name;
     const body = $('market-compare-body');
@@ -319,12 +337,12 @@ export async function openCompare(name) {
         const offers = offersFor(name) || [];
         const sales = dealsFor(name, deals).sort((a, b) => discount(b) - discount(a)).slice(0, 8);
         const missing = Object.keys(STORES).filter(s => !offers.some(o => o.store === s)).map(s => STORES[s]);
-        body.innerHTML = (offers.length ? `<div class="mzr-group">${offers.map((o, i) => `<div class="mzr-row"><span class="mzr-row-label">${STORES[o.store]}${i === 0 && offers.length > 1 ? ' <em class="mk-best">En uygun</em>' : ''}<small>${escapeHtml(o.item.t)}</small></span>
-                <span class="mzr-row-value mk-offer"><span>${formatMoney(o.price)}</span><small>${o.unit ? `${formatMoney(o.unit.value)}/${o.unit.base}` : ''}</small></span></div>`).join('')}</div>
+        body.innerHTML = (offers.length ? `<div class="mzr-group">${offers.map((o, i) => `${sheetRow(storeUrl(o.store, o.item) || webUrl(o.item))}<span class="mzr-row-label">${STORES[o.store]}${i === 0 && offers.length > 1 ? ' <em class="mk-best">En uygun</em>' : ''}<small>${escapeHtml(o.item.t)}</small></span>
+                <span class="mzr-row-value mk-offer"><span>${formatMoney(o.price)}</span><small>${o.unit ? `${formatMoney(o.unit.value)}/${o.unit.base}` : ''}</small></span></a>`).join('')}</div>
                 <p class="mzr-note">Ambalajlar farklı olabildiği için sıralama birim fiyata göredir.${!isLive(name) ? ` ${LIVE_DOWN}` : missing.length ? ` ${missing.join(', ')} için eşleşen ürün bulunamadı.` : ''}</p>`
             : note('Bu ada uyan ürün bulunamadı. Listeye daha kısa bir ad yazmayı dene, örneğin "süt".'))
-            + (sales.length ? `<h3 class="mk-sub">Kampanyadakiler</h3><div class="mzr-group">${sales.map(d => `<div class="mzr-row"><span class="mzr-row-label">${escapeHtml(d.t)}<small>${[STORES[d.m], dealTiming(d), d.n].filter(Boolean).map(escapeHtml).join(' · ')}</small></span>
-                <span class="mzr-row-value mk-offer"><span>${formatMoney(d.p)}</span>${d.o ? `<small><s>${formatMoney(d.o)}</s></small>` : ''}</span></div>`).join('')}</div>` : '');
+            + (sales.length ? `<h3 class="mk-sub">Kampanyadakiler</h3><div class="mzr-group">${sales.map(d => `${sheetRow(/^https:\/\//.test(d.u || '') ? d.u : null)}<span class="mzr-row-label">${escapeHtml(d.t)}<small>${[STORES[d.m], dealTiming(d), d.n].filter(Boolean).map(escapeHtml).join(' · ')}</small></span>
+                <span class="mzr-row-value mk-offer"><span>${formatMoney(d.p)}</span>${d.o ? `<small><s>${formatMoney(d.o)}</s></small>` : ''}</span></a>`).join('')}</div>` : '');
     } catch (err) {
         console.error('Fiyatlar karşılaştırılamadı:', err);
         body.innerHTML = note('Market fiyatları alınamadı. İnternet bağlantını kontrol et.');

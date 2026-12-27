@@ -4,7 +4,7 @@
 import { db } from "./firebase-config.js";
 import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { formatLocalDateYMD } from "./utils.js";
-import { compareStores, findProducts, productKey, searchText } from "./market-match.js";
+import { compareStores, findProducts, keyOf, prepareMatch, prepareSearch, productKey, searchText } from "./market-match.js";
 
 const BASE = "https://raw.githubusercontent.com/MIZIRAP/mizirap/market-data/";
 const FRESH_MS = 30 * 60_000;
@@ -23,6 +23,17 @@ function load(name) {
     return data;
 }
 export const loadPrices = () => load('prices');
+const ready = new WeakMap();
+/** 15 bin ürünü aramaya hazırlar; ekran açılınca başlar, arama bitmesini bekler */
+export function searchReady(items) {
+    if (!ready.has(items)) ready.set(items, prepareSearch(items));
+    return ready.get(items);
+}
+const matched = new WeakMap();
+const matchReady = (items) => searchReady(items).then(() => {
+    if (!matched.has(items)) matched.set(items, prepareMatch(items));
+    return matched.get(items);
+});
 /** Süresi geçmiş kampanyalar gösterilmez */
 export const loadDeals = async () => {
     const data = await load('deals');
@@ -58,10 +69,29 @@ function loadDepots() {
     return depots;
 }
 
+// Migros ürün sayfasının adresi ürün numarasının onaltılık yazımıdır; ad kısmı ne olursa olsun açılır
+const PAGES_OF = {
+    migros: (id) => `https://www.migros.com.tr/urun-p-${Number(id).toString(16)}`,
+    sok: (path) => `https://www.sokmarket.com.tr/${path}`,
+    bim: (path) => `https://www.bim.com.tr/${path}`
+};
+const SEARCH_OF = {
+    migros: 'https://www.migros.com.tr/arama?q=',
+    sok: 'https://www.sokmarket.com.tr/arama?q=',
+    a101: 'https://www.a101.com.tr/arama?kurumsal=1&k='
+};
+/** Ürünün marketteki sayfası; bilinmiyorsa marketin araması (tam adla aranınca ürün ilk sırada çıkar). BİM'in raf ürünleri sitesinde yoktur: null */
+export function storeUrl(store, item) {
+    const page = item.u?.[store];
+    if (page) return PAGES_OF[store](page);
+    return SEARCH_OF[store] ? SEARCH_OF[store] + encodeURIComponent(item.t) : null;
+}
+
 function toItem(x) {
     const p = {};
     x.productDepotInfoList.forEach(o => { if (STORES[o.marketAdi] && o.price > 0) p[o.marketAdi] = Math.min(o.price, p[o.marketAdi] ?? Infinity); });
-    return { t: x.title.trim(), b: x.brand || '', c: x.main_category || '', f: x.menu_category === 'Meyve ve Sebze' ? 1 : undefined, i: x.imageUrl, p };
+    const sku = p.migros && x.imageUrl?.match(/\/migros(?:images)?\/(\d{6,8})\./)?.[1];
+    return { ...(sku && { u: { migros: Number(sku) } }), t: x.title.trim(), b: x.brand || '', c: x.main_category || '', f: x.menu_category === 'Meyve ve Sebze' ? 1 : undefined, i: x.imageUrl, p };
 }
 
 const readItems = (r) => (r.content || []).map(toItem).filter(i => Object.keys(i.p).length);
@@ -129,8 +159,9 @@ export function mergeItems(stored, fresh) {
     if (!fresh.length) return stored;
     const rows = new Map(fresh.map(i => [productKey(i.t, i.b), { ...i, p: { ...i.p } }]));
     const rest = stored.filter(i => {
-        const row = rows.get(i._k ?? Object.defineProperty(i, '_k', { value: productKey(i.t) })._k);
+        const row = rows.get(keyOf(i));
         if (!row) return true;
+        if (i.u) row.u = { ...row.u, ...i.u };
         Object.entries(i.p).forEach(([s, price]) => { row.p[s] = Math.min(price, row.p[s] ?? Infinity); });
         return false;
     });
@@ -145,6 +176,7 @@ export async function fetchOffers(names, onStep = () => {}) {
     const waiting = names.filter(n => !(Date.now() - offers.get(n)?.at < FRESH_MS));
     if (!waiting.length) return;
     const { items } = await loadPrices();
+    await matchReady(items);
     for (let i = 0; i < waiting.length; i += AT_ONCE) {
         await Promise.all(waiting.slice(i, i + AT_ONCE).map(async name => {
             const fresh = await liveProducts(name).catch(err => { console.warn('Canlı fiyat alınamadı:', err); return null; });
@@ -156,15 +188,25 @@ export async function fetchOffers(names, onStep = () => {}) {
 }
 export const isLive = (name) => Boolean(offers.get(name)?.live);
 
+const BOX_MS = 6 * 3600_000;
 /** Ana ekran kutusu: listedeki kaç ürün kampanyada */
 export async function updateMarketBox(uid) {
     const el = document.getElementById('dashboard-market-sub');
     if (!el || !uid) return;
-    const [{ deals }, snap] = await Promise.all([loadDeals(), getDocs(collection(db, "users", uid, "shoppingList"))]);
-    if (localStorage.getItem('uid') !== uid) return;
+    const snap = await getDocs(collection(db, "users", uid, "shoppingList"));
     const names = snap.docs.map(d => d.data()).filter(i => !i.done).map(titleOf);
+    // Kampanya dosyası büyüktür; liste aynıysa her açılışta yeniden indirilmez
+    const key = `miz_market_box_${uid}`, sign = names.join('|');
+    const show = (text) => { if (localStorage.getItem('uid') === uid) el.textContent = text; };
+    let old = null;
+    try { old = JSON.parse(localStorage.getItem(key)); } catch {}
+    if (old?.sign === sign && old.day === formatLocalDateYMD() && Date.now() - old.at < BOX_MS) return show(old.text);
+    const { deals } = await loadDeals();
+    if (names.length) await prepareMatch(deals);
     const onSale = names.filter(name => isOnSale(name, deals));
-    el.textContent = onSale.length
+    const text = onSale.length
         ? `Listendeki ${onSale.length === 1 ? onSale[0] : `${onSale.length} ürün`} kampanyada`
         : `${deals.length.toLocaleString('tr-TR')} kampanyalı ürün`;
+    show(text);
+    try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), day: formatLocalDateYMD(), sign, text })); } catch {}
 }

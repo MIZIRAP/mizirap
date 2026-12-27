@@ -4,21 +4,45 @@
 // - Network-first (with cache fallback) for same-origin HTML & JS so updates appear immediately
 // - Never intercept Firestore / Auth / Gemini API calls
 
-const CACHE_NAME = 'mizirap-static-v57';
+const CACHE_NAME = 'mizirap-static-v58';
 // Yazı tipleri, Firebase ve jsDelivr dosyaları sürümlü adreslerden gelir; yeni yayında silinip yeniden indirilmez
 const VENDOR_CACHE = 'mizirap-vendor-v1';
 // Bağlantı yavaşsa kayıtlı sayfa en geç bu süre sonunda açılır (yenisi arkada iner, sonraki açılışta görünür)
-const SLOW_NETWORK_MS = 2500;
+const SLOW_NETWORK_MS = 1500;
+const PAGE_KEY = new URL('./', self.location).href;
+const KEPT = 3;     // kaç sürümün dosyaları saklanır
+
+// Her sürüm kendi dosyalarını eksiksiz saklar: ekranlar ilk açılışta da ağı beklemez ve açık kalmış eski sayfa
+// yeni sürümün dosyalarıyla karışmaz (karışınca yeni oyun kodu eski stille açılıyordu). Değişmeyen dosya
+// önceki sürümün önbelleğinden kopyalanır, yalnızca değişenler iner.
+async function storeRelease() {
+    const page = await fetch(PAGE_KEY, { cache: 'no-cache' });
+    if (!page.ok) return;
+    const html = await page.clone().text();
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(PAGE_KEY, page);
+    const urls = [...new Set([...html.matchAll(/["'](?:\.\/)?([\w./-]+\.(?:js|css)\?v=[\w-]+)["']/g)].map(m => new URL(m[1], PAGE_KEY).href))];
+    const store = async (url) => {
+        if (await cache.match(url)) return;
+        const res = await caches.match(url) || await fetch(url, { cache: 'no-cache' });
+        if (res.ok) await cache.put(url, res);
+    };
+    const next = async () => { while (urls.length) await store(urls.shift()).catch(() => {}); };
+    await Promise.all(Array.from({ length: 6 }, next));
+}
 
 self.addEventListener('install', (event) => {
     self.skipWaiting();
+    event.waitUntil(storeRelease().catch(() => {}));
 });
 
 self.addEventListener('activate', (event) => {
     event.waitUntil(
-        caches.keys().then((keys) =>
-            Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== VENDOR_CACHE).map((k) => caches.delete(k)))
-        ).then(() => self.clients.claim())
+        caches.keys().then((keys) => {
+            const version = (k) => Number(k.match(/^mizirap-static-v(\d+)$/)?.[1]) || 0;
+            const kept = keys.filter(version).sort((a, b) => version(b) - version(a)).slice(0, KEPT);
+            return Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== VENDOR_CACHE && !kept.includes(k)).map((k) => caches.delete(k)));
+        }).then(() => self.clients.claim())
     );
 });
 
@@ -76,6 +100,8 @@ self.addEventListener('fetch', (event) => {
     if (isNetworkFirstRequest(url)) {
         // Sayfa "?view=..." ile de açılır; hepsi aynı HTML olduğundan tek kopya tutulur
         const key = req.mode === 'navigate' ? url.origin + url.pathname : req;
+        // Birden çok sürüm saklandığından önce bu sürümün kaydına bakılır
+        const stored = () => caches.open(CACHE_NAME).then((c) => c.match(key)).then((hit) => hit || caches.match(key));
         const network = fetch(req).then((res) => {
             if (res && res.status === 200) {
                 const copy = res.clone();
@@ -83,11 +109,11 @@ self.addEventListener('fetch', (event) => {
             }
             return res;
         });
-        const slow = new Promise((resolve) => setTimeout(resolve, SLOW_NETWORK_MS)).then(() => caches.match(key));
+        const slow = new Promise((resolve) => setTimeout(resolve, SLOW_NETWORK_MS)).then(stored);
         event.waitUntil(network.catch(() => {}));
         event.respondWith(
             Promise.race([network, slow.then((cached) => cached || network)])
-                .catch(() => caches.match(key).then((cached) => cached || Response.error()))
+                .catch(() => stored().then((cached) => cached || Response.error()))
         );
     }
 });

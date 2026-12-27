@@ -85,19 +85,19 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
         onChange(state, `${state.section}. bölüm · ${state.moves} hamle`);
     };
     const tubeAt = (i) => rack.querySelector(`[data-tube="${i}"]`);
-    // Bilyeler eski yerinden kalkar, tüplerin üstünden geçip sırayla düşer
+    // Bilyeler eski tüpün ağzına çıkar, yeni tüpün ağzına geçer ve sırayla düşer. Alt sıraya giderken üst sıradaki tüpün içinden geçmez
     const fly = (from, a, b) => {
         const to = tubeAt(b), landed = [...to.children].slice(-from.length);
         if (calm.matches || !to.animate) return;
-        const top = Math.min(from.mouth, to.getBoundingClientRect().top) - from.spots[0].height - 6;
+        const lift = from.spots[0].height + 6, out = from.mouth - lift, into = to.getBoundingClientRect().top - lift;
         to.classList.add('is-landing');
         landed.forEach((el, k) => {
             const now = el.getBoundingClientRect(), was = from.spots[k];
-            const dx = was.left - now.left, up = top - now.top;
+            const dx = was.left - now.left;
             el.animate([
                 { translate: `${dx}px ${was.top - now.top}px`, easing: 'ease-out' },
-                { translate: `${dx}px ${up}px`, offset: 0.3, easing: 'ease-in-out' },
-                { translate: `0 ${up}px`, offset: 0.62, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
+                { translate: `${dx}px ${out - now.top}px`, offset: 0.3, easing: 'ease-in-out' },
+                { translate: `0 ${into - now.top}px`, offset: 0.62, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
                 { translate: '0 0', offset: 0.88, easing: 'ease-out' }, { translate: '0 -5px', offset: 0.94, easing: 'ease-in' }, { translate: '0 0' }
             ], { duration: 400, delay: k * 55, fill: 'backwards' });
         });

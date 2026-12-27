@@ -76,9 +76,15 @@
     box-shadow: inset 0 -3px 5px rgba(255, 255, 255, 0.22), 0 2px 3px rgba(0, 0, 0, 0.3); transition: translate 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 #view-game .tb-tube.is-picked { outline: none; z-index: 4; border-color: #fff; }
-#view-game .tb-tube.is-picked i.is-up { translate: 0 calc(var(--ball-s) * (var(--free) + 1) * -1 - 6px); z-index: 4; }
+#view-game .tb-tube.is-picked i.is-up { translate: 0 calc(var(--ball-s) * (var(--free) + 1) * -1 - 6px); z-index: 4; animation: tb-lift 0.16s ease-out; }
+@keyframes tb-lift { from { translate: 0 0; } }
 .tb-tube.is-landing { z-index: 6; }
 .tb-tube.is-landing::before, .tb-tube.is-landing::after { z-index: 0; }
+/* color-mix bilmeyen eski telefonlarda bilyeler ve zemin saydam kalmasın */
+@supports not (background: color-mix(in srgb, red, blue)) {
+    #view-game .tb-tube i { background: radial-gradient(circle at 34% 24%, #fff 0 5%, rgba(255, 255, 255, 0.55) 13%, transparent 34%), var(--ball); }
+    #view-game::before { background: linear-gradient(180deg, var(--sky), var(--ground) 86%); }
+}
 /* Biten tüp mantarla kapanır */
 #view-game .tb-tube.is-done { background: linear-gradient(90deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.14) 30%, rgba(255, 255, 255, 0.3)); }
 #view-game .tb-tube.is-done::before { left: 0; right: 0; top: -17px; height: 21px; border: 0; border-radius: 6px 6px 9px 9px; background: linear-gradient(90deg, #A5682F, #DDA468 35%, #C98A4C 65%, #8C5423); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 3px 4px rgba(0, 0, 0, 0.35); }
