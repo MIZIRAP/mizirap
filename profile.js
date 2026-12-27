@@ -401,6 +401,18 @@ export async function focusProfileField(fieldId) {
     }
 }
 
+const pendingProfileKey = (uid) => uid ? `miz_profile_pending_${uid}` : '';
+function readPendingProfile(uid) {
+    try {
+        const raw = localStorage.getItem(pendingProfileKey(uid));
+        const parsed = raw ? JSON.parse(raw) : null;
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+    } catch { return null; }
+}
+function clearPendingProfile(uid) {
+    try { if (uid) localStorage.removeItem(pendingProfileKey(uid)); } catch {}
+}
+
 async function loadProfile() {
     const uid = currentUid;
     if (!uid) return;
@@ -416,8 +428,16 @@ async function loadProfile() {
     }
 
     try {
-        const data = await fetchSharedProfile(uid).catch(e => { console.error('DB Error:', e); alert('Veritabanı işlemi sırasında bir hata oluştu.'); throw e; });
+        const remote = await fetchSharedProfile(uid).catch(e => { console.error('DB Error:', e); alert('Veritabanı işlemi sırasında bir hata oluştu.'); throw e; });
         if (currentUid !== uid) return;
+        const pending = readPendingProfile(uid);
+        const data = pending ? { ...(remote || {}), ...pending } : remote;
+        if (pending && Object.keys(pending).length > 0) {
+            updateSharedProfile(pending);
+            settleSave(setDoc(doc(db, "users", uid, "profile", "data"), { ...pending, updatedAt: new Date() }, { merge: true }))
+                .then(() => { if (currentUid === uid) clearPendingProfile(uid); })
+                .catch(err => console.warn('Bekleyen profil değişikliği yazılamadı:', err));
+        }
 
         if (data && Object.keys(data).length > 0) {
             const resolvedName = data.name || (auth.currentUser ? auth.currentUser.displayName : "") || "";
@@ -650,6 +670,7 @@ async function autoSaveProfile({ section = null } = {}) {
             const uid = currentUid;
             await settleSave(setDoc(doc(db, "users", uid, "profile", "data"), { ...updates, updatedAt: new Date() }, { merge: true }));
             if (currentUid !== uid) return { ok: true };
+            clearPendingProfile(uid);
             updateSharedProfile(updates);
             _lastSavedProfile = { ..._lastSavedProfile, ...updates };
             if (updates.gender) _profileHasSavedGender = true;
@@ -904,8 +925,24 @@ function setupProfileEvents() {
     bodyFields.forEach(id => bindAutoSaveField(id, 'body'));
 
     // Uygulama arka plana alınır veya kapatılırsa bekleyen profil değişikliğini kaybetme
+    const stashPendingSync = () => {
+        if (!currentUid || !_profileLoaded) return;
+        const section = _pendingAutoSaveSection || (_activeProfileSection === 'personal' || _activeProfileSection === 'body' ? _activeProfileSection : null);
+        if (!section) return;
+        const cur = readCurrentProfileFormValues();
+        if (section === 'personal') {
+            if (cur.dob && cur.dob !== (_lastSavedProfile.dob ?? '') && calculateAgeFromDob(cur.dob) === null) return;
+        } else if (!validateBodySection(cur).allNumericValid) {
+            return;
+        }
+        const updates = changedFields(section, cur);
+        if (Object.keys(updates).length > 0) {
+            try { localStorage.setItem(pendingProfileKey(currentUid), JSON.stringify(updates)); } catch {}
+        }
+    };
     const flushIfPending = () => {
         if (currentUid && _profileLoaded && (_pendingAutoSave || _autoSaveTimeout)) {
+            stashPendingSync();
             flushProfileAutoSave();
         }
     };

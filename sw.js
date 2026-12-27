@@ -4,12 +4,20 @@
 // - Network-first (with cache fallback) for same-origin HTML & JS so updates appear immediately
 // - Never intercept Firestore / Auth / Gemini API calls
 
-const CACHE_NAME = 'mizirap-static-v67';
+const CACHE_NAME = 'mizirap-static-v68';
 // Yazı tipleri, Firebase ve jsDelivr dosyaları sürümlü adreslerden gelir; yeni yayında silinip yeniden indirilmez
 const VENDOR_CACHE = 'mizirap-vendor-v1';
 // Bağlantı yavaşsa kayıtlı sayfa en geç bu süre sonunda açılır (yenisi arkada iner, sonraki açılışta görünür)
 const SLOW_NETWORK_MS = 1500;
 const PAGE_KEY = new URL('./', self.location).href;
+const PAGE_PATH = new URL(PAGE_KEY).pathname;
+const STATIC_DATA_URLS = [
+    'assets/foods-tr.json',
+    'assets/words-tr.json',
+    'manifest.json',
+    'icon-192.png'
+];
+const FALLBACK_MUSCLE_MAP = 'assets/exercises/muscle-map.js?v=20261226-1';
 const KEPT = 3;     // kaç sürümün dosyaları saklanır
 
 // Her sürüm kendi dosyalarını eksiksiz saklar: ekranlar ilk açılışta da ağı beklemez ve açık kalmış eski sayfa
@@ -21,7 +29,10 @@ async function storeRelease() {
     const html = await page.clone().text();
     const cache = await caches.open(CACHE_NAME);
     await cache.put(PAGE_KEY, page);
-    const urls = [...new Set([...html.matchAll(/["'](?:\.\/)?([\w./-]+\.(?:js|css)\?v=[\w-]+)["']/g)].map(m => new URL(m[1], PAGE_KEY).href))];
+    const urls = [...new Set([
+        ...[...html.matchAll(/["'](?:\.\/)?([\w./-]+\.(?:js|css)\?v=[\w-]+)["']/g)].map(m => new URL(m[1], PAGE_KEY).href),
+        ...STATIC_DATA_URLS.map(u => new URL(u, PAGE_KEY).href)
+    ])];
     const store = async (url) => {
         if (await cache.match(url)) return;
         const res = await caches.match(url) || await fetch(url, { cache: 'no-cache' });
@@ -29,6 +40,18 @@ async function storeRelease() {
     };
     const next = async () => { while (urls.length) await store(urls.shift()).catch(() => {}); };
     await Promise.all(Array.from({ length: 6 }, next));
+    // exercises.js içindeki MUSCLE_MAP_URL ile birebir aynı ?v= adresini önbelleğe al
+    let muscleMapPath = FALLBACK_MUSCLE_MAP;
+    const exMatch = html.match(/["'](?:\.\/)?(exercises\.js\?v=[\w-]+)["']/);
+    if (exMatch) {
+        const exRes = await cache.match(new URL(exMatch[1], PAGE_KEY).href);
+        if (exRes) {
+            const exText = await exRes.text().catch(() => '');
+            const mm = exText.match(/MUSCLE_MAP_URL\s*=\s*['"]([^'"]+)['"]/);
+            if (mm) muscleMapPath = mm[1];
+        }
+    }
+    await store(new URL(muscleMapPath, PAGE_KEY).href).catch(() => {});
 }
 
 self.addEventListener('install', (event) => {
@@ -98,11 +121,13 @@ self.addEventListener('fetch', (event) => {
     }
 
     if (isNetworkFirstRequest(url)) {
-        // Sayfa "?view=..." ile de açılır; hepsi aynı HTML olduğundan tek kopya tutulur
-        const key = req.mode === 'navigate' ? url.origin + url.pathname : req;
+        // Sayfa "?view=..." veya "/index.html" ile de açılır; hepsi aynı HTML olduğundan tek kopya tutulur
+        const isAppIndex = url.pathname === PAGE_PATH || url.pathname === `${PAGE_PATH}index.html`;
+        const key = isAppIndex ? PAGE_KEY : (req.mode === 'navigate' ? url.origin + url.pathname : req);
         // Birden çok sürüm saklandığından önce bu sürümün kaydına bakılır
         const stored = () => caches.open(CACHE_NAME).then((c) => c.match(key)).then((hit) => hit || caches.match(key));
         const network = fetch(req).then((res) => {
+            if (res && res.status >= 500) throw new Error(`HTTP ${res.status}`);
             if (res && res.status === 200) {
                 const copy = res.clone();
                 caches.open(CACHE_NAME).then((c) => c.put(key, copy));

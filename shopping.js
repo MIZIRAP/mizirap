@@ -105,7 +105,7 @@ function fill(listId, rows, icon) {
                     <div class="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
                         <span class="material-symbols-rounded ${item.done ? 'text-green' : 'text-blue'} text-[20px]">${icon}</span>
                     </div>
-                    <p class="font-bold text-sm break-words min-w-0 ${item.done ? 'text-ink-2 line-through' : 'text-ink'}">${escapeHtml(item.title)}</p>
+                    <p class="font-bold text-sm break-words min-w-0 ${item.done ? 'text-ink-2 line-through' : 'text-ink'}">${escapeHtml(titleOf(item))}</p>
                 </div>`;
         const hint = !item.done ? suggestion(titleOf(item)) : null;
         if (hint) card.append(hint);

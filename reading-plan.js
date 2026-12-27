@@ -56,7 +56,10 @@ export function paceFor(sessions, week) {
 }
 
 // Göz gezdirmede verilen süre: metnin yarısını okumaya yetecek kadar
-export const skimSeconds = (words, speed) => Math.max(15, Math.round(words / (speed * 2) * 60));
+export const skimSeconds = (words, speed) => {
+    const rate = Number(speed) > 0 ? Number(speed) : 200;
+    return Math.max(15, Math.round(words / (rate * 2) * 60));
+};
 
 export function comprehension(sessions, last = 3) {
     const use = measures(sessions).slice(-last);

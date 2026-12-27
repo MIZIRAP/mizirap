@@ -4,7 +4,7 @@ import {
     collection, doc, addDoc, updateDoc, Timestamp,
     query, where, orderBy, onSnapshot, serverTimestamp, writeBatch, getDocs
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
+import { firestoreListeners, registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { escapeHtml, formatLocalDateYMD, settleSave, toMillisSafe } from "./utils.js";
 import { openSheet, closeSheet } from "./sheet.js";
 import { swipeRow } from "./swipe.js";
@@ -195,13 +195,13 @@ export function buildDoses(items, logs, dateStr) {
 }
 
 
-function updateDashboardMedsWidget() {
-    if (!currentUid) return;
+function renderDashboardMedsWidget(uid, items, logs) {
+    if (!uid) return;
     const todayStr = formatLocalDateYMD();
-    const todayDoses = getScheduledDosesForDate(todayStr).filter(d => d.med.frequency !== 'as_needed');
+    const todayDoses = buildDoses(items, logs, todayStr).filter(d => d.med.frequency !== 'as_needed');
     const takenCount = todayDoses.filter(d => d.status === 'taken').length;
     const totalCount = todayDoses.length;
-    const lowStockCount = medsItems.filter(m => m.active !== false && isLowStock(m)).length;
+    const lowStockCount = items.filter(m => m.active !== false && isLowStock(m)).length;
 
     const nowHHMM = toHHMM(new Date());
     const nextDose = todayDoses.find(d => d.status === 'pending' && d.time >= nowHHMM)
@@ -222,8 +222,8 @@ function updateDashboardMedsWidget() {
         }
         if (lowStockCount > 0) parts.push(`${lowStockCount} az stok`);
         sub = parts.join(' • ') || 'Plan güncel';
-    } else if (medsItems.length > 0) {
-        title = `${medsItems.length} kayıtlı ürün`;
+    } else if (items.length > 0) {
+        title = `${items.length} kayıtlı ürün`;
         sub = lowStockCount > 0 ? `${lowStockCount} üründe az stok` : 'Bugün planlı doz yok';
     }
 
@@ -233,14 +233,37 @@ function updateDashboardMedsWidget() {
     if (subEl) subEl.textContent = sub;
 
     try {
-        localStorage.setItem(getDashCacheKey(currentUid), JSON.stringify({
+        localStorage.setItem(getDashCacheKey(uid), JSON.stringify({
             dateStr: todayStr,
             title,
             sub,
-            activeCount: medsItems.filter(m => m.active !== false).length,
+            activeCount: items.filter(m => m.active !== false).length,
             lowStockCount
         }));
     } catch {}
+}
+
+function updateDashboardMedsWidget() {
+    renderDashboardMedsWidget(currentUid, medsItems, medsLogs);
+}
+
+// İlaç ekranı hiç açılmadan asistan işlem yaptığında Ana Ekran kutusunu hemen günceller
+export async function refreshDashboardMedsWidget(uid) {
+    if (!uid) return;
+    if (currentUid === uid && firestoreListeners.has('meds_items') && firestoreListeners.has('meds_logs')) {
+        renderDashboardMedsWidget(uid, medsItems, medsLogs);
+        return;
+    }
+    const todayStr = formatLocalDateYMD();
+    const [itemsSnap, logsSnap] = await Promise.all([
+        getDocs(collection(db, "users", uid, "meds_items")),
+        getDocs(query(collection(db, "users", uid, "meds_logs"), where("dateStr", "==", todayStr)))
+    ]);
+    renderDashboardMedsWidget(
+        uid,
+        itemsSnap.docs.map(d => ({ id: d.id, ...d.data() })),
+        logsSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+    );
 }
 
 export function initMeds(uid) {

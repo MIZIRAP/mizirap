@@ -19,6 +19,8 @@ let weekLogs = [];          // bu haftanın kayıtları (bugün dahil)
 let libraryFoods = [];
 let portionFood = null;     // porsiyon penceresindeki besin (değerler 100 g için)
 let steppers = null;
+let lastTodayStr = '';
+let midnightTimer = null;
 
 const $ = (id) => document.getElementById(id);
 const setText = (id, value) => { const el = $(id); if (el) el.textContent = value; };
@@ -586,9 +588,22 @@ function setupPhotoCaloriesUI() {
     }
 }
 
+function scheduleMidnightRefresh() {
+    clearTimeout(midnightTimer);
+    const now = new Date();
+    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+    midnightTimer = setTimeout(() => {
+        if (currentUid && !$('view-calories')?.classList.contains('hidden')) {
+            startDailyListeners(currentUid);
+        }
+    }, Math.max(1000, next.getTime() - now.getTime()));
+}
+
 // ---------- Oturum ----------
 function startDailyListeners(uid) {
     if (!uid) return;
+    lastTodayStr = formatLocalDateYMD();
+    scheduleMidnightRefresh();
     registerFirestoreListener('cal_settings', onSnapshot(doc(db, "users", uid, "settings", "calories"), (snap) => {
         const data = snap.data() || {};
         goals = {
@@ -617,6 +632,8 @@ function startLibraryListener(uid) {
 }
 
 function stopDailyListeners() {
+    clearTimeout(midnightTimer);
+    midnightTimer = null;
     unregisterFirestoreListener('cal_settings');
     unregisterFirestoreListener('cal_logs');
 }
@@ -631,8 +648,10 @@ document.addEventListener('viewChanged', (e) => {
     } else unregisterFirestoreListener('cal_library');
 });
 document.addEventListener('visibilitychange', () => {
-    // Uygulama gece açık kaldıysa yeni gün ve hafta baştan hesaplanır
-    if (document.visibilityState === 'visible' && currentUid && !$('view-calories')?.classList.contains('hidden')) startDailyListeners(currentUid);
+    // Uygulama gece açık kaldıysa gün değişince yeni gün ve hafta baştan hesaplanır
+    if (document.visibilityState === 'visible' && currentUid && !$('view-calories')?.classList.contains('hidden') && formatLocalDateYMD() !== lastTodayStr) {
+        startDailyListeners(currentUid);
+    }
 });
 
 function bindEvents() {
@@ -674,6 +693,7 @@ export function initCalories(uid) {
 export function clearCalories() {
     stopDailyListeners();
     unregisterFirestoreListener('cal_library');
+    lastTodayStr = '';
     currentUid = null;
     goals = { ...DEFAULT_GOALS };
     weekLogs = [];

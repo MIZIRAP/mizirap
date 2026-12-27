@@ -428,10 +428,11 @@ export function playFigure(host, fig, phase) {
     let last = 0;
     let shown = null;
     const frame = (now) => {
-        if (!svg.isConnected || (now - last > 500 && last && !svg.getClientRects().length)) return;
+        if (!svg.isConnected) return;
+        const hidden = !svg.getClientRects().length;
+        if (hidden && (last ? now - last > 500 : now - start > 1000)) return;
         requestAnimationFrame(frame);
-        if (now - last < 32 && last) return;
-        if (!svg.getClientRects().length && now - start > 1000) { svg.remove(); return; }
+        if (hidden || (now - last < 32 && last)) return;
         last = now;
         const t = phase ? phase() : cycle(((now - start) % LOOP_MS) / LOOP_MS);
         if (shown !== null && Math.abs(t - shown) < 0.002) return;

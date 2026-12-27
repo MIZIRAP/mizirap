@@ -11,10 +11,10 @@ import {
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { aiCreateNewProgram, aiAddDayToProgram, aiAddExerciseToDay, aiDeleteDay, aiGetSplits, aiGetUserWorkoutContext, aiRemoveExerciseFromDay, aiUpdateExerciseSets, aiEnsureWorkoutLoaded } from "./workout.js";
 import { CHALLENGE_CONFIGS, generateDaySets, isChallengeFinished, withCompletedDay } from "./challenges.js";
-import { buildDoses, writeDose, normalizeTimes, hasStock, isLowStock } from "./meds.js";
+import { buildDoses, writeDose, normalizeTimes, hasStock, isLowStock, refreshDashboardMedsWidget } from "./meds.js";
 import { openSheet, closeSheet, isSheetOpen, showConfirm } from "./sheet.js";
 import { deleteWithUndo, placeUndo } from "./undo.js";
-import { extraTools, extraDeclarations, AI_NOTES, bodyCareContext, learningContext, learningWeek, monthBudgets } from "./ai-tools.js";
+import { extraTools, extraDeclarations, AI_NOTES, bodyCareContext, learningContext, learningWeek, monthBudgets, libraryName } from "./ai-tools.js";
 import { budgetText } from "./budget.js";
 import { canRecord, startRecording, MAX_SECONDS } from "./voice.js";
 
@@ -999,7 +999,7 @@ async function buildAiContext() {
 }
 
 // Tool Declarations
-const aiTools = [{
+export const aiTools = [{
     function_declarations: [
         {
             name: "addFinanceTransaction",
@@ -1197,16 +1197,16 @@ const aiTools = [{
         },
         {
             name: "update_calorie_goal",
-            description: "Kullanıcının günlük kalori ve/veya makro (protein/karbonhidrat/yağ) HEDİFİNİ günceller. Kullanıcı 'kalori hedefimi X yap', 'protein hedefimi Y g yap' gibi ifadeler kullandığında BU araci kullan. Kullanıcının fiziksel bilgileri (boy/kilo/yaş) için bu araci KULLANMA — onlar için update_profile_data kullan.",
+            description: "Kullanıcının günlük kalori ve/veya makro (protein/karbonhidrat/yağ) HEDEFİNİ günceller. Yalnızca makro (ör. protein) söylendiyse calories göndermeden sadece o makroyu güncelle. Kullanıcı 'kalori hedefimi X yap', 'protein hedefimi Y g yap' gibi ifadeler kullandığında BU araci kullan. Kullanıcının fiziksel bilgileri (boy/kilo/yaş) için bu araci KULLANMA — onlar için update_profile_data kullan.",
             parameters: {
                 type: "OBJECT",
                 properties: {
-                    calories: { type: "NUMBER", description: "Günlük toplam kalori hedefi (kcal)" },
+                    calories: { type: "NUMBER", description: "Opsiyonel günlük toplam kalori hedefi (kcal)" },
                     protein: { type: "NUMBER", description: "Günlük protein hedefi (gram)" },
                     carbs: { type: "NUMBER", description: "Günlük karbonhidrat hedefi (gram)" },
                     fat: { type: "NUMBER", description: "Günlük yağ hedefi (gram)" }
                 },
-                required: ["calories"]
+                required: []
             }
         },
         {
@@ -1443,7 +1443,7 @@ const aiTools = [{
                     stockCount: { type: "NUMBER", description: "Opsiyonel kalan stok adedi" },
                     note: { type: "STRING", description: "Opsiyonel kısa not (örn. 'Yağlı öğünle alınması emilimi artırır')" }
                 },
-                required: ["name", "category", "timing", "times"]
+                required: ["name", "category", "timing"]
             }
         },
         {
@@ -1829,7 +1829,13 @@ function describeCall(funcCall) {
     } else if (funcCall.name === "get_calorie_goal" || funcCall.name === "get_water_goal") {
         desc = `🔍 Veri Okuma: ${funcCall.name}`;
     } else if (funcCall.name === "update_calorie_goal") {
-        desc = `🎯 Kalori Hedefi: ${args.calories} kcal`;
+        const parts = [
+            args.calories && `${args.calories} kcal`,
+            args.protein && `Protein ${args.protein} g`,
+            args.carbs && `Karb ${args.carbs} g`,
+            args.fat && `Yağ ${args.fat} g`
+        ].filter(Boolean);
+        desc = `🎯 Beslenme Hedefi: ${parts.join(', ') || 'Güncelle'}`;
     } else if (funcCall.name === "update_water_goal") {
         desc = `💧 Su Hedefi: ${toWaterGoalMl(args.waterGoal) ?? args.waterGoal} ml`;
     } else if (funcCall.name === "add_book") {
@@ -1898,19 +1904,36 @@ function describeCall(funcCall) {
 const EDIT_FIELDS = {
     addFinanceTransaction: [['amount', 'Tutar', 'number+'], ['description', 'Ad', 'text'], ['categoryId', 'Harcama türü', 'finance_categories'], ['paymentMethodId', 'Ödeme yöntemi', 'finance_payment_methods'], ['dateStr', 'Tarih', 'date']],
     update_finance_transaction: [['newAmount', 'Yeni tutar', 'number+'], ['newTitle', 'Yeni ad', 'text'], ['newDateStr', 'Yeni tarih', 'date']],
-    add_subscription: [['title', 'Ad', 'text'], ['amount', 'Aylık tutar', 'number+'], ['dayOfMonth', 'Ayın günü', 'number+'], ['categoryId', 'Harcama türü', 'finance_categories'], ['paymentMethodId', 'Ödeme yöntemi', 'finance_payment_methods']],
+    add_subscription: [['title', 'Ad', 'text'], ['amount', 'Aylık tutar', 'number+'], ['dayOfMonth', 'Ayın günü (1-31)', 'day'], ['categoryId', 'Harcama türü', 'finance_categories'], ['paymentMethodId', 'Ödeme yöntemi', 'finance_payment_methods']],
     set_budget: [['limit', 'Aylık sınır', 'number+']],
     addCalorieLog: [['foodName', 'Yiyecek', 'text'], ['grams', 'Gram', 'number+'], ['kcal', 'Kalori', 'number+'], ['protein', 'Protein (g)', 'number'], ['carbs', 'Karbonhidrat (g)', 'number'], ['fat', 'Yağ (g)', 'number']],
     addWaterLog: [['amount', 'Miktar (ml)', 'number+']],
     addShoppingItems: [['items', 'Ürünler (virgülle ayır)', 'list']],
     update_calorie_goal: [['calories', 'Kalori', 'number+'], ['protein', 'Protein (g)', 'number+'], ['carbs', 'Karbonhidrat (g)', 'number+'], ['fat', 'Yağ (g)', 'number+']],
     update_water_goal: [['waterGoal', 'Su hedefi (ml)', 'number+']],
-    add_med_item: [['name', 'Ad', 'text'], ['times', 'Saatler (virgülle ayır)', 'list'], ['timing', 'Alım zamanı', 'text'], ['stockCount', 'Stok', 'number']],
+    add_med_item: [['name', 'Ad', 'text'], ['times', 'Saatler (virgülle ayır)', 'list'], ['timing', 'Alım zamanı', 'med_timing'], ['stockCount', 'Stok', 'number']],
     add_book: [['title', 'Kitap', 'text'], ['totalPages', 'Sayfa sayısı', 'number+']]
 };
+const MED_TIMINGS = ['Tok karnına', 'Aç karnına', 'Sabah', 'Akşam', 'Yatmadan önce', 'Fark etmez'];
 const SCALED = ['kcal', 'protein', 'carbs', 'fat'];
 const ALWAYS_EDITABLE = new Set(['categoryId', 'paymentMethodId', 'dateStr']);      // model boş bıraksa da seçilebilir
 const isBlank = (v) => v === undefined || v === null || v === '';
+const isValidDayOfMonth = (v) => {
+    const raw = String(v ?? '').trim();
+    if (!/^\d+$/.test(raw)) return false;
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= 1 && n <= 31;
+};
+const normalizeMedTiming = (v) => {
+    const q = foldText(String(v ?? '').trim());
+    return q ? (MED_TIMINGS.find(t => foldText(t) === q) || null) : 'Tok karnına';
+};
+const callValidationError = (call) => {
+    if (call.name === 'add_subscription' && !isBlank(call.args?.dayOfMonth) && !isValidDayOfMonth(call.args.dayOfMonth)) {
+        return 'Ayın günü 1 ile 31 arasında olmalı.';
+    }
+    return '';
+};
 
 function editableFields(call) {
     return (EDIT_FIELDS[call.name] || []).filter(([key, , type]) =>
@@ -1924,9 +1947,24 @@ async function buildEditor(box, call, onChange) {
     box.innerHTML = editableFields(call).map(([key, label, type]) => {
         const wide = ['text', 'list', 'date'].includes(type) ? ' is-wide' : '';
         const value = type === 'list' ? [].concat(args[key]).join(', ') : key === 'dateStr' && isBlank(args[key]) ? formatLocalDateYMD() : args[key] ?? '';
-        const field = options[type]
-            ? `<select class="mzr-input" data-key="${key}"><option value="">Seçilmedi</option>${options[type].map(o => `<option value="${escapeHtml(o.id)}"${o.id === value ? ' selected' : ''}>${escapeHtml(o.name || '')}</option>`).join('')}</select>`
-            : `<input class="mzr-input" data-key="${key}" autocomplete="off" ${type.startsWith('number') ? 'type="number" inputmode="decimal" step="any" min="0"' : type === 'date' ? 'type="date"' : 'type="text"'} value="${escapeHtml(String(value))}">`;
+        let field;
+        if (options[type]) {
+            const q = foldText(String(value || '').trim());
+            const matched = options[type].find(o => o.id === value)
+                || (q ? options[type].find(o => foldText(o.name || '') === q) : null);
+            const selectedId = matched ? matched.id : '';
+            if (matched && args[key] !== matched.id) args[key] = matched.id;
+            field = `<select class="mzr-input" data-key="${key}"><option value="">Seçilmedi</option>${options[type].map(o => `<option value="${escapeHtml(o.id)}"${o.id === selectedId ? ' selected' : ''}>${escapeHtml(o.name || '')}</option>`).join('')}</select>`;
+        } else if (type === 'med_timing') {
+            const canonical = normalizeMedTiming(value) || 'Tok karnına';
+            if (args[key] !== canonical) args[key] = canonical;
+            field = `<select class="mzr-input" data-key="${key}">${MED_TIMINGS.map(t => `<option value="${escapeHtml(t)}"${t === canonical ? ' selected' : ''}>${escapeHtml(t)}</option>`).join('')}</select>`;
+        } else if (type === 'day') {
+            const invalid = !isValidDayOfMonth(value);
+            field = `<input class="mzr-input" data-key="${key}" autocomplete="off" type="number" inputmode="numeric" step="1" min="1" max="31" aria-invalid="${invalid}" value="${escapeHtml(String(value))}"><small class="text-red text-xs mt-1${invalid ? '' : ' hidden'}" data-err="${key}">1 ile 31 arasında bir gün gir.</small>`;
+        } else {
+            field = `<input class="mzr-input" data-key="${key}" autocomplete="off" ${type.startsWith('number') ? 'type="number" inputmode="decimal" step="any" min="0"' : type === 'date' ? 'type="date"' : 'type="text"'} value="${escapeHtml(String(value))}">`;
+        }
         return `<label class="mzr-field${wide}"><span class="mzr-label">${label}</span>${field}</label>`;
     }).join('');
 
@@ -1939,9 +1977,13 @@ async function buildEditor(box, call, onChange) {
         const type = editableFields(call).find(f => f[0] === key)?.[2] || 'text';
         const raw = input.value.trim();
         const number = Number.parseFloat(raw);
-        const valid = type === 'number+' ? number > 0 : type === 'number' ? number >= 0 : type === 'text' || type === 'list' || type === 'date' ? Boolean(raw) : true;
+        const valid = type === 'day' ? isValidDayOfMonth(raw)
+            : type === 'med_timing' ? Boolean(normalizeMedTiming(raw))
+            : type === 'number+' ? number > 0 : type === 'number' ? number >= 0 : type === 'text' || type === 'list' || type === 'date' ? Boolean(raw) : true;
         input.setAttribute('aria-invalid', String(!valid));
-        if (valid) args[key] = type.startsWith('number') ? number : type === 'list' ? raw.split(',').map(v => v.trim()).filter(Boolean) : raw;
+        const errEl = box.querySelector(`[data-err="${key}"]`);
+        if (errEl) errEl.classList.toggle('hidden', valid);
+        if (valid) args[key] = (type.startsWith('number') || type === 'day') ? number : type === 'list' ? raw.split(',').map(v => v.trim()).filter(Boolean) : raw;
         if (valid && call.name === 'addCalorieLog') {
             if (key === 'grams' && Number(base.grams) > 0) SCALED.forEach(k => {
                 if (isBlank(base[k])) return;
@@ -1955,7 +1997,7 @@ async function buildEditor(box, call, onChange) {
     });
 }
 
-function showFunctionConfirmation(funcCalls) {
+export function showFunctionConfirmation(funcCalls) {
     const msgDiv = document.createElement('div');
     msgDiv.id = "pending-func-card";
     msgDiv.className = `flex flex-col gap-2 p-4 rounded-2xl bg-page border border-sep w-[85%] mx-auto my-2`;
@@ -1968,6 +2010,7 @@ function showFunctionConfirmation(funcCalls) {
         ${funcCalls.map((call, i) => `
             <div>
                 <div class="ai-call"><span></span>${editableFields(call).length ? `<button type="button" data-edit="${i}" aria-expanded="false">Düzelt</button>` : ''}</div>
+                <p class="text-xs text-red font-semibold mt-1 hidden" data-call-warn="${i}"></p>
                 <div class="ai-edit" hidden></div>
             </div>`).join('')}
         <div class="flex gap-3">
@@ -1976,11 +2019,21 @@ function showFunctionConfirmation(funcCalls) {
         </div>
     `;
     const texts = msgDiv.querySelectorAll('.ai-call > span');
+    const warns = msgDiv.querySelectorAll('[data-call-warn]');
     const editors = msgDiv.querySelectorAll('.ai-edit');
     const okBtn = msgDiv.querySelector('[data-ok]');
     const describe = () => {
-        funcCalls.forEach((call, i) => { texts[i].textContent = describeCall(call); });
-        okBtn.disabled = Boolean(msgDiv.querySelector('[aria-invalid="true"]'));
+        let hasCallWarn = false;
+        funcCalls.forEach((call, i) => {
+            texts[i].textContent = describeCall(call);
+            const warn = callValidationError(call);
+            if (warn) hasCallWarn = true;
+            if (warns[i]) {
+                warns[i].textContent = warn;
+                warns[i].classList.toggle('hidden', !warn);
+            }
+        });
+        okBtn.disabled = hasCallWarn || Boolean(msgDiv.querySelector('[aria-invalid="true"]'));
         okBtn.style.opacity = okBtn.disabled ? '0.45' : '';
     };
     describe();
@@ -2014,29 +2067,13 @@ function showFunctionConfirmation(funcCalls) {
 
 let executingCalls = null;
 
-window.confirmFunctionCall = async function(isSilent = false) {
-    // Çift dokunuş aynı işlemi iki kez yapmasın
-    if (pendingFunctionCalls.length === 0 || executingCalls === pendingFunctionCalls) return;
-    const calls = executingCalls = pendingFunctionCalls;
-    if (!isSilent) {
-        const card = document.getElementById("pending-func-card");
-        if (card) card.innerHTML = `<p class="text-xs text-purple font-bold text-center py-2">Onaylandı, işleniyor...</p>`;
+export async function executeAiTool(funcCall) {
+    let message = "İşlem başarıyla tamamlandı.";
+    funcCall.args = funcCall.args || {};
+    if (extraTools[funcCall.name]) {
+        return extraTools[funcCall.name].run(funcCall.args, toolContext());
     }
-    
-    const epoch = chatEpoch;
-    const allResponses = [];
-
-    for (const funcCall of calls) {
-        let status = "success";
-        let message = "İşlem başarıyla tamamlandı.";
-        const changes = (EDIT_FIELDS[funcCall.name] || []).filter(([key]) => funcCall._asked && String(funcCall._asked[key] ?? '') !== String(funcCall.args[key] ?? ''));
-        const edited = changes.length ? ` Kullanıcı onay kartında düzeltti: ${changes.map(([key, label]) => `${label} = ${funcCall.args[key]}`).join(', ')}.` : '';
-
-        try {
-            funcCall.args = funcCall.args || {};
-            if (extraTools[funcCall.name]) {
-                message = await extraTools[funcCall.name].run(funcCall.args, toolContext());
-            } else if (funcCall.name === "addFinanceTransaction") {
+    if (funcCall.name === "addFinanceTransaction") {
                 const amount = parseFloat(funcCall.args.amount);
                 if (isNaN(amount) || amount <= 0) throw new Error("Geçersiz veya eksik işlem tutarı.");
 
@@ -2249,8 +2286,12 @@ window.confirmFunctionCall = async function(isSilent = false) {
 
                 const now = new Date();
                 const todayStr = formatLocalDateYMD(now);
-                const parsedDay = parseInt(funcCall.args?.dayOfMonth, 10);
-                const dayOfMonth = (!isNaN(parsedDay) && parsedDay >= 1 && parsedDay <= 31) ? parsedDay : now.getDate();
+                const rawDay = funcCall.args?.dayOfMonth;
+                let dayOfMonth = now.getDate();
+                if (!isBlank(rawDay)) {
+                    if (!isValidDayOfMonth(rawDay)) throw new Error("Sabit giderin günü 1 ile 31 arasında bir tam sayı olmalı.");
+                    dayOfMonth = Number(rawDay);
+                }
 
                 let pmId = await checkedId("finance_payment_methods", funcCall.args?.paymentMethodId);
                 if (!pmId) {
@@ -2306,12 +2347,46 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 const target = findByName(await readAll("finance_subscriptions"), funcCall.args.title, 'sabit gider', 'title');
                 const nextActive = Boolean(funcCall.args.active);
                 const resumed = nextActive && target.active === false;
-                await updateDoc(doc(userCol("finance_subscriptions"), target.id), {
+                const now = new Date();
+                let lastGeneratedMonth = target.lastGeneratedMonth || null;
+                let occurrences = [];
+                if (resumed) {
+                    lastGeneratedMonth = resumedGeneratedMonth(target, now);
+                    occurrences = getPendingSubscriptionOccurrences({
+                        startDateStr: target.startDateStr || formatLocalDateYMD(now),
+                        dayOfMonth: target.dayOfMonth,
+                        lastGeneratedMonth,
+                        todayDate: now
+                    });
+                    if (occurrences.length > 0) {
+                        lastGeneratedMonth = occurrences[occurrences.length - 1].monthKey;
+                    }
+                }
+                const batch = writeBatch(db);
+                batch.update(doc(userCol("finance_subscriptions"), target.id), {
                     active: nextActive,
-                    ...(resumed ? { lastGeneratedMonth: resumedGeneratedMonth(target) } : {}),
+                    ...(resumed ? { lastGeneratedMonth } : {}),
                     updatedAt: serverTimestamp()
                 });
-                message = `'${target.title}' sabit gideri ${nextActive ? 'aktif edildi' : 'durduruldu'}.`;
+                occurrences.forEach(occ => {
+                    const txId = `sub_${target.id}_${occ.monthKey}`;
+                    batch.set(doc(userCol("finance_transactions"), txId), {
+                        title: target.title,
+                        amount: Number(target.amount) || 0,
+                        type: 'expense',
+                        categoryId: target.categoryId || null,
+                        paymentMethodId: target.paymentMethodId || null,
+                        dateStr: occ.dateStr,
+                        note: target.note || '',
+                        subscriptionId: target.id,
+                        subscriptionMonth: occ.monthKey,
+                        createdAt: serverTimestamp(),
+                        updatedAt: serverTimestamp()
+                    }, { merge: true });
+                });
+                await batch.commit();
+                if (occurrences.length > 0) await refreshBalance();
+                message = `'${target.title}' sabit gideri ${nextActive ? 'aktif edildi' : 'durduruldu'}${occurrences.length > 0 ? ' ve bugüne denk gelen gider oluşturuldu' : ''}.`;
 
             } else if (funcCall.name === "delete_subscription") {
                 const target = findByName(await readAll("finance_subscriptions"), funcCall.args.title, 'sabit gider', 'title');
@@ -2391,18 +2466,32 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 message = JSON.stringify({ dailyCalorieGoal: goal, caloriesConsumedToday: consumed });
             } else if (funcCall.name === "update_calorie_goal") {
                 const args = funcCall.args;
-                const newGoal = Math.round(Number(args.calories));
-                if (!newGoal || newGoal <= 0) throw new Error("Geçersiz kalori hedefi.");
-                
-                const updates = { dailyCalorieGoal: newGoal, updatedAt: serverTimestamp() };
+                const updates = {};
+                let newGoal = null;
+                if (!isBlank(args.calories)) {
+                    newGoal = Math.round(Number(args.calories));
+                    if (!(newGoal > 0)) throw new Error("Geçersiz kalori hedefi.");
+                    updates.dailyCalorieGoal = newGoal;
+                }
                 if (Number(args.protein) > 0) updates.proteinGoal = Math.round(Number(args.protein));
                 if (Number(args.carbs) > 0) updates.karbGoal = Math.round(Number(args.carbs));
                 if (Number(args.fat) > 0) updates.yagGoal = Math.round(Number(args.fat));
+                if (Object.keys(updates).length === 0) throw new Error("En az bir kalori veya makro hedefi belirtilmedi.");
+                updates.updatedAt = serverTimestamp();
 
                 const batch = writeBatch(db);
                 batch.set(doc(db, "users", currentUid, "settings", "calories"), updates, { merge: true });
-                batch.set(getDailySummaryRef(currentUid), { caloriesGoal: newGoal }, { merge: true });
+                if (newGoal !== null) {
+                    batch.set(getDailySummaryRef(currentUid), { caloriesGoal: newGoal }, { merge: true });
+                }
                 await batch.commit();
+                const parts = [
+                    newGoal !== null && `Kalori ${newGoal} kcal`,
+                    updates.proteinGoal && `Protein ${updates.proteinGoal} g`,
+                    updates.karbGoal && `Karb ${updates.karbGoal} g`,
+                    updates.yagGoal && `Yağ ${updates.yagGoal} g`
+                ].filter(Boolean);
+                message = `Beslenme hedefi güncellendi: ${parts.join(', ')}.`;
             } else if (funcCall.name === "get_water_goal") {
                 const settingsRef = doc(db, "users", currentUid, "settings", "water");
                 const docSnap = await getDoc(settingsRef);
@@ -2431,7 +2520,12 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     createdAt: serverTimestamp(),
                     updatedAt: serverTimestamp()
                 };
-                await addDoc(collection(db, "users", currentUid, "books"), data);
+                const books = await readAll("books");
+                const newRef = doc(userCol("books"));
+                const batch = writeBatch(db);
+                batch.set(newRef, data);
+                batch.set(getDailySummaryRef(currentUid), bookSummary(pickActiveBook([...books, { ...data, id: newRef.id, updatedAt: new Date() }], getLastActiveBookId(currentUid))), { merge: true });
+                await batch.commit();
             } else if (funcCall.name === "update_book_progress") {
                 const newPage = Math.round(Number(funcCall.args.page));
                 if (!(newPage > 0)) throw new Error("Geçerli bir sayfa numarası gerekli.");
@@ -2444,9 +2538,10 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 const readPages = total > 0 ? Math.min(newPage, total) : newPage;
                 const status = total > 0 && readPages >= total ? "finished" : "reading";
                 const next = { ...book, readPages, status, updatedAt: new Date() };
+                try { localStorage.setItem('lastActiveBookId_' + currentUid, book.id); } catch {}
                 const batch = writeBatch(db);
                 batch.update(doc(userCol("books"), book.id), { readPages, status, updatedAt: serverTimestamp() });
-                batch.set(getDailySummaryRef(currentUid), bookSummary(pickActiveBook(books.map(b => b.id === book.id ? next : b), lastId)), { merge: true });
+                batch.set(getDailySummaryRef(currentUid), bookSummary(pickActiveBook(books.map(b => b.id === book.id ? next : b), book.id)), { merge: true });
                 await batch.commit();
                 message = `'${book.title}' ${status === 'finished' ? 'bitti olarak işaretlendi' : `${readPages}. sayfaya güncellendi`}.`;
             } else if (funcCall.name === "add_media") {
@@ -2475,8 +2570,16 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 const updates = {};
                 if (["watchlist", "watching", "completed"].includes(args.status)) updates.status = args.status;
                 if (media.type !== "movie") {
-                    if (Number(args.season) > 0) updates.season = Math.round(Number(args.season));
-                    if (Number(args.episode) > 0) updates.episode = Math.round(Number(args.episode));
+                    if (Number(args.season) > 0) {
+                        const s = Math.round(Number(args.season));
+                        updates.season = s;
+                        if (s > (Number(media.totalSeason) || 0)) updates.totalSeason = s;
+                    }
+                    if (Number(args.episode) > 0) {
+                        const ep = Math.round(Number(args.episode));
+                        updates.episode = ep;
+                        if (ep > (Number(media.totalEpisode) || 0)) updates.totalEpisode = ep;
+                    }
                 }
                 if (Object.keys(updates).length === 0) throw new Error("Güncellenecek durum, sezon ya da bölüm belirtilmedi.");
                 const next = { ...media, ...updates, updatedAt: new Date() };
@@ -2515,8 +2618,9 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     const day = findByName(days, args.day_name, 'gün');
                     const dayIdx = days.indexOf(day);
                     if (funcCall.name === "add_exercise_to_day") {
-                        await aiAddExerciseToDay(split.id, dayIdx, args.exercise_name, args.sets);
-                        message = `'${args.exercise_name}' ${day.name} gününe eklendi.`;
+                        const resolvedName = await libraryName(args.exercise_name);
+                        await aiAddExerciseToDay(split.id, dayIdx, resolvedName, args.sets);
+                        message = `'${resolvedName}' ${day.name} gününe eklendi.`;
                     } else if (funcCall.name === "delete_day") {
                         message = `'${await aiDeleteDay(split.id, dayIdx)}' günü silindi.`;
                     } else if (funcCall.name === "remove_exercise_from_day") {
@@ -2692,7 +2796,8 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 if (!name) throw new Error("Ürün adı boş olamaz.");
                 const validCats = ['ilac', 'takviye', 'vitamin'];
                 const category = validCats.includes(funcCall.args?.category) ? funcCall.args.category : 'takviye';
-                const timing = (funcCall.args?.timing || 'Tok karnına').trim();
+                const timing = normalizeMedTiming(funcCall.args?.timing);
+                if (!timing) throw new Error(`Geçersiz alım zamanı. Seçenekler: ${MED_TIMINGS.join(', ')}.`);
                 const validFreqs = ['daily', 'weekly', 'as_needed'];
                 const frequency = validFreqs.includes(funcCall.args?.frequency) ? funcCall.args.frequency : 'daily';
                 const rawTimes = Array.isArray(funcCall.args.times) ? funcCall.args.times.filter(Boolean) : [];
@@ -2726,12 +2831,18 @@ window.confirmFunctionCall = async function(isSilent = false) {
                         createdAt: serverTimestamp(),
                         updatedAt: serverTimestamp()
                     });
+                    await refreshDashboardMedsWidget(currentUid).catch(() => {});
                     message = `'${name}' (${timing}${times.length ? ', ' + times.join(', ') : ''}${stockCount !== null ? ', stok: ' + stockCount : ''}) eklendi.`;
                 }
 
             } else if (funcCall.name === "delete_med_item") {
                 const target = findByName(await readAll("meds_items"), funcCall.args.name, 'ilaç/takviye');
-                await deleteWithUndo([doc(userCol("meds_items"), target.id)], { label: 'Kayıt silindi' });
+                const uid = currentUid;
+                await deleteWithUndo([doc(userCol("meds_items"), target.id)], {
+                    label: 'Kayıt silindi',
+                    onUndo: () => { refreshDashboardMedsWidget(uid).catch(() => {}); }
+                });
+                await refreshDashboardMedsWidget(uid).catch(() => {});
                 message = `'${target.name}' ilaç/takviye listesinden silindi.`;
 
             } else if (funcCall.name === "log_med_dose") {
@@ -2750,6 +2861,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 if (!dose) throw new Error(`'${med.name}' için ${reqDate} günündeki bütün dozlar zaten işaretli. Hangi saatin değişeceğini sor: ${doses.map(d => d.time).join(', ')}`);
 
                 const { snoozedUntil, stock } = await writeDose(currentUid, dose, targetStatus);
+                await refreshDashboardMedsWidget(currentUid).catch(() => {});
                 const stLabel = targetStatus === 'taken' ? 'alındı' : targetStatus === 'snoozed' ? `15 dk ertelendi (${snoozedUntil})` : 'atlandı';
                 message = `'${med.name}' (${dose.time}, ${reqDate}) ${stLabel} olarak işaretlendi${stock !== null ? ` (kalan stok: ${stock})` : ''}.`;
 
@@ -2759,6 +2871,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
                 const med = findByName(await readAll("meds_items"), funcCall.args.name, 'ilaç/takviye');
                 const nextStock = (Number(med.stockCount) || 0) + addAmt;
                 await updateDoc(doc(userCol("meds_items"), med.id), { stockCount: nextStock, updatedAt: serverTimestamp() });
+                await refreshDashboardMedsWidget(currentUid).catch(() => {});
                 message = `'${med.name}' stoğuna +${addAmt} eklendi (güncel stok: ${nextStock}).`;
 
             } else if (funcCall.name === "add_med_symptom") {
@@ -2777,9 +2890,32 @@ window.confirmFunctionCall = async function(isSilent = false) {
                     createdAt: serverTimestamp()
                 });
                 message = `Belirti kaydedildi: '${name}' (Şiddet ${severity}/5, ${timeStr}).`;
-            } else {
-                throw new Error("Bu işlem desteklenmiyor.");
-            }
+    } else {
+        throw new Error("Bu işlem desteklenmiyor.");
+    }
+    return message;
+}
+
+window.confirmFunctionCall = async function(isSilent = false) {
+    // Çift dokunuş aynı işlemi iki kez yapmasın
+    if (pendingFunctionCalls.length === 0 || executingCalls === pendingFunctionCalls) return;
+    const calls = executingCalls = pendingFunctionCalls;
+    if (!isSilent) {
+        const card = document.getElementById("pending-func-card");
+        if (card) card.innerHTML = `<p class="text-xs text-purple font-bold text-center py-2">Onaylandı, işleniyor...</p>`;
+    }
+    
+    const epoch = chatEpoch;
+    const allResponses = [];
+
+    for (const funcCall of calls) {
+        let status = "success";
+        let message = "İşlem başarıyla tamamlandı.";
+        const changes = (EDIT_FIELDS[funcCall.name] || []).filter(([key]) => funcCall._asked && String(funcCall._asked[key] ?? '') !== String(funcCall.args[key] ?? ''));
+        const edited = changes.length ? ` Kullanıcı onay kartında düzeltti: ${changes.map(([key, label]) => `${label} = ${funcCall.args[key]}`).join(', ')}.` : '';
+
+        try {
+            message = await executeAiTool(funcCall);
         } catch(err) {
             console.error("Function exec error:", err);
             status = "error";

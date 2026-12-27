@@ -16,6 +16,7 @@ let game = null;            // { id, kind, level, state, seconds, board }
 let ticker = null;
 let bound = false;
 let loaded = false;
+let listening = false;
 let pendingFlush = Promise.resolve();
 
 const $ = (id) => document.getElementById(id);
@@ -97,6 +98,8 @@ export function flushPendingEnds() {
 }
 
 function listen() {
+    if (listening) return;
+    listening = true;
     registerFirestoreListener('games', onSnapshot(progressDoc(), (snap) => {
         const d = snap.data() || {};
         progress = { best: d.best || {}, wins: d.wins || {} };
@@ -104,6 +107,12 @@ function listen() {
         flushPendingEnds();
         renderHub();
     }, (err) => console.error('Oyun rekorları okunamadı:', err)));
+}
+
+function unlisten() {
+    if (!listening) return;
+    listening = false;
+    unregisterFirestoreListener('games');
 }
 
 // ---------- Oyun kutuları ve zorluk seçimi ----------
@@ -266,18 +275,23 @@ function onViewChanged(e) {
             window.showView('view-games');
             return;
         }
+        if (currentUid) listen();
         if (!game.board) mountGame();
         ticker = setInterval(tick, 1000);
         return;
     }
     if (game?.board && !game.ended) saveGame();
-    if (game?.ended) {           // sonuç penceresi açıkken geri tuşu
-        closeSheet('game-end-modal');
+    if (game?.ended) closeSheet('game-end-modal');
+    if (game) {
         dropGame();
+        const boardEl = $('game-board');
+        if (boardEl) boardEl.innerHTML = '';
     }
     if (view === 'view-games') {
         if (currentUid) listen();
         renderHub();
+    } else {
+        unlisten();
     }
 }
 
@@ -310,7 +324,7 @@ export function initGames(uid) {
 }
 
 export function clearGames() {
-    unregisterFirestoreListener('games');
+    unlisten();
     clearInterval(ticker);
     dropGame();
     progress = EMPTY;

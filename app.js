@@ -545,7 +545,14 @@ function applyPopstateState(state) {
     if (state && state.view === 'view-challenge' && state.challengeType) {
         const uid = localStorage.getItem('uid');
         window.showView('view-challenge').then(() => {
-            if (uid) import('./challenges.js').then(m => m.initChallengeView(uid, state.challengeType));
+            if (uid) {
+                import('./challenges.js')
+                    .then(m => {
+                        _clearHooks.challenges = m.clearChallenges;
+                        m.initChallengeView(uid, state.challengeType);
+                    })
+                    .catch(err => console.error('Hedef program ekranı açılamadı:', err));
+            }
         });
     } else if (state && state.view === 'view-profile') {
         const profileView = document.getElementById('view-profile');

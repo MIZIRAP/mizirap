@@ -8,7 +8,7 @@ import { prepareDayRemoval } from "./dashboard.js";
 import { aiEnsureWorkoutLoaded, aiGetSplits, aiCreateFullProgram, aiDeleteProgram, aiActivateProgram, aiStartWorkout, aiRenameProgram } from "./workout.js";
 import { logWorkout } from "./activeSession.js";
 import { restoreExercises, ensureMuscleMap, exerciseNames, exerciseInCategory, exerciseCategory } from "./exercises.js";
-import { normalizeTimes } from "./meds.js";
+import { normalizeTimes, refreshDashboardMedsWidget } from "./meds.js";
 import { deleteWithUndo, offerUndo } from "./undo.js";
 import { buildReminder, isPast, nextTime, repeatText, REMINDER_KINDS } from "./reminders.js";
 import { BUDGETS, TOTAL_BUDGET, budgetStatus, budgetText } from "./budget.js";
@@ -143,7 +143,7 @@ const loggedSets = (e) => (Array.isArray(e?.setList) && e.setList.length ? e.set
     .map(s => ({ weight: Math.min(1000, Math.max(0, round1(num(s?.weight)))), reps: Math.min(1000, Math.round(num(s?.reps))), rpe: null })).filter(s => s.reps > 0);
 const EXERCISE_GROUPS = ['Göğüs', 'Sırt', 'Omuz', 'Biceps', 'Triceps', 'Karın', 'Bacak', 'Kalça'];
 
-async function libraryName(name) {
+export async function libraryName(name) {
     await ensureMuscleMap().catch(() => {});
     const q = foldText(name);
     return exerciseNames().find(n => foldText(n) === q) || name;
@@ -742,7 +742,7 @@ export const extraTools = {
         description: "Var olan aylık sabit gideri düzeltir (ad, tutar, ayın günü, harcama türü, ödeme yöntemi). 'Netflix 300 lira oldu' dendiğinde silip yeniden ekleme, bunu kullan. Geçmişte ürettiği işlemler değişmez.",
         props: { title: STR("Sabit giderin adı"), newTitle: STR("Yeni ad"), newAmount: NUM("Yeni aylık tutar"), dayOfMonth: NUM("Yeni gün (1-31)"), categoryName: STR("Yeni harcama türü"), paymentMethodName: STR("Yeni ödeme yöntemi") },
         required: ["title"],
-        describe: a => `🔁 Sabit Gider Düzelt: ${a.title} → ${[a.newTitle, given(a.newAmount) && lira(a.newAmount), given(a.dayOfMonth) && `ayın ${a.dayOfMonth}. günü`, a.categoryName, a.paymentMethodName].filter(Boolean).join(', ')}`,
+        describe: (a, ctx) => `🔁 Sabit Gider Düzelt: ${a.title} → ${[a.newTitle, given(a.newAmount) && ctx.money(a.newAmount), given(a.dayOfMonth) && `ayın ${a.dayOfMonth}. günü`, a.categoryName, a.paymentMethodName].filter(Boolean).join(', ')}`,
         async run(a, ctx) {
             const sub = ctx.findByName(await ctx.readAll("finance_subscriptions"), a.title, 'sabit gider', 'title');
             const next = {};
@@ -1017,6 +1017,7 @@ export const extraTools = {
             if (typeof a.active === 'boolean') next.active = a.active;
             if (!Object.keys(next).length) throw new Error("Değişecek alan belirtilmedi.");
             await updateDoc(doc(ctx.userCol("meds_items"), med.id), { ...next, updatedAt: serverTimestamp() });
+            await refreshDashboardMedsWidget(ctx.uid).catch(() => {});
             return `'${med.name}' güncellendi.`;
         }
     },
@@ -1516,7 +1517,7 @@ export const extraTools = {
     },
     start_game: {
         description: "Bir oyunu açar; sohbet kapanır. Zorluk söylenmediyse orta açılır.",
-        props: { game: ONE_OF(["batak", "sudoku", "mines", "nonogram", "n2048", "kelime", "tubes", "rope", "solitaire", "memory"], "mines: mayın tarlası, n2048: 2048, kelime: kelime tahmini, tubes: renk sıralama, memory: hafıza kartları, rope: ip çözme (3B)"), level: STR("kolay, orta, zor; sudokuda uzman, kelimede gunluk; batakta tek-kolay ya da esli-orta gibi") },
+        props: { game: ONE_OF(["batak", "sudoku", "mines", "nonogram", "n2048", "kelime", "tubes", "rope", "solitaire", "memory"], "mines: mayın tarlası, n2048: 2048, kelime: kelime tahmini, tubes: renk sıralama, memory: hafıza kartları, rope: ip çözme (3B)"), level: STR("kolay, orta, zor, usta; sudokuda uzman, kelimede gunluk; batakta tek-kolay ya da esli-orta gibi") },
         required: ["game"], instant: true,
         describe: a => `🎮 Oyunu Aç: ${a.game}${a.level ? ` (${a.level})` : ''}`,
         async run(a, ctx) {

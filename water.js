@@ -6,6 +6,7 @@ import { getDailySummaryRef, prepareDayRemoval } from "./dashboard.js";
 import { openSheet, closeSheet } from "./sheet.js";
 import { bindStepper, isToday, logDate, renderWeekBars, startOfWeek, swipeLogRow } from "./daily-ui.js";
 import { deleteWithUndo, offerUndo } from "./undo.js";
+import { formatLocalDateYMD } from "./utils.js";
 
 const DEFAULT_GOAL = 2000;
 const RING = 314.159;
@@ -17,6 +18,8 @@ let currentUid = null;
 let dailyGoal = DEFAULT_GOAL;
 let waterLogs = [];         // bu haftanın kayıtları
 let pending = null;         // { amount, type, icon, timer }: henüz yazılmamış dokunuşlar
+let lastTodayStr = '';
+let midnightTimer = null;
 
 const $ = (id) => document.getElementById(id);
 const amountOf = (log) => Number(log.amount) || 0;
@@ -129,9 +132,22 @@ function rowOf(log) {
     };
 }
 
+function scheduleMidnightRefresh() {
+    clearTimeout(midnightTimer);
+    const now = new Date();
+    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+    midnightTimer = setTimeout(() => {
+        if (currentUid && !$('view-water')?.classList.contains('hidden')) {
+            startWaterListeners(currentUid);
+        }
+    }, Math.max(1000, next.getTime() - now.getTime()));
+}
+
 // ---------- Oturum ----------
 function startWaterListeners(uid) {
     if (!uid) return;
+    lastTodayStr = formatLocalDateYMD();
+    scheduleMidnightRefresh();
     registerFirestoreListener('water_settings', onSnapshot(doc(db, "users", uid, "settings", "water"), (snap) => {
         dailyGoal = Number(snap.data()?.dailyGoal) || DEFAULT_GOAL;
         render();
@@ -146,6 +162,8 @@ function startWaterListeners(uid) {
 }
 
 function stopWaterListeners() {
+    clearTimeout(midnightTimer);
+    midnightTimer = null;
     unregisterFirestoreListener('water_settings');
     unregisterFirestoreListener('water_logs');
 }
@@ -160,7 +178,9 @@ document.addEventListener('viewChanged', (e) => {
 });
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushPending();
-    else if (currentUid && !$('view-water')?.classList.contains('hidden')) startWaterListeners(currentUid);   // gün ya da hafta değişmiş olabilir
+    else if (currentUid && !$('view-water')?.classList.contains('hidden') && formatLocalDateYMD() !== lastTodayStr) {
+        startWaterListeners(currentUid);   // gün ya da hafta değiştiyse yenile
+    }
 });
 window.addEventListener('pagehide', flushPending);
 
@@ -192,6 +212,7 @@ export function clearWater() {
     clearTimeout(pending?.timer);
     pending = null;
     stopWaterListeners();
+    lastTodayStr = '';
     currentUid = null;
     waterLogs = [];
     dailyGoal = DEFAULT_GOAL;

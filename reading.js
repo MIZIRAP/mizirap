@@ -16,6 +16,7 @@ let loaded = false;
 let run = null;             // süren egzersiz: { key, week, kind, stop }
 let wakeLock = null;
 let bound = false;
+let listening = false;
 
 const $ = (id) => document.getElementById(id);
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
@@ -35,6 +36,8 @@ function save(key, session, extra = {}) {
 }
 
 function listen() {
+    if (listening) return;
+    listening = true;
     registerFirestoreListener('reading', onSnapshot(progressDoc(), (snap) => {
         const d = snap.data() || {};
         data = { sessions: d.sessions || {}, wordsPerPage: d.wordsPerPage || null };
@@ -44,6 +47,12 @@ function listen() {
         console.error('Okuma ilerlemesi okunamadı:', err);
         if (!loaded) $('reading-home').innerHTML = '<p class="mzr-text">İlerlemen okunamadı. İnternet bağlantını kontrol edip ekranı yeniden aç.</p>';
     }));
+}
+
+function unlisten() {
+    if (!listening) return;
+    listening = false;
+    unregisterFirestoreListener('reading');
 }
 
 // ---------- Program ekranı ----------
@@ -427,6 +436,7 @@ function onViewChanged(e) {
             window.showView('view-reading');
             return;
         }
+        if (currentUid) listen();
         $('reading-title').textContent = run.kind.name;
         keepAwake(true);
         INTROS[run.kind.id]();
@@ -441,6 +451,8 @@ function onViewChanged(e) {
     if (view === 'view-reading') {
         renderHome();
         if (currentUid) listen();
+    } else {
+        unlisten();
     }
 }
 
@@ -461,7 +473,7 @@ export function initReading(uid) {
 }
 
 export function clearReading() {
-    unregisterFirestoreListener('reading');
+    unlisten();
     run?.stop?.();
     run = null;
     keepAwake(false);

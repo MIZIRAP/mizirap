@@ -42,6 +42,15 @@ let loaded = false;
 let apiKey = '';
 let run = null;            // süren ders: { title, start(), stop, since, seen, shown }
 let books = {};            // yüklenmiş içerik: a1…c2, yds, toefl, ielts
+let timeTicker = null;
+
+function startTimeTicker() {
+    if (!timeTicker) timeTicker = setInterval(addTime, 5000);
+}
+function stopTimeTicker() {
+    clearInterval(timeTicker);
+    timeTicker = null;
+}
 
 const $ = (id) => document.getElementById(id);
 const levelOf = (id) => LEVELS.find(l => l.id === id);
@@ -336,6 +345,7 @@ const kit = () => ({ root: $('english-stage'), bar: $('english-bar') });
 /** Sonuç ekranı. next: { label, go } sıradaki derse geçer. */
 function result({ value, unit, lines, review = [], next, retry }) {
     const mine = run;
+    stopTimeTicker();
     bankTime(mine);
     run = null;
     hush();
@@ -663,9 +673,11 @@ function onViewChanged(e) {
     if (playing) {
         if (!run) { history.replaceState({ view: 'view-english' }, '', '?view=view-english'); window.showView('view-english'); return; }
         run.touched = Date.now();
+        startTimeTicker();
         if (!run.shown) openRun();
         return;
     }
+    stopTimeTicker();
     pauseRun();
     if (view === 'view-english') { render(true); if (currentUid) listen(); }
     else ['english-progress', 'english-words', 'english-draft', 'english-key'].forEach(unregisterFirestoreListener);
@@ -677,7 +689,6 @@ export function initEnglish(uid) {
     bound = true;
     document.addEventListener('viewChanged', onViewChanged);
     document.addEventListener('visibilitychange', () => { if (document.hidden) pauseRun(); });
-    setInterval(addTime, 5000);
     const touch = () => { if (run) run.touched = Date.now(); };
     ['pointerdown', 'keydown'].forEach(t => $('view-english-play').addEventListener(t, touch, { passive: true }));
     $('app-container').addEventListener('scroll', touch, { passive: true });
@@ -689,6 +700,7 @@ export function initEnglish(uid) {
 }
 
 export function clearEnglish() {
+    stopTimeTicker();
     ['english-progress', 'english-words', 'english-draft', 'english-key'].forEach(unregisterFirestoreListener);
     run?.stop?.();
     run = null;
