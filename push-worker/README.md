@@ -7,5 +7,7 @@ Uygulama kapalıyken hatırlatıcı ve ilaç bildirimlerini gönderir. Cloudflar
 
 ## Kurulum
 
-1. [Cloudflare'e kur](https://deploy.workers.cloudflare.com/?url=https://github.com/MIZIRAP/mizirap/tree/main/push-worker)
-2. Verilen `https://mizirap-push.<ad>.workers.dev` adresini `push.js` içindeki `PUSH_URL` değerine yaz.
+Ayar dosyası depo kökündeki `wrangler.jsonc`'dir; site dosyaları Cloudflare'e yüklenmez. Depo Cloudflare Workers'a bağlıdır,
+`main` dalına gönderilen her değişiklikte servis yeniden kurulur (bildirim anahtarı ve planlar korunur).
+
+Servisin `https://mizirap.<ad>.workers.dev` adresi `push.js` içindeki `PUSH_URL` değeridir.

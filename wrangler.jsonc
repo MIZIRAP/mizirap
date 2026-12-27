@@ -1,7 +1,7 @@
 {
-  // Uygulama kapalıyken bildirim gönderen küçük servis. Kurulum: README.md
-  "name": "mizirap-push",
-  "main": "src/index.js",
+  // Uygulama kapalıyken bildirim gönderen küçük servis. Site değil, yalnızca push-worker/ yüklenir (push-worker/README.md)
+  "name": "mizirap",
+  "main": "push-worker/src/index.js",
   "compatibility_date": "2026-01-01",
   "durable_objects": { "bindings": [{ "name": "DEVICES", "class_name": "Device" }, { "name": "KEYS", "class_name": "Keys" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Device", "Keys"] }],
