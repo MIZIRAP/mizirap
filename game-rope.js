@@ -1,205 +1,254 @@
-// İp Çözme: birbirine dolanmış ipleri uçlarını taşıyarak ayırma. Fizik ve bölümler rope-sim.js, sahne three.js (assets/vendor/three-lite.js).
+// İp Çözme: çubuğa bağlı, birbirine dolanmış ipleri alt uçlarını taşıyarak ayırma. Mantık ve çözüm rope-braid.js, görünen fizik rope-sim.js,
+// bölümler rope-levels.js, sahne three.js (assets/vendor/three-lite.js).
 import * as T from "./assets/vendor/three-lite.js";
-import { HALF, NODES, PEG_Z, RADIUS, RopeSim, addToPath, createRopes, followPath, freeingMove, moveKey, ringSpots } from "./rope-sim.js";
+import { collectAll, emptySlots, findPath, freeRopes, isDone, liveOf, moveEnd, removeRopes } from "./rope-braid.js";
+import { END_Y, LIFT_Z, NODES, RADIUS, REST_Z, RopeSim, TOP_Y, slotX } from "./rope-sim.js";
+import { ROPE_LEVELS } from "./rope-levels.js";
 import { burst } from "./game-fx.js";
 
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
 const COLORS = ['#2F86EE', '#FF7A1F', '#1FB57F', '#FFC414', '#FF6FB0', '#8453F0', '#F0383F', '#12B5C9'];
 const NAMES = ['mavi', 'turuncu', 'yeşil', 'sarı', 'pembe', 'mor', 'kırmızı', 'turkuaz'];
 const MARKS = ['●', '▲', '■', '◆', '✚', '◐', '✖', '★'];
-const TIP = 'Bir ucu tutup boş deliğe sürükle ya da önce uca, sonra deliğe dokun. Hiçbir ipe dolanmayan ip kendiliğinden toplanır.';
-const RINGS = (NODES - 1) * 2 + 1, SIDES = 10;
-const UNDO_LIMIT = 30, GRAB_PX = 46, DROP_PX = 78, COLLECT_MS = 620;
+const TIP = 'İpin alt ucunu boş yere taşı; uç öbür iplerin önünden geçer. Hiçbir ipe dolanmayan ip kendiliğinden toplanır.';
+const RINGS = (NODES - 1) * 2 + 1, SIDES = 12;
+const UNDO_LIMIT = 60, GRAB_PX = 44, DROP_PX = 80, COLLECT_MS = 720, VERSION = 2;
 const upper = (text) => text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice(1);
-const pauseForScreen = () => new Promise(r => setTimeout(r));
+const breathe = () => new Promise(r => setTimeout(r));
+const pairs = (text) => (text.match(/../g) || []).map(p => [Number(p[0]), Number(p[1])]);
+
+/** Bölüm: { slots, word, places, path }. Liste bitince bölümler sağ-sol çevrilmiş olarak sürer. */
+function readLevel(tier, section) {
+    const list = ROPE_LEVELS[tier], n = (section - 1) % (list.length * 2), flip = n >= list.length;
+    const [first, mix, best] = list[n % list.length].split('|');
+    const places = first.length + 1, count = first.length;
+    const id = (k) => flip ? count - 1 - k : k, at = (p) => flip ? places - 1 - p : p;
+    const slots = [];
+    [...first].forEach((p, k) => { slots[id(k)] = at(Number(p)); });
+    let state = { slots, word: [] };
+    pairs(mix).forEach(([k, p]) => { state = moveEnd(state, id(k), at(p)); });
+    return { ...state, places, path: pairs(best).map(([k, p]) => [id(k), at(p)]) };
+}
+/** Bölümün ip renkleri numaraya göre döner ki her bölüm aynı görünmesin */
+const paletteOf = (section, count) => Array.from({ length: count }, (_, k) => (k * 3 + section * 5) % 8);
 
 export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
     let stopped = false, scene = null, timer = null;
     root.innerHTML = `
-        <div class="rp-stage"><div class="gm-wait"><div class="mzr-spinner"></div><p class="mzr-note">İpler dolanıyor…</p></div></div>
+        <div class="rp-stage"></div>
         <p class="gm-tip mzr-note" aria-live="polite"></p>
         <div class="gm-tools">
-            <button type="button" data-key="undo" disabled>${icon('undo')}Geri al</button>
-            <button type="button" data-key="restart" disabled>${icon('refresh')}Başa sar</button>
-            <button type="button" data-key="hint" disabled>${icon('lightbulb')}İpucu</button>
+            <button type="button" data-key="undo">${icon('undo')}Geri al</button>
+            <button type="button" data-key="restart">${icon('refresh')}Başa sar</button>
+            <button type="button" data-key="hint">${icon('lightbulb')}İpucu</button>
         </div>`;
     const stage = root.querySelector('.rp-stage'), tip = root.querySelector('.gm-tip');
     const tool = (key) => root.querySelector(`[data-key="${key}"]`);
+    // Önceki düzende (oval tahta) yarım kalan bölüm yenisiyle açılır
+    const begun = saved?.v === VERSION ? saved : null;
+    const at = begun?.section || section, level = readLevel(spec.tier, at), par = level.path.length;
+    // path: her durumda çözüme götüren taşımalar; best: hâlâ en iyi çözümün üstünde mi
+    const state = begun || { v: VERSION, section: at, slots: level.slots, word: level.word, path: level.path, best: true, moves: 0, hints: 0 };
+    const colorOf = paletteOf(at, level.slots.length), nameOf = (id) => NAMES[colorOf[id]];
 
-    const start = async () => {
-        let state = saved;
-        if (!state) {
-            const made = await createRopes(spec, section, pauseForScreen);
-            if (stopped) return;
-            state = { section, spots: made.spots, ropes: made.ropes, path: made.path, start: { ropes: made.ropes, path: made.path }, moves: 0, hints: 0 };
-        }
-        stage.innerHTML = '';
-        play(state);
-    };
-
-    const play = (state) => {
-        const spots = ringSpots(state.spots);
-        let sim = new RopeSim(spots, state.ropes);
-        let picked = null, queued = null, waiting = 0, busy = false, over = false, message = '', failed = new Set();
+    const play = () => {
+        const places = level.places;
+        let sim = new RopeSim(state, places);
+        let picked = null, queued = null, waiting = 0, busy = false, over = false, message = '';
         const history = [];
-        scene = createScene(stage, spots, state.ropes.length);
-
-        const save = () => {
-            Object.assign(state, { ropes: sim.snapshot() });
-            onChange(state, `${state.section}. bölüm · ${sim.live.length} ip · ${state.moves} hamle`);
-        };
+        scene = createScene(stage, places, colorOf);
+        const now = () => ({ slots: state.slots, word: state.word });
+        const save = () => onChange(state, `${state.section}. bölüm · ${state.moves} / ${par} hamle`);
         const paint = () => {
             tip.textContent = message || TIP;
             tool('undo').disabled = tool('restart').disabled = !history.length || over;
-            tool('hint').disabled = over;
-            scene.showFree(picked && !busy ? sim.freeSpots() : []);
+            tool('hint').disabled = over || busy;
+            scene.showFree(picked && !busy ? emptySlots(state, places) : []);
         };
-        // Taşınan uç yerine oturunca ve ipler durunca serbest kalanlar toplanır
+        const wake = () => scene.wake();
+        // Uç yerine oturunca, dolanmayan ipler toplanır
         const check = () => {
-            const loose = sim.live.filter(r => sim.isFree(r));
+            const loose = freeRopes(now());
             if (loose.length) {
-                loose.forEach((r, k) => { r.gone = true; scene.collect(r, k * 110, (x, y) => burst({ animate: true, getBoundingClientRect: () => ({ left: x, top: y, width: 0, height: 0 }) }, [COLORS[r.id], '#fff', '#FFD23F'], 14, 80)); });
-                failed = new Set();
+                Object.assign(state, removeRopes(now(), loose));
+                loose.forEach((id, k) => {
+                    sim.ropes[id].gone = true;
+                    scene.collect(id, k * 120, (x, y) => burst({ animate: true, getBoundingClientRect: () => ({ left: x, top: y, width: 0, height: 0 }) }, [COLORS[colorOf[id]], '#fff', '#FFD23F'], 16, 90));
+                });
                 try { navigator.vibrate?.(18); } catch {}
-                message = sim.live.length ? `${upper(loose.map(r => NAMES[r.id]).join(', '))} ip kurtuldu. ${sim.live.length} ip kaldı.` : 'Bütün ipler çözüldü!';
+                const left = liveOf(state.slots).length;
+                message = left ? `${upper(loose.map(nameOf).join(', '))} ip kurtuldu. ${left} ip kaldı.` : 'Bütün ipler çözüldü!';
                 waiting = 1;
-            } else busy = false;
+            } else {
+                busy = false;
+                // Hızlı çekişte bir ip ötekinin içinden kaydıysa ipler doğru dolanmayla yeniden dizilir
+                if (!sim.matches(state.word)) sim.lay(state);
+            }
             save();
-            if (!sim.live.length && !over) {
+            if (isDone(state) && !over) {
                 over = true;
-                timer = setTimeout(() => onEnd({ won: true, record: state.section, title: `${state.section}. bölüm bitti`, stars: state.hints > 1 ? 1 : state.hints ? 2 : 3, text: `${state.moves} hamlede çözdün.` }), 1300);
+                const stars = state.hints > 1 || state.moves > par * 2 ? 1 : state.hints || state.moves > par + 2 ? 2 : 3;
+                timer = setTimeout(() => onEnd({ won: true, record: state.section, title: `${state.section}. bölüm bitti`, stars, text: `${state.moves} hamlede çözdün, en iyisi ${par}.${stars === 2 && !state.hints ? ' 3 yıldız için en çok ' + (par + 2) + ' hamle.' : ''}` }), 1400);
             }
             paint();
         };
         scene.onStep = () => {
             sim.tick();
-            if (sim.moving?.held) return true;
             if (sim.moving) return true;
-            if (queued) { const next = queued; queued = null; pick(next); return true; }
+            if (queued !== null) { const next = queued; queued = null; pick(next); return true; }
             if (waiting) {
                 waiting++;
-                if (waiting > 90 || (waiting > 14 && sim.speed() < 0.005)) { waiting = 0; check(); }
+                if (waiting > 70 || (waiting > 12 && sim.speed() < 0.006)) { waiting = 0; check(); }
                 return true;
             }
             return sim.speed() > 0.0012;
         };
         scene.ropes = () => sim.ropes;
-        const wake = () => scene.wake();
 
-        const pick = ({ rope, end }) => { picked = { rope, end, home: rope[end] }; sim.hold(rope, end); message = `${upper(NAMES[rope.id])} ip seçildi. Boş bir deliğe götür.`; paint(); wake(); };
-        const putBack = () => { sim.drop(picked.rope, picked.end, picked.home); picked = null; message = ''; paint(); wake(); };
-        const place = (rope, end, spot, path) => {
-            history.push({ ropes: state.ropes, path: state.path, moves: state.moves });
+        const pick = (id) => { picked = id; sim.hold(sim.ropes[id]); message = `${upper(nameOf(id))} ip seçildi. Boş yere götür.`; paint(); wake(); };
+        const putBack = () => { sim.drop(sim.ropes[picked], state.slots[picked]); picked = null; message = ''; paint(); wake(); };
+        const place = (id, to) => {
+            const from = state.slots[id];
+            history.push({ slots: state.slots, word: state.word, path: state.path, best: state.best, moves: state.moves });
             if (history.length > UNDO_LIMIT) history.shift();
-            state.path = path || addToPath(state.path, rope.id, end, picked?.home ?? rope[end]);
+            const [first] = state.path;
+            // Bilinen çözümün adımıysa o düşer, değilse geri dönüşü başa eklenir: path hep çözüme götürür
+            if (first && first[0] === id && first[1] === to) state.path = state.path.slice(1);
+            else { state.path = [[id, from], ...state.path]; state.best = false; }
+            Object.assign(state, moveEnd(now(), id, to));
             state.moves++;
-            sim.drop(rope, end, spot);
+            sim.drop(sim.ropes[id], to);
             picked = null;
             busy = true;
             waiting = 1;
             message = '';
+            save();
             paint();
             wake();
         };
-        const load = (snap) => {
-            Object.assign(state, { ropes: snap.ropes, path: snap.path, moves: snap.moves });
-            sim = new RopeSim(spots, snap.ropes);
+        const load = (back) => {
+            Object.assign(state, back);
+            sim = new RopeSim(state, places);
             picked = queued = null;
             waiting = 0;
             busy = false;
-            failed = new Set();
             scene.reset();
             save();
             paint();
             wake();
         };
-        const hint = () => {
+        const nextOnPath = () => {
+            let path = state.path;
+            while (path.length && (state.slots[path[0][0]] < 0 || state.slots[path[0][0]] === path[0][1] || state.slots.includes(path[0][1]))) path = path.slice(1);
+            return path;
+        };
+        const hint = async () => {
             if (busy || over) return;
-            if (picked) { sim.drop(picked.rope, picked.end, picked.home); picked = null; }
-            const quick = freeingMove(sim, failed), next = quick || followPath(sim, state.path);
-            if (!next) { message = 'Buradan yol bulamadım. Birkaç hamle geri al ya da başa sar.'; paint(); return; }
-            state.hints++;
-            if (quick) failed.add(moveKey(next.rope, next.end, next.spot));
-            // Önce uç kalksın, oyuncu hangisinin taşındığını görsün
-            const go = () => { place(next.rope, next.end, next.spot, quick ? null : next.rest); message = `${upper(NAMES[next.rope.id])} ipin ucu taşındı.`; paint(); };
+            if (picked !== null) { sim.drop(sim.ropes[picked], state.slots[picked]); picked = null; }
             busy = true;
-            sim.hold(next.rope, next.end);
-            wake();
-            timer = setTimeout(go, 420);
+            message = 'En kısa yol aranıyor…';
             paint();
+            const mark = history.length;
+            const found = state.best ? null : await findPath(now(), places, { width: 40, rest: breathe });
+            if (stopped || over || mark !== history.length) return;
+            state.path = found?.length && found.length <= state.path.length ? found : nextOnPath();
+            if (!state.path.length) { busy = false; message = 'Buradan yol bulamadım. Birkaç hamle geri al ya da başa sar.'; paint(); return; }
+            state.best = true;
+            state.hints++;
+            const [id, to] = state.path[0];
+            // Önce uç öne çıksın, oyuncu hangisinin taşındığını görsün
+            sim.hold(sim.ropes[id]);
+            wake();
+            timer = setTimeout(() => { place(id, to); message = `${upper(nameOf(id))} ipin ucu taşındı.`; paint(); }, 480);
         };
 
         // ---------- Dokunma ----------
         let press = null;
         const canvas = scene.canvas;
-        const nearestPlug = (e) => scene.nearest(e, sim.live.flatMap(rope => ['a', 'b'].map(end => ({ rope, end, spot: rope[end], z: PEG_Z }))), GRAB_PX);
-        const nearestHole = (e, reach) => scene.nearest(e, sim.freeSpots().map(spot => ({ spot, z: 0 })), reach);
+        const nearestPlug = (e) => scene.nearest(e, liveOf(state.slots).map(id => ({ id, slot: state.slots[id], z: REST_Z })), GRAB_PX);
+        const nearestPlace = (e, reach) => scene.nearest(e, emptySlots(state, places).map(slot => ({ slot, z: 0.3 })), reach);
         canvas.onpointerdown = (e) => {
-            if (busy || over || e.button || sim.moving && !sim.moving.held) return;
-            const plug = nearestPlug(e), hole = picked ? nearestHole(e, GRAB_PX) : null;
-            if (picked) {
-                if (hole && (!plug || hole.far <= plug.far)) return place(picked.rope, picked.end, hole.spot);
-                if (plug && plug.spot !== picked.home) queued = plug;
+            if (busy || over || e.button || (sim.moving && !sim.moving.held)) return;
+            const plug = nearestPlug(e), hole = picked !== null ? nearestPlace(e, GRAB_PX) : null;
+            if (picked !== null) {
+                if (hole && (!plug || hole.far <= plug.far)) return place(picked, hole.slot);
+                if (plug && plug.id !== picked) queued = plug.id;
                 return putBack();
             }
             if (!plug) return;
-            pick(plug);
+            pick(plug.id);
             press = { id: e.pointerId, x: e.clientX, y: e.clientY, drag: false };
             canvas.setPointerCapture(e.pointerId);
         };
         canvas.onpointermove = (e) => {
-            if (!press || e.pointerId !== press.id || !picked) return;
+            if (!press || e.pointerId !== press.id || picked === null) return;
             if (!press.drag && Math.hypot(e.clientX - press.x, e.clientY - press.y) < 9) return;
             press.drag = true;
-            if (sim.moving) sim.moving.target = scene.onBoard(e);
+            if (sim.moving) sim.moving.target = scene.onPlane(e);
             wake();
         };
         canvas.onpointerup = canvas.onpointercancel = (e) => {
             if (!press || e.pointerId !== press.id) return;
             const { drag } = press;
             press = null;
-            if (!drag || !picked) return;           // yalnızca dokundu: uç havada bekler
-            const hole = e.type === 'pointerup' && nearestHole(e, DROP_PX);
-            if (hole) place(picked.rope, picked.end, hole.spot); else putBack();
+            if (!drag || picked === null) return;           // yalnızca dokundu: uç havada bekler
+            const hole = e.type === 'pointerup' && nearestPlace(e, DROP_PX);
+            if (hole) place(picked, hole.slot); else putBack();
         };
         root.onclick = (e) => {
             const key = e.target.closest('[data-key]')?.dataset.key;
-            if (!key || over || (busy && key === 'hint')) return;
+            if (!key || over) return;
+            if (key === 'hint') return hint();
             clearTimeout(timer);
             message = '';
             if (key === 'undo' && history.length) load(history.pop());
-            else if (key === 'restart' && history.length) { history.length = 0; load({ ...state.start, moves: 0 }); }
-            else if (key === 'hint') hint();
+            else if (key === 'restart' && history.length) { history.length = 0; load({ slots: level.slots, word: level.word, path: level.path, best: true, moves: 0 }); }
         };
+        // Toplama sürerken çıkılmış olabilir
+        Object.assign(state, collectAll(now()));
+        sim = new RopeSim(state, places);
         save();
+        busy = isDone(state);
+        waiting = busy ? 1 : 0;
         paint();
         wake();
-        // Kayıttan dönen bölüm bitmeye hazır kalmış olabilir
-        busy = true;
-        waiting = 1;
     };
 
-    start().catch(err => {
-        console.error('İp Çözme açılamadı:', err);
-        if (!stopped) stage.innerHTML = '<div class="gm-wait"><p class="mzr-text">Üç boyutlu sahne açılamadı. Uygulamayı kapatıp yeniden aç, olmazsa tarayıcını güncelle.</p></div>';
+    // Dosya iner inmez değil, ekran çizildikten sonra: sahnenin ölçüsü belli olsun
+    requestAnimationFrame(() => {
+        if (stopped) return;
+        try { play(); } catch (err) {
+            console.error('İp Çözme açılamadı:', err);
+            stage.innerHTML = '<div class="gm-wait"><p class="mzr-text">Üç boyutlu sahne açılamadı. Uygulamayı kapatıp yeniden aç, olmazsa tarayıcını güncelle.</p></div>';
+        }
     });
     return { stop: () => { stopped = true; clearTimeout(timer); scene?.stop(); } };
 }
 
 // ---------- Üç boyutlu sahne ----------
-function ropeTexture() {
+// Örgü ip: iki sütun hâlinde birbirine yaslanan eğik tutamlar. Aynı çizim hem renk hem kabartma olarak kullanılır.
+function braidTexture(bump) {
     const c = document.createElement('canvas');
-    c.width = c.height = 64;
+    c.width = c.height = 128;
     const g = c.getContext('2d');
-    g.fillStyle = '#fff';
-    g.fillRect(0, 0, 64, 64);
-    // Örgü: çapraz koyu çizgiler, kenarında açık ışık
-    for (let k = -1; k < 3; k++) for (const [w, color, off] of [[13, 'rgba(0,0,0,.30)', 0], [5, 'rgba(255,255,255,.55)', 11]]) {
-        g.strokeStyle = color; g.lineWidth = w; g.beginPath(); g.moveTo(k * 32 + off, 70); g.lineTo(k * 32 + 38 + off, -6); g.stroke();
+    g.fillStyle = bump ? '#000' : '#a6a6a6';
+    g.fillRect(0, 0, 128, 128);
+    for (let col = 0; col < 2; col++) for (let k = -1; k < 4; k++) {
+        g.save();
+        g.translate(k * 42.67 + 21 + (col ? 21.3 : 0), col * 64 + 32);
+        g.rotate(col ? -0.62 : 0.62);
+        const light = g.createLinearGradient(-19, 0, 19, 0);
+        (bump ? [[0, '#222'], [0.5, '#fff'], [1, '#222']] : [[0, '#cfcfcf'], [0.45, '#fff'], [1, '#dedede']]).forEach(([o, col2]) => light.addColorStop(o, col2));
+        g.fillStyle = light;
+        g.beginPath();
+        g.ellipse(0, 0, 18, 45, 0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
     }
     const t = new T.CanvasTexture(c);
     t.wrapS = t.wrapT = T.RepeatWrapping;
-    t.colorSpace = T.SRGBColorSpace;
+    if (!bump) t.colorSpace = T.SRGBColorSpace;
+    t.anisotropy = 4;
     return t;
 }
 function markTexture(mark, color) {
@@ -214,7 +263,7 @@ function markTexture(mark, color) {
     return t;
 }
 
-function createScene(stage, spots, count) {
+function createScene(stage, places, colorOf) {
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
@@ -224,69 +273,82 @@ function createScene(stage, spots, count) {
     canvas.setAttribute('aria-label', 'Dolanmış renkli ipler');
     stage.appendChild(canvas);
 
-    const world = new T.Scene(), camera = new T.PerspectiveCamera(32, 1, 0.1, 80);
-    world.add(new T.HemisphereLight(0xffffff, 0xb58a6a, 1.7));
-    const sun = new T.DirectionalLight(0xffffff, 2.5);
-    sun.position.set(-3.2, 4.2, 9);
+    const world = new T.Scene(), camera = new T.PerspectiveCamera(30, 1, 0.1, 80);
+    world.add(new T.HemisphereLight(0xffffff, 0xc08a78, 1.9));
+    const sun = new T.DirectionalLight(0xfff4e4, 2.7);
+    sun.position.set(-3.6, 5.2, 9);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
-    sun.shadow.radius = 5;
+    sun.shadow.radius = 6;
     sun.shadow.bias = -0.0012;
-    Object.assign(sun.shadow.camera, { left: -4.6, right: 4.6, top: 5.4, bottom: -5.4, near: 1, far: 22 });
+    Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 6, bottom: -6, near: 1, far: 24 });
     world.add(sun);
-
-    // Tahta: kalın, yuvarlatılmış oval
-    const oval = (grow) => { const s = new T.Shape(); s.absellipse(0, 0, HALF.x + grow, HALF.y + grow, 0, Math.PI * 2); return s; };
-    const slab = (grow, depth, z, color, bevel) => {
-        const m = new T.Mesh(new T.ExtrudeGeometry(oval(grow), { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 4, curveSegments: 64 }), new T.MeshStandardMaterial({ color, roughness: 0.62 }));
-        m.position.z = z;
-        m.receiveShadow = m.castShadow = true;
+    const put = (geo, mat, x = 0, y = 0, z = 0, cast = true) => {
+        const m = new T.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        m.castShadow = cast;
+        m.receiveShadow = true;
         world.add(m);
+        return m;
     };
-    slab(0.5, 0.42, -0.62, 0x9A5A33, 0.12);
-    slab(0.34, 0.1, -0.16, 0xF6E7CB, 0.06);
-    const holes = spots.map(([x, y]) => {
-        const g = new T.Group();
-        const dark = new T.Mesh(new T.CircleGeometry(0.2, 28), new T.MeshBasicMaterial({ color: 0x4A2A1C }));
-        const rim = new T.Mesh(new T.RingGeometry(0.19, 0.27, 32), new T.MeshStandardMaterial({ color: 0xC99663, roughness: 0.5 }));
-        const glow = new T.Mesh(new T.RingGeometry(0.27, 0.42, 36), new T.MeshBasicMaterial({ color: 0x21C56B, transparent: true, opacity: 0 }));
-        dark.position.z = 0.006; rim.position.z = 0.008; glow.position.z = 0.01;
-        rim.receiveShadow = true;
-        g.add(dark, rim, glow);
-        g.position.set(x, y, 0);
-        world.add(g);
-        return glow;
+    // Duvar yalnızca gölgeleri gösterir, rengi oyun ekranının kendi zeminidir
+    put(new T.PlaneGeometry(30, 30), new T.ShadowMaterial({ opacity: 0.32 }), 0, 0, -0.75, false);
+
+    const wood = new T.MeshStandardMaterial({ color: 0x8A4B2A, roughness: 0.55 }), pale = new T.MeshStandardMaterial({ color: 0xF3DDB8, roughness: 0.6 });
+    const brass = new T.MeshStandardMaterial({ color: 0xF2B544, roughness: 0.3, metalness: 0.35 });
+    const BAR = 0.24, barZ = REST_Z - 0.1;
+    // Üstte pirinç başlıklı ahşap çubuk ve duvar kolları
+    put(new T.CylinderGeometry(BAR, BAR, 6.3, 28).rotateZ(Math.PI / 2), wood, 0, TOP_Y, barZ);
+    [-1, 1].forEach(side => {
+        put(new T.SphereGeometry(0.36, 28, 20), brass, side * 3.2, TOP_Y, barZ);
+        put(new T.CylinderGeometry(0.15, 0.19, 1.2, 20).rotateX(Math.PI / 2), brass, side * 2.72, TOP_Y, barZ - 0.62);
+    });
+    // Altta uçların takıldığı ray
+    const bar = (w, h, r) => { const s = new T.Shape(), x = w / 2 - r, y = h / 2 - r; s.absarc(x, y, r, 0, Math.PI / 2); s.absarc(-x, y, r, Math.PI / 2, Math.PI); s.absarc(-x, -y, r, Math.PI, Math.PI * 1.5); s.absarc(x, -y, r, Math.PI * 1.5, Math.PI * 2); return s; };
+    const slab = (w, h, r, depth, z, mat) => put(new T.ExtrudeGeometry(bar(w, h, r), { depth, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 4, curveSegments: 16 }), mat, 0, END_Y, z);
+    slab(6.75, 1.08, 0.5, 0.5, -0.55, wood);
+    slab(6.35, 0.76, 0.36, 0.12, 0, pale);
+    const FACE = 0.185;
+    const holes = Array.from({ length: places }, (_, i) => {
+        const x = slotX(i, places);
+        put(new T.CircleGeometry(0.17, 28), new T.MeshBasicMaterial({ color: 0x45211A }), x, END_Y, FACE + 0.004, false);
+        put(new T.RingGeometry(0.165, 0.235, 32), new T.MeshStandardMaterial({ color: 0xC08A54, roughness: 0.5 }), x, END_Y, FACE + 0.006, false);
+        return put(new T.RingGeometry(0.24, 0.35, 36), new T.MeshBasicMaterial({ color: 0x18C964, transparent: true, opacity: 0 }), x, END_Y, FACE + 0.008, false);
     });
 
-    const weave = ropeTexture();
-    const plugShape = [[0.001, -0.62], [0.12, -0.6], [0.13, -0.3], [0.25, -0.26], [0.29, -0.16], [0.29, 0.08], [0.25, 0.2], [0.19, 0.24], [0.001, 0.24]].map(([x, y]) => new T.Vector2(x, y));
-    const plugGeo = new T.LatheGeometry(plugShape, 28);
-    plugGeo.rotateX(Math.PI / 2);
-    const capGeo = new T.CircleGeometry(0.185, 28);
-    const visuals = Array.from({ length: count }, (_, id) => {
+    const weave = braidTexture(false), relief = braidTexture(true);
+    const plugShape = [[0.001, -0.5], [0.11, -0.48], [0.12, -0.25], [0.24, -0.2], [0.285, -0.12], [0.285, 0.1], [0.255, 0.18], [0.2, 0.2], [0.001, 0.2]].map(([x, y]) => new T.Vector2(x, y));
+    const plugGeo = new T.LatheGeometry(plugShape, 30).rotateX(Math.PI / 2), capGeo = new T.CircleGeometry(0.19, 28);
+    const loopGeo = new T.TorusGeometry(BAR + RADIUS * 0.82, RADIUS * 1.02, 12, 36).rotateY(Math.PI / 2), knotGeo = new T.TorusGeometry(0.15, 0.125, 12, 24).rotateX(Math.PI / 2);
+    const visuals = colorOf.map((tone, id) => {
         const geo = new T.BufferGeometry(), size = RINGS * (SIDES + 1);
         const pos = new T.BufferAttribute(new Float32Array(size * 3), 3), nor = new T.BufferAttribute(new Float32Array(size * 3), 3), uv = new Float32Array(size * 2), index = [];
         pos.setUsage(T.DynamicDrawUsage); nor.setUsage(T.DynamicDrawUsage);
         for (let r = 0; r < RINGS; r++) for (let s = 0; s <= SIDES; s++) {
             const k = r * (SIDES + 1) + s;
-            uv[k * 2] = r / (RINGS - 1) * 15; uv[k * 2 + 1] = s / SIDES * 2;
+            uv[k * 2] = r / (RINGS - 1) * 10; uv[k * 2 + 1] = s / SIDES * 2;
             if (r < RINGS - 1 && s < SIDES) index.push(k, k + 1, k + SIDES + 1, k + 1, k + SIDES + 2, k + SIDES + 1);
         }
         geo.setAttribute('position', pos); geo.setAttribute('normal', nor); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setIndex(index);
-        const mesh = new T.Mesh(geo, new T.MeshStandardMaterial({ color: COLORS[id], map: weave, roughness: 0.6 }));
+        const cloth = new T.MeshStandardMaterial({ color: COLORS[tone], map: weave, bumpMap: relief, bumpScale: 2.2, roughness: 0.62 });
+        const mesh = new T.Mesh(geo, cloth);
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.frustumCulled = false;
         world.add(mesh);
-        const skin = new T.MeshStandardMaterial({ color: COLORS[id], roughness: 0.32 }), cap = new T.MeshStandardMaterial({ map: markTexture(MARKS[id], COLORS[id]), roughness: 0.4 });
-        const plugs = [0, 1].map(() => {
-            const g = new T.Group(), body = new T.Mesh(plugGeo, skin), top = new T.Mesh(capGeo, cap);
-            body.castShadow = true;
-            top.position.z = 0.246;
-            g.add(body, top);
-            world.add(g);
-            return g;
-        });
-        return { mesh, pos, nor, plugs, leaving: null };
+        // Çubuğa iki kez dolanan ilmek ve düğümü
+        const knot = new T.Group();
+        [-0.16, 0.16].forEach(dx => { const m = new T.Mesh(loopGeo, cloth); m.position.x = dx; m.rotation.y = dx * 0.7; m.castShadow = m.receiveShadow = true; knot.add(m); });
+        const tie = new T.Mesh(knotGeo, cloth);
+        tie.position.set(0, -BAR - 0.16, 0.2);
+        tie.castShadow = tie.receiveShadow = true;
+        knot.add(tie);
+        world.add(knot);
+        const plug = new T.Group(), body = new T.Mesh(plugGeo, new T.MeshStandardMaterial({ color: COLORS[tone], roughness: 0.3 })), top = new T.Mesh(capGeo, new T.MeshStandardMaterial({ map: markTexture(MARKS[tone], COLORS[tone]), roughness: 0.4 }));
+        body.castShadow = true;
+        top.position.z = 0.206;
+        plug.add(body, top);
+        world.add(plug);
+        return { id, mesh, pos, nor, knot, plug, leaving: null };
     });
 
     // İpin tüpü: boncuklardan geçen yumuşak eğri, çevresinde halka halka köşeler
@@ -325,20 +387,22 @@ function createScene(stage, spots, count) {
         let playing = false;
         api.ropes().forEach(r => {
             const v = visuals[r.id], out = v.leaving;
-            let up = 0, thick = RADIUS, seen = !r.gone;
+            let t = 0, seen = !r.gone;
             if (out) {
-                const t = Math.min(1, Math.max(0, (now - out.at) / COLLECT_MS));
-                if (t > 0 && !out.told) { out.told = true; const mid = Math.floor(NODES / 2) * 3; out.tell(...toScreen(r.x[mid], r.x[mid + 1], 0.6)); }
-                up = t * t * 5;
-                thick = RADIUS * (1 - t * 0.75);
+                t = Math.min(1, Math.max(0, (now - out.at) / COLLECT_MS));
+                if (t > 0 && !out.told) { out.told = true; const mid = (NODES >> 1) * 3; out.tell(...toScreen(r.x[mid], r.x[mid + 1], r.x[mid + 2])); }
                 seen = t < 1;
                 if (seen) playing = true; else v.leaving = null;
             }
-            v.mesh.visible = v.plugs[0].visible = v.plugs[1].visible = seen;
+            v.mesh.visible = v.knot.visible = v.plug.visible = seen;
             if (!seen) return;
-            shape(v, r.x, thick);
-            v.mesh.position.z = up;
-            [0, (NODES - 1) * 3].forEach((i, k) => { v.plugs[k].position.set(r.x[i], r.x[i + 1], r.x[i + 2] + up); v.plugs[k].scale.setScalar(thick / RADIUS); });
+            // Toplanan ip öne çıkar, yukarı çekilir ve incelir
+            const thick = 1 - t * 0.7, up = t * t * 6, front = Math.sin(Math.min(1, t * 1.6) * Math.PI / 2) * 1.6, end = (NODES - 1) * 3;
+            shape(v, r.x, RADIUS * thick);
+            v.mesh.position.set(0, up, front);
+            v.knot.position.set(r.x[0], r.x[1] + up, barZ + front);
+            v.plug.position.set(r.x[end], r.x[end + 1] + up, r.x[end + 2] + front);
+            v.knot.scale.setScalar(thick); v.plug.scale.setScalar(thick);
         });
         const pulse = 0.55 + 0.35 * Math.sin(now / 170);
         holes.forEach((g, i) => { g.material.opacity = free.has(i) ? pulse : 0; });
@@ -363,8 +427,8 @@ function createScene(stage, spots, count) {
         spare = 17;
         frame = requestAnimationFrame(loop);
     };
-    api.collect = (rope, delay, tell) => { visuals[rope.id].leaving = { at: performance.now() + delay, tell, told: false }; api.wake(); };
-    api.reset = () => visuals.forEach(v => { v.leaving = null; v.mesh.position.z = 0; });
+    api.collect = (id, delay, tell) => { visuals[id].leaving = { at: performance.now() + delay, tell, told: false }; api.wake(); };
+    api.reset = () => visuals.forEach(v => { v.leaving = null; });
     api.showFree = (list) => { free = new Set(list); api.wake(); };
 
     // ---------- Ekran ve tahta arasında çeviri ----------
@@ -374,14 +438,14 @@ function createScene(stage, spots, count) {
         point.set(x, y, z).project(camera);
         return [box.left + (point.x + 1) / 2 * box.width, box.top + (1 - point.y) / 2 * box.height];
     }
-    api.nearest = (e, list, reach) => list.map(o => { const [x, y] = toScreen(spots[o.spot][0], spots[o.spot][1], o.z); return { ...o, far: Math.hypot(e.clientX - x, e.clientY - y) }; })
+    api.nearest = (e, list, reach) => list.map(o => { const [x, y] = toScreen(slotX(o.slot, places), END_Y, o.z); return { ...o, far: Math.hypot(e.clientX - x, e.clientY - y) }; })
         .filter(o => o.far <= reach).sort((a, b) => a.far - b.far)[0] || null;
-    api.onBoard = (e) => {
+    api.onPlane = (e) => {
         const box = canvas.getBoundingClientRect();
-        // Parmağın altındaki ışının, taşınan ucun yüksekliğini kestiği yer
+        // Parmağın altındaki ışının, taşınan ucun düzlemini kestiği yer
         point.set((e.clientX - box.left) / box.width * 2 - 1, 1 - (e.clientY - box.top) / box.height * 2, 0.5).unproject(camera).sub(camera.position);
-        const t = (1.5 - camera.position.z) / point.z, limit = (v, m) => Math.max(-m, Math.min(m, v));
-        return { x: limit(camera.position.x + point.x * t, HALF.x + 0.5), y: limit(camera.position.y + point.y * t, HALF.y + 0.5) };
+        const t = (LIFT_Z - camera.position.z) / point.z;
+        return { x: Math.max(-3.3, Math.min(3.3, camera.position.x + point.x * t)), y: Math.max(END_Y - 0.6, Math.min(-0.9, camera.position.y + point.y * t)) };
     };
 
     function resize() {
@@ -389,12 +453,11 @@ function createScene(stage, spots, count) {
         if (!w || !h || dead) return;
         renderer.setSize(w, h);
         camera.aspect = w / h;
-        // Oval tahta hem ene hem boya sığsın
-        const half = Math.tan(camera.fov * Math.PI / 360), far = Math.max((HALF.y + 0.85) / half, (HALF.x + 0.68) / (half * camera.aspect)) + 0.35;
-        const tilt = 0.42;
-        camera.position.set(0, -Math.sin(tilt) * far, Math.cos(tilt) * far);
-        camera.up.set(0, 1, 0);
-        camera.lookAt(0, -0.05, 0);
+        // Çubuk ene, çubukla ray arası boya sığsın; hafif soldan ve yukarıdan bakılır ki derinlik görünsün
+        const half = Math.tan(camera.fov * Math.PI / 360), far = Math.max(4.95 / half, 3.72 / (half * camera.aspect)) + 0.9;
+        const turn = -0.2, tilt = 0.13;
+        camera.position.set(Math.sin(turn) * far, Math.sin(tilt) * far, Math.cos(turn) * Math.cos(tilt) * far);
+        camera.lookAt(0, -0.12, 0.2);
         camera.updateProjectionMatrix();
         camera.updateMatrixWorld();
         api.wake();
@@ -407,7 +470,7 @@ function createScene(stage, spots, count) {
         dead = true;
         cancelAnimationFrame(frame);
         watch.disconnect();
-        world.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } });
+        world.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.bumpMap?.dispose(); o.material.dispose(); } });
         renderer.dispose();
         renderer.forceContextLoss();
         canvas.remove();

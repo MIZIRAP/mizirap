@@ -1282,7 +1282,7 @@ body.gm-playing #main-bottom-navbar { visibility: hidden; opacity: 0; pointer-ev
 .wd-keys .is-none { box-shadow: none; opacity: 0.4; }
 
 /* Renk sıralama */
-.tb-rack { --ball-s: min(calc((min(100vw, 420px) - 40px) / var(--per) - 18px), 46px, calc((var(--app-vh, 100dvh) - 330px) / 10)); display: grid; grid-template-columns: repeat(var(--per), auto); justify-content: center; gap: 22px 10px; margin: auto 0; padding-top: 18px; }
+.tb-rack { --ball-s: min(calc((min(100vw, 420px) - 40px) / var(--per) - 18px), 46px, calc((var(--app-vh, 100dvh) - 350px) / (var(--cap, 4) * 2 + 2))); display: grid; grid-template-columns: repeat(var(--per), auto); justify-content: center; gap: 22px 10px; margin: auto 0; padding-top: 18px; }
 .tb-tube { display: flex; flex-direction: column-reverse; gap: 2px; width: calc(var(--ball-s) + 8px); height: calc(var(--ball-s) * 4 + 18px); padding: 4px; border: 0; border-radius: 8px 8px 26px 26px; background: var(--fill); box-shadow: var(--inset); }
 .tb-tube i { flex: none; display: grid; place-items: center; width: var(--ball-s); height: var(--ball-s); border-radius: 50%; background: var(--ball); color: rgba(255, 255, 255, 0.85); font-size: calc(var(--ball-s) * 0.38); font-style: normal; line-height: 1; box-shadow: inset 2px 3px 4px rgba(255, 255, 255, 0.35), inset -2px -3px 5px rgba(0, 0, 0, 0.18); transition: translate 0.2s var(--spring); }
 .tb-tube.is-picked { outline: 2px solid var(--blue); outline-offset: 2px; } .tb-tube.is-picked i:last-child { translate: 0 -14px; }

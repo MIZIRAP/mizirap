@@ -63,20 +63,22 @@ export const GAMES = {
     tubes: {
         name: 'Renk Sıralama', record: 'section', unit: 'bölüm', load: () => import('./game-tubes.js'),
         levels: {
-            kolay: { name: 'Kolay', about: '4-5 renk', spec: { colors: [4, 5] } },
-            orta: { name: 'Orta', about: '6-7 renk', spec: { colors: [6, 7] } },
-            zor: { name: 'Zor', about: '8-9 renk', spec: { colors: [8, 9] } }
+            kolay: { name: 'Kolay', about: '7-8 renk', spec: { tier: 'kolay', colors: [7, 8] } },
+            orta: { name: 'Orta', about: '9-10 renk', spec: { tier: 'orta', colors: [9, 10] } },
+            zor: { name: 'Zor', about: '9-10 renk, uzun tüpler', spec: { tier: 'zor', colors: [9, 10], cap: 5 } },
+            usta: { name: 'Usta', about: '10-11 renk, alttakiler gizli', spec: { tier: 'usta', colors: [10, 11], cap: 5, hidden: true } }
         },
-        help: 'Bir tüpe, sonra dökmek istediğin tüpe dokun. En üstteki renk yalnızca aynı rengin üstüne ya da boş tüpe dökülür. Her tüpte tek renk kalınca bölüm biter.\n\nSıkışırsan geri al, başa sar ya da bir kez ek tüp iste. İpucu ve ek tüp kullanmazsan 3 yıldız alırsın.'
+        help: 'Bir tüpe, sonra dökmek istediğin tüpe dokun. En üstteki renk yalnızca aynı rengin üstüne ya da boş tüpe dökülür. Her tüpte tek renk kalınca bölüm biter.\n\nSıkışırsan geri al, başa sar ya da bir kez ek tüp iste. İpucu ve ek tüp kullanmazsan 3 yıldız alırsın.\n\nUsta\'da yalnızca en üstteki bilyenin rengi görünür. Üstü açılan bilyenin rengi ortaya çıkar ve geri alsan da açık kalır.'
     },
     rope: {
         name: 'İp Çözme', record: 'section', unit: 'bölüm', load: () => import('./game-rope.js'),
         levels: {
-            kolay: { name: 'Kolay', about: '3-4 ip', spec: { ropes: [3, 4], spare: 3, tangle: 0.9 } },
-            orta: { name: 'Orta', about: '5-6 ip', spec: { ropes: [5, 6], spare: 3, tangle: 1.1 } },
-            zor: { name: 'Zor', about: '7-8 ip', spec: { ropes: [7, 8], spare: 3, tangle: 1.2 } }
+            kolay: { name: 'Kolay', about: '5 ip, 6-7 hamle', spec: { tier: 'kolay' } },
+            orta: { name: 'Orta', about: '6 ip, 8-10 hamle', spec: { tier: 'orta' } },
+            zor: { name: 'Zor', about: '7 ip, 11-13 hamle', spec: { tier: 'zor' } },
+            usta: { name: 'Usta', about: '8 ip, en az 14 hamle', spec: { tier: 'usta' } }
         },
-        help: 'İplerin uçları tahtanın kenarındaki deliklere takılı. Bir ucu tutup boş bir deliğe sürükle ya da önce uca, sonra deliğe dokun. Taşınan ip ötekilerin üstünden geçer.\n\nHiçbir ipe dolanmayan ip kendiliğinden toplanır ve delikleri boşalır. Bütün ipler toplanınca bölüm biter. En üstte duran iplerden başlamak işini kolaylaştırır.\n\nİpucu kullanmazsan 3 yıldız alırsın. Her bölümün çözümü vardır.'
+        help: 'İpler üstte çubuğa bağlı, alt uçları raya takılı ve yalnızca bir yer boş. Bir ucu tutup boş yere sürükle ya da önce uca, sonra boş yere dokun. Taşınan uç aradaki iplerin hep önünden geçer.\n\nHiçbir ipe dolanmayan ip kendiliğinden toplanır ve yeri boşalır. Bütün ipler toplanınca bölüm biter. İplerin hangisinin önde, hangisinin arkada olduğuna bak: öndeki ipi geldiği yöne geri götürmek dolanmayı açar.\n\nHer bölümün en az kaç hamlede bittiği yazar. İpucu kullanmadan, en çok 2 fazla hamleyle bitirirsen 3 yıldız alırsın.'
     },
     solitaire: {
         name: 'Solitaire', record: 'time', load: () => import('./game-solitaire.js'),
