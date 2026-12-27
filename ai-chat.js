@@ -102,17 +102,24 @@ const chatMicBtn = document.getElementById('ai-chat-mic-btn');
 const profileApiKeyInput = () => document.getElementById('profile-gemini-apikey');   // Profil ekranı sonradan gelebilir
 
 // Güvenli, hafif Markdown: önce bütün metin kaçırılır, sonra yalnızca bilinen biçimler eklenir
+const inlineStyles = (text) => text
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>')
+    .replace(/`([^`\n]+?)`/g, '<code class="px-1 py-0.5 rounded bg-track text-xs">$1</code>');
+
 function inlineMarkdown(safe) {
-    return safe
-        .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
-        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-        .replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>')
-        .replace(/`([^`\n]+?)`/g, '<code class="px-1 py-0.5 rounded bg-track text-xs">$1</code>');
+    const links = [];
+    const withTokens = safe.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
+        const href = url.replace(/`/g, '%60');
+        const idx = links.push(`<a href="${href}" target="_blank" rel="noopener noreferrer">${inlineStyles(label)}</a>`) - 1;
+        return `\x00L${idx}\x00`;
+    });
+    return inlineStyles(withTokens).replace(/\x00L(\d+)\x00/g, (_, i) => links[Number(i)]);
 }
 
 const tableCells = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map(c => inlineMarkdown(c.trim()));
 
-function formatAiMarkdown(rawText) {
+export function formatAiMarkdown(rawText) {
     const lines = escapeHtml(String(rawText || '')).split('\n');
     let html = '';
     for (let i = 0; i < lines.length; i++) {

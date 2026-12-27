@@ -1513,6 +1513,33 @@ async function executeDeleteSubscription(deleteGeneratedTxs) {
     }
 }
 
+// Excel/Sheets formül enjeksiyonunu yalnızca metin hücrelerinde etkisizleştirir; sayısal tutar sütununa dokunmaz
+export function buildFinanceCsv(monthTxs, categories, methods, currency) {
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const escText = (v) => {
+        const s = String(v ?? '');
+        return esc(/^[\t\r\n]*[=+\-@]/.test(s) ? `'${s}` : s);
+    };
+    const rows = [
+        ['Tarih', 'Başlık', 'Tür', 'Kategori', 'Ödeme Yöntemi', `Tutar (${currency})`, 'Not', 'Sabit Gider'].map(esc).join(',')
+    ];
+    monthTxs.forEach(tx => {
+        const cat = categories.find(c => c.id === tx.categoryId)?.name || 'Genel';
+        const pm = methods.find(p => p.id === tx.paymentMethodId)?.name || '';
+        rows.push([
+            escText(tx.dateStr || ''),
+            escText(tx.title || ''),
+            escText(tx.type === 'income' ? 'Gelir' : 'Gider'),
+            escText(cat),
+            escText(pm),
+            esc(Number(tx.amount || 0).toFixed(2)),
+            escText(tx.note || ''),
+            escText(tx.subscriptionId ? 'Evet' : 'Hayır')
+        ].join(','));
+    });
+    return '\uFEFF' + rows.join('\r\n');
+}
+
 window.exportFinanceCsv = function() {
     const targetDate = detailVisible() ? currentDetailDate : currentMainFinanceMonth;
     const monthTxs = txsInMonth(targetDate);
@@ -1520,25 +1547,7 @@ window.exportFinanceCsv = function() {
         alert("Bu ay için dışa aktarılacak işlem bulunamadı.");
         return;
     }
-    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = [
-        ['Tarih', 'Başlık', 'Tür', 'Kategori', 'Ödeme Yöntemi', `Tutar (${getFinanceCurrency(currentUid)})`, 'Not', 'Sabit Gider'].map(esc).join(',')
-    ];
-    monthTxs.forEach(tx => {
-        const cat = financeCategories.find(c => c.id === tx.categoryId)?.name || 'Genel';
-        const pm = financePaymentMethods.find(p => p.id === tx.paymentMethodId)?.name || '';
-        rows.push([
-            tx.dateStr || '',
-            tx.title || '',
-            tx.type === 'income' ? 'Gelir' : 'Gider',
-            cat,
-            pm,
-            Number(tx.amount || 0).toFixed(2),
-            tx.note || '',
-            tx.subscriptionId ? 'Evet' : 'Hayır'
-        ].map(esc).join(','));
-    });
-    const csvContent = '\uFEFF' + rows.join('\r\n');
+    const csvContent = buildFinanceCsv(monthTxs, financeCategories, financePaymentMethods, getFinanceCurrency(currentUid));
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

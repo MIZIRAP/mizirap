@@ -339,10 +339,12 @@ function renderDashboard() {
     const waterText = document.getElementById("dashboard-water-text");
     const waterProg = document.getElementById("dash-prog-water");
     if(waterText && waterProg) {
-        waterText.innerHTML = `${currentDashboardData.waterAmount}<span class="text-xs font-normal text-ink-2">/${currentDashboardData.waterGoal}ml</span>`;
-        let percent = currentDashboardData.waterAmount / currentDashboardData.waterGoal * 100;
+        const waterAmt = Number(currentDashboardData.waterAmount) || 0;
+        const waterGoal = Number(currentDashboardData.waterGoal) || 2000;
+        waterText.innerHTML = `${waterAmt}<span class="text-xs font-normal text-ink-2">/${waterGoal}ml</span>`;
+        let percent = waterAmt / waterGoal * 100;
         if (percent > 100) percent = 100;
-        if (isNaN(percent)) percent = 0;
+        if (isNaN(percent) || percent < 0) percent = 0;
         waterProg.style.strokeDashoffset = circum - (percent / 100) * circum;
     }
 
@@ -350,19 +352,21 @@ function renderDashboard() {
     const calsText = document.getElementById("dashboard-calories-text");
     const calsProg = document.getElementById("dash-prog-cals");
     if(calsText && calsProg) {
-        calsText.innerHTML = `${currentDashboardData.caloriesConsumed || 0}<span class="text-xs font-normal text-ink-2">/${currentDashboardData.caloriesGoal || 2000}</span>`;
-        let percent = (currentDashboardData.caloriesConsumed || 0) / (currentDashboardData.caloriesGoal || 2000) * 100;
+        const calConsumed = Number(currentDashboardData.caloriesConsumed) || 0;
+        const calGoal = Number(currentDashboardData.caloriesGoal) || 2000;
+        calsText.innerHTML = `${calConsumed}<span class="text-xs font-normal text-ink-2">/${calGoal}</span>`;
+        let percent = calConsumed / calGoal * 100;
         if (percent > 100) percent = 100;
-        if (isNaN(percent)) percent = 0;
+        if (isNaN(percent) || percent < 0) percent = 0;
         calsProg.style.strokeDashoffset = circum - (percent / 100) * circum;
     }
 
     // Okuma/Kitaplar
     const dashBooksText = document.getElementById("dashboard-books-text");
     if(dashBooksText) {
-        if(currentDashboardData.activeBookTotal > 0) {
-            const read = currentDashboardData.activeBookRead || 0;
-            const total = currentDashboardData.activeBookTotal || 1;
+        const total = Number(currentDashboardData.activeBookTotal) || 0;
+        if(total > 0) {
+            const read = Number(currentDashboardData.activeBookRead) || 0;
             dashBooksText.innerHTML = `<span class="text-2xl font-bold text-ink leading-none">${read}</span><span class="text-xs text-ink-2 mb-1">/${total} sf.</span>`;
         } else {
             dashBooksText.innerHTML = `<span class="text-2xl font-bold text-ink leading-none">0</span><span class="text-xs text-ink-2 mb-1">/0 sf.</span>`;
@@ -374,7 +378,9 @@ function renderDashboard() {
     if (dashMoviesText) {
         if (currentDashboardData.activeMovieTitle !== 'YOK' && currentDashboardData.activeMovieTitle !== '') {
             if (currentDashboardData.activeMovieType === 'series') {
-                dashMoviesText.innerHTML = `<span class="text-sm font-bold text-ink truncate block max-w-full">S${currentDashboardData.activeMovieSeason || 1} B${currentDashboardData.activeMovieEpisode || 1}</span>`;
+                const season = Number(currentDashboardData.activeMovieSeason) || 1;
+                const episode = Number(currentDashboardData.activeMovieEpisode) || 1;
+                dashMoviesText.innerHTML = `<span class="text-sm font-bold text-ink truncate block max-w-full">S${season} B${episode}</span>`;
             } else {
                 dashMoviesText.innerHTML = `<span class="text-sm font-bold text-ink truncate block max-w-full">${escapeHtml(currentDashboardData.activeMovieTitle)}</span>`;
             }
@@ -385,7 +391,7 @@ function renderDashboard() {
 
     // Spor
     const statWorkout = document.getElementById("stat-workout-split");
-    if(statWorkout) statWorkout.textContent = currentDashboardData.activeSplitName || "Yapılmadı";
+    if(statWorkout) statWorkout.textContent = String(currentDashboardData.activeSplitName || "Yapılmadı");
 }
 
 // =========================================================

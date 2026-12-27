@@ -552,8 +552,9 @@ async function loadProfile() {
 
 function updateAllProfileImages(url) {
     const defaultUrl = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
+    const safeUrl = (typeof url === 'string' && (/^https?:\/\//i.test(url) || /^data:image\/(?:png|jpe?g|gif|webp);base64,/i.test(url))) ? url : defaultUrl;
     document.querySelectorAll('.user-profile-img').forEach(img => {
-        img.src = url || defaultUrl;
+        img.src = safeUrl;
     });
 }
 
@@ -1160,9 +1161,12 @@ export function clearProfile() {
 export function generateHealthSummary(data) {
     const gridEl = document.getElementById('profile-health-summary-grid');
     
-    if (!data.weight || !data.height || !data.goal) {
+    const weightNum = Number(data.weight) || 0;
+    const heightNum = Number(data.height) || 0;
+    const wristNum = Number(data.wrist) || 0;
+    if (!weightNum || !heightNum || !data.goal) {
         if (gridEl) {
-            const firstMissing = !data.height ? 'profile-height' : (!data.weight ? 'profile-weight' : 'profile-goal');
+            const firstMissing = !heightNum ? 'profile-height' : (!weightNum ? 'profile-weight' : 'profile-goal');
             gridEl.innerHTML = `<div class="col-span-2 text-center p-4 bg-fill shadow-neo-inset rounded-2xl cursor-pointer hover:bg-fill transition-colors" onclick="window.focusProfileField && window.focusProfileField('${firstMissing}')"><span class="text-sm font-semibold text-blue">Sağlık özetini görmek için Boy, Kilo ve Hedefini gir →</span></div>`;
         }
         return;
@@ -1212,9 +1216,10 @@ export function generateHealthSummary(data) {
     }
 
     const age = calculateAgeFromDob(data.dob) ?? (Number(data.age) || 25);
+    const activityNum = parseFloat(data.activity || "1.2") || 1.2;
 
     // TDEE & Hedef Kalori
-    const tdeeResult = CalculatorEngine.calculateTDEE(data.weight, data.height, age, data.gender || 'm', parseFloat(data.activity || "1.2"));
+    const tdeeResult = CalculatorEngine.calculateTDEE(weightNum, heightNum, age, data.gender || 'm', activityNum);
     const calResult = CalculatorEngine.calculateCalorie(tdeeResult.value, data.goal, data.gender || 'm');
     
     if (document.getElementById('summary-calorie')) document.getElementById('summary-calorie').textContent = `${calResult.value} kcal`;
@@ -1226,23 +1231,23 @@ export function generateHealthSummary(data) {
     }
     
     // Su & BMI & Body Type
-    const waterResult = CalculatorEngine.calculateWater(data.weight, 0);
+    const waterResult = CalculatorEngine.calculateWater(weightNum, 0);
     if (document.getElementById('summary-water')) document.getElementById('summary-water').textContent = `${waterResult.value} L`;
     
-    const bmiResult = CalculatorEngine.calculateBMI(data.weight, data.height);
+    const bmiResult = CalculatorEngine.calculateBMI(weightNum, heightNum);
     if (document.getElementById('summary-bmi')) document.getElementById('summary-bmi').textContent = `${bmiResult.value} (${bmiResult.text})`;
 
-    if (!data.wrist) {
+    if (!wristNum) {
         if (document.getElementById('summary-bodytype')) {
             document.getElementById('summary-bodytype').innerHTML = `<span class="text-sm text-ink-3 cursor-pointer hover:text-blue transition-colors" onclick="window.focusProfileField && window.focusProfileField('profile-wrist')">Bilek ölçünü gir →</span>`;
         }
     } else {
-        const bodyTypeResult = CalculatorEngine.calculateBodyType(data.wrist, data.height, data.gender || 'm');
+        const bodyTypeResult = CalculatorEngine.calculateBodyType(wristNum, heightNum, data.gender || 'm');
         if (document.getElementById('summary-bodytype')) document.getElementById('summary-bodytype').textContent = bodyTypeResult.value;
     }
 
     // Makrolar
-    const proteinGrams = CalculatorEngine.calculateProtein(data.weight, data.goal, parseFloat(data.activity || "1.2")).value;
+    const proteinGrams = CalculatorEngine.calculateProtein(weightNum, data.goal, activityNum).value;
     const macroResult = CalculatorEngine.calculateMacro(calResult.value, proteinGrams);
     
     if (macroResult.raw) {

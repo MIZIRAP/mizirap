@@ -38,14 +38,22 @@ const clean = (r) => ({
     next: str(r.next, 400), text: str(r.text, 4000)
 });
 
-export const feedbackHtml = (f) => `<section class="mzr-card en-review">
-    <div class="rd-result"><strong>${f.score}</strong><span>/ 100${f.level ? `, ${f.level} düzeyinde` : ''}</span></div>
-    ${f.good.map(s => `<p class="mzr-text">${esc(s)}</p>`).join('')}
-    ${f.fixes.length ? `<ul>${f.fixes.map(x => `<li><del lang="en">${esc(x.wrong)}</del><ins lang="en">${esc(x.right)}</ins><small>${esc(x.why)}</small></li>`).join('')}</ul>` : '<p class="mzr-text">Belirgin bir hata bulunmadı.</p>'}
-    ${f.next ? `<p class="mzr-text"><b>Sıradaki adım:</b> ${esc(f.next)}</p>` : ''}
-    ${f.text ? `<details><summary>Düzeltilmiş metin${icon('expand_more')}</summary><p class="en-text" lang="en">${esc(f.text)}</p></details>` : ''}
+export const feedbackHtml = (f) => {
+    const score = Math.max(0, Math.min(100, Math.round(Number(f?.score) || 0)));
+    const level = typeof f?.level === 'string' ? f.level.trim() : '';
+    const good = Array.isArray(f?.good) ? f.good : [];
+    const fixes = Array.isArray(f?.fixes) ? f.fixes : [];
+    const next = typeof f?.next === 'string' ? f.next : '';
+    const text = typeof f?.text === 'string' ? f.text : '';
+    return `<section class="mzr-card en-review">
+    <div class="rd-result"><strong>${score}</strong><span>/ 100${level ? `, ${esc(level)} düzeyinde` : ''}</span></div>
+    ${good.map(s => `<p class="mzr-text">${esc(s)}</p>`).join('')}
+    ${fixes.length ? `<ul>${fixes.map(x => `<li><del lang="en">${esc(x?.wrong || '')}</del><ins lang="en">${esc(x?.right || '')}</ins><small>${esc(x?.why || '')}</small></li>`).join('')}</ul>` : '<p class="mzr-text">Belirgin bir hata bulunmadı.</p>'}
+    ${next ? `<p class="mzr-text"><b>Sıradaki adım:</b> ${esc(next)}</p>` : ''}
+    ${text ? `<details><summary>Düzeltilmiş metin${icon('expand_more')}</summary><p class="en-text" lang="en">${esc(text)}</p></details>` : ''}
     <p class="mzr-note">Bu puanı yapay zekâ verdi, resmî bir sınav puanı değildir.</p>
 </section>`;
+};
 
 // ---------- Grafik (IELTS Task 1) ----------
 const TONES = ['var(--blue-fill)', 'var(--amber)', 'var(--green)'];

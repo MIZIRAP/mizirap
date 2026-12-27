@@ -250,7 +250,12 @@ function renderProgram() {
         <p class="mzr-note">${ph.often} · ${minutesText(totalSeconds(items))}${program.scale !== 1 ? ' · azaltılmış doz' : ''}</p>
         <p class="mzr-note">${program.phase < 2 ? 'Sonraki aşama' : 'Devamı'}: ${ph.next}</p></div>
         ${itemRows(items)}
-        ${past.length ? `<div class="mzr-field"><span class="mzr-label">Son seanslarda ağrı (önce → sonra)</span><div class="st-history">${past.map(s => `<span><b>${s.painBefore ?? '–'} → ${s.painAfter}</b><small>${escapeHtml(s.dateStr.slice(8))}.${escapeHtml(s.dateStr.slice(5, 7))}</small></span>`).join('')}</div></div>` : ''}
+        ${past.length ? `<div class="mzr-field"><span class="mzr-label">Son seanslarda ağrı (önce → sonra)</span><div class="st-history">${past.map(s => {
+            const pb = s.painBefore == null || s.painBefore === '' ? '–' : (Number.isFinite(Number(s.painBefore)) ? Number(s.painBefore) : '–');
+            const pa = s.painAfter == null || s.painAfter === '' ? '–' : (Number.isFinite(Number(s.painAfter)) ? Number(s.painAfter) : '–');
+            const ds = String(s.dateStr || '');
+            return `<span><b>${pb} → ${pa}</b><small>${escapeHtml(ds.slice(8))}.${escapeHtml(ds.slice(5, 7))}</small></span>`;
+        }).join('')}</div></div>` : ''}
         ${list('Kaçın', p.avoid, '')}
         ${list('Ağrı kuralı', ['0-3 arası rahat, 4-5 kabul edilebilir, 6 ve üstü fazladır.', 'Seansta artan ağrı ertesi sabaha kadar eski hâline dönmeli.', 'Uyuşma, yayılan ağrı ya da güçsüzlük artıyorsa bırak.'], '')}
         <details class="st-more"><summary>Kaynaklar${icon('expand_more')}</summary><ul>${p.sources.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${t}</a></li>`).join('')}</ul></details>`,
@@ -528,7 +533,7 @@ function renderDone() {
     const isProgram = s.kind === 'program';
     const own = programSessions(s.refId).filter(x => x.id !== s.ref.id);
     $('stretch-done-body').innerHTML = `
-        <div class="mzr-result"><span class="mzr-num">${minutesText(s.durationSeconds)}</span><span class="mzr-note">${escapeHtml(s.name)} · ${s.stepsDone}/${s.stepsTotal} adım</span></div>
+        <div class="mzr-result"><span class="mzr-num">${minutesText(Number(s.durationSeconds) || 0)}</span><span class="mzr-note">${escapeHtml(s.name)} · ${Number(s.stepsDone) || 0}/${Number(s.stepsTotal) || 0} adım</span></div>
         ${isProgram ? `<div class="mzr-field"><span class="mzr-label">Şimdi ağrın kaç? (0 yok, 10 dayanılmaz)</span>${painScale('after', s.painAfter)}</div>
         ${s.painAfter === null ? '' : `<div class="mzr-tip" role="status"><p>${NEXT_TEXT[physioAdvice([s, ...own]).action]}</p></div>`}` : ''}`;
 }

@@ -19,7 +19,7 @@ import {
     serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { getDailySummaryRef } from './dashboard.js';
-import { formatLocalDateYMD, foldText, playBeep, unlockAudio } from './utils.js';
+import { escapeHtml, formatLocalDateYMD, foldText, playBeep, unlockAudio } from './utils.js';
 import { ensureMuscleMap, exerciseCategory } from './exercises.js';
 
 // ─── Utilities ─────────────────────────────────────────────────────────────
@@ -278,10 +278,16 @@ function _buildExState() {
             // If we run out of previous sets but need more, copy the last one
             const fallbackPrevSet = prevSet || prevSets[prevSets.length - 1] || null;
 
+            const rawW = draft?.weight ?? fallbackPrevSet?.weight ?? 60;
+            const rawR = draft?.reps   ?? fallbackPrevSet?.reps   ?? 8;
+            const rawRpe = draft?.rpe  ?? null;
+            const numW = Number(rawW);
+            const numR = Number(rawR);
+            const numRpe = rawRpe === null || rawRpe === '' ? null : Number(rawRpe);
             sets.push({
-                weight: draft?.weight ?? fallbackPrevSet?.weight ?? 60,
-                reps:   draft?.reps   ?? fallbackPrevSet?.reps   ?? 8,
-                rpe:    draft?.rpe    ?? null,
+                weight: Number.isFinite(numW) && numW >= 0 ? numW : 60,
+                reps:   Number.isFinite(numR) && numR > 0 ? Math.round(numR) : 8,
+                rpe:    Number.isFinite(numRpe) && numRpe >= 6 && numRpe <= 10 ? Math.round(numRpe) : null,
 
             });
         }
@@ -408,8 +414,11 @@ function _renderSessionExercises() {
             }
 
             const isOpen = _openExAccordions.has(ex.id);
-            const prevLine = (state.prevBestWeight !== null)
-                ? `Son antrenman: ${state.prevBestWeight}kg × ${state.prevBestReps} reps`
+            const safeExId = escapeHtml(ex.id);
+            const prevW = Number(state.prevBestWeight);
+            const prevR = Number(state.prevBestReps);
+            const prevLine = (state.prevBestWeight !== null && Number.isFinite(prevW))
+                ? `Son antrenman: ${prevW}kg × ${Number.isFinite(prevR) ? prevR : 0} reps`
                 : '';
 
             const card = document.createElement('article');
@@ -417,22 +426,22 @@ function _renderSessionExercises() {
             card.id = `session-card-${ex.id}`;
 
             card.innerHTML = `
-                <button class="w-full p-4 flex items-center justify-between focus:outline-none" data-action="sessionToggleExAccordion" data-ex-id="${ex.id}">
+                <button class="w-full p-4 flex items-center justify-between focus:outline-none" data-action="sessionToggleExAccordion" data-ex-id="${safeExId}">
                     <div class="flex items-center gap-4">
                         <div class="w-12 h-12 rounded-full bg-page flex items-center justify-center shrink-0" style="box-shadow: var(--inset);">
                             <span class="material-symbols-rounded text-ink text-xl">fitness_center</span>
                         </div>
                         <div class="text-left min-w-0">
-                            <h3 class="font-title-sm text-title-sm text-ink mb-1 truncate">${escHtml(ex.name)}</h3>
+                            <h3 class="font-title-sm text-title-sm text-ink mb-1 truncate">${escapeHtml(ex.name)}</h3>
                             <p class="font-body-sm text-body-sm text-ink-2 truncate">${prevLine}</p>
                         </div>
                     </div>
                     <div class="flex items-center gap-3 shrink-0">
-                        <span class="material-symbols-rounded text-ink-3 transition-transform duration-300 transform ${isOpen ? 'rotate-180' : ''}" id="chevron-${ex.id}">expand_more</span>
+                        <span class="material-symbols-rounded text-ink-3 transition-transform duration-300 transform ${isOpen ? 'rotate-180' : ''}" id="chevron-${safeExId}">expand_more</span>
                     </div>
                 </button>
-                <div id="accordion-body-${ex.id}" class="${isOpen ? '' : 'hidden'} border-t border-sep">
-                    <div class="flex flex-col gap-3 p-4 bg-page" id="sets-container-${ex.id}"></div>
+                <div id="accordion-body-${safeExId}" class="${isOpen ? '' : 'hidden'} border-t border-sep">
+                    <div class="flex flex-col gap-3 p-4 bg-page" id="sets-container-${safeExId}"></div>
                 </div>
             `;
 
@@ -475,18 +484,22 @@ function _renderSets(exId, optionalContainer) {
 // ─── HTML templates ────────────────────────────────────────────────────────
 
 function _activeSetHTML(exId, setIdx, set, isCurrent = false, isCompleted = false) {
-    const currentE1RM = calculateE1RM(set.weight, set.reps, set.rpe);
-    const isRoughEstimate = set.rpe === null;
+    const safeExId = escapeHtml(exId);
+    const safeWeight = Number.isFinite(Number(set.weight)) ? Number(set.weight) : 0;
+    const safeReps = Number.isFinite(Number(set.reps)) ? Number(set.reps) : 0;
+    const safeRpe = set.rpe === null || set.rpe === undefined ? null : (Number(set.rpe) || null);
+    const currentE1RM = calculateE1RM(safeWeight, safeReps, safeRpe);
+    const isRoughEstimate = safeRpe === null;
     const e1rmDisplay = isRoughEstimate
         ? `<span class="italic">~${currentE1RM}kg</span>`
         : `<span>${currentE1RM}kg</span>`;
 
     const rpeButtons = [6, 7, 8, 9, 10].map(r => {
-        const isSelected = set.rpe === r;
+        const isSelected = safeRpe === r;
         const btnClass = isSelected
             ? 'flex-1 py-3 neo-inset rounded-xl font-body-md text-body-md text-blue font-bold bg-blue-soft'
             : 'flex-1 py-3 neo-surface rounded-xl font-body-md text-body-md text-ink-2 neo-surface-interactive';
-        return `<button data-action="sessionSetRPE" data-ex-id="${exId}" data-set-idx="${setIdx}" data-rpe="${r}" class="${btnClass}">${r}</button>`;
+        return `<button data-action="sessionSetRPE" data-ex-id="${safeExId}" data-set-idx="${setIdx}" data-rpe="${r}" class="${btnClass}">${r}</button>`;
     }).join('');
 
     const titleText = isCompleted ? 'Tamamlandı' : (isCurrent ? 'Şu anki set' : 'Bekliyor');
@@ -496,7 +509,7 @@ function _activeSetHTML(exId, setIdx, set, isCurrent = false, isCompleted = fals
     if (isCurrent) numBgClass = 'bg-blue-soft text-blue';
     if (isCompleted) numBgClass = 'bg-green-soft text-green';
 
-    const rpeLabel = (set.rpe && isCompleted) ? `<span class="font-label-sm text-label-sm text-ink-3 ml-2" id="rpe-summary-${exId}-${setIdx}">RPE ${set.rpe}</span>` : `<span class="font-label-sm text-label-sm text-ink-3 ml-2" id="rpe-summary-${exId}-${setIdx}"></span>`;
+    const rpeLabel = (safeRpe && isCompleted) ? `<span class="font-label-sm text-label-sm text-ink-3 ml-2" id="rpe-summary-${safeExId}-${setIdx}">RPE ${safeRpe}</span>` : `<span class="font-label-sm text-label-sm text-ink-3 ml-2" id="rpe-summary-${safeExId}-${setIdx}"></span>`;
     const chevronColor = 'text-ink-3';
 
     // Auto-expand the current set. Users can toggle freely.
@@ -512,11 +525,11 @@ function _activeSetHTML(exId, setIdx, set, isCurrent = false, isCompleted = fals
                 <div class="w-8 h-8 rounded-full flex items-center justify-center ${numBgClass}">
                     ${isCompleted ? '<span class="material-symbols-rounded text-sm">check</span>' : `<span class="font-title-sm text-title-sm font-bold">${setIdx + 1}</span>`}
                 </div>
-                <span class="font-body-sm text-body-sm ${titleClass}" id="set-summary-${exId}-${setIdx}">${titleText}</span>
+                <span class="font-body-sm text-body-sm ${titleClass}" id="set-summary-${safeExId}-${setIdx}">${titleText}</span>
                 ${rpeLabel}
             </div>
             <div class="flex items-center gap-2">
-                <span class="font-label-sm text-ink-2" id="set-metrics-${exId}-${setIdx}">${formatWeight(set.weight)}kg × ${set.reps}</span>
+                <span class="font-label-sm text-ink-2" id="set-metrics-${safeExId}-${setIdx}">${formatWeight(safeWeight)}kg × ${safeReps}</span>
                 <span class="material-symbols-rounded ${chevronColor} transition-transform duration-300 transform ${isExpanded ? 'rotate-180' : ''}" data-icon="expand_more">expand_more</span>
             </div>
         </button>
@@ -529,11 +542,11 @@ function _activeSetHTML(exId, setIdx, set, isCurrent = false, isCompleted = fals
                         <div class="flex-1 flex flex-col items-center">
                             <span class="font-label-sm text-label-sm text-ink-2 mb-2">Ağırlık (kg)</span>
                             <div class="flex items-center justify-center gap-2 w-full">
-                                <button data-action="sessionStepWeight" aria-label="Ağırlığı azalt" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="-2.5" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
+                                <button data-action="sessionStepWeight" aria-label="Ağırlığı azalt" data-ex-id="${safeExId}" data-set-idx="${setIdx}" data-delta="-2.5" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
                                     <span class="material-symbols-rounded text-lg" data-icon="remove">remove</span>
                                 </button>
-                                <input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="6" class="session-num" aria-label="Ağırlık (kg)" id="weight-val-${exId}-${setIdx}" data-num="weight" data-ex-id="${exId}" data-set-idx="${setIdx}" value="${formatWeight(set.weight)}" ${isFuture ? 'disabled' : ''}>
-                                <button data-action="sessionStepWeight" aria-label="Ağırlığı artır" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="2.5" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
+                                <input type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" maxlength="6" class="session-num" aria-label="Ağırlık (kg)" id="weight-val-${safeExId}-${setIdx}" data-num="weight" data-ex-id="${safeExId}" data-set-idx="${setIdx}" value="${formatWeight(safeWeight)}" ${isFuture ? 'disabled' : ''}>
+                                <button data-action="sessionStepWeight" aria-label="Ağırlığı artır" data-ex-id="${safeExId}" data-set-idx="${setIdx}" data-delta="2.5" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
                                     <span class="material-symbols-rounded text-lg" data-icon="add">add</span>
                                 </button>
                             </div>
@@ -544,11 +557,11 @@ function _activeSetHTML(exId, setIdx, set, isCurrent = false, isCompleted = fals
                         <div class="flex-1 flex flex-col items-center">
                             <span class="font-label-sm text-label-sm text-ink-2 mb-2">Tekrar</span>
                             <div class="flex items-center justify-center gap-2 w-full">
-                                <button data-action="sessionStepReps" aria-label="Tekrarı azalt" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="-1" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
+                                <button data-action="sessionStepReps" aria-label="Tekrarı azalt" data-ex-id="${safeExId}" data-set-idx="${setIdx}" data-delta="-1" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
                                     <span class="material-symbols-rounded text-lg" data-icon="remove">remove</span>
                                 </button>
-                                <input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" class="session-num" aria-label="Tekrar" id="reps-val-${exId}-${setIdx}" data-num="reps" data-ex-id="${exId}" data-set-idx="${setIdx}" value="${set.reps}" ${isFuture ? 'disabled' : ''}>
-                                <button data-action="sessionStepReps" aria-label="Tekrarı artır" data-ex-id="${exId}" data-set-idx="${setIdx}" data-delta="1" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
+                                <input type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="6" class="session-num" aria-label="Tekrar" id="reps-val-${safeExId}-${setIdx}" data-num="reps" data-ex-id="${safeExId}" data-set-idx="${setIdx}" value="${safeReps}" ${isFuture ? 'disabled' : ''}>
+                                <button data-action="sessionStepReps" aria-label="Tekrarı artır" data-ex-id="${safeExId}" data-set-idx="${setIdx}" data-delta="1" class="w-10 h-10 neo-inset-circle flex items-center justify-center text-ink-2 neo-surface-interactive hover:text-blue transition-colors">
                                     <span class="material-symbols-rounded text-lg" data-icon="add">add</span>
                                 </button>
                             </div>
@@ -566,9 +579,9 @@ function _activeSetHTML(exId, setIdx, set, isCurrent = false, isCompleted = fals
                     <!-- Actions & e1RM -->
                     <div class="flex justify-between items-center mt-4">
                         <div class="neo-inset-pill px-4 py-2 inline-flex items-center">
-                            <span class="font-label-sm text-label-sm font-bold text-purple" id="e1rm-display-${exId}-${setIdx}">Tahmini e1RM: ${e1rmDisplay}</span>
+                            <span class="font-label-sm text-label-sm font-bold text-purple" id="e1rm-display-${safeExId}-${setIdx}">Tahmini e1RM: ${e1rmDisplay}</span>
                         </div>
-                        ${isCurrent ? `<button class="px-5 py-2 rounded-full bg-blue text-white font-title-sm text-title-sm shadow-sm active:scale-95 transition-transform" data-action="sessionCompleteSet" data-ex-id="${exId}" data-set-idx="${setIdx}">Tamamla</button>` : ''}
+                        ${isCurrent ? `<button class="px-5 py-2 rounded-full bg-blue text-white font-title-sm text-title-sm shadow-sm active:scale-95 transition-transform" data-action="sessionCompleteSet" data-ex-id="${safeExId}" data-set-idx="${setIdx}">Tamamla</button>` : ''}
                     </div>
                 </div>
             </div>
@@ -1110,12 +1123,6 @@ document.addEventListener('visibilitychange', () => {
 
 
 // ─── Helper ────────────────────────────────────────────────────────────────
-
-function escHtml(str) {
-    const d = document.createElement('div');
-    d.textContent = str;
-    return d.innerHTML;
-}
 
 function toggleSet(button) {
     const content = button.nextElementSibling;

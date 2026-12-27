@@ -75,14 +75,16 @@ function renderExerciseDetail() {
     document.getElementById('ex-detail-equip').textContent = data.equipment || "Serbest Ağırlık";
     
     // 2. Stats
-    if (data.personalRecord && data.personalRecord.weight) {
-        document.getElementById('ex-detail-pr').innerHTML = `${Number(data.personalRecord.weight)}<span class="text-[10px]">kg</span> <span class="text-xs text-ink-2 font-normal ml-1">x${Number(data.personalRecord.reps) || 0}</span>`;
+    const prWeight = Number(data.personalRecord?.weight);
+    if (Number.isFinite(prWeight) && prWeight > 0) {
+        document.getElementById('ex-detail-pr').innerHTML = `${prWeight}<span class="text-[10px]">kg</span> <span class="text-xs text-ink-2 font-normal ml-1">x${Number(data.personalRecord.reps) || 0}</span>`;
     } else {
         document.getElementById('ex-detail-pr').textContent = "-";
     }
     
-    if (data.maxVolume && data.maxVolume.value) {
-        document.getElementById('ex-detail-max-vol').innerHTML = `${Number(data.maxVolume.value)}<span class="text-[10px]">kg</span>`;
+    const maxVol = Number(data.maxVolume?.value);
+    if (Number.isFinite(maxVol) && maxVol > 0) {
+        document.getElementById('ex-detail-max-vol').innerHTML = `${maxVol}<span class="text-[10px]">kg</span>`;
     } else {
         document.getElementById('ex-detail-max-vol').textContent = "-";
     }
@@ -210,8 +212,9 @@ function renderHistoryList() {
     
     visibleEntries.forEach((entry, i) => {
         // Değişim, bir önceki antrenmanın hacmine göre
+        const entryVol = Number(entry.totalVolume) || 0;
         const prevVolume = Number(sorted[i + 1]?.totalVolume) || 0;
-        const change = prevVolume > 0 ? Math.round(((entry.totalVolume - prevVolume) / prevVolume) * 100) : null;
+        const change = prevVolume > 0 ? Math.round(((entryVol - prevVolume) / prevVolume) * 100) : null;
         const [chgColor, chgIcon] = change > 0 ? ['text-green', 'trending_up'] : change < 0 ? ['text-red', 'trending_down'] : ['text-ink-2', 'trending_flat'];
         const chgHtml = change === null ? '' : `<div class="${chgColor} text-xs font-bold flex items-center"><span class="material-symbols-rounded text-[14px]">${chgIcon}</span>%${Math.abs(change)}</div>`;
 
@@ -221,12 +224,14 @@ function renderHistoryList() {
         const prBadge = entry.isPR ? `<span class="text-amber material-symbols-rounded text-lg drop-shadow-md" title="Yeni PR!">workspace_premium</span>` : '';
         
         let setsHtml = '';
-        if (entry.sets && entry.sets.length > 0) {
+        if (Array.isArray(entry.sets) && entry.sets.length > 0) {
             setsHtml = `<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3 pt-3 border-t border-sep">`;
             entry.sets.forEach((set, idx) => {
+                const reps = Number(set?.reps) || 0;
+                const weight = Number(set?.weight) || 0;
                 setsHtml += `<div class="bg-page px-2 py-1.5 rounded-lg flex justify-between items-center text-xs" style="box-shadow: var(--inset);">
                     <span class="font-semibold text-ink-2">${idx+1}. Set</span>
-                    <span class="font-bold text-ink">${set.reps} <span class="text-[10px] font-normal">x</span> ${set.weight}kg</span>
+                    <span class="font-bold text-ink">${reps} <span class="text-[10px] font-normal">x</span> ${weight}kg</span>
                 </div>`;
             });
             setsHtml += `</div>`;
@@ -245,7 +250,7 @@ function renderHistoryList() {
                 </div>
             </div>
             <div class="text-sm text-ink-2 mt-1">
-                Toplam Hacim: <span class="font-bold text-ink">${entry.totalVolume} kg</span>
+                Toplam Hacim: <span class="font-bold text-ink">${entryVol} kg</span>
             </div>
             ${setsHtml}
         </div>

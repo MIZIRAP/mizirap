@@ -60,6 +60,7 @@ async function userOf(request, env) {
         const claims = JSON.parse(new TextDecoder().decode(fromB64url(body)));
         const now = Date.now() / 1000;
         if (alg !== "RS256" || claims.aud !== env.PROJECT_ID || claims.iss !== `https://securetoken.google.com/${env.PROJECT_ID}` || !(claims.exp > now) || !(claims.iat <= now + 60) || !claims.sub) return null;
+        if (claims.email_verified !== true && claims.firebase?.sign_in_provider !== "anonymous") return null;
         if (!certs || Date.now() - certs.at > 3_600_000 || !certs.keys.some(k => k.kid === kid)) {
             certs = { at: Date.now(), keys: (await (await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com")).json()).keys };
         }

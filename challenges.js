@@ -263,20 +263,28 @@ function renderDashboard(container, cfg, data) {
 
     const historyHtml = history.length === 0
         ? `<div class="text-xs text-ink-2 italic px-2 py-3 text-center">Henüz tamamlanmış gün yok. İlk antrenmanına başla!</div>`
-        : history.slice().reverse().slice(0, 15).map(h => `
+        : history.slice().reverse().slice(0, 15).map(h => {
+            const dayNum = Number(h?.day) || 0;
+            const setText = (Array.isArray(h?.sets) ? h.sets : []).map(n => Number(n) || 0).join(' · ');
+            const repsNum = Number(h?.totalReps) || 0;
+            return `
             <div class="flex items-center justify-between py-2.5 px-3 rounded-xl bg-page" style="box-shadow: var(--raised-sm);">
                 <div class="flex items-center gap-2.5 min-w-0">
                     <div class="rounded-lg flex items-center justify-center shrink-0 bg-green-soft" style="width: 30px; height: 30px;">
                         <span class="material-symbols-rounded text-[18px] text-green">check_circle</span>
                     </div>
                     <div class="flex flex-col min-w-0">
-                        <span class="text-xs font-bold text-ink">Gün ${h.day} • ${escapeHtml(h.dateStr || '')}</span>
-                        <span class="text-[10px] text-ink-2 truncate">Setler: ${(h.sets || []).join(' · ')}</span>
+                        <span class="text-xs font-bold text-ink">Gün ${dayNum} • ${escapeHtml(h?.dateStr || '')}</span>
+                        <span class="text-[10px] text-ink-2 truncate">Setler: ${setText}</span>
                     </div>
                 </div>
-                <span class="text-xs font-extrabold shrink-0 text-${cfg.color}">${h.totalReps || 0}</span>
+                <span class="text-xs font-extrabold shrink-0 text-${cfg.color}">${repsNum}</span>
             </div>
-        `).join('');
+        `;
+        }).join('');
+
+    const initMaxNum = Number(data.initialMax) || 0;
+    const totalRepsNum = Number(data.totalReps) || 0;
 
     container.innerHTML = `
         <!-- Özet Kartı -->
@@ -293,7 +301,7 @@ function renderDashboard(container, cfg, data) {
                 </div>
                 <div class="text-right">
                     <span class="text-[10px] font-bold uppercase text-ink-2">Başlangıç Maks.</span>
-                    <div class="text-sm font-extrabold text-ink">${data.initialMax} ${cfg.unit}</div>
+                    <div class="text-sm font-extrabold text-ink">${initMaxNum} ${cfg.unit}</div>
                 </div>
             </div>
 
@@ -310,7 +318,7 @@ function renderDashboard(container, cfg, data) {
             <div class="grid grid-cols-2 gap-3 pt-1">
                 <div class="rounded-xl p-3 bg-page flex flex-col" style="box-shadow: var(--inset);">
                     <span class="text-[10px] font-bold text-ink-2 uppercase">Toplam Yapılan</span>
-                    <span class="text-base font-extrabold text-ink">${data.totalReps || 0}</span>
+                    <span class="text-base font-extrabold text-ink">${totalRepsNum}</span>
                 </div>
                 <div class="rounded-xl p-3 bg-page flex flex-col" style="box-shadow: var(--inset);">
                     <span class="text-[10px] font-bold text-ink-2 uppercase">${finished ? 'Son Gün Hedefi' : 'Bugünkü Hedef'}</span>
