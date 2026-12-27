@@ -37,6 +37,7 @@ HTML veya JS dosyalarına yeni Tailwind utility sınıfları eklendiğinde ya da
 2. Yeni bir yerel `.js` modülü eklendiyse, çift yüklemeyi önlemek için mutlaka [index.html](./index.html) içindeki `importmap`'e `./dosya.js` kaydını `?v=...` parametresiyle ekle.
 3. [tailwind-build.css](./tailwind-build.css) veya [style.css](./style.css) değiştiyse [index.html](./index.html) içindeki ilgili `<link href="...?v=...">` sürüm parametresini artır.
 4. PWA istemcilerinin yeni sürümü indirmesi için [sw.js](./sw.js) içindeki `CACHE_NAME` değerini bir artır (ör. `mizirap-static-v13` -> `mizirap-static-v14`). `VENDOR_CACHE` değerine dokunma.
+5. `push-worker/` siteye değil Cloudflare'e yüklenir; orada değişiklik yapılırsa kullanıcı yeniden kurmalıdır.
 5. Yeni bir Material simgesi kullanıldıysa adını [index.html](./index.html) içindeki `#icon-font` bağlantısının `icon_names` listesine alfabetik sırayla ekle; listede olmayan simge ekranda yazı olarak görünür.
 6. Ekran HTML'i `screens/<modül>.js` dosyalarındadır; değişince diğer modüller gibi sürümünü artır. Yeni bir pencere ya da ekran eklerken `index.html`'de yerini tutan `<template data-part="öğe-kimliği"></template>` satırını da ekle.
 7. `assets/exercises/muscle-map.js` değiştiyse [exercises.js](./exercises.js) içindeki `MUSCLE_MAP_URL` sürümünü artır.

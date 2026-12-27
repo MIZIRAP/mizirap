@@ -1070,6 +1070,7 @@ body.ai-chat-open #main-bottom-navbar { opacity: 0 !important; visibility: hidde
 .mk-back { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; margin: -10px 0 -14px -6px; padding: 0 8px 0 0; border: 0; background: none; font-size: 15px; font-weight: 600; color: var(--blue); }
 .mk-row { align-items: center; padding-right: 12px; }
 .mk-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
+#market-place-modal .mzr-search { flex: none; margin: 4px 18px 12px; }
 .mk-row { position: relative; } .mk-go { position: absolute; inset: 0; border-radius: inherit; } .mk-row:has(.mk-go:active) { background: var(--fill); }
 .mk-row .mk-add { position: relative; z-index: 1; } .mk-stores a { position: relative; z-index: 1; padding: 5px 0; margin: -5px 0; color: inherit; text-decoration: none; }
 .mk-sheet-row { color: inherit; text-decoration: none; }

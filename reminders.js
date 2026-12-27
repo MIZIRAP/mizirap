@@ -388,6 +388,7 @@ function bindEvents() {
             }
         }
         try { localStorage.setItem(notifyKey(), sw.checked ? '1' : '0'); } catch {}
+        document.dispatchEvent(new CustomEvent('mizirap:planChanged'));
     });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
     document.addEventListener('viewChanged', (e) => {
@@ -406,6 +407,7 @@ export function initReminders(uid) {
         loaded = true;
         render();
         check();
+        document.dispatchEvent(new CustomEvent('mizirap:planChanged'));
     }, err => console.error('Hatırlatıcılar yüklenemedi:', err)));
     clearInterval(timer);
     let minute = '';

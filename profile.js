@@ -1354,11 +1354,13 @@ async function exportUserDataJson() {
 
     try {
         // Sunucudan okunur ve hata yutulmaz: eksik yedek sessizce "başarılı" görünmesin
-        const [profileSnap, waterSetSnap, calSetSnap, mealPlanSnap, ...colSnaps] = await Promise.all([
+        const [profileSnap, waterSetSnap, calSetSnap, mealPlanSnap, exercisesSnap, marketSnap, ...colSnaps] = await Promise.all([
             getDocFromServer(doc(db, 'users', currentUid, 'profile', 'data')),
             getDocFromServer(doc(db, 'users', currentUid, 'settings', 'water')),
             getDocFromServer(doc(db, 'users', currentUid, 'settings', 'calories')),
             getDocFromServer(doc(db, 'users', currentUid, 'settings', 'mealPlan')),
+            getDocFromServer(doc(db, 'users', currentUid, 'settings', 'exercises')),
+            getDocFromServer(doc(db, 'users', currentUid, 'settings', 'market')),
             ...BACKUP_COLLECTIONS.map(c => getDocsFromServer(collection(db, 'users', currentUid, c)))
         ]);
 
@@ -1370,10 +1372,12 @@ async function exportUserDataJson() {
                 'profile/data': profileSnap && profileSnap.exists() ? serializeDocData(profileSnap.data()) : null,
                 'settings/water': waterSetSnap && waterSetSnap.exists() ? serializeDocData(waterSetSnap.data()) : null,
                 'settings/calories': calSetSnap && calSetSnap.exists() ? serializeDocData(calSetSnap.data()) : null,
-                'settings/mealPlan': mealPlanSnap && mealPlanSnap.exists() ? serializeDocData(mealPlanSnap.data()) : null
+                'settings/mealPlan': mealPlanSnap && mealPlanSnap.exists() ? serializeDocData(mealPlanSnap.data()) : null,
+                'settings/exercises': exercisesSnap.exists() ? serializeDocData(exercisesSnap.data()) : null,
+                'settings/market': marketSnap.exists() ? serializeDocData(marketSnap.data()) : null
             },
             collections: {},
-            exercises: backupExercises(currentUid)   // yalnızca cihazda durur
+            exercises: backupExercises(currentUid)   // hesaba henüz taşınmamış cihaz kayıtları da girsin
         };
 
         BACKUP_COLLECTIONS.forEach((name, idx) => {
@@ -1432,7 +1436,7 @@ async function importUserDataJson(file) {
 
     const ops = [];
     if (parsed.docs && typeof parsed.docs === 'object') {
-        ['profile/data', 'settings/water', 'settings/calories', 'settings/mealPlan'].forEach(pathKey => {
+        ['profile/data', 'settings/water', 'settings/calories', 'settings/mealPlan', 'settings/exercises', 'settings/market'].forEach(pathKey => {
             const val = parsed.docs[pathKey];
             if (val && typeof val === 'object') {
                 const [colName, docId] = pathKey.split('/');

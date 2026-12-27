@@ -2,6 +2,8 @@
 import { escapeHtml, foldText } from "./utils.js";
 import { openSheet, closeSheet } from "./sheet.js";
 import { offerUndo } from "./undo.js";
+import { db } from "./firebase-config.js";
+import { deleteField, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { EXERCISE_LIST } from "./exercise-list.js";
 
 const MUSCLE_MAP_URL = 'assets/exercises/muscle-map.js?v=20261226-1';
@@ -92,6 +94,14 @@ export function ensureMuscleMap() {
 
 // ---------- Kullanıcının eklediği hareketler ----------
 const customKey = (id = uid) => `miz_custom_exercises_${id}`;
+
+// Hesaptaki kayıt: users/{uid}/settings/exercises { custom: { ad: kas grubu }, favorites: { ad: true } }.
+// Cihazdaki liste onun kopyasıdır; ekran beklemeden çizilir ve çevrimdışı çalışır.
+let unsubscribe = null;
+const syncedKey = (id = uid) => `miz_exercises_synced_${id}`;
+function saveRemote(change, id = uid) {
+    setDoc(doc(db, "users", id, "settings", "exercises"), change, { merge: true }).catch(err => console.error('Hareketler hesaba kaydedilemedi:', err));
+}
 
 function readList(key) {
     try {
@@ -184,6 +194,7 @@ function toggleFavorite(item) {
     const favs = readList(favKey());
     const next = favs.includes(name) ? favs.filter(f => f !== name) : [...favs, name];
     localStorage.setItem(favKey(), JSON.stringify(next));
+    saveRemote({ favorites: { [name]: next.includes(name) ? true : deleteField() } });
     syncFavorites();
     applyFilters();
 }
@@ -278,6 +289,7 @@ window.saveNewExercise = () => {
     }
     const ex = { name, muscleGroup: document.querySelector('input[name="newExerciseMuscle"]:checked').value };
     localStorage.setItem(customKey(), JSON.stringify([...customExercises(), ex]));
+    saveRemote({ custom: { [name]: ex.muscleGroup } });
     registerCustomMuscles();
     addToLibrary(ex);
     syncFavorites();
@@ -293,6 +305,7 @@ window.deleteCurrentExercise = () => {
     const wasFav = readList(favKey()).includes(name);
     localStorage.setItem(customKey(), JSON.stringify(customExercises().filter(ex => ex.name !== name)));
     localStorage.setItem(favKey(), JSON.stringify(readList(favKey()).filter(f => f !== name)));
+    saveRemote({ custom: { [name]: deleteField() }, favorites: { [name]: deleteField() } });
     unregisterCustom(name);
     item.remove();
     openItem = null;
@@ -302,6 +315,7 @@ window.deleteCurrentExercise = () => {
     offerUndo('Hareket silindi', () => {
         if (!customExercises().some(ex => ex.name === name)) localStorage.setItem(customKey(), JSON.stringify([...customExercises(), deleted]));
         if (wasFav) localStorage.setItem(favKey(), JSON.stringify([...new Set([...readList(favKey()), name])]));
+        saveRemote({ custom: { [name]: deleted.muscleGroup }, ...(wasFav && { favorites: { [name]: true } }) });
         addToLibrary(deleted);
         registerCustomMuscles();
         syncFavorites();
@@ -314,6 +328,36 @@ export function initExercises(userId) {
     clearExercises();
     uid = userId;
     drawBuiltIns();
+    redraw();
+    unsubscribe = onSnapshot(doc(db, "users", userId, "settings", "exercises"), snap => {
+        // Çevrimdışı ve daha önce hiç okunmamışsa "kayıt yok" yanıtı güvenilir değildir
+        if (uid === userId && (snap.exists() || !snap.metadata.fromCache)) receive(snap.data() || {});
+    }, err => console.error('Hareketler okunamadı:', err));
+}
+
+// Hesaptaki liste cihaza yazılır. İlk seferde cihazda birikmiş kayıtlar hesaba eklenir.
+function receive({ custom = {}, favorites = {} }) {
+    const group = (name) => hasOwn(CUSTOM_MUSCLES, custom[name]) ? custom[name] : 'Göğüs';
+    const remote = { custom: Object.keys(custom).map(name => ({ name, muscleGroup: group(name) })), favorites: Object.keys(favorites) };
+    if (localStorage.getItem(syncedKey()) !== '1') {
+        const extra = { custom: customExercises().filter(ex => !hasOwn(custom, ex.name)), favorites: readList(favKey()).filter(n => !hasOwn(favorites, n)) };
+        remote.custom.push(...extra.custom);
+        remote.favorites.push(...extra.favorites);
+        localStorage.setItem(syncedKey(), '1');
+        if (extra.custom.length || extra.favorites.length) saveRemote(asMaps(extra));
+    }
+    const same = (key, list) => JSON.stringify([...readList(key)].map(v => v.name || v).sort()) === JSON.stringify(list.map(v => v.name || v).sort());
+    if (same(customKey(), remote.custom) && same(favKey(), remote.favorites)) return;
+    localStorage.setItem(customKey(), JSON.stringify(remote.custom));
+    localStorage.setItem(favKey(), JSON.stringify(remote.favorites));
+    redraw();
+}
+const asMaps = ({ custom, favorites }) => ({ custom: Object.fromEntries(custom.map(ex => [ex.name, ex.muscleGroup])), favorites: Object.fromEntries(favorites.map(n => [n, true])) });
+
+function redraw() {
+    const names = new Set(customExercises().map(ex => ex.name));
+    [...registered].filter(n => !names.has(n)).forEach(unregisterCustom);
+    items().forEach(i => { if (i.dataset.custom === 'true' && !names.has(nameOf(i))) i.remove(); });
     customExercises().forEach(addToLibrary);
     registerCustomMuscles();
     syncFavorites();
@@ -321,13 +365,15 @@ export function initExercises(userId) {
 }
 
 export function clearExercises() {
+    unsubscribe?.();
+    unsubscribe = null;
     [...registered].forEach(unregisterCustom);
     items().forEach(i => { if (i.dataset.custom === 'true') i.remove(); });
     openItem = null;
     uid = null;
 }
 
-// ---------- Yedek (yalnızca bu cihazda duran kayıtlar) ----------
+// ---------- Yedek ----------
 export const backupExercises = (userId) => ({
     custom: readList(customKey(userId)),
     favorites: readList(favKey(userId))
@@ -348,6 +394,7 @@ export function restoreExercises(userId, data) {
     const byName = new Map([...readList(customKey(userId)), ...custom].map(ex => [foldText(ex.name), ex]));
     localStorage.setItem(customKey(userId), JSON.stringify([...byName.values()]));
     localStorage.setItem(favKey(userId), JSON.stringify([...new Set([...readList(favKey(userId)), ...favorites])]));
-    if (uid === userId) initExercises(userId);
+    saveRemote(asMaps({ custom, favorites }), userId);
+    if (uid === userId) redraw();
     return custom.length + favorites.length;
 }

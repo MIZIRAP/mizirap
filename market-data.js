@@ -2,7 +2,7 @@
 // 1) GitHub Actions'ın (scripts/market) günde iki kez topladığı kampanyalar ve Migros fiyatları,
 // 2) marketfiyati.org.tr (TÜBİTAK): dört marketin raf fiyatı, ürün sorulduğunda canlı alınır.
 import { db } from "./firebase-config.js";
-import { collection, getDocs } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, doc, getDoc, getDocs, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { formatLocalDateYMD } from "./utils.js";
 import { compareStores, findProducts, keyOf, prepareMatch, prepareSearch, productKey, searchText } from "./market-match.js";
 
@@ -48,8 +48,39 @@ export const isOnSale = (query, deals) => dealsFor(query, deals).some(d => !d.s 
 
 // ---------- Canlı raf fiyatları ----------
 const API = "https://api.marketfiyati.org.tr/api/v2/";
-// Fiyatlar şubeye bağlıdır; İstanbul'da birbirine yakın üçer şubenin en düşüğü alınır
-const PLACE = { latitude: 41.0082, longitude: 28.9784, distance: 5 };
+// Fiyatlar şubeye bağlıdır; seçilen yere yakın üçer şubenin en düşüğü alınır. Yer seçilmediyse İstanbul merkezi.
+// Kayıt: users/{uid}/settings/market { label, latitude, longitude }; konum yaklaşık (1 km) tutulur
+const DEFAULT_PLACE = { label: 'İstanbul (Fatih)', latitude: 41.0082, longitude: 28.9784 };
+const NEAR_KM = 5, FAR_KM = 20;
+const PLACE_SEARCH = 'https://harita.marketfiyati.org.tr/Service/api/v1/AutoSuggestion/Search?words=';
+let place = null, placePromise = null, distance = NEAR_KM;
+const placeDoc = (uid) => doc(db, "users", uid, "settings", "market");
+const validPlace = (p) => Number.isFinite(p?.latitude) && Number.isFinite(p?.longitude) ? { label: String(p.label || 'Seçtiğin yer').slice(0, 80), latitude: p.latitude, longitude: p.longitude } : null;
+/** Fiyatların alındığı yer: { label, latitude, longitude, chosen } */
+export function loadPlace(uid = localStorage.getItem('uid')) {
+    placePromise ||= getDoc(placeDoc(uid)).then(s => validPlace(s.data())).then(p => place = p ? { ...p, chosen: true } : DEFAULT_PLACE);
+    placePromise.catch(() => { placePromise = null; });
+    return placePromise;
+}
+export const placeKey = (uid) => loadPlace(uid).then(p => `${p.latitude},${p.longitude}`);
+/** Yeri değiştirir; null varsayılana döner. Eski yerin fiyatları bellekten silinir. */
+export async function savePlace(uid, next) {
+    const round = (n) => Math.round(n * 100) / 100;
+    const p = next && validPlace(next);
+    if (next && !p) throw new Error('Konum geçersiz.');
+    await setDoc(placeDoc(uid), p ? { label: p.label, latitude: round(p.latitude), longitude: round(p.longitude) } : { label: null, latitude: null, longitude: null });
+    placePromise = depots = null;
+    [live, offers, shelves].forEach(m => m.clear());
+    return loadPlace(uid);
+}
+/** Semt, mahalle ya da ilçe adı arar: [{ label, latitude, longitude }] */
+export async function searchPlaces(words) {
+    const res = await fetch(PLACE_SEARCH + encodeURIComponent(words.trim()), { signal: AbortSignal.timeout(12_000) });
+    if (!res.ok) throw new Error(`places ${res.status}`);
+    const rows = ((await res.json()) || []).map(x => ({ label: [x[4], x[5], x[6]].filter(Boolean).join(', '), latitude: Number(x[8]), longitude: Number(x[7]) }));
+    return [...new Map(rows.filter(r => r.label && r.latitude && r.longitude).map(r => [r.label, r])).values()].slice(0, 12);
+}
+const here = () => ({ latitude: (place || DEFAULT_PLACE).latitude, longitude: (place || DEFAULT_PLACE).longitude, distance });
 const DEPOTS_PER_STORE = 3;
 const PAGE_SIZE = 25;       // sunucu daha fazlasını vermiyor
 const PAGES = 3;
@@ -64,7 +95,13 @@ const post = async (path, body) => {
     return res.json();
 };
 function loadDepots() {
-    depots ||= post('nearest', PLACE).then(all => Object.keys(STORES).flatMap(s => all.filter(d => d.marketName === s).slice(0, DEPOTS_PER_STORE).map(d => d.id)));
+    const near = (km) => { distance = km; return post('nearest', here()); };
+    const missing = (all) => Object.keys(STORES).some(s => !all.some(d => d.marketName === s));
+    depots ||= loadPlace().catch(() => DEFAULT_PLACE).then(() => near(NEAR_KM)).then(all => missing(all) ? near(FAR_KM) : all).then(all => {
+        const ids = Object.keys(STORES).flatMap(s => all.filter(d => d.marketName === s).slice(0, DEPOTS_PER_STORE).map(d => d.id));
+        if (!ids.length) throw new Error('Yakında market şubesi yok');
+        return ids;
+    });
     depots.catch(() => { depots = null; });
     return depots;
 }
@@ -102,7 +139,7 @@ export function liveProducts(query) {
     const hit = live.get(key);
     if (hit && Date.now() - hit.at < FRESH_MS) return hit.items;
     const items = loadDepots().then(async ids => {
-        const page = (n) => post('search', { keywords: key, pages: n, size: PAGE_SIZE, depots: ids, ...PLACE });
+        const page = (n) => post('search', { keywords: key, pages: n, size: PAGE_SIZE, depots: ids, ...here() });
         const first = await page(0);
         const more = Math.min(PAGES, Math.ceil((first.numberOfFound || 0) / PAGE_SIZE)) - 1;
         const rest = await Promise.all(Array.from({ length: Math.max(0, more) }, (_, i) => page(i + 1)));
@@ -136,7 +173,7 @@ export function loadShelf(part) {
     const s = shelfOf(part);
     if (s.done) return Promise.resolve(s);
     s.loading ||= loadDepots()
-        .then(ids => post('searchByCategories', { menuCategory: false, keywords: part, pages: s.page, size: PAGE_SIZE, depots: ids, ...PLACE }))
+        .then(ids => post('searchByCategories', { menuCategory: false, keywords: part, pages: s.page, size: PAGE_SIZE, depots: ids, ...here() }))
         .then(r => {
             s.page++;
             s.done = s.page * PAGE_SIZE >= (r.numberOfFound || 0);

@@ -74,6 +74,7 @@ function loadPrefs(uid) {
 }
 
 function savePrefs() {
+    queueMicrotask(() => document.dispatchEvent(new CustomEvent('mizirap:planChanged')));
     if (!currentUid) return;
     try {
         localStorage.setItem(getPrefsKey(currentUid), JSON.stringify(medsPrefs));
@@ -269,6 +270,7 @@ function startMedsListeners(uid) {
         medsItems = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         renderAllMedsViews();
         updateDashboardMedsWidget();
+        document.dispatchEvent(new CustomEvent('mizirap:planChanged'));
     }, err => console.error('meds_items listener error:', err)));
 
     const startWindow = addDaysYMD(formatLocalDateYMD(), -35);
@@ -279,6 +281,7 @@ function startMedsListeners(uid) {
     );
     registerFirestoreListener('meds_logs', onSnapshot(logsQ, snap => {
         medsLogs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        document.dispatchEvent(new CustomEvent('mizirap:planChanged'));
         renderAllMedsViews();
         updateDashboardMedsWidget();
     }, err => console.error('meds_logs listener error:', err)));

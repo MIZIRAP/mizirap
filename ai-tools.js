@@ -907,7 +907,7 @@ export const extraTools = {
         }
     },
     add_library_exercise: {
-        description: "Hareket kütüphanesine kullanıcının kendi hareketini ekler ve/veya bir hareketi favorilere alır. Bu kayıtlar yalnızca bu cihazda durur.",
+        description: "Hareket kütüphanesine kullanıcının kendi hareketini ekler ve/veya bir hareketi favorilere alır.",
         props: { name: STR("Hareket adı"), muscleGroup: ONE_OF(EXERCISE_GROUPS, "Yeni hareketse ana kas grubu"), favorite: { type: "BOOLEAN", description: "true: favorilere al" } },
         required: ["name"],
         describe: a => `💪 Hareket Kütüphanesi: ${a.name}${a.muscleGroup ? ` (${a.muscleGroup})` : ''}${a.favorite ? ', favori' : ''}`,
@@ -1325,7 +1325,7 @@ export const extraTools = {
         description: "Ürünlerin A101, BİM, Migros ve ŞOK'taki canlı raf fiyatını karşılaştırır. 'Süt en ucuz nerede', 'listemi nereden alayım' sorularında kullan. products boşsa alışveriş listesine bakar.",
         props: { products: LIST("Kısa ürün adları, en çok 12 (örn. ['süt', 'zeytinyağı'])") },
         async run(a, ctx) {
-            const { STORES, fetchOffers, offersFor, isLive, storeUrl } = await import("./market-data.js");
+            const { STORES, fetchOffers, offersFor, isLive, loadPlace, storeUrl } = await import("./market-data.js");
             const asked = splitNames(a.products || []);
             const names = [...new Set(asked.length ? asked : await openItems(ctx))];
             if (!names.length) return "Alışveriş listesi boş. Hangi ürüne bakılacağını sor.";
@@ -1339,10 +1339,34 @@ export const extraTools = {
                 return `${name}: ${offers.map(o => `${STORES[o.store]} ${lira(o.price)} (${o.item.t}${o.unit ? `, ${lira(o.unit.value)}/${o.unit.base}` : ''})`).join(' | ')}${storeUrl(offers[0].store, offers[0].item) ? ` [bağlantı](${storeUrl(offers[0].store, offers[0].item)})` : ''}`;
             });
             const wins = Object.entries(best).sort((x, y) => y[1] - x[1]).map(([s, n]) => `${STORES[s]} ${n}`).join(', ');
-            return `Ucuzdan pahalıya, birim fiyata göre. İstanbul şubeleri, şubeye göre değişir.${looked.some(isLive) ? '' : ' Canlı fiyat alınamadı; yalnızca Migros ve kampanya fiyatları.'}\n${lines.join('\n')}${wins ? `\nEn uygun olduğu ürün sayısı: ${wins}` : ''}${names.length > looked.length ? `\nBakılmayan: ${names.slice(12).join(', ')}` : ''}`;
+            return `Ucuzdan pahalıya, birim fiyata göre. ${(await loadPlace(ctx.uid)).label} çevresi, şubeye göre değişir.${looked.some(isLive) ? '' : ' Canlı fiyat alınamadı; yalnızca Migros ve kampanya fiyatları.'}\n${lines.join('\n')}${wins ? `\nEn uygun olduğu ürün sayısı: ${wins}` : ''}${names.length > looked.length ? `\nBakılmayan: ${names.slice(12).join(', ')}` : ''}`;
         }
     },
 
+    get_price_drops: {
+        description: "Alışveriş listesindeki ürünlerden son üç günde ucuzlayanları söyler. 'Listemde ucuzlayan var mı' sorusunda kullan.",
+        async run(a, ctx) {
+            const { checkPrices, dropText } = await import("./price-watch.js");
+            const { drops } = await checkPrices(ctx.uid);
+            return drops.length ? drops.map(d => `${dropText(d)} (${d.title}, ${d.day})`).join('\n') : "Listedeki ürünlerde son üç günde en az %5 ucuzlayan yok. Fiyatlara günde bir kez bakılır.";
+        }
+    },
+    set_market_place: {
+        description: "Market fiyatlarının alınacağı yeri değiştirir. 'Fiyatlara Kadıköy'den bak' dendiğinde kullan. Birden çok yer dönerse hangisi olduğunu sor ve seçilenin adını aynen gönder.",
+        props: { place: STR("Mahalle, semt ya da ilçe adı (örn. 'Caferağa Kadıköy')") }, required: ["place"],
+        describe: a => `📍 Market Konumu: ${a.place}`,
+        async run(a, ctx) {
+            const { savePlace, searchPlaces } = await import("./market-data.js");
+            const hits = await searchPlaces(textOf(a.place).replace(/,/g, ' '));
+            if (!hits.length) throw new Error("Bu adla bir yer bulunamadı.");
+            const words = foldText(a.place).split(/[\s,]+/).filter(Boolean);
+            const full = hits.filter(h => words.every(w => foldText(h.label).includes(w)));
+            const area = (h) => h.label.split(', ').slice(-2).join(', ');
+            const list = full.length ? full : hits;
+            if (new Set(list.map(area)).size > 1) throw new Error(`Birden çok yer var: ${list.map(h => h.label).join(' | ')}. Hangisi olduğunu sor.`);
+            return `Market fiyatları artık ${(await savePlace(ctx.uid, list[0])).label} çevresindeki şubelerden alınacak.`;
+        }
+    },
     get_a101_bargains: {
         description: "A101'in öbür marketlerden en az %10 ucuz sattığı ürünleri canlı raf fiyatlarından bulur. 'A101'de ne ucuz', 'A101 fırsatları' sorularında kullan. Kategori verilmezse ilk altı kategoriye bakar.",
         props: { category: STR("Opsiyonel kategori (örn. 'Kahve', 'Peynir', 'Çikolata')") },

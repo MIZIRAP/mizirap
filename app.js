@@ -190,6 +190,8 @@ onAuthStateChanged(auth, async (user) => {
             setTimeout(() => startMedsInBackground(user.uid), 3000);   // ilk açılışı yavaşlatmasın
             setTimeout(() => startReminders(user.uid), 1500);
             setTimeout(() => startBrief(user.uid), 600);
+            setTimeout(() => startPush(user.uid), 7000);
+            setTimeout(() => startWeekly(user.uid), 900);
             setTimeout(() => startMarketBox(user.uid), 4000);
             try {
                 const medsRaw = localStorage.getItem(`miz_meds_dash_${user.uid}`);
@@ -221,7 +223,9 @@ onAuthStateChanged(auth, async (user) => {
         // Eğer daha önceden uygulamaya girilmişse (DOM kirlenmiş olabilir), en temiz çıkış sayfa yenilemektir.
         if (localStorage.getItem('uid')) {
             localStorage.removeItem('uid');
-            window.location.reload();
+            // Çıkıştan sonra bu cihaza hesabın bildirimleri gelmesin
+            const leave = (async () => (await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription())?.unsubscribe())();
+            Promise.race([leave.catch(() => {}), new Promise(done => setTimeout(done, 1500))]).then(() => window.location.reload());
             return;
         }
 
@@ -430,10 +434,22 @@ function startBrief(uid) {
     import('./brief.js').then(m => { _clearHooks.brief = m.clearBrief; m.initBrief(uid); }).catch(err => console.warn('Günlük özet başlatılamadı:', err));
 }
 
+// Uygulama kapalıyken bildirim planı (push.js)
+function startPush(uid) {
+    if (localStorage.getItem('uid') !== uid) return;
+    import('./push.js').then(m => m.syncPush(uid)).catch(err => console.warn('Bildirim planı hazırlanamadı:', err));
+}
+
+function startWeekly(uid) {
+    if (localStorage.getItem('uid') !== uid || new Date().getDay() !== 0) return;
+    import('./weekly.js').then(m => { _clearHooks.weekly = m.clearWeekly; m.initWeekly(uid); }).catch(err => console.warn('Haftalık özet başlatılamadı:', err));
+}
+
 // Ana ekrandaki Market kutusu: listedeki kaç ürün kampanyada
 function startMarketBox(uid) {
     if (localStorage.getItem('uid') !== uid) return;
-    import('./market-data.js').then(m => m.updateMarketBox(uid)).catch(err => console.warn('Market kutusu güncellenemedi:', err));
+    import('./market-data.js').then(m => m.updateMarketBox(uid)).catch(err => console.warn('Market kutusu güncellenemedi:', err))
+        .then(() => import('./price-watch.js')).then(m => m.showDrops(uid)).catch(err => console.warn('Fiyat takibi çalışmadı:', err));
 }
 
 function todayYMD() {

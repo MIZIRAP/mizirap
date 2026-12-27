@@ -4,7 +4,7 @@
 // - Network-first (with cache fallback) for same-origin HTML & JS so updates appear immediately
 // - Never intercept Firestore / Auth / Gemini API calls
 
-const CACHE_NAME = 'mizirap-static-v59';
+const CACHE_NAME = 'mizirap-static-v60';
 // Yazı tipleri, Firebase ve jsDelivr dosyaları sürümlü adreslerden gelir; yeni yayında silinip yeniden indirilmez
 const VENDOR_CACHE = 'mizirap-vendor-v1';
 // Bağlantı yavaşsa kayıtlı sayfa en geç bu süre sonunda açılır (yenisi arkada iner, sonraki açılışta görünür)
@@ -118,12 +118,38 @@ self.addEventListener('fetch', (event) => {
     }
 });
 
-// İlaç hatırlatmasına dokununca açık uygulama öne gelir, yoksa açılır
+// Uygulama kapalıyken bildirim: servis yalnızca "uyan" der, metin telefondaki plandan okunur (push.js)
+function readPlan() {
+    return new Promise((resolve) => {
+        const open = indexedDB.open('mizirap-push', 1);
+        open.onupgradeneeded = () => open.result.createObjectStore('plan');
+        open.onerror = () => resolve([]);
+        open.onsuccess = () => {
+            const get = open.result.transaction('plan').objectStore('plan').get('items');
+            get.onsuccess = () => { open.result.close(); resolve(get.result || []); };
+            get.onerror = () => { open.result.close(); resolve([]); };
+        };
+    });
+}
+const LATE_MS = 60 * 60_000;     // telefon geç uyanırsa bir saate kadar gösterilir
+self.addEventListener('push', (event) => {
+    event.waitUntil((async () => {
+        const now = Date.now();
+        const passed = (await readPlan()).filter((p) => p.at <= now + 30_000 && p.at > now - LATE_MS);
+        // Aynı saattekiler birlikte gösterilir; telefon her uyandırmada bir bildirim ister
+        const last = passed.length ? passed[passed.length - 1].at : 0;
+        const due = passed.filter((p) => p.at === last);
+        const list = due.length ? due : [{ title: 'Hatırlatman var', body: 'Ayrıntı için uygulamayı aç.', tag: 'reminder', view: 'view-reminders' }];
+        await Promise.all(list.map((p) => self.registration.showNotification(p.title, { body: p.body, tag: p.tag, icon: './icon-192.png', data: { view: p.view } })));
+    })());
+});
+
+// Bildirime dokununca açık uygulama öne gelir, yoksa ilgili ekranla açılır
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
     event.waitUntil(
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) =>
-            list.length ? list[0].focus() : self.clients.openWindow('./')
+            list.length ? list[0].focus() : self.clients.openWindow(event.notification.data?.view ? `./?view=${event.notification.data.view}` : './')
         )
     );
 });

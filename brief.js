@@ -3,6 +3,7 @@ import { db } from "./firebase-config.js";
 import { collection, doc, getDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, formatLocalDateYMD, formatMoney, getFinanceCurrency, getNextSubscriptionDateStr, toMillisSafe } from "./utils.js";
 import { buildDoses } from "./meds.js";
+import { activeDrops, dropText } from "./price-watch.js";
 import { BUDGETS, budgetStatus, budgetText } from "./budget.js";
 
 const STALE_MS = 60_000;
@@ -34,17 +35,19 @@ async function readData(uid, now) {
     const today = formatLocalDateYMD(now);
     const month = today.slice(0, 7);
     const since = dayStart(-1, now);
-    const [foods, water, cal, wat, meds, medLogs, subs, budgets] = await Promise.all([
+    const [foods, water, cal, wat, meds, medLogs, subs, budgets, watch] = await Promise.all([
         rows(query(col("calorieLogs"), where("createdAt", ">=", since))), rows(query(col("waterLogs"), where("createdAt", ">=", since))),
         settings("calories"), settings("water"),
         rows(col("meds_items")), rows(query(col("meds_logs"), where("dateStr", "==", today))),
-        rows(col("finance_subscriptions")), rows(col(BUDGETS))
+        rows(col("finance_subscriptions")), rows(col(BUDGETS)), settings("priceWatch")
     ]);
     // Bütçe yoksa ayın işlemleri boşuna okunmaz
     const [txs, categories] = budgets.length ? await Promise.all([
         rows(query(col("finance_transactions"), where("dateStr", ">=", `${month}-01`), where("dateStr", "<=", `${month}-31`))), rows(col("finance_categories"))
     ]) : [[], []];
-    return { foods, water, cal, wat, meds, medLogs, subs, budgets, txs, categories };
+    // Ucuzlama kaydı varsa listede hâlâ durduğuna bakılır
+    const names = watch.drops?.length ? (await rows(col("shoppingList"))).filter(i => !i.done).map(i => String(i.title || i.name || '')) : [];
+    return { foods, water, cal, wat, meds, medLogs, subs, budgets, txs, categories, watch, names };
 }
 
 /** Okunan kayıtlardan özet satırları: { title, rows: [{ icon, text, view }], tip, ask } ya da null */
@@ -93,6 +96,9 @@ export function composeBrief(data, now, money) {
     const tight = budgetStatus(data.budgets, data.txs, data.categories).filter(b => b.state !== 'ok').sort((a, b) => b.pct - a.pct)[0];
     if (tight) rows.push({ icon: 'account_balance_wallet', view: 'view-finance-detail', text: budgetText(tight, money) });
 
+    const drops = activeDrops(data.watch, data.names || [], today);
+    if (drops.length) rows.push({ icon: 'trending_down', view: 'view-market', text: `${dropText(drops[0])}${drops.length > 1 ? ` (+${drops.length - 1} ürün)` : ''}` });
+
     return {
         title: morning ? 'Sabah özeti' : 'Akşam özeti', rows, tip,
         ask: morning ? ['Günümü planla', 'Bugünümü planla: hedeflerime göre öğün, su ve antrenman öner'] : ['Akşama ne yesem?', 'Kalan kalorime ve proteinime göre akşama ne yesem?']
@@ -105,18 +111,18 @@ function hide() {
     drawnKey = '';
 }
 
-function draw(brief, now) {
-    const el = slotEl();
+/** Ana ekran özet kartı (haftalık özet de kullanır): { title, icon, rows, tip, ask } */
+export function fillCard(el, { title, icon, rows, tip, ask }, onClose) {
     el.innerHTML = `
-        <section class="mzr-card brief" aria-label="${brief.title}">
+        <section class="mzr-card brief" aria-label="${title}">
             <div class="brief-head">
-                <span class="material-symbols-rounded" aria-hidden="true">${briefPeriod(now) === 'sabah' ? 'wb_sunny' : 'bedtime'}</span>
-                <h2>${brief.title}</h2>
+                <span class="material-symbols-rounded" aria-hidden="true">${icon}</span>
+                <h2>${title}</h2>
                 <button type="button" class="mzr-x" data-brief="close" aria-label="Özeti kapat"><span class="material-symbols-rounded">close</span></button>
             </div>
-            <ul>${brief.rows.map(r => `<li><button type="button" data-brief-view="${r.view}"><span class="material-symbols-rounded" aria-hidden="true">${r.icon}</span><span>${escapeHtml(r.text)}</span></button></li>`).join('')}</ul>
-            ${brief.tip ? `<p class="brief-tip">${escapeHtml(brief.tip)}</p>` : ''}
-            <button type="button" class="mzr-btn mzr-secondary" data-brief="ask"><span class="material-symbols-rounded text-purple" aria-hidden="true">smart_toy</span>${brief.ask[0]}</button>
+            <ul>${rows.map(r => `<li><button type="button" data-brief-view="${r.view}"><span class="material-symbols-rounded" aria-hidden="true">${r.icon}</span><span>${escapeHtml(r.text)}</span></button></li>`).join('')}</ul>
+            ${tip ? `<p class="brief-tip">${escapeHtml(tip)}</p>` : ''}
+            <button type="button" class="mzr-btn mzr-secondary" data-brief="ask"><span class="material-symbols-rounded text-purple" aria-hidden="true">smart_toy</span>${ask[0]}</button>
         </section>`;
     el.classList.remove('hidden');
     el.onclick = (e) => {
@@ -125,12 +131,15 @@ function draw(brief, now) {
         if (view) {
             history.pushState({ view }, '', `?view=${view}`);
             window.showView(view);
-        } else if (action === 'close') {
-            try { localStorage.setItem(closedKey(), keyOf(now)); } catch {}
-            hide();
-        } else if (action === 'ask') window.askAssistant(brief.ask[1]);
+        } else if (action === 'close') onClose();
+        else if (action === 'ask') window.askAssistant(ask[1]);
     };
 }
+
+const draw = (brief, now) => fillCard(slotEl(), { ...brief, icon: briefPeriod(now) === 'sabah' ? 'wb_sunny' : 'bedtime' }, () => {
+    try { localStorage.setItem(closedKey(), keyOf(now)); } catch {}
+    hide();
+});
 
 const dashboardVisible = () => document.visibilityState === 'visible' && !document.getElementById('view-dashboard')?.classList.contains('hidden');
 
