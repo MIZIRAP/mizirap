@@ -356,7 +356,20 @@ async function saveForm() {
     }
 }
 
+let pushState = '';                // ok | error | unsupported (push.js bildirir)
+function drawPushNote() {
+    const note = $('reminders-push-note');
+    if (!note) return;
+    note.textContent = !canNotify() ? 'Açarsan zamanı gelince uygulama kapalıyken de bildirim gelir.'
+        : pushState === 'ok' ? 'Açık. Bildirimler bu cihaza gelecek. Uygulamayı 30 gün hiç açmazsan durur.'
+            : pushState === 'error' ? 'Bildirim servisine şu an bağlanılamadı. Uygulamayı yeniden açınca tekrar denenir.'
+                : pushState === 'unsupported' ? 'Bu tarayıcı uygulama kapalıyken bildirim alamıyor. iPhone\'da uygulamayı önce Paylaş > Ana Ekrana Ekle ile yükle.'
+                    : 'Bildirimler hazırlanıyor…';
+}
+document.addEventListener('mizirap:pushState', (e) => { pushState = e.detail; drawPushNote(); });
+
 function syncNotifySwitch() {
+    drawPushNote();
     const sw = $('reminders-notify');
     if (sw) sw.checked = canNotify();
 }
@@ -383,11 +396,13 @@ function bindEvents() {
             if (permission === 'default') permission = await Notification.requestPermission().catch(() => 'denied');
             if (permission !== 'granted') {
                 sw.checked = false;
-                alert(permission === 'unsupported' ? 'Bu tarayıcı bildirimleri desteklemiyor.' : 'Bildirim izni kapalı. Telefonunun ayarlarından izin verip yeniden dene.');
+                alert(permission === 'unsupported' ? 'Bu tarayıcı bildirimleri desteklemiyor. iPhone\'da uygulamayı önce Paylaş > Ana Ekrana Ekle ile yükleyip oradan aç.' : 'Bildirim izni kapalı. Telefonunun ayarlarından izin verip yeniden dene.');
                 return;
             }
         }
         try { localStorage.setItem(notifyKey(), sw.checked ? '1' : '0'); } catch {}
+        pushState = '';
+        drawPushNote();
         document.dispatchEvent(new CustomEvent('mizirap:planChanged'));
     });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });

@@ -227,6 +227,7 @@ const PALETTES = { buz: 'Buz', kum: 'Kum', adacayi: 'Adaçayı', gul: 'Gül', la
 // ---------- Market, okuma, İngilizce, oyunlar ----------
 const lira = (n) => `${num(n).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL`;
 const openItems = async (ctx) => (await ctx.readAll("shoppingList")).filter(i => !i.done).map(titleOfItem).filter(Boolean);
+const pushOn = (uid) => typeof Notification !== 'undefined' && Notification.permission === 'granted' && localStorage.getItem(`miz_reminders_notify_${uid}`) === '1';
 const learningDoc = (ctx, col, id) => getDoc(doc(ctx.userCol(col), id)).then(s => s.data() || {});
 
 // Geri hareketi önceki ekrana dönsün diye geçmişe yazılır
@@ -1128,7 +1129,7 @@ export const extraTools = {
             const data = buildReminder({ title: a.title, kind: a.kind, time: a.time, days, dateStr: textOf(a.date), everyHours: a.every_hours, until: a.until });
             const ref = await addDoc(ctx.userCol("reminders"), { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
             offerUndo('Hatırlatıcı kuruldu', () => ctx.quietly(deleteDoc(ref)));
-            return `Kuruldu: ${data.title}, ${data.times[0]}, ${data.dateStr || repeatText(data)}. Uygulama kapalıyken uyarı veremez; açılınca bekleyenleri gösterir.`;
+            return `Kuruldu: ${data.title}, ${data.times[0]}, ${data.dateStr || repeatText(data)}. ${pushOn(ctx.uid) ? 'Uygulama kapalıyken de bildirim gelecek.' : 'Uygulama kapalıyken bildirim için Hatırlatıcılar ekranındaki ayar açılmalı.'}`;
         }
     },
     list_reminders: {

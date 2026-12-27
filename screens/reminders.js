@@ -11,9 +11,9 @@ mountScreen(/* html */`
         <main class="w-full max-w-md mx-auto px-6 pt-2 pb-32 st-main">
             <div id="reminders-list" class="st-list"></div>
             <div class="mzr-group">
-                <label class="mzr-row"><span class="mzr-row-label">Arka planda bildirim göster</span><input type="checkbox" role="switch" id="reminders-notify" class="mzr-switch"></label>
+                <label class="mzr-row"><span class="mzr-row-label">Uygulama kapalıyken bildirim</span><input type="checkbox" role="switch" id="reminders-notify" class="mzr-switch"></label>
             </div>
-            <p class="mzr-note st-hint">Zamanı gelince uygulama açıksa ekranın üstünde çıkar. Uygulama kapalıysa, açtığında bekleyenleri gösterir.</p>
+            <p class="mzr-note st-hint" id="reminders-push-note" aria-live="polite">Açarsan zamanı gelince uygulama kapalıyken de bildirim gelir.</p>
         </main>
     </section>
 

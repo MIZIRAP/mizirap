@@ -213,7 +213,7 @@ mountScreen(/* html */`
                         <input type="checkbox" role="switch" id="meds-pref-large-text" class="mzr-switch">
                     </label>
                     <label class="mzr-row">
-                        <span class="mzr-row-label">Hatırlatma bildirimleri</span>
+                        <span class="mzr-row-label">Hatırlatma bildirimleri<small>Uygulama kapalıyken de gelir</small></span>
                         <input type="checkbox" role="switch" id="meds-pref-notify" class="mzr-switch">
                     </label>
                 </div>

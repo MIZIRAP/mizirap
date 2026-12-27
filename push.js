@@ -1,15 +1,15 @@
 // Uygulama kapalıyken bildirim. Telefondaki plan (saat + metin) IndexedDB'de durur, servise (push-worker) yalnızca saatler gider.
-// Servis saati gelince cihazı uyandırır, metni sw.js bu plandan okuyup gösterir. PUSH_URL boşken bu dosya hiçbir şey yapmaz.
+// Servis saati gelince cihazı uyandırır, metni sw.js bu plandan okuyup gösterir. Sonuç mizirap:pushState olayıyla Hatırlatıcılar ekranına bildirilir.
 import { auth, db } from "./firebase-config.js";
 import { collection, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { formatLocalDateYMD } from "./utils.js";
 import { buildDoses } from "./meds.js";
 import { nextTime, REMINDER_KINDS } from "./reminders.js";
 
-export const PUSH_URL = '';
+export const PUSH_URL = 'https://mizirap.sboratektas.workers.dev';
 const PLAN_DAYS = 30;       // uygulama bu kadar gün hiç açılmazsa bildirimler durur
 const MAX_ITEMS = 1000;
-const WAIT_MS = 3000;
+const WAIT_MS = 1000;
 
 const flag = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const medPrefs = (uid) => { try { return JSON.parse(flag(`miz_meds_prefs_${uid}`)) || {}; } catch { return {}; } };
@@ -18,12 +18,12 @@ const wanted = (uid) => ({ reminders: flag(`miz_reminders_notify_${uid}`) === '1
 
 const at = (date, time) => new Date(date.getFullYear(), date.getMonth(), date.getDate(), Number(time.slice(0, 2)), Number(time.slice(3))).getTime();
 
-/** Önümüzdeki günlerin bildirimleri: [{ at, title, body, tag, view }] */
+/** Önümüzdeki günlerin bildirimleri; yoldaki bildirim metinsiz kalmasın diye son bir saat de kalır: [{ at, title, body, tag, view }] */
 export function buildPlan({ reminders = [], meds = [], logs = [], privacy = false }, now = new Date()) {
-    const end = now.getTime() + PLAN_DAYS * 86_400_000, plan = [];
+    const since = new Date(now.getTime() - 3_600_000), end = now.getTime() + PLAN_DAYS * 86_400_000, plan = [];
     reminders.forEach(r => {
         // nextTime verilen andan sonrakini bulur; sırayla ilerlenir
-        let from = now;
+        let from = since;
         for (let i = 0; i < 400; i++) {
             const next = nextTime(r, from);
             if (!next) break;
@@ -37,7 +37,7 @@ export function buildPlan({ reminders = [], meds = [], logs = [], privacy = fals
         const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), ymd = formatLocalDateYMD(day);
         buildDoses(meds, i ? [] : logs, ymd).filter(d => d.med.frequency !== 'as_needed').forEach(d => {
             const time = d.status === 'snoozed' ? d.snoozedUntil : d.status === 'pending' ? d.time : '';
-            if (!/^\d{2}:\d{2}$/.test(time || '') || at(day, time) <= now.getTime()) return;
+            if (!/^\d{2}:\d{2}$/.test(time || '') || at(day, time) <= since.getTime()) return;
             plan.push({ at: at(day, time), title: privacy ? 'Planlı Doz Hatırlatması' : d.med.name, body: privacy ? `${time} zamanlı kaydın bekliyor.` : `${time} • ${d.med.timing || 'Planlı doz'}`, tag: `${d.logId}_${time}`, view: 'view-meds' });
         });
     }
@@ -86,19 +86,22 @@ async function sync(uid) {
     ]);
     const plan = buildPlan({ reminders, meds, logs, privacy: medPrefs(uid).privacyMode });
     await savePlan(plan);
-    const body = JSON.stringify({ endpoint: sub.endpoint, times: [...new Set(plan.map(p => p.at))] });
+    const times = [...new Set(plan.map(p => p.at))].filter(t => t > Date.now());
+    const body = JSON.stringify({ endpoint: sub.endpoint, times });
     // Plan değişmediyse servise yeniden yazılmaz
-    const sign = `${sub.endpoint.slice(-24)}_${plan.map(p => p.at).join()}`;
+    const sign = `${sub.endpoint.slice(-24)}_${times.join()}`;
     if (sign === flag(`miz_push_sent_${uid}`)) return;
     await call('/device', { method: 'PUT', body });
     try { localStorage.setItem(`miz_push_sent_${uid}`, sign); } catch {}
 }
 
+const tell = (state) => document.dispatchEvent(new CustomEvent('mizirap:pushState', { detail: state }));
 let timer = null;
 /** Hatırlatıcı, ilaç ya da bildirim ayarı değişince ve uygulama açılınca çağrılır; art arda çağrılar tek istek olur */
 export function syncPush(uid) {
-    if (!pushReady() || !uid) return;
+    if (!uid) return;
+    if (!pushReady()) return tell('unsupported');
     clearTimeout(timer);
-    timer = setTimeout(() => { if (flag('uid') === uid) sync(uid).catch(err => console.warn('Bildirim planı gönderilemedi:', err)); }, WAIT_MS);
+    timer = setTimeout(() => { if (flag('uid') === uid) sync(uid).then(() => tell('ok')).catch(err => { console.warn('Bildirim planı gönderilemedi:', err); tell('error'); }); }, WAIT_MS);
 }
 document.addEventListener('mizirap:planChanged', () => syncPush(flag('uid')));
