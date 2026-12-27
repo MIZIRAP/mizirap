@@ -16,23 +16,23 @@ export const EXERCISE_LIST = {
         ["Incline Machine Chest Press", "Göğüs"]
     ],
     'Sırt': [
-        ["Barbell Row", "Üst Sırt Back"],
-        ["Dumbbell Row", "Üst Sırt Back"],
-        ["T-Bar Row", "Üst Sırt Back"],
-        ["Cable Seated Row", "Üst Sırt Back"],
-        ["Machine Row", "Üst Sırt Back"],
-        ["Lat Pulldown", "Üst Sırt Back"],
-        ["Close-Grip Lat Pulldown", "Üst Sırt Back"],
-        ["Straight-Arm Cable Pulldown", "Üst Sırt Back"],
-        ["Pull-Up", "Üst Sırt Back"],
-        ["Chin-Up", "Üst Sırt Back, Biceps"],
-        ["Deadlift", "Bel, Upper Back"],
+        ["Barbell Row", "Üst Sırt"],
+        ["Dumbbell Row", "Üst Sırt"],
+        ["T-Bar Row", "Üst Sırt"],
+        ["Cable Seated Row", "Üst Sırt"],
+        ["Machine Row", "Üst Sırt"],
+        ["Lat Pulldown", "Üst Sırt"],
+        ["Close-Grip Lat Pulldown", "Üst Sırt"],
+        ["Straight-Arm Cable Pulldown", "Üst Sırt"],
+        ["Pull-Up", "Üst Sırt"],
+        ["Chin-Up", "Üst Sırt, Biceps"],
+        ["Deadlift", "Bel, Üst Sırt"],
         ["Back Extension", "Bel"],
-        ["TRX Inverted Row", "Üst Sırt Back"],
+        ["TRX Inverted Row", "Üst Sırt"],
         ["3-Point Quadripod Exercise (3-PQE)", "Bel"],
-        ["Wide-Grip Lat Pulldown", "Üst Sırt Back"],
-        ["Wide-Grip Cable Row", "Üst Sırt Back"],
-        ["Close-Grip Cable Row", "Üst Sırt Back"]
+        ["Wide-Grip Lat Pulldown", "Üst Sırt"],
+        ["Wide-Grip Cable Row", "Üst Sırt"],
+        ["Close-Grip Cable Row", "Üst Sırt"]
     ],
     'Omuz': [
         ["Barbell Overhead Press", "Omuz"],
@@ -43,10 +43,10 @@ export const EXERCISE_LIST = {
         ["Cable Lateral Raise", "Omuz"],
         ["Machine Lateral Raise", "Omuz"],
         ["Dumbbell Front Raise", "Omuz"],
-        ["Reverse Pec Deck Fly", "Omuz, Upper Back"],
-        ["Dumbbell Rear Delt Row", "Omuz, Upper Back"],
-        ["Cable Face Pull", "Omuz, Upper Back"],
-        ["Incline Bench I-Y-T Raise", "Trapez, Deltoids"]
+        ["Reverse Pec Deck Fly", "Omuz, Üst Sırt"],
+        ["Dumbbell Rear Delt Row", "Omuz, Üst Sırt"],
+        ["Cable Face Pull", "Omuz, Üst Sırt"],
+        ["Incline Bench I-Y-T Raise", "Trapez, Omuz"]
     ],
     'Biceps': [
         ["Barbell Curl", "Biceps"],
@@ -59,7 +59,7 @@ export const EXERCISE_LIST = {
         ["Incline Dumbbell Curl", "Biceps"],
         ["Concentration Curl", "Biceps"],
         ["High Cable Curl", "Biceps"],
-        ["Reverse Barbell Curl", "Biceps, Forearm"]
+        ["Reverse Barbell Curl", "Biceps, Ön Kol"]
     ],
     'Triceps': [
         ["Cable Triceps Pushdown", "Triceps"],
@@ -80,8 +80,8 @@ export const EXERCISE_LIST = {
         ["Smith Machine Squat", "Ön Bacak"],
         ["Leg Press Machine", "Ön Bacak"],
         ["Hack Squat Machine", "Ön Bacak"],
-        ["Barbell Lunge", "Ön Bacak, Gluteal"],
-        ["Dumbbell Lunge", "Ön Bacak, Gluteal"],
+        ["Barbell Lunge", "Ön Bacak, Kalça"],
+        ["Dumbbell Lunge", "Ön Bacak, Kalça"],
         ["Dumbbell Bulgarian Split Squat", "Ön Bacak"],
         ["Leg Extension Machine", "Ön Bacak"],
         ["Seated Leg Curl Machine", "Arka Bacak"],
@@ -100,10 +100,10 @@ export const EXERCISE_LIST = {
         ["Captain's Chair Leg Raise", "Karın"],
         ["Lying Leg Raise", "Karın"],
         ["Ab Wheel Rollout", "Karın"],
-        ["Russian Twist (with Dumbbell)", "Yan Karın, Abs"],
-        ["Stir-the-pot (Swiss Ball)", "Yan Karın, Abs"],
+        ["Russian Twist (with Dumbbell)", "Yan Karın, Karın"],
+        ["Stir-the-pot (Swiss Ball)", "Yan Karın, Karın"],
         ["Suspended Roll-out Plank", "Karın"],
-        ["TRX Front Plank", "Karın, Obliques"]
+        ["TRX Front Plank", "Karın, Yan Karın"]
     ],
     'Kalça': [
         ["Barbell Hip Thrust", "Kalça"],
@@ -111,13 +111,13 @@ export const EXERCISE_LIST = {
         ["Smith Machine Hip Thrust", "Kalça"],
         ["Machine Glute Kickback", "Kalça"],
         ["Cable Glute Kickback", "Kalça"],
-        ["Cable Pull-Through", "Kalça, Hamstring"],
-        ["Romanian Deadlift", "Arka Bacak, Gluteal"],
-        ["Dumbbell Romanian Deadlift", "Arka Bacak, Gluteal"],
+        ["Cable Pull-Through", "Kalça, Arka Bacak"],
+        ["Romanian Deadlift", "Arka Bacak, Kalça"],
+        ["Dumbbell Romanian Deadlift", "Arka Bacak, Kalça"],
         ["Machine Abductor", "İç Bacak"],
         ["Cable Hip Abduction", "İç Bacak"],
-        ["Kettlebell Swing", "Kalça, Hamstring"],
+        ["Kettlebell Swing", "Kalça, Arka Bacak"],
         ["Glute Bridge", "Kalça"],
-        ["Dumbbell Sumo Squat", "Kalça, Quadriceps"]
+        ["Dumbbell Sumo Squat", "Kalça, Ön Bacak"]
     ]
 };

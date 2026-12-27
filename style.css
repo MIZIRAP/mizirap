@@ -1111,7 +1111,8 @@ body.ai-chat-open #main-bottom-navbar { opacity: 0 !important; visibility: hidde
 .gm-result .gm-stars .material-symbols-rounded { font-size: 28px; }
 
 body.gm-playing #main-bottom-navbar { visibility: hidden; opacity: 0; pointer-events: none; }
-.gm-play { display: flex; flex-direction: column; max-width: 420px; min-height: var(--app-vh, 100dvh); margin: 0 auto -88px; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+body.gm-playing #app-container { padding-bottom: 0; }
+.gm-play { display: flex; flex-direction: column; max-width: 420px; min-height: var(--app-vh, 100dvh); margin: 0 auto; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .gm-play .page-bar h1 { font-size: clamp(18px, 5.7vw, 22px); }
 .gm-info { display: flex; justify-content: space-between; gap: 12px; padding: 2px 24px 10px; font-size: 14px; line-height: 20px; color: var(--label-2); font-variant-numeric: tabular-nums; }
 #game-board { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 12px; }
@@ -1268,7 +1269,7 @@ body.gm-playing #main-bottom-navbar { visibility: hidden; opacity: 0; pointer-ev
 .v1024.tz-tile { background: #A21C5E; } .v2048.tz-tile, .v4096.tz-tile, .v8192.tz-tile { background: linear-gradient(135deg, #B45309, #A21C5E); }
 
 /* Kelime tahmini */
-.wd-board { --s: min(calc((min(100vw, 420px) - 56px) / var(--n)), calc((var(--app-vh, 100dvh) - 372px) / 6), 58px); display: grid; gap: 6px; perspective: 600px; }
+.wd-board { --s: max(34px, min(calc((min(100vw, 420px) - 56px) / var(--n)), calc((var(--app-vh, 100dvh) - 388px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / 6), 58px)); display: grid; gap: 6px; perspective: 600px; }
 .wd-board > div { display: flex; gap: 6px; }
 .wd-board i { display: grid; place-items: center; width: var(--s); height: var(--s); border-radius: 13px; background: var(--card); box-shadow: var(--inset-sm); color: var(--label); font-size: calc(var(--s) * 0.5); line-height: 1; font-style: normal; font-weight: 700; }
 .wd-board .is-typed { box-shadow: var(--raised-sm); }

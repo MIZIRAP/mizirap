@@ -3,7 +3,7 @@ import "./screens/reading.js";
 import { db } from "./firebase-config.js";
 import { doc, onSnapshot, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
-import { openSheet } from "./sheet.js";
+import { closeSheet, openSheet } from "./sheet.js";
 import { formatLocalDateYMD } from "./utils.js";
 import { ARTICLES, FINDINGS, MYTHS, SOURCES, STORIES } from "./reading-data.js";
 import { KINDS, MAX_WPM, WEEKS, comprehension, countWords, currentSpeed, keyOf, measures, nextStep, paceFor, passed, skimSeconds, wpmOf } from "./reading-plan.js";
@@ -457,6 +457,7 @@ export function initReading(uid) {
     });
     $('reading-info').addEventListener('click', openInfo);
     $('reading-exit').addEventListener('click', leave);
+    document.querySelector('#reading-info-modal .mzr-scrim').addEventListener('click', () => closeSheet('reading-info-modal'));
 }
 
 export function clearReading() {

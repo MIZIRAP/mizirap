@@ -474,7 +474,7 @@ function renderPlanTab() {
         listEl.innerHTML = `
             <div class="p-6 rounded-2xl bg-page text-center flex flex-col items-center gap-2" style="box-shadow: var(--inset);">
                 <span class="material-symbols-rounded text-3xl text-ink-2">medication</span>
-                <p class="text-sm font-bold text-ink">Bu gün için planlı doz yok</p>
+                <p class="text-sm font-bold text-ink">${selectedDateStr === formatLocalDateYMD() ? 'Bugün için planlı doz yok' : 'Seçili gün için planlı doz yok'}</p>
                 <p class="text-xs text-ink-2">Yeni ilaç, takviye veya vitamin ekleyerek takibe başlayabilirsin.</p>
             </div>
         `;
