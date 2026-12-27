@@ -170,7 +170,12 @@ export function buildDoses(items, logs, dateStr) {
     const logMap = new Map(logs.filter(l => l.dateStr === dateStr).map(l => [l.id, l]));
     const push = (med, logId, time) => {
         const log = logMap.get(logId);
-        doses.push({ logId, med, time, dateStr, status: log?.status || 'pending', snoozedUntil: log?.snoozedUntil || '' });
+        doses.push({
+            logId, med, time, dateStr,
+            status: log?.status || 'pending',
+            snoozedUntil: log?.snoozedUntil || '',
+            snoozedAtMs: typeof log?.snoozedAtMs === 'number' ? log.snoozedAtMs : null
+        });
     };
 
     items.forEach(med => {
@@ -321,19 +326,54 @@ async function showReminder(title, body, tag) {
     }
 }
 
+// Şu an bildirimi gelmesi gereken dozlar (gece yarısını aşan ertelemeler ve eski kayıtlar dahil)
+export function dueMedReminders(items, logs, now = new Date()) {
+    const today = formatLocalDateYMD(now);
+    const yesterday = addDaysYMD(today, -1);
+    const nowMs = now.getTime();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    const candidates = [
+        ...buildDoses(items, logs, today),
+        ...buildDoses(items, logs, yesterday).filter(d => d.status === 'snoozed')
+    ];
+    const out = [];
+    candidates.forEach(d => {
+        if (d.status === 'snoozed') {
+            let targetMs = null, target = '', key = '';
+            if (typeof d.snoozedAtMs === 'number') {
+                targetMs = d.snoozedAtMs;
+                target = d.snoozedUntil || toHHMM(new Date(targetMs));
+                key = `${d.logId}_${targetMs}`;
+            } else if (/^\d{2}:\d{2}$/.test(d.snoozedUntil || '')) {
+                // snoozedAtMs alanı olmayan eski kayıtlar için geri uyumlu hesap
+                const base = parseYMDLocal(d.dateStr);
+                if (d.snoozedUntil < d.time) base.setDate(base.getDate() + 1);
+                base.setHours(Number(d.snoozedUntil.slice(0, 2)), Number(d.snoozedUntil.slice(3)), 0, 0);
+                targetMs = base.getTime();
+                target = d.snoozedUntil;
+                key = `${d.logId}_${target}`;
+            } else {
+                return;
+            }
+            const late = (nowMs - targetMs) / 60000;
+            if (late >= 0 && late <= REMIND_WINDOW_MIN) out.push({ dose: d, target, key });
+            return;
+        }
+        if (d.status !== 'pending') return;
+        const m = /^(\d{2}):(\d{2})$/.exec(d.time || '');
+        if (!m) return;
+        const late = nowMin - (Number(m[1]) * 60 + Number(m[2]));
+        if (late >= 0 && late <= REMIND_WINDOW_MIN) out.push({ dose: d, target: d.time, key: `${d.logId}_${d.time}` });
+    });
+    return out;
+}
+
 function checkReminders() {
     syncToday();
     if (!currentUid || !medsPrefs.notifyEnabled) return;
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-    const now = new Date();
-    const nowMin = now.getHours() * 60 + now.getMinutes();
-    getScheduledDosesForDate(formatLocalDateYMD(now)).forEach(d => {
-        const target = d.status === 'snoozed' ? d.snoozedUntil : d.status === 'pending' ? d.time : '';
-        const m = /^(\d{2}):(\d{2})$/.exec(target || '');
-        if (!m) return;
-        const late = nowMin - (Number(m[1]) * 60 + Number(m[2]));
-        const key = `${d.logId}_${target}`;
-        if (late < 0 || late > REMIND_WINDOW_MIN || _notifiedKeys.has(key)) return;
+    dueMedReminders(medsItems, medsLogs, new Date()).forEach(({ dose: d, target, key }) => {
+        if (_notifiedKeys.has(key)) return;
         _notifiedKeys.add(key);
         const dose = `${d.med.doseAmount || ''} ${d.med.doseUnit || ''}`.trim();
         showReminder(
@@ -553,7 +593,8 @@ async function setDoseStatus(dose, nextStatus) {
 /** Dozu kaydeder, stoğu eşitler. Ertelenen saati ve yeni stoğu döndürür. */
 export async function writeDose(uid, dose, status) {
     const { med } = dose;
-    const snoozedUntil = status === 'snoozed' ? toHHMM(new Date(Date.now() + 15 * 60000)) : '';
+    const snoozedAtMs = status === 'snoozed' ? Date.now() + 15 * 60000 : null;
+    const snoozedUntil = snoozedAtMs ? toHHMM(new Date(snoozedAtMs)) : '';
     const batch = writeBatch(db);
     const logRef = doc(db, "users", uid, "meds_logs", dose.logId);
     if (status === 'pending') {
@@ -568,6 +609,7 @@ export async function writeDose(uid, dose, status) {
             scheduledTime: dose.time,
             status,
             snoozedUntil,
+            snoozedAtMs,
             updatedAt: serverTimestamp()
         }, { merge: true });
     }

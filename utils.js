@@ -44,7 +44,9 @@ export function formatMoney(value, currency = 'TRY', decimals = 2) {
     _moneyFormats[key] ||= new Intl.NumberFormat('tr-TR', {
         style: 'currency', currency, minimumFractionDigits: decimals, maximumFractionDigits: decimals
     });
-    return _moneyFormats[key].format(Number(value) || 0);
+    const n = Number(value) || 0;
+    const clean = Math.abs(n) < 0.5 * Math.pow(10, -decimals) ? 0 : n;
+    return _moneyFormats[key].format(clean);
 }
 
 export function escapeHtml(str) {
@@ -407,13 +409,19 @@ export function parseDayNames(days) {
     return out;
 }
 
+// Kuruş (tam sayı) cinsinden para hesabı: 0.10 + 0.20 ve -0,00 kayan nokta sapmalarını önler
+export const toCents = (value) => Math.round((Number.parseFloat(value) || 0) * 100);
+export const fromCents = (cents) => (cents === 0 ? 0 : cents / 100);
+export const sumMoney = (values) => fromCents((values || []).reduce((sum, v) => sum + toCents(v), 0));
+
 // Gelir eksi gider
 export function calcBalance(txs) {
     if (!txs) return 0;
-    return txs.reduce((acc, tx) => {
-        const val = parseFloat(tx.amount) || 0;
+    const cents = txs.reduce((acc, tx) => {
+        const val = toCents(tx.amount);
         return acc + (tx.type === 'income' ? val : -val);
     }, 0);
+    return fromCents(cents);
 }
 
 // ---------- Uyarı sesi ----------

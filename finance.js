@@ -3,7 +3,7 @@ import { db } from "./firebase-config.js";
 import {
     formatDate, escapeHtml, foldText, validatePositiveNumber, formatLocalDateYMD, parseLocalDate,
     CURRENCY_SYMBOLS, getFinanceCurrency, formatMoney,
-    getPendingSubscriptionOccurrences, getNextSubscriptionDateStr, getUpcomingSubscriptions, resumedGeneratedMonth, settleSave, calcBalance, oncePerFrame, safeIcon
+    getPendingSubscriptionOccurrences, getNextSubscriptionDateStr, getUpcomingSubscriptions, resumedGeneratedMonth, settleSave, calcBalance, toCents, fromCents, sumMoney, oncePerFrame, safeIcon
 } from "./utils.js";
 import { collection, doc, setDoc, getDocs, query, orderBy, limit, serverTimestamp, onSnapshot, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
@@ -719,29 +719,32 @@ function renderTransactions(isFromScroll = false) {
     const isThisMonth = monthKeyOf(currentMainFinanceMonth) === monthKeyOf(new Date());
     const periodLabel = isThisMonth ? 'Bu Ay' : MONTH_NAMES[currentMainFinanceMonth.getMonth()];
 
-    let currentMonthBalance = 0;
-    let currentMonthIncome = 0;
-    let currentMonthExpense = 0;
+    let currentMonthBalanceCents = 0;
+    let currentMonthIncomeCents = 0;
+    let currentMonthExpenseCents = 0;
 
     const barsContainer = document.getElementById("finance-expense-bars");
     let categoryExpenses = {};
 
     monthTxs.forEach(tx => {
-        const val = parseFloat(tx.amount) || 0;
+        const val = toCents(tx.amount);
         const change = tx.type === 'income' ? val : -val;
-        currentMonthBalance += change;
+        currentMonthBalanceCents += change;
 
         if (tx.type === 'expense') {
-            currentMonthExpense += val;
+            currentMonthExpenseCents += val;
             if (!categoryExpenses[tx.categoryId]) categoryExpenses[tx.categoryId] = 0;
             categoryExpenses[tx.categoryId] += val;
         } else {
-            currentMonthIncome += val;
+            currentMonthIncomeCents += val;
         }
     });
+    const currentMonthBalance = fromCents(currentMonthBalanceCents);
+    const currentMonthIncome = fromCents(currentMonthIncomeCents);
+    const currentMonthExpense = fromCents(currentMonthExpenseCents);
 
     if (barsContainer) {
-        if (currentMonthExpense === 0) {
+        if (currentMonthExpenseCents === 0) {
             barsContainer.innerHTML = '<div class="text-sm text-ink-2 italic">Henüz harcama yok.</div>';
         } else {
             const sortedCats = Object.keys(categoryExpenses).sort((a, b) => categoryExpenses[b] - categoryExpenses[a]);
@@ -749,7 +752,7 @@ function renderTransactions(isFromScroll = false) {
 
             barsContainer.innerHTML = sortedCats.slice(0, 4).map((catId, index) => {
                 const amount = categoryExpenses[catId];
-                const percentage = Math.round((amount / currentMonthExpense) * 100);
+                const percentage = Math.round((amount / currentMonthExpenseCents) * 100);
                 const catObj = financeCategories.find(c => c.id === catId) || { name: 'Genel' };
                 const color = colors[index];
 
@@ -1068,15 +1071,15 @@ let currentDetailDate = new Date();
 const MONTH_NAMES = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 const DAY_NAMES = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
 
-const sumAmounts = (txs) => txs.reduce((sum, tx) => sum + (parseFloat(tx.amount) || 0), 0);
+const sumAmounts = (txs) => sumMoney(txs.map(tx => tx.amount));
 
 // Giderleri bir alana göre toplar: [{ id, name, icon, amount }] büyükten küçüğe
 function groupExpenses(expenses, field, source) {
     const sums = new Map();
-    expenses.forEach(tx => sums.set(tx[field], (sums.get(tx[field]) || 0) + (parseFloat(tx.amount) || 0)));
-    return [...sums].map(([id, amount]) => {
+    expenses.forEach(tx => sums.set(tx[field], (sums.get(tx[field]) || 0) + toCents(tx.amount)));
+    return [...sums].map(([id, cents]) => {
         const item = source.find(s => s.id === id);
-        return { id, amount, name: item?.name || 'Genel', icon: item?.icon || 'category' };
+        return { id, amount: fromCents(cents), name: item?.name || 'Genel', icon: item?.icon || 'category' };
     }).sort((a, b) => b.amount - a.amount);
 }
 
@@ -1105,7 +1108,7 @@ export function renderFinanceDetail() {
     const totalIncome = sumAmounts(incomes);
     const totalExpense = sumAmounts(expenses);
     const prevExp = sumAmounts(prevExpenses);
-    const netTotal = totalIncome - totalExpense;
+    const netTotal = fromCents(toCents(totalIncome) - toCents(totalExpense));
 
     const isCurrentMonth = targetYear === now.getFullYear() && targetMonth === now.getMonth();
     const daysInTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
@@ -1149,7 +1152,7 @@ export function renderFinanceDetail() {
         // Ay sonu tahmini: bu ay henüz işlenmemiş sabit giderler düşülür
         const remaining = getUpcomingSubscriptions(financeSubscriptions, now);
         const remainingFixed = sumAmounts(remaining);
-        const projected = netTotal - remainingFixed;
+        const projected = fromCents(toCents(netTotal) - toCents(remainingFixed));
         fourth = {
             icon: 'event_upcoming', title: 'Ay sonu tahmini', value: formatTL(projected),
             state: projected >= 0 ? 'good' : 'bad',

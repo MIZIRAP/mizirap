@@ -153,9 +153,13 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
             const mine = ++run;
             const found = state.best ? null : await findPath(now(), places, { width: 40, rest: breathe });
             if (stopped || over || mine !== run) return;
-            state.path = found?.length && found.length <= state.path.length ? found : nextOnPath();
+            if (found?.length && found.length <= state.path.length) {
+                state.path = found;
+                state.best = true;
+            } else {
+                state.path = nextOnPath();
+            }
             if (!state.path.length) { busy = false; message = 'Buradan yol bulamadım. Birkaç hamle geri al ya da başa sar.'; paint(); return; }
-            state.best = true;
             state.hints++;
             const [id, to] = state.path[0];
             // Önce uç öne çıksın, oyuncu hangisinin taşındığını görsün

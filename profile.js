@@ -17,6 +17,7 @@ let _activeProfileSection = null;
 let _profileListScrollTop = 0;
 let _savedGeminiApiKey = '';
 let _profileHasSavedGender = false;
+let _profileLoaded = false;
 let _lastSavedProfile = {};
 let _pendingAutoSave = false;
 let _pendingAutoSaveSection = null;
@@ -401,7 +402,9 @@ export async function focusProfileField(fieldId) {
 }
 
 async function loadProfile() {
-    if (!currentUid) return;
+    const uid = currentUid;
+    if (!uid) return;
+    _profileLoaded = false;
 
     const nameEl = document.getElementById('profile-name');
     const emailEl = document.getElementById('profile-email');
@@ -413,7 +416,8 @@ async function loadProfile() {
     }
 
     try {
-        const data = await fetchSharedProfile(currentUid).catch(e => { console.error('DB Error:', e); alert('Veritabanı işlemi sırasında bir hata oluştu.'); throw e; });
+        const data = await fetchSharedProfile(uid).catch(e => { console.error('DB Error:', e); alert('Veritabanı işlemi sırasında bir hata oluştu.'); throw e; });
+        if (currentUid !== uid) return;
 
         if (data && Object.keys(data).length > 0) {
             const resolvedName = data.name || (auth.currentUser ? auth.currentUser.displayName : "") || "";
@@ -490,6 +494,7 @@ async function loadProfile() {
             }
             generateHealthSummary({});
         }
+        _profileLoaded = true;
         refreshProfileCategorySummaries();
     } catch (err) {
         console.error("Error loading profile:", err);
@@ -593,7 +598,7 @@ async function autoSaveProfile({ section = null } = {}) {
     clearTimeout(_autoSaveTimeout);
     _autoSaveTimeout = null;
 
-    if (!currentUid) return { ok: true };
+    if (!currentUid || !_profileLoaded) return { ok: true };
     const targetSection = section || _pendingAutoSaveSection || (_activeProfileSection === 'personal' || _activeProfileSection === 'body' ? _activeProfileSection : 'body');
     const cur = readCurrentProfileFormValues();
 
@@ -674,6 +679,8 @@ async function autoSaveProfile({ section = null } = {}) {
 export async function flushProfileAutoSave() {
     clearTimeout(_autoSaveTimeout);
     _autoSaveTimeout = null;
+
+    if (!currentUid || !_profileLoaded) return { ok: true };
 
     if (_activeProfileSection !== 'personal' && _activeProfileSection !== 'body') {
         if (_inFlightSavePromise) {
@@ -896,6 +903,17 @@ function setupProfileEvents() {
     personalFields.forEach(id => bindAutoSaveField(id, 'personal'));
     bodyFields.forEach(id => bindAutoSaveField(id, 'body'));
 
+    // Uygulama arka plana alınır veya kapatılırsa bekleyen profil değişikliğini kaybetme
+    const flushIfPending = () => {
+        if (currentUid && _profileLoaded && (_pendingAutoSave || _autoSaveTimeout)) {
+            flushProfileAutoSave();
+        }
+    };
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushIfPending();
+    });
+    window.addEventListener('pagehide', flushIfPending);
+
     // Gemini API Anahtarı Kaydetme (AI Asistan alt ekranı)
     const saveAiBtn = document.getElementById('profile-save-ai-btn');
     const apiKeyInput = document.getElementById('profile-gemini-apikey');
@@ -1032,6 +1050,7 @@ export function clearProfile() {
     _profileListScrollTop = 0;
     _savedGeminiApiKey = '';
     _profileHasSavedGender = false;
+    _profileLoaded = false;
     _lastSavedProfile = {};
     _pendingAutoSave = false;
     _pendingAutoSaveSection = null;
@@ -1129,11 +1148,13 @@ export function generateHealthSummary(data) {
 
     // TDEE & Hedef Kalori
     const tdeeResult = CalculatorEngine.calculateTDEE(data.weight, data.height, age, data.gender || 'm', parseFloat(data.activity || "1.2"));
-    const calResult = CalculatorEngine.calculateCalorie(tdeeResult.value, data.goal);
+    const calResult = CalculatorEngine.calculateCalorie(tdeeResult.value, data.goal, data.gender || 'm');
     
     if (document.getElementById('summary-calorie')) document.getElementById('summary-calorie').textContent = `${calResult.value} kcal`;
     if (document.getElementById('summary-goal-text')) {
-        let goalText = (data.goal === 'kilo_verme' || data.goal === 'lose') ? '(Kilo Verme Hedefi)' : ((data.goal === 'kilo_alma' || data.goal === 'gain') ? '(Kilo Alma Hedefi)' : '(Koruma Hedefi)');
+        let goalText = calResult.floored
+            ? calResult.text
+            : (data.goal === 'kilo_verme' || data.goal === 'lose') ? '(Kilo Verme Hedefi)' : ((data.goal === 'kilo_alma' || data.goal === 'gain') ? '(Kilo Alma Hedefi)' : '(Koruma Hedefi)');
         document.getElementById('summary-goal-text').textContent = goalText;
     }
     

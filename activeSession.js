@@ -861,10 +861,15 @@ async function progressBatch(uid, { sessionId, sessionName, dateStr, progressUpd
     
     batch.set(indexRef, indexData, { merge: true });
 
-    if (dateStr === formatLocalDateYMD()) batch.set(getDailySummaryRef(uid), {
+    if (!inOrder || dateStr === formatLocalDateYMD()) batch.set(doc(db, 'users', uid, 'summary', `daily-${dateStr}`), {
         activeSplitName: sessionName
     }, { merge: true });
     return batch;
+}
+
+// Antrenmanın ait olduğu gün: gece yarısını geçse de başladığı gün esas alınır
+export function resolveSessionDateStr(sessionDoc, startTs, now = new Date()) {
+    return sessionDoc?.dateStr || (startTs ? formatLocalDateYMD(startTs) : formatLocalDateYMD(now));
 }
 
 /** Uygulama dışında yapılan antrenmanı bitmiş olarak kaydeder (asistan). exercises: [{ name, sets: [{ weight, reps, rpe }] }] */
@@ -901,8 +906,8 @@ async function finishSession() {
             ? Math.floor((Date.now() - _sessionStartTs.getTime()) / 1000)
             : 0;
             
-        // Fix: Use local time for calendar day grouping (prevents UTC shift bugs where morning/afternoon split across UTC midnight)
-        const dateStr = formatLocalDateYMD();
+        // Gece yarısını geçen antrenmanlar başladığı güne yazılır
+        const dateStr = resolveSessionDateStr(_sessionDoc, _sessionStartTs);
         const sessionName = _day ? _day.name : "İsimsiz Antrenman";
 
         // Build exercises summary and calculate progress updates
@@ -973,7 +978,7 @@ async function finishSession() {
         }
 
         const batch = await progressBatch(_uid, { sessionId: _sessionId, sessionName, dateStr, progressUpdates });
-        batch.set(sessionRef, { status: 'completed', durationSeconds: elapsed, exercises }, { merge: true });
+        batch.set(sessionRef, { status: 'completed', dateStr, durationSeconds: elapsed, exercises }, { merge: true });
 
         // Yerel kayıt hemen işlenir; ekran sunucu yanıtını beklemeden kapanır
         const saving = batch.commit();

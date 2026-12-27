@@ -82,6 +82,7 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
         tip.textContent = '';
         const won = state.guesses.at(-1) === state.answer;
         state.done = won || state.guesses.length === TRIES;
+        if (state.done) state.pendingEnd = { won, record: state.guesses.length, keep: Boolean(spec.daily) };
         paint();
         report();
         [...row.children].forEach((el, i) => el.animate?.([{ rotate: 'x 90deg' }, { rotate: 'x 0deg' }], { duration: 260, delay: i * 110, fill: 'backwards' }));

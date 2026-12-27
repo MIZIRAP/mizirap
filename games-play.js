@@ -124,10 +124,14 @@ export function mountSudoku(root, { spec, state: saved, onChange, onEnd }) {
             tip.textContent = 'Önce tahtadan bir kare seç.';
             return;
         }
+        const won = state.cells.every((_, i) => right(i));
+        if (won) {
+            over = true;
+            state.pendingEnd = { won: true, faults: state.mistakes + state.hints };
+        }
         paint();
         report();
-        if (state.cells.every((_, i) => right(i))) {
-            over = true;
+        if (won) {
             timer = setTimeout(() => onEnd({ won: true, faults: state.mistakes + state.hints }), END_DELAY);
         }
     };
@@ -192,6 +196,7 @@ export function mountMines(root, { spec, state: saved, onChange, onEnd }) {
         over = true;
         lost = !won;
         if (won) mines.forEach(i => { if (!hit.has(i)) flags.add(i); });
+        state.pendingEnd = { won, faults: hit.size + state.hints };
         timer = setTimeout(() => onEnd({ won, faults: hit.size + state.hints, ...(won ? {} : { title: 'Mayına bastın', text: 'İkinci mayın da patladı. Yeni tahtada mayınların yeri değişir, ilk dokunuşun yine güvenli olur.' }) }), won ? END_DELAY : END_DELAY + 500);
     };
 

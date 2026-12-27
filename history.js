@@ -1,5 +1,5 @@
 import "./screens/history.js";
-import { formatDate, formatLocalDateYMD, parseLocalDate, formatMoney, getFinanceCurrency, oncePerFrame } from "./utils.js";
+import { formatDate, formatLocalDateYMD, parseLocalDate, formatMoney, fromCents, toCents, getFinanceCurrency, oncePerFrame } from "./utils.js";
 import { db } from "./firebase-config.js";
 import { collection, query, orderBy, onSnapshot, where, doc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
@@ -73,7 +73,7 @@ function groupByDay() {
     raw.water.forEach(r => { const d = day(r.createdAt); if (d) d.water += Number(r.amount) || 0; });
     raw.finance.forEach(r => {
         const d = day(r.dateStr || r.createdAt);
-        if (d && (r.type === 'income' || r.type === 'expense')) d[r.type] += Number(r.amount) || 0;
+        if (d && (r.type === 'income' || r.type === 'expense')) d[r.type] += toCents(r.amount);
     });
     return days;
 }
@@ -105,7 +105,7 @@ function renderHistory() {
 
     container.innerHTML = keys.map(key => {
         const d = days[key];
-        const net = d.income - d.expense;
+        const net = fromCents(d.income - d.expense);
         const percent = Math.min(100, Math.round((d.calories / calorieGoal) * 100));
         const tone = net > 0 ? 'green' : net < 0 ? 'red' : 'ink-2';
         return `

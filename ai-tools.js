@@ -1060,7 +1060,7 @@ export const extraTools = {
             if (w && h && age && p.gender) {
                 const tdee = C.calculateTDEE(w, h, age, g, act);
                 out.push(say('Günlük enerji', tdee));
-                if (p.goal) { const cal = C.calculateCalorie(tdee.value, p.goal), pro = C.calculateProtein(w, p.goal, act); out.push(say('Hedef kalori', cal), say('Protein', pro), `Makrolar: ${C.calculateMacro(cal.value, pro.value).text}`); }
+                if (p.goal) { const cal = C.calculateCalorie(tdee.value, p.goal, g), pro = C.calculateProtein(w, p.goal, act); out.push(say('Hedef kalori', cal), say('Protein', pro), `Makrolar: ${C.calculateMacro(cal.value, pro.value, cal.floored ? cal.text : '').text}`); }
             }
             if (p.waist && p.hip && p.gender) out.push(say('Bel-kalça oranı', C.calculateWHR(p.waist, p.hip, g)));
             if (p.waist && p.neck && h && p.gender && (g === 'm' || p.hip)) out.push(say('Vücut yağı', C.calculateBodyFat(p.waist, p.neck, h, p.hip, g)));

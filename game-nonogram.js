@@ -57,6 +57,7 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
         if (picture.every((v, k) => v !== 1 || state.cells[k] === 1)) {
             over = true;
             stroke = null;
+            state.pendingEnd = { won: true, faults: state.mistakes + state.hints, record: state.section };
             message = `Resim ortaya çıktı: ${title}.`;
             board.classList.add('is-solved');
             burst(board, ['#7FE0FF', '#FFD23F', '#fff'], 26, 190);

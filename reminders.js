@@ -53,6 +53,7 @@ export function dueTime(r, now = new Date()) {
     const today = formatLocalDateYMD(now);
     const clock = hhmm(now);
     const doneToday = r.done?.dateStr === today ? r.done.time : '';
+    if (r.snooze?.dateStr > today) return null;
     if (r.snooze?.dateStr === today && r.snooze.time > doneToday) return r.snooze.time <= clock ? r.snooze.time : null;
     if (r.dateStr && r.dateStr < today) return doneToday ? null : r.times.at(-1);
     if (!runsOn(r, now)) return null;
@@ -64,7 +65,9 @@ export function nextTime(r, now = new Date()) {
     if (!r.active || !r.times?.length) return null;
     const clock = hhmm(now);
     const today = formatLocalDateYMD(now);
-    if (r.snooze?.dateStr === today && r.snooze.time > clock) return { date: now, time: r.snooze.time };
+    if (r.snooze?.dateStr && r.snooze?.time && (r.snooze.dateStr > today || (r.snooze.dateStr === today && r.snooze.time > clock))) {
+        return { date: parseLocalDate(r.snooze.dateStr), time: r.snooze.time };
+    }
     if (r.dateStr) {
         const time = r.dateStr > today ? r.times[0] : r.dateStr === today ? r.times.find(t => t > clock) : null;
         return time ? { date: parseLocalDate(r.dateStr), time } : null;
@@ -141,10 +144,13 @@ function complete(r) {
     // Bir kezlik hatırlatıcı, o gün başka saati kalmadıysa biter
     write(r.id, { done: { dateStr: formatLocalDateYMD(now), time: hhmm(now) }, snooze: null, ...(isPast(r, now) ? { active: false } : {}) });
 }
+export function snoozeUntil(now = new Date()) {
+    const target = new Date(now.getTime() + SNOOZE_MIN * 60_000);
+    return { dateStr: formatLocalDateYMD(target), time: hhmm(target) };
+}
 function snooze(r) {
     const now = new Date();
-    const later = Math.min(23 * 60 + 59, now.getHours() * 60 + now.getMinutes() + SNOOZE_MIN);
-    write(r.id, { done: { dateStr: formatLocalDateYMD(now), time: hhmm(now) }, snooze: { dateStr: formatLocalDateYMD(now), time: fromMin(later) } });
+    write(r.id, { done: { dateStr: formatLocalDateYMD(now), time: hhmm(now) }, snooze: snoozeUntil(now) });
 }
 
 // ---------- Üstte çıkan kart ----------

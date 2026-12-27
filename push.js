@@ -33,12 +33,32 @@ export function buildPlan({ reminders = [], meds = [], logs = [], privacy = fals
             from = new Date(time);
         }
     });
-    if (meds.length) for (let i = 0; i < PLAN_DAYS; i++) {
+    if (meds.length) for (let i = -1; i < PLAN_DAYS; i++) {
         const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), ymd = formatLocalDateYMD(day);
-        buildDoses(meds, i ? [] : logs, ymd).filter(d => d.med.frequency !== 'as_needed').forEach(d => {
-            const time = d.status === 'snoozed' ? d.snoozedUntil : d.status === 'pending' ? d.time : '';
-            if (!/^\d{2}:\d{2}$/.test(time || '') || at(day, time) <= since.getTime()) return;
-            plan.push({ at: at(day, time), title: privacy ? 'Planlı Doz Hatırlatması' : d.med.name, body: privacy ? `${time} zamanlı kaydın bekliyor.` : `${time} • ${d.med.timing || 'Planlı doz'}`, tag: `${d.logId}_${time}`, view: 'view-meds' });
+        buildDoses(meds, i <= 0 ? logs : [], ymd).filter(d => d.med.frequency !== 'as_needed').forEach(d => {
+            if (i === -1 && d.status !== 'snoozed') return;
+            let when = null, time = '';
+            if (d.status === 'snoozed') {
+                if (typeof d.snoozedAtMs === 'number') {
+                    when = d.snoozedAtMs;
+                    const dt = new Date(when);
+                    time = d.snoozedUntil || `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+                } else if (/^\d{2}:\d{2}$/.test(d.snoozedUntil || '')) {
+                    const targetDay = d.snoozedUntil < d.time ? new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1) : day;
+                    when = at(targetDay, d.snoozedUntil);
+                    time = d.snoozedUntil;
+                } else {
+                    return;
+                }
+            } else if (d.status === 'pending') {
+                if (!/^\d{2}:\d{2}$/.test(d.time || '')) return;
+                when = at(day, d.time);
+                time = d.time;
+            } else {
+                return;
+            }
+            if (when <= since.getTime() || when > end) return;
+            plan.push({ at: when, title: privacy ? 'Planlı Doz Hatırlatması' : d.med.name, body: privacy ? `${time} zamanlı kaydın bekliyor.` : `${time} • ${d.med.timing || 'Planlı doz'}`, tag: `${d.logId}_${when}`, view: 'view-meds' });
         });
     }
     return plan.sort((a, b) => a.at - b.at).slice(0, MAX_ITEMS);
@@ -80,9 +100,11 @@ async function sync(uid) {
     sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes((await call('/key')).key) });
     const col = (name) => collection(db, "users", uid, name);
     const read = (q) => getDocs(q).then(s => s.docs.map(d => ({ id: d.id, ...d.data() })));
+    const now = new Date();
+    const yesterdayYmd = formatLocalDateYMD(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
     const [reminders, meds, logs] = await Promise.all([
         want.reminders ? read(col("reminders")) : [], want.meds ? read(col("meds_items")) : [],
-        want.meds ? read(query(col("meds_logs"), where("dateStr", "==", formatLocalDateYMD()))) : []
+        want.meds ? read(query(col("meds_logs"), where("dateStr", ">=", yesterdayYmd))) : []
     ]);
     const plan = buildPlan({ reminders, meds, logs, privacy: medPrefs(uid).privacyMode });
     await savePlan(plan);

@@ -1,6 +1,6 @@
 // Finans Detayı ekranının görsel parçaları: harcama akışı eğrisi, kategori halkası,
 // göstergeler ve listeler. Yalnızca hazır veriyi çizer; veri okumaz/yazmaz.
-import { escapeHtml, safeIcon } from "./utils.js";
+import { escapeHtml, fromCents, safeIcon, toCents } from "./utils.js";
 
 const SLOTS = 8;                       // style.css'teki doğrulanmış --c1 … --c8
 const TOP_CATEGORIES = 6;
@@ -49,10 +49,10 @@ export function cumulative(txs, length) {
     const out = new Array(length).fill(0);
     txs.forEach(tx => {
         const day = Number(String(tx.dateStr || '').slice(8, 10));
-        if (day >= 1 && day <= length) out[day - 1] += parseFloat(tx.amount || 0) || 0;
+        if (day >= 1 && day <= length) out[day - 1] += toCents(tx.amount);
     });
     for (let i = 1; i < length; i++) out[i] += out[i - 1];
-    return out;
+    return out.map(fromCents);
 }
 
 const flows = new WeakMap();

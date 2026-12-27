@@ -117,6 +117,9 @@ function loadCatalog() {
 }
 
 const decimal = (n) => String(num(n)).replace('.', ',');
+const round1 = (n) => Math.round(n * 10) / 10;
+export const calcPortionMacros = (food, grams) => Object.fromEntries(MACROS.map(m => [m, round1(num(food?.[m]) * grams / 100)]));
+export const formatMacroTotal = (values) => decimal(round1((values || []).reduce((total, v) => total + num(v), 0)));
 const macroLine = (food) => `P: ${decimal(food.protein)} g • K: ${decimal(food.karb)} g • Y: ${decimal(food.yag)} g`;
 
 function libraryRow(food) {
@@ -184,7 +187,7 @@ async function addPortionToLog() {
     btn.disabled = true;
     try {
         const kcal = portionKcal();
-        const macros = Object.fromEntries(MACROS.map(m => [m, Math.round(num(portionFood[m]) * grams / 100)]));
+        const macros = calcPortionMacros(portionFood, grams);
         const batch = writeBatch(db);
         batch.set(doc(collection(db, "users", currentUid, "calorieLogs")), {
             name: portionFood.name || 'İsimsiz',
@@ -225,8 +228,7 @@ async function removeLog(log) {
 
 function render() {
     const today = weekLogs.filter(isToday);
-    const sum = (field) => Math.round(today.reduce((total, log) => total + num(log[field]), 0));
-    const eaten = sum('kcal');
+    const eaten = Math.round(today.reduce((total, log) => total + num(log.kcal), 0));
 
     setText('ui-calorie-goal', goals.kcal);
     setText('ui-calorie-consumed', eaten);
@@ -237,8 +239,8 @@ function render() {
     const circle = $('ui-calorie-circle');
     if (circle) circle.style.strokeDashoffset = RING * (1 - Math.min(1, eaten / goals.kcal));
     MACROS.forEach(m => {
-        const value = sum(m);
-        setText(`ui-${m}-consumed`, value);
+        const value = round1(today.reduce((total, log) => total + num(log[m]), 0));
+        setText(`ui-${m}-consumed`, decimal(value));
         setText(`ui-${m}-goal`, goals[m]);
         const bar = $(`ui-${m}-bar`);
         if (bar) bar.style.width = `${Math.min(100, (value / goals[m]) * 100)}%`;

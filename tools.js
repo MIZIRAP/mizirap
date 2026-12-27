@@ -129,7 +129,7 @@ export const CalculatorEngine = {
         return { value: tdee, unit: 'kcal', text: `BMR (Bazal Met.): ${Math.round(bmr)} kcal` };
     },
 
-    calculateCalorie: (tdee, goal) => {
+    calculateCalorie: (tdee, goal, gender = 'm') => {
         let target = tdee;
         let text = 'Mevcut kilonu korursun';
         if (goal === 'lose' || goal === 'kilo_verme') {
@@ -139,7 +139,13 @@ export const CalculatorEngine = {
             target += 500;
             text = 'Haftada ~0.5kg kas/kilo alımı';
         }
-        return { value: target, unit: 'kcal', text: text };
+        const floor = gender === 'f' ? 1200 : 1500;
+        const floored = target < floor;
+        if (floored) {
+            target = floor;
+            text = `Güvenli alt sınır (${floor} kcal) uygulandı. Düşük kalori hedefleri için bir uzmana danış.`;
+        }
+        return { value: target, unit: 'kcal', text, floored };
     },
 
     calculateProtein: (weight, goal, activityLevel) => {
@@ -156,22 +162,20 @@ export const CalculatorEngine = {
         return { value: protein, unit: 'g', text: `Tavsiye: ${multiplier.toFixed(1)}g / kg başına` };
     },
 
-    calculateMacro: (targetCalorie, pGrams) => {
-        const fKcal = targetCalorie * 0.25;
-        const fGrams = Math.round(fKcal / 9);
-        
-        const pKcal = pGrams * 4;
-        const remainingKcal = targetCalorie - fKcal - pKcal;
-        
-        // Kalori yağ ve proteine bile yetmiyorsa karbonhidrat eksiye düşmez
+    calculateMacro: (targetCalorie, pGrams, floorNote = '') => {
+        const safeCal = Math.max(0, Math.round(Number(targetCalorie) || 0));
+        const fGrams = Math.max(0, Math.round((safeCal * 0.25) / 9));
+        const maxProtein = Math.max(0, Math.floor((safeCal - fGrams * 9) / 4));
+        const p = Math.min(Math.max(0, Math.round(Number(pGrams) || 0)), maxProtein);
+        const remainingKcal = Math.max(0, safeCal - fGrams * 9 - p * 4);
         const cGrams = Math.max(0, Math.round(remainingKcal / 4));
-        const warningText = remainingKcal < 0 ? ' (kalori bu protein için düşük)' : '';
+        const note = floorNote ? ` • ${floorNote}` : '';
 
         return { 
-            value: targetCalorie, 
+            value: safeCal, 
             unit: 'kcal', 
-            text: `Karb: ${cGrams}g | Pro: ${pGrams}g | Yağ: ${fGrams}g${warningText}`,
-            raw: { p: pGrams, c: cGrams, f: fGrams }
+            text: `Karb: ${cGrams}g | Pro: ${p}g | Yağ: ${fGrams}g${note}`,
+            raw: { p, c: cGrams, f: fGrams }
         };
     },
 
@@ -276,7 +280,7 @@ const TOOLS_CONFIG = {
     'calorie': {
         title: 'Günlük Kalori İhtiyacı',
         fields: ['weight', 'height', 'age', 'gender', 'activity_level', 'goal'],
-        calc: () => CalculatorEngine.calculateCalorie(currentTDEE().value, inputs.goal)
+        calc: () => CalculatorEngine.calculateCalorie(currentTDEE().value, inputs.goal, inputs.gender)
     },
     'protein': {
         title: 'Günlük Protein İhtiyacı',
@@ -287,9 +291,9 @@ const TOOLS_CONFIG = {
         title: 'Makro Dağılımı',
         fields: ['weight', 'height', 'age', 'gender', 'activity_level', 'goal'],
         calc: () => {
-            const target = CalculatorEngine.calculateCalorie(currentTDEE().value, inputs.goal).value;
+            const cal = CalculatorEngine.calculateCalorie(currentTDEE().value, inputs.goal, inputs.gender);
             const protein = CalculatorEngine.calculateProtein(inputs.weight, inputs.goal, inputs.activity_level).value;
-            return CalculatorEngine.calculateMacro(target, protein);
+            return CalculatorEngine.calculateMacro(cal.value, protein, cal.floored ? cal.text : '');
         }
     },
     'rest_time': {

@@ -16,6 +16,7 @@ let game = null;            // { id, kind, level, state, seconds, board }
 let ticker = null;
 let bound = false;
 let loaded = false;
+let pendingFlush = Promise.resolve();
 
 const $ = (id) => document.getElementById(id);
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
@@ -45,7 +46,8 @@ const saveGame = () => { if (game?.state) writeSave(game.id, { state: game.state
 // ---------- İlerleme ----------
 const progressDoc = () => doc(db, 'users', currentUid, 'games', 'progress');
 
-async function saveResult({ id, kind }, won, value) {
+export async function saveResult({ id, kind }, won, value) {
+    if (!currentUid) return;
     const ref = progressDoc();
     let old = progress.best[id];
     if (!loaded) {
@@ -53,8 +55,14 @@ async function saveResult({ id, kind }, won, value) {
         old = snap?.data()?.best?.[id];
     }
     const best = old === undefined ? value : RECORDS[GAMES[kind].record].better(value, old);
-    const change = { best: { [id]: best }, updatedAt: serverTimestamp() };
+    const improved = old === undefined || best !== old;
+    const change = { updatedAt: serverTimestamp() };
+    if (improved) {
+        change.best = { [id]: best };
+        progress = { ...progress, best: { ...progress.best, [id]: best } };
+    }
     if (won) change.wins = { [kind]: increment(1) };
+    if (!improved && !won) return;
     // Çevrimdışıyken de hemen yerel kopyaya işlenir, sunucuya bağlantı gelince gider
     setDoc(ref, change, { merge: true }).catch(err => {
         console.error('Oyun sonucu kaydedilemedi:', err);
@@ -62,11 +70,38 @@ async function saveResult({ id, kind }, won, value) {
     });
 }
 
+// Bitiş animasyonu sırasında sayfa yenilendiyse bekleyen oyun sonucunu bir kez kaydeder
+export function flushPendingEnds() {
+    if (!currentUid) return Promise.resolve(0);
+    const saves = readSaves();
+    const tasks = [];
+    for (const [id, saved] of Object.entries(saves)) {
+        const pending = saved?.state?.pendingEnd;
+        if (!pending) continue;
+        const kind = Object.keys(GAMES).find(k => id.startsWith(`${k}-`));
+        if (!kind) continue;
+        if (pending.keep) {
+            delete saved.state.pendingEnd;
+            writeSave(id, saved);
+        } else {
+            writeSave(id, null);
+        }
+        const type = GAMES[kind];
+        const value = type.record === 'time' ? (saved.seconds || 0) : pending.record;
+        if (pending.won || type.record === 'score') tasks.push(saveResult({ id, kind }, Boolean(pending.won), value));
+    }
+    if (!tasks.length) return Promise.resolve(0);
+    const run = Promise.all(tasks).then(() => tasks.length);
+    pendingFlush = pendingFlush.then(() => run, () => run);
+    return run;
+}
+
 function listen() {
     registerFirestoreListener('games', onSnapshot(progressDoc(), (snap) => {
         const d = snap.data() || {};
         progress = { best: d.best || {}, wins: d.wins || {} };
-        loaded = true;
+        if (snap.exists() || !snap.metadata.fromCache) loaded = true;
+        flushPendingEnds();
         renderHub();
     }, (err) => console.error('Oyun rekorları okunamadı:', err)));
 }
@@ -86,7 +121,7 @@ function renderHub() {
 }
 
 // Bitmiş günün kelimesi de saklanır ama yarım kalan sayılmaz
-const isHalf = (save) => Boolean(save) && !save.state?.done && (!save.state?.day || save.state.day === formatLocalDateYMD() || !save.daily);
+const isHalf = (save) => Boolean(save) && !save.state?.done && !save.state?.pendingEnd && (!save.state?.day || save.state.day === formatLocalDateYMD() || !save.daily);
 
 function openLevels(kind) {
     const g = GAMES[kind];
@@ -127,6 +162,7 @@ function dropGame() {
 
 function startGame(next) {
     game?.board?.stop();
+    flushPendingEnds();
     let saved = readSaves()[next.id];
     if (saved && (saved.daily ? saved.state?.day !== formatLocalDateYMD() : saved.state?.done)) saved = null;      // dünün ya da bitmiş oyun
     game = { ...next, state: saved?.state || null, seconds: saved?.seconds || 0, board: null, ended: false };
@@ -145,7 +181,7 @@ function mountGame() {
     $('game-restart').classList.toggle('hidden', Boolean(level.daily));
     // Oyunun dosyası ilk açılışta iner; zor sudoku telefonda bir saniyeyi bulabilir, önce bekleme görünsün
     const pause = g.state ? null : new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
-    Promise.all([type.load().then(async m => { await m.prepare?.(); return m; }), pause]).then(([m]) => {
+    Promise.all([type.load().then(async m => { await m.prepare?.(); return m; }), pause, pendingFlush]).then(([m]) => {
         if (game !== g || g.board) return;
         g.board = m.mount($('game-board'), {
             spec: level.spec,
@@ -184,6 +220,7 @@ function endGame(g, result) {
     if (game !== g || g.ended) return;
     g.ended = true;
     if (!result.keep) writeSave(g.id, null);
+    else if (g.state?.pendingEnd) { delete g.state.pendingEnd; saveGame(); }
     const type = GAMES[g.kind];
     const { won } = result;
     const best = progress.best[g.id];

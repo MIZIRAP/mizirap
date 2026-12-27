@@ -147,11 +147,15 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
             reveal();
             state.moves++;
             picked = -1;
+            const won = isWon(state.tubes, cap);
+            if (won) {
+                over = true;
+                state.pendingEnd = { won: true, record: state.section };
+            }
             paint([b, count]);
             fly(from, a, b);
             if (isDone(state.tubes[b], cap)) sparkle = setTimeout(() => burst(tubeAt(b), [COLORS[color], '#fff', '#FFD23F'], 18, 90), 560);
-            if (isWon(state.tubes, cap)) {
-                over = true;
+            if (won) {
                 timer = setTimeout(() => onEnd({ won: true, record: state.section, title: `${state.section}. bölüm bitti`, stars: state.extra || state.hints > 1 ? 1 : state.hints ? 2 : 3, text: `${state.moves} hamlede ayırdın.` }), 1300);
             }
         };
