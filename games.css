@@ -22,6 +22,7 @@
 #view-game[data-kind="mines"] { --sky: #2F86C9; --ground: #0E3F63; --btn: #3E9BE0; --btn-d: #1D659C; }
 #view-game[data-kind="nonogram"] { --sky: #3A5794; --ground: #111D3D; --btn: #4F75C6; --btn-d: #2C4A8C; }
 #view-game[data-kind="kelime"] { --sky: #355BB5; --ground: #14214F; --btn: #4C78DE; --btn-d: #2A4C9C; }
+#view-game[data-kind="rope"] { --sky: #D9744C; --ground: #47162A; --btn: #E88752; --btn-d: #98432A; }
 #view-game:is([data-kind="batak"], [data-kind="solitaire"]) { --sky: #1F8455; --ground: #06331F; --btn: #2FA36D; --btn-d: #146341; }
 
 #view-game .page-bar { background: none; }
@@ -219,3 +220,10 @@
     #view-game :is(.tb-tube, .mm-board, .ng-board, .wd-board, .gm-mines) * { animation: none !important; }
     #view-game .mm-board button > span { transition-duration: 0.01s; }
 }
+
+/* ---------- İp Çözme: sahneyi three.js çizer, burada yalnızca yeri ---------- */
+.rp-stage { position: relative; width: 100%; max-width: 440px; height: clamp(300px, calc(var(--app-vh, 100dvh) - 300px), 620px); }
+.rp-stage canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; cursor: grab; }
+.rp-stage .gm-wait { height: 100%; }
+.rp-stage ~ .gm-tools { grid-template-columns: repeat(3, 1fr); }
+.rp-stage ~ .gm-tip { min-height: 54px; }

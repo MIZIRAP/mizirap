@@ -98,7 +98,7 @@ async function drawPlaces(message = '') {
     $('market-place-body').innerHTML = (message ? note(message) : placeHits.length
         ? `<div class="mzr-group">${placeHits.map((p, i) => `<button type="button" class="mzr-row mzr-row-btn" data-place="${i}"><span class="mzr-row-label">${escapeHtml(p.label)}</span>${icon('chevron_right')}</button>`).join('')}</div>`
         : `<p class="mzr-note">Şu an: ${escapeHtml(now?.label || near)}. Mahalle, semt ya da ilçe adını yaz.</p>`)
-        + `<button type="button" class="mzr-btn mzr-secondary" data-place-here>${icon('my_location')}Konumumu kullan</button>${now?.chosen ? '<button type="button" class="mzr-btn mzr-secondary" data-place-reset>İstanbul merkezine dön</button>' : ''}`;
+        + `<div class="mk-place-acts"><button type="button" class="mzr-btn mzr-secondary" data-place-here>${icon('my_location')}Konumumu kullan</button>${now?.chosen ? '<button type="button" class="mzr-btn mzr-secondary" data-place-reset>İstanbul merkezine dön</button>' : ''}</div>`;
 }
 async function findPlaces() {
     const words = $('market-place-search').value.trim();
@@ -122,7 +122,7 @@ function useLocation(btn) {
 }
 async function choosePlace(p) {
     try {
-        near = (await savePlace(currentUid, p)).label;
+        showNear((await savePlace(currentUid, p)).label);
         closeSheet('market-place-modal');
         render();
     } catch (err) {
@@ -147,7 +147,7 @@ function reset() { shown = PAGE; render(); }
 document.addEventListener('viewChanged', (e) => {
     if (e.detail.viewId !== 'view-market') return unregisterFirestoreListener('market');
     if (!currentUid) return;
-    loadPlace(currentUid).then(p => { near = p.label; }).catch(() => {});
+    loadPlace(currentUid).then(p => showNear(p.label)).catch(() => {});
     checkPrices(currentUid).then(r => { drops = r.drops; if (r.drops.length) render(); }).catch(err => console.warn('Fiyat takibi çalışmadı:', err));
     registerFirestoreListener('market', onSnapshot(collection(db, "users", currentUid, "shoppingList"), snap => {
         list = snap.docs.map(d => d.data()).filter(i => !i.done).map(titleOf).filter(Boolean);
@@ -282,6 +282,7 @@ function listRow(name) {
 }
 
 let near = 'İstanbul (Fatih)';     // fiyatların alındığı yer
+const showNear = (label) => { near = label; $('market-place-name').textContent = label; };
 const liveInfo = () => `Raf fiyatları marketfiyati.org.tr'den canlı alınır: ${near} çevresindeki şubeler.`;
 const LIVE_DOWN = 'Canlı fiyat servisine şu an ulaşılamıyor. Yalnızca Migros ve kampanya fiyatları görünüyor.';
 

@@ -3,13 +3,14 @@ import { mountScreen } from "../screen.js";
 
 mountScreen(/* html */`
     <section id="view-market" class="view hidden bg-page text-ink min-h-[100dvh]">
-        <header class="page-bar"><h1>Market</h1><button type="button" id="market-place" class="page-btn" aria-label="Şube konumunu seç"><span class="material-symbols-rounded">location_on</span></button></header>
+        <header class="page-bar"><h1>Market</h1></header>
         <main class="mk-main">
             <div class="mzr-seg" id="market-tabs">
                 <button type="button" class="is-on" data-tab="prices" aria-pressed="true">Tüm ürünler</button>
                 <button type="button" data-tab="deals" aria-pressed="false">Kampanyalar</button>
             </div>
             <label class="mzr-search"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="market-search" type="search" placeholder="Ürün ara" aria-label="Ürün ara" autocomplete="off"></label>
+            <button type="button" id="market-place" class="mk-place"><span class="material-symbols-rounded" aria-hidden="true">location_on</span><span id="market-place-name">Şube konumu</span><b>Değiştir</b></button>
             <div class="mzr-chips is-scroll" id="market-filters"></div>
             <div id="market-list" aria-live="polite"></div>
             <p class="mzr-note" id="market-info"></p>

@@ -69,6 +69,15 @@ export const GAMES = {
         },
         help: 'Bir tüpe, sonra dökmek istediğin tüpe dokun. En üstteki renk yalnızca aynı rengin üstüne ya da boş tüpe dökülür. Her tüpte tek renk kalınca bölüm biter.\n\nSıkışırsan geri al, başa sar ya da bir kez ek tüp iste. İpucu ve ek tüp kullanmazsan 3 yıldız alırsın.'
     },
+    rope: {
+        name: 'İp Çözme', record: 'section', unit: 'bölüm', load: () => import('./game-rope.js'),
+        levels: {
+            kolay: { name: 'Kolay', about: '3-4 ip', spec: { ropes: [3, 4], spare: 3, tangle: 0.9 } },
+            orta: { name: 'Orta', about: '5-6 ip', spec: { ropes: [5, 6], spare: 3, tangle: 1.1 } },
+            zor: { name: 'Zor', about: '7-8 ip', spec: { ropes: [7, 8], spare: 3, tangle: 1.2 } }
+        },
+        help: 'İplerin uçları tahtanın kenarındaki deliklere takılı. Bir ucu tutup boş bir deliğe sürükle ya da önce uca, sonra deliğe dokun. Taşınan ip ötekilerin üstünden geçer.\n\nHiçbir ipe dolanmayan ip kendiliğinden toplanır ve delikleri boşalır. Bütün ipler toplanınca bölüm biter. En üstte duran iplerden başlamak işini kolaylaştırır.\n\nİpucu kullanmazsan 3 yıldız alırsın. Her bölümün çözümü vardır.'
+    },
     solitaire: {
         name: 'Solitaire', record: 'time', load: () => import('./game-solitaire.js'),
         levels: {

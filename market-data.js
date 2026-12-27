@@ -3,7 +3,7 @@
 // 2) marketfiyati.org.tr (TÜBİTAK): dört marketin raf fiyatı, ürün sorulduğunda canlı alınır.
 import { db } from "./firebase-config.js";
 import { collection, doc, getDoc, getDocs, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { formatLocalDateYMD } from "./utils.js";
+import { foldText, formatLocalDateYMD } from "./utils.js";
 import { compareStores, findProducts, keyOf, prepareMatch, prepareSearch, productKey, searchText } from "./market-match.js";
 
 const BASE = "https://raw.githubusercontent.com/MIZIRAP/mizirap/market-data/";
@@ -77,8 +77,20 @@ export async function savePlace(uid, next) {
 export async function searchPlaces(words) {
     const res = await fetch(PLACE_SEARCH + encodeURIComponent(words.trim()), { signal: AbortSignal.timeout(12_000) });
     if (!res.ok) throw new Error(`places ${res.status}`);
-    const rows = ((await res.json()) || []).map(x => ({ label: [x[4], x[5], x[6]].filter(Boolean).join(', '), latitude: Number(x[8]), longitude: Number(x[7]) }));
-    return [...new Map(rows.filter(r => r.label && r.latitude && r.longitude).map(r => [r.label, r])).values()].slice(0, 12);
+    const rows = ((await res.json()) || []).map(x => ({ area: [x[5], x[6]].filter(Boolean).join(', '), label: [x[4], x[5], x[6]].filter(Boolean).join(', '), latitude: Number(x[8]), longitude: Number(x[7]) }))
+        .filter(r => r.label && r.latitude && r.longitude);
+    // Servis sokak adlarında da arar: "Kadıköy" için Sancaktepe'deki "Eski Kadıköy Yolu" gelir. Adında geçenler yeterlidir.
+    const asked = foldText(words).split(/[\s,]+/).filter(Boolean);
+    const carries = (text) => asked.every(w => foldText(text).split(/[\s,]+/).some(t => t.startsWith(w)));
+    const named = rows.filter(r => carries(r.label));
+    // İlçe adı yazıldıysa ilçenin kendisi tek seçenek olarak başta durur (bulunan noktaların ortası)
+    const middle = (list, key) => list.map(r => r[key]).sort((a, b) => a - b)[Math.floor(list.length / 2)];
+    const areas = [...new Set(named.filter(r => carries(r.area)).map(r => r.area))].map(area => {
+        const inside = rows.filter(r => r.area === area);
+        return { label: area, latitude: middle(inside, 'latitude'), longitude: middle(inside, 'longitude') };
+    });
+    const list = named.length ? [...areas, ...named] : rows;
+    return [...new Map(list.map(({ label, latitude, longitude }) => [label, { label, latitude, longitude }])).values()].slice(0, 12);
 }
 const here = () => ({ latitude: (place || DEFAULT_PLACE).latitude, longitude: (place || DEFAULT_PLACE).longitude, distance });
 const DEPOTS_PER_STORE = 3;
