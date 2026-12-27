@@ -635,6 +635,14 @@ window.addEventListener("popstate", (e) => {
     applyPopstateState(e.state);
 });
 
+document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const card = e.target.closest('[role="button"].nav-tab');
+    if (!card || card.tagName === "BUTTON" || card.tagName === "A") return;
+    e.preventDefault();
+    card.click();
+});
+
 document.addEventListener("click", (e) => {
     const tab = e.target.closest(".nav-tab");
     if (!tab) return;

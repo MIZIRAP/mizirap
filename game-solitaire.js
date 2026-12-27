@@ -8,7 +8,7 @@ const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true
 export function mount(root, { spec, state: saved, onChange, onEnd }) {
     let s = saved || { ...createSolitaire(spec.draw), hints: 0 };
     const history = [];
-    let over = false, timer = null, drag = null, message = '', glow = [];
+    let over = false, timer = null, drag = null, message = '', glow = [], lastHint = '';
 
     root.innerHTML = `
         <div class="sl-table">
@@ -67,6 +67,7 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
     const after = () => {
         message = '';
         glow = [];
+        lastHint = '';
         paint();
         if (isWon(s)) {
             over = true;
@@ -149,13 +150,18 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
             s = { ...history.pop(), hints };
             message = '';
             glow = [];
+            lastHint = '';
             paint();
         } else if (key === 'hint') {
             const [move] = goodMoves(s);
             if (move) {
+                const hintKey = `${move[0]}:${move[1]}:${move[2]}`;
                 glow = cardsFrom(s, move[0], move[1]);
                 message = move[2][0] === 'f' ? 'Parlayan kartı yukarıda toplayabilirsin.' : 'Parlayan kartı başka bir sütuna taşıyabilirsin.';
-                s.hints++;
+                if (hintKey !== lastHint) {
+                    s.hints++;
+                    lastHint = hintKey;
+                }
             } else {
                 message = s.stock.length || s.waste.length ? 'Masada işe yarar hamle yok, desteden kart aç.' : 'Hamle görünmüyor. Birkaç adım geri al.';
             }

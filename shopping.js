@@ -10,6 +10,8 @@ import { STORES, fetchOffers, isOnSale, loadDeals, offersFor, titleOf } from "./
 let items = [];
 let currentUid = null;
 let deals = [];             // yüklenemezse liste önerisiz çalışır
+let loadError = false;
+let loaded = false;
 
 const $ = (id) => document.getElementById(id);
 const itemRef = (id) => doc(db, "users", currentUid, "shoppingList", id);
@@ -45,12 +47,21 @@ export function initShopping(uid) {
 
 function startListener() {
     if (!currentUid) return;
+    loadError = false;
     const q = query(collection(db, "users", currentUid, "shoppingList"), orderBy("createdAt", "desc"), limit(100));
     registerFirestoreListener('shopping', onSnapshot(q, snap => {
         items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        loaded = true;
+        loadError = false;
         render();
         fetchOffers(items.filter(i => !i.done).map(titleOf), render).catch(err => console.warn('Market fiyatları alınamadı:', err));
-    }, err => console.error("Alışveriş listesi alınamadı:", err)));
+    }, err => {
+        console.error("Alışveriş listesi alınamadı:", err);
+        if (!loaded) {
+            loadError = true;
+            render();
+        }
+    }));
 }
 
 document.addEventListener('viewChanged', (e) => {
@@ -65,6 +76,8 @@ export function clearShopping() {
     unregisterFirestoreListener('shopping');
     items = [];
     currentUid = null;
+    loaded = false;
+    loadError = false;
 }
 
 /** "En uygun" satırı: dokununca marketlere göre karşılaştırma açılır */
@@ -85,9 +98,22 @@ function suggestion(title) {
 }
 
 function render() {
+    const emptyHint = $("shopping-empty-hint");
+    if (loadError && items.length === 0) {
+        const activeList = $("active-shopping-list");
+        const completedList = $("completed-shopping-list");
+        if (completedList) completedList.closest('section').style.display = 'none';
+        emptyHint?.classList.add('hidden');
+        if (activeList) {
+            activeList.closest('section').style.display = '';
+            activeList.innerHTML = `<div class="st-empty"><p class="mzr-text">Alışveriş listesi yüklenemedi.</p><button type="button" class="mzr-btn mzr-secondary" data-shop-retry>Yeniden dene</button></div>`;
+            activeList.querySelector('[data-shop-retry]').onclick = startListener;
+        }
+        return;
+    }
     fill("active-shopping-list", items.filter(i => !i.done), 'shopping_cart');
     fill("completed-shopping-list", items.filter(i => i.done), 'check');
-    $("shopping-empty-hint")?.classList.toggle('hidden', items.length > 0);
+    emptyHint?.classList.toggle('hidden', items.length > 0);
 }
 
 function fill(listId, rows, icon) {

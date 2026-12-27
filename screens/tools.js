@@ -24,7 +24,7 @@ mountScreen(/* html */`
 
             <div id="tools-grid" class="grid grid-cols-2 gap-4 w-full">
             <!-- Araç Kartı 1: Vücut Kitle İndeksi -->
-            <div class="tool-card-item cursor-pointer" data-tool-id="vki" onclick="if(!window.isEditMode) window.openTool('vki')">
+            <div class="tool-card-item cursor-pointer" data-tool-id="vki" role="button" tabindex="0" aria-label="Vücut Kitle İndeksi" onclick="if(!window.isEditMode) window.openTool('vki')">
                 <div class="bg-page rounded-[23px] p-5 flex flex-col justify-between aspect-square h-full relative">
                     <div class="flex justify-between items-start w-full relative z-10">
                         <div class="w-10 h-10 rounded-[16px] bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
@@ -43,7 +43,7 @@ mountScreen(/* html */`
             </div>
 
             <!-- Araç Kartı 2: Boy Kilo Endeksi -->
-            <div class="tool-card-item cursor-pointer" data-tool-id="broca" onclick="if(!window.isEditMode) window.openTool('broca')">
+            <div class="tool-card-item cursor-pointer" data-tool-id="broca" role="button" tabindex="0" aria-label="Boy Kilo Endeksi" onclick="if(!window.isEditMode) window.openTool('broca')">
                 <div class="bg-page rounded-[23px] p-5 flex flex-col justify-between aspect-square h-full relative">
                     <div class="flex justify-between items-start w-full relative z-10">
                         <div class="w-10 h-10 rounded-[16px] bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
@@ -61,7 +61,7 @@ mountScreen(/* html */`
             </div>
 
             <!-- Araç Kartı 3: İdeal Kilo -->
-            <div class="tool-card-item cursor-pointer" data-tool-id="ideal" onclick="if(!window.isEditMode) window.openTool('ideal')">
+            <div class="tool-card-item cursor-pointer" data-tool-id="ideal" role="button" tabindex="0" aria-label="İdeal Kilo" onclick="if(!window.isEditMode) window.openTool('ideal')">
                 <div class="bg-page rounded-[23px] p-5 flex flex-col justify-between aspect-square h-full relative">
                     <div class="flex justify-between items-start w-full relative z-10">
                         <div class="w-10 h-10 rounded-[16px] bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
@@ -79,7 +79,7 @@ mountScreen(/* html */`
             </div>
 
             <!-- Araç Kartı 4: Bel-Kalça Oranı -->
-            <div class="tool-card-item cursor-pointer" data-tool-id="whr" onclick="if(!window.isEditMode) window.openTool('whr')">
+            <div class="tool-card-item cursor-pointer" data-tool-id="whr" role="button" tabindex="0" aria-label="Bel-Kalça Oranı" onclick="if(!window.isEditMode) window.openTool('whr')">
                 <div class="bg-page rounded-[23px] p-5 flex flex-col justify-between aspect-square h-full relative">
                     <div class="flex justify-between items-start w-full relative z-10">
                         <div class="w-10 h-10 rounded-[16px] bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
@@ -97,7 +97,7 @@ mountScreen(/* html */`
             </div>
 
             <!-- Araç Kartı 5: Su İhtiyacı -->
-            <div class="tool-card-item cursor-pointer" data-tool-id="water" onclick="if(!window.isEditMode) window.openTool('water')">
+            <div class="tool-card-item cursor-pointer" data-tool-id="water" role="button" tabindex="0" aria-label="Su İhtiyacı" onclick="if(!window.isEditMode) window.openTool('water')">
                 <div class="bg-page rounded-[23px] p-5 flex flex-col justify-between aspect-square h-full relative">
                     <div class="flex justify-between items-start w-full relative z-10">
                         <div class="w-10 h-10 rounded-[16px] bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
@@ -115,7 +115,7 @@ mountScreen(/* html */`
             </div>
             
             <!-- Araç Kartı 6: TDEE (Faz 2) -->
-            <div class="tool-card-item cursor-pointer" data-tool-id="tdee" onclick="if(!window.isEditMode) window.openTool('tdee')">
+            <div class="tool-card-item cursor-pointer" data-tool-id="tdee" role="button" tabindex="0" aria-label="TDEE Hesaplama" onclick="if(!window.isEditMode) window.openTool('tdee')">
                 <div class="bg-page rounded-[23px] p-5 flex flex-col justify-between aspect-square h-full relative">
                     <div class="flex justify-between items-start w-full relative z-10">
                         <div class="w-10 h-10 rounded-[16px] bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
@@ -133,7 +133,7 @@ mountScreen(/* html */`
             </div>
 
             <!-- Araç Kartı 7: Kalp Hızı Bölgeleri -->
-            <div class="tool-card-item cursor-pointer" data-tool-id="heartrate" onclick="if(!window.isEditMode) window.openTool('heartrate')">
+            <div class="tool-card-item cursor-pointer" data-tool-id="heartrate" role="button" tabindex="0" aria-label="Kalp Hızı Bölgeleri" onclick="if(!window.isEditMode) window.openTool('heartrate')">
                 <div class="bg-page rounded-[23px] p-5 flex flex-col justify-between aspect-square h-full relative">
                     <div class="flex justify-between items-start w-full relative z-10">
                         <div class="w-10 h-10 rounded-[16px] bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
@@ -151,7 +151,7 @@ mountScreen(/* html */`
             </div>
 
             <!-- Araç Kartı 8: Vücut Yağı Oranı -->
-            <div class="tool-card-item cursor-pointer" data-tool-id="bodyfat" onclick="if(!window.isEditMode) window.openTool('bodyfat')">
+            <div class="tool-card-item cursor-pointer" data-tool-id="bodyfat" role="button" tabindex="0" aria-label="Vücut Yağı Oranı" onclick="if(!window.isEditMode) window.openTool('bodyfat')">
                 <div class="bg-page rounded-[23px] p-5 flex flex-col justify-between aspect-square h-full relative">
                     <div class="flex justify-between items-start w-full relative z-10">
                         <div class="w-10 h-10 rounded-[16px] bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
@@ -169,7 +169,7 @@ mountScreen(/* html */`
             </div>
 
             <!-- Araç Kartı 9: Kalori Hesaplama -->
-            <div class="tool-card-item cursor-pointer" data-tool-id="calorie" onclick="if(!window.isEditMode) window.openTool('calorie')">
+            <div class="tool-card-item cursor-pointer" data-tool-id="calorie" role="button" tabindex="0" aria-label="Kalori Hesaplama" onclick="if(!window.isEditMode) window.openTool('calorie')">
                 <div class="bg-page rounded-[23px] p-5 flex flex-col justify-between aspect-square h-full relative">
                     <div class="flex justify-between items-start w-full relative z-10">
                         <div class="w-10 h-10 rounded-[16px] bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
@@ -187,7 +187,7 @@ mountScreen(/* html */`
             </div>
 
             <!-- Araç Kartı 10: Protein İhtiyacı -->
-            <div class="tool-card-item cursor-pointer" data-tool-id="protein" onclick="if(!window.isEditMode) window.openTool('protein')">
+            <div class="tool-card-item cursor-pointer" data-tool-id="protein" role="button" tabindex="0" aria-label="Protein İhtiyacı" onclick="if(!window.isEditMode) window.openTool('protein')">
                 <div class="bg-page rounded-[23px] p-5 flex flex-col justify-between aspect-square h-full relative">
                     <div class="flex justify-between items-start w-full relative z-10">
                         <div class="w-10 h-10 rounded-[16px] bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
@@ -205,7 +205,7 @@ mountScreen(/* html */`
             </div>
 
             <!-- Araç Kartı 11: Makro Hesaplama -->
-            <div class="tool-card-item cursor-pointer" data-tool-id="macro" onclick="if(!window.isEditMode) window.openTool('macro')">
+            <div class="tool-card-item cursor-pointer" data-tool-id="macro" role="button" tabindex="0" aria-label="Makro Hesaplama" onclick="if(!window.isEditMode) window.openTool('macro')">
                 <div class="bg-page rounded-[23px] p-5 flex flex-col justify-between aspect-square h-full relative">
                     <div class="flex justify-between items-start w-full relative z-10">
                         <div class="w-10 h-10 rounded-[16px] bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
@@ -223,7 +223,7 @@ mountScreen(/* html */`
             </div>
 
             <!-- Araç Kartı 12: Dinlenme Süresi -->
-            <div class="tool-card-item cursor-pointer" data-tool-id="rest_time" onclick="if(!window.isEditMode) window.openTool('rest_time')">
+            <div class="tool-card-item cursor-pointer" data-tool-id="rest_time" role="button" tabindex="0" aria-label="Dinlenme Süresi" onclick="if(!window.isEditMode) window.openTool('rest_time')">
                 <div class="bg-page rounded-[23px] p-5 flex flex-col justify-between aspect-square h-full relative">
                     <div class="flex justify-between items-start w-full relative z-10">
                         <div class="w-10 h-10 rounded-[16px] bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
@@ -241,7 +241,7 @@ mountScreen(/* html */`
             </div>
 
             <!-- Araç Kartı 13: 1RM (Maksimum Güç) -->
-            <div class="tool-card-item cursor-pointer" data-tool-id="onerm" onclick="if(!window.isEditMode) window.openTool('onerm')">
+            <div class="tool-card-item cursor-pointer" data-tool-id="onerm" role="button" tabindex="0" aria-label="1RM Hesaplama" onclick="if(!window.isEditMode) window.openTool('onerm')">
                 <div class="bg-page rounded-[23px] p-5 flex flex-col justify-between aspect-square h-full relative">
                     <div class="flex justify-between items-start w-full relative z-10">
                         <div class="w-10 h-10 rounded-[16px] bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
@@ -259,7 +259,7 @@ mountScreen(/* html */`
             </div>
 
             <!-- Araç Kartı 14: Vücut Tipi Analizi -->
-            <div class="tool-card-item cursor-pointer" data-tool-id="bodytype" onclick="if(!window.isEditMode) window.openTool('bodytype')">
+            <div class="tool-card-item cursor-pointer" data-tool-id="bodytype" role="button" tabindex="0" aria-label="Vücut Tipi Analizi" onclick="if(!window.isEditMode) window.openTool('bodytype')">
                 <div class="bg-page rounded-[23px] p-5 flex flex-col justify-between aspect-square h-full relative">
                     <div class="flex justify-between items-start w-full relative z-10">
                         <div class="w-10 h-10 rounded-[16px] bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">

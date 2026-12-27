@@ -102,7 +102,7 @@ export function mount(root, { spec, state, onChange, onEnd }) {
                 const won = s.scores[0] === top;
                 timer = setTimeout(() => onEnd({
                     won, record: s.scores[0], title: won ? 'Kazandın' : 'Kaybettin',
-                    html: `${scoreTable()}<p class="mzr-text">${won ? `Beş eli ${signed(s.scores[0])} puanla önde kapattın.` : `${team ? 'Selin ve Derya' : NAMES[s.scores.indexOf(top)]} ${signed(top)} puanla kazandı.`}</p>`
+                    html: `${scoreTable()}<p class="mzr-text">${won ? `${s.hand === HANDS ? 'Beş' : s.hand} eli ${signed(s.scores[0])} puanla önde kapattın.` : `${team ? 'Selin ve Derya' : NAMES[s.scores.indexOf(top)]} ${signed(top)} puanla kazandı.`}</p>`
                 }), 500);
             }
             return;

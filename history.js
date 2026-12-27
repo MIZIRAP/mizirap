@@ -11,6 +11,8 @@ const LISTENERS = ['history_calories', 'history_water', 'history_finance', 'hist
 let currentUid = null;
 let raw = { calories: [], water: [], finance: [] };
 let calorieGoal = 2000;
+let loadErrors = new Set();
+let loadedTypes = new Set();
 
 export function initHistory(uid) {
     currentUid = uid;
@@ -22,6 +24,7 @@ const scheduleRender = oncePerFrame(() => renderHistory());
 
 function startHistoryListeners(uid) {
     if (!uid) return;
+    loadErrors.clear();
 
     // Diğer ekranlar hiç açılmamış olsa da geçmiş dolu gelsin diye kayıtlar doğrudan dinlenir
     const start = new Date();
@@ -32,8 +35,14 @@ function startHistoryListeners(uid) {
         const q = query(collection(db, "users", uid, colName), where(field, ">=", from), orderBy(field, "desc"));
         registerFirestoreListener(`history_${type}`, onSnapshot(q, snap => {
             raw[type] = snap.docs.map(d => d.data({ serverTimestamps: 'estimate' }));
+            loadedTypes.add(type);
+            loadErrors.delete(type);
             scheduleRender();
-        }, err => console.error(`Geçmiş yüklenemedi [${colName}]:`, err)));
+        }, err => {
+            console.error(`Geçmiş yüklenemedi [${colName}]:`, err);
+            loadErrors.add(type);
+            scheduleRender();
+        }));
     };
     listen('calories', 'calorieLogs', 'createdAt', start);
     listen('water', 'waterLogs', 'createdAt', start);
@@ -56,6 +65,8 @@ export function clearHistory() {
     stopHistoryListeners();
     currentUid = null;
     raw = { calories: [], water: [], finance: [] };
+    loadErrors.clear();
+    loadedTypes.clear();
     const container = document.getElementById("history-cards-container");
     if (container) container.innerHTML = "";
 }
@@ -93,6 +104,11 @@ function renderHistory() {
     const todayKey = formatLocalDateYMD();
     const keys = Object.keys(days).filter(k => k <= todayKey).sort().reverse();
     if (keys.length === 0) {
+        if (loadErrors.size > 0) {
+            container.innerHTML = `<div class="st-empty"><p class="mzr-text">Geçmiş kayıtları yüklenemedi.</p><button type="button" class="mzr-btn mzr-secondary" data-hist-retry>Yeniden dene</button></div>`;
+            container.querySelector('[data-hist-retry]').onclick = () => { stopHistoryListeners(); startHistoryListeners(currentUid); };
+            return;
+        }
         container.innerHTML = `<div class="text-center text-ink-2 mt-10">Henüz geçmiş kaydı bulunmuyor.</div>`;
         return;
     }

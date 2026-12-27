@@ -247,7 +247,7 @@ mountScreen(/* html */`
                 </div>
                 <div class="mzr-field">
                     <span class="mzr-label">Harcama türleri</span>
-                    <div class="mzr-search">
+                    <div class="mzr-inline-add">
                         <input id="settings-new-cat-input" type="text" class="mzr-input" placeholder="Yeni tür (Örn: Kahve)">
                         <button type="button" id="settings-add-cat-btn" class="mzr-round" aria-label="Ekle"><span class="material-symbols-rounded">add</span></button>
                     </div>
@@ -255,7 +255,7 @@ mountScreen(/* html */`
                 </div>
                 <div class="mzr-field">
                     <span class="mzr-label">Ödeme yöntemleri</span>
-                    <div class="mzr-search">
+                    <div class="mzr-inline-add">
                         <input id="settings-new-pm-input" type="text" class="mzr-input" placeholder="Yeni yöntem (Örn: Kart)">
                         <button type="button" id="settings-add-pm-btn" class="mzr-round" aria-label="Ekle"><span class="material-symbols-rounded">add</span></button>
                     </div>

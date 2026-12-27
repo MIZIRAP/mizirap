@@ -574,6 +574,17 @@ async function initToolsSorting(uid) {
         try { await window.__loadScript(window.__SORTABLE_URL || 'https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js'); } catch(e) { console.warn("SortableJS yüklenemedi:", e); }
     }
 
+    if (!grid.dataset.kbBound) {
+        grid.dataset.kbBound = '1';
+        grid.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            const card = e.target.closest('.tool-card-item[role="button"]');
+            if (!card || window.isEditMode) return;
+            e.preventDefault();
+            card.click();
+        });
+    }
+
     if (typeof Sortable !== 'undefined') {
         const sortableOptions = {
             animation: 300,

@@ -29,6 +29,7 @@ const CHECK_MS = 10_000;
 let currentUid = null;
 let items = [];
 let loaded = false;
+let loadError = false;
 let timer = null;
 let shown = null;                  // ekrandaki kart: { id, key }
 const announced = new Set();       // sesi bir kez çalınanlar
@@ -255,6 +256,11 @@ function check() {
 function render() {
     const box = document.getElementById('reminders-list');
     if (!box) return;
+    if (loadError && !loaded) {
+        box.innerHTML = `<div class="st-empty"><p class="mzr-text">Hatırlatıcılar yüklenemedi.</p><button type="button" class="mzr-btn mzr-secondary" data-rem-retry>Yeniden dene</button></div>`;
+        box.querySelector('[data-rem-retry]').onclick = () => startRemindersListener(currentUid);
+        return;
+    }
     if (!loaded) { box.innerHTML = '<p class="mzr-note mzr-center">Yükleniyor...</p>'; return; }
     if (!items.length) {
         box.innerHTML = `<div class="st-empty"><span class="mzr-icon text-blue"><span class="material-symbols-rounded">notifications</span></span>
@@ -422,19 +428,34 @@ function bindEvents() {
     });
 }
 
-export function initReminders(uid) {
-    currentUid = uid;
-    loaded = false;
-    bindEvents();
-    render();
-    syncNotifySwitch();
+function startRemindersListener(uid) {
+    if (!uid) return;
+    loadError = false;
+    if (!loaded) render();
     registerFirestoreListener(LISTENER, onSnapshot(collection(db, "users", uid, "reminders"), snap => {
         items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         loaded = true;
+        loadError = false;
         render();
         check();
         document.dispatchEvent(new CustomEvent('mizirap:planChanged'));
-    }, err => console.error('Hatırlatıcılar yüklenemedi:', err)));
+    }, err => {
+        console.error('Hatırlatıcılar yüklenemedi:', err);
+        if (!loaded) {
+            loadError = true;
+            render();
+        }
+    }));
+}
+
+export function initReminders(uid) {
+    currentUid = uid;
+    loaded = false;
+    loadError = false;
+    bindEvents();
+    render();
+    syncNotifySwitch();
+    startRemindersListener(uid);
     clearInterval(timer);
     let minute = '';
     timer = setInterval(() => {
@@ -453,5 +474,6 @@ export function clearReminders() {
     currentUid = null;
     items = [];
     loaded = false;
+    loadError = false;
     announced.clear();
 }

@@ -434,6 +434,32 @@ function renderPhotoCalItemsUI() {
     updatePhotoCalTotalsUI();
 }
 
+export function presentPhotoCalResult(result) {
+    if (!result?.ok || !Array.isArray(result.items)) {
+        throw new Error(result?.message || 'Yemek algılanamadı, daha net bir fotoğraf dene.');
+    }
+    photoCalItems = result.items.map(it => ({ ...it }));
+    const notesEl = document.getElementById('photo-cal-notes');
+    if (notesEl) {
+        if (result.notes) {
+            notesEl.textContent = result.notes;
+            notesEl.classList.remove('hidden');
+        } else {
+            notesEl.textContent = '';
+            notesEl.classList.add('hidden');
+        }
+    }
+
+    const saveBtn = document.getElementById('photo-cal-save-btn');
+    if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Kaydet';
+    }
+    photoCalSaveRunner = createSaveGuard(savePhotoCalItemsToFirestore);
+    renderPhotoCalItemsUI();
+    openPhotoCalModal('confirm');
+}
+
 async function runFoodPhotoAnalysis(file) {
     if (!currentUid || !file) return;
     photoCalLastFile = file;
@@ -461,30 +487,7 @@ async function runFoodPhotoAnalysis(file) {
         });
 
         if (run !== photoCalRun) return;
-        if (!result.ok) {
-            throw new Error(result.message || 'Yemek algılanamadı, daha net bir fotoğraf dene.');
-        }
-
-        photoCalItems = result.items.map(it => ({ ...it }));
-        const notesEl = document.getElementById('photo-cal-notes');
-        if (notesEl) {
-            if (result.notes) {
-                notesEl.textContent = result.notes;
-                notesEl.classList.remove('hidden');
-            } else {
-                notesEl.textContent = '';
-                notesEl.classList.add('hidden');
-            }
-        }
-
-        const saveBtn = document.getElementById('photo-cal-save-btn');
-        if (saveBtn) {
-            saveBtn.disabled = false;
-            saveBtn.textContent = 'Kaydet';
-        }
-        photoCalSaveRunner = createSaveGuard(savePhotoCalItemsToFirestore);
-        renderPhotoCalItemsUI();
-        openPhotoCalModal('confirm');
+        presentPhotoCalResult(result);
     } catch (err) {
         if (run !== photoCalRun) return;
         if (errorText) errorText.textContent = err?.message || 'Fotoğraf analiz edilemedi, tekrar dene.';

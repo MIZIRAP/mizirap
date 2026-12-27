@@ -16,6 +16,7 @@ let activeDayId = null;
 let unsubSplits = null;
 let unsubLogs = null;
 let splitsLoaded = false;
+let splitsError = false;
 
 const splitRef = (id) => doc(db, "users", currentUid, "splits", id);
 const findSplit = (id) => splits.find(s => s.id === id);
@@ -36,17 +37,25 @@ document.addEventListener('click', (e) => {
 // OTURUM
 // ==========================================
 
-export function initWorkout(uid) {
+function startWorkoutListeners(uid) {
     if (!uid) return;
-    currentUid = uid;
-    initExercises(uid);
+    splitsError = false;
+    if (unsubSplits) { unsubSplits(); unsubSplits = null; }
+    if (unsubLogs) { unsubLogs(); unsubLogs = null; }
 
     unsubSplits = registerListener(onSnapshot(collection(db, "users", uid, "splits"), (snap) => {
         splits = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         splitsLoaded = true;
+        splitsError = false;
         const saved = localStorage.getItem(`miz_activeSplit_${uid}`);
         activeSplitId = findSplit(saved) ? saved : (splits[0]?.id || null);
         renderSplitView();
+    }, (err) => {
+        console.error('Programlar yüklenemedi:', err);
+        if (!splitsLoaded) {
+            splitsError = true;
+            renderSplitView();
+        }
     }));
 
     const logsRef = query(collection(db, "users", uid, "workout_logs"), orderBy("dateStr", "desc"), limit(50));
@@ -55,7 +64,14 @@ export function initWorkout(uid) {
             const log = { id: d.id, ...d.data() };
             return { ...log, createdAt: log.createdAt || { toDate: () => parseLocalDate(log.dateStr) || new Date() } };
         });
-    }));
+    }, (err) => console.error('Antrenman geçmişi yüklenemedi:', err)));
+}
+
+export function initWorkout(uid) {
+    if (!uid) return;
+    currentUid = uid;
+    initExercises(uid);
+    startWorkoutListeners(uid);
 }
 
 export function clearWorkout() {
@@ -64,6 +80,7 @@ export function clearWorkout() {
     unsubSplits = null;
     unsubLogs = null;
     splitsLoaded = false;
+    splitsError = false;
     currentUid = null;
     splits = [];
     activeSplitId = null;
@@ -117,8 +134,9 @@ export function renderSplitView() {
 window.renderSplitView = renderSplitView;
 
 function renderTodayCard(split, day) {
-    const title = !split ? "Program yok" : day ? `Bugün: ${day.name}` : split.name;
-    const desc = !split ? "Henüz bir program oluşturmadın."
+    const title = splitsError && !split ? "Programlar yüklenemedi" : !split ? "Program yok" : day ? `Bugün: ${day.name}` : split.name;
+    const desc = splitsError && !split ? "Bağlantını kontrol edip yeniden dene."
+        : !split ? "Henüz bir program oluşturmadın."
         : day ? `${exercisesOf(day).length} hareketlik antrenman`
         : "Bu programa henüz gün eklenmedi.";
     document.querySelectorAll('.sync-split-title').forEach(el => { el.textContent = title; });
@@ -304,6 +322,11 @@ function renderDayExercises(split, day) {
     }
 
     list.innerHTML = '';
+    if (splitsError && !split) {
+        list.innerHTML = `<div class="st-empty"><p class="mzr-text">Antrenman programları yüklenemedi.</p><button type="button" class="mzr-btn mzr-secondary" data-wk-retry>Yeniden dene</button></div>`;
+        list.querySelector('[data-wk-retry]').onclick = () => startWorkoutListeners(currentUid);
+        return;
+    }
     if (!day) {
         list.innerHTML = emptyNote('event_busy', split ? 'Bu programa henüz gün eklenmemiş.' : 'Önce bir program oluştur.');
         return;
@@ -377,10 +400,10 @@ function renderOtherSplits() {
                     <h3 class="text-lg font-bold text-ink mb-0.5 leading-tight">${escapeHtml(split.name)}</h3>
                     <p class="text-[11px] font-medium text-ink-2">${escapeHtml(split.note || "Özel Antrenman Şablonu")}</p>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <button type="button" data-do="activate" class="w-8 h-8 flex items-center justify-center rounded-xl bg-page text-blue" style="box-shadow: var(--raised-sm);" aria-label="Aktif yap"><span class="material-symbols-rounded text-[15px]">check_circle</span></button>
-                    <button type="button" data-do="edit" class="w-8 h-8 flex items-center justify-center rounded-xl bg-page text-ink-2" style="box-shadow: var(--raised-sm);" aria-label="Düzenle"><span class="material-symbols-rounded text-[15px]">edit</span></button>
-                    <button type="button" data-do="delete" class="w-8 h-8 flex items-center justify-center rounded-xl bg-page text-red" style="box-shadow: var(--raised-sm);" aria-label="Sil"><span class="material-symbols-rounded text-[15px]">delete</span></button>
+                <div class="flex items-center gap-3 shrink-0">
+                    <button type="button" data-do="activate" class="mzr-hit-sm w-8 h-8 flex items-center justify-center rounded-xl bg-page text-blue" style="box-shadow: var(--raised-sm);" aria-label="Aktif yap"><span class="material-symbols-rounded text-[15px]">check_circle</span></button>
+                    <button type="button" data-do="edit" class="mzr-hit-sm w-8 h-8 flex items-center justify-center rounded-xl bg-page text-ink-2" style="box-shadow: var(--raised-sm);" aria-label="Düzenle"><span class="material-symbols-rounded text-[15px]">edit</span></button>
+                    <button type="button" data-do="delete" class="mzr-hit-sm w-8 h-8 flex items-center justify-center rounded-xl bg-page text-red" style="box-shadow: var(--raised-sm);" aria-label="Sil"><span class="material-symbols-rounded text-[15px]">delete</span></button>
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-3 mt-1">
@@ -703,7 +726,10 @@ async function loadProgressIndex() {
     } catch (err) {
         console.error("İlerleme yüklenemedi:", err);
         const list = document.getElementById('progress-list-container');
-        if (list && !progressIndex) list.innerHTML = emptyNote('cloud_off', 'İlerleme yüklenemedi. Bağlantını kontrol edip yeniden dene.');
+        if (list && !progressIndex) {
+            list.innerHTML = `<div class="st-empty"><p class="mzr-text">İlerleme yüklenemedi.</p><button type="button" class="mzr-btn mzr-secondary" data-prog-retry>Yeniden dene</button></div>`;
+            list.querySelector('[data-prog-retry]').onclick = loadProgressIndex;
+        }
     }
 }
 document.addEventListener('viewChanged', (e) => {

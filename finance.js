@@ -24,6 +24,10 @@ let financeRecentTxs = [];
 let financeMonthTxs = [];
 let financeMonthWindowStart = null;
 let financeMonthLoaded = false;
+let financeMonthFromServer = false;
+let pendingBalanceSync = false;
+let financeLoadError = false;
+let financeLoaded = false;
 let financeSubscriptions = [];
 let financeBudgets = [];
 let editingBudgetId = null;
@@ -59,13 +63,14 @@ const newId = (prefix) => `${prefix}_${Date.now()}_${Math.floor(Math.random() * 
 
 // Ana sayfadaki bu ayın bakiyesi: yalnızca ayın verisi geldikten sonra doğrudan toplu yazımda güncellenir
 function writeMonthBalance(batch, { without = [], add = [] } = {}) {
+    if (!financeMonthFromServer) pendingBalanceSync = true;
     if (!financeMonthLoaded) return false;
     const key = monthKeyOf(new Date());
     const skip = new Set([...without, ...add.map(tx => tx.id)]);
     const txs = txsInMonth(new Date()).filter(tx => !skip.has(tx.id))
         .concat(add.filter(tx => String(tx.dateStr || '').startsWith(key)));
     batch.set(getDailySummaryRef(currentUid), { monthlyBalance: calcBalance(txs) }, { merge: true });
-    return true;
+    return financeMonthFromServer;
 }
 
 const refreshBalanceQuietly = (uid) => refreshMonthlyBalance(uid).catch(err => console.error("Bakiye güncellenemedi:", err));
@@ -222,20 +227,29 @@ let listening = false;
 function startFinanceListeners(uid) {
     if (!uid || listening) return;
     listening = true;
+    financeLoadError = false;
+
+    const onTxErr = (err) => {
+        console.error('Finans verileri yüklenemedi:', err);
+        if (!financeLoaded) {
+            financeLoadError = true;
+            scheduleRender();
+        }
+    };
 
     // 1. Load Categories
     const categoriesRef = collection(db, "users", uid, "finance_categories");
     registerFirestoreListener('fin_cat', onSnapshot(categoriesRef, (snap) => {
         financeCategories = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         scheduleRender();
-    }));
+    }, (err) => console.error('Kategoriler yüklenemedi:', err)));
 
     // 2. Load Payment Methods
     const paymentMethodsRef = collection(db, "users", uid, "finance_payment_methods");
     registerFirestoreListener('fin_pm', onSnapshot(paymentMethodsRef, (snap) => {
         financePaymentMethods = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         scheduleRender();
-    }));
+    }, (err) => console.error('Ödeme yöntemleri yüklenemedi:', err)));
 
     // 3. Load Transactions
     const txRef = collection(db, "users", uid, "finance_transactions");
@@ -243,8 +257,10 @@ function startFinanceListeners(uid) {
 
     registerFirestoreListener('fin_tx', onSnapshot(q, (snap) => {
         financeRecentTxs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        financeLoaded = true;
+        financeLoadError = false;
         applyFinanceTransactions();
-    }));
+    }, onTxErr));
     listenFinanceMonths(uid, true);
 
     // 4. Load Monthly Subscriptions
@@ -254,13 +270,13 @@ function startFinanceListeners(uid) {
         renderSubscriptions();
         renderUpcomingSubscriptions();
         scheduleRender();
-    }));
+    }, (err) => console.error('Sabit giderler yüklenemedi:', err)));
 
     // 5. Aylık bütçe sınırları
     registerFirestoreListener('fin_budgets', onSnapshot(collection(db, "users", uid, BUDGETS), (snap) => {
         financeBudgets = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         scheduleRender();
-    }));
+    }, (err) => console.error('Bütçeler yüklenemedi:', err)));
 }
 
 // ---------- Aylık bütçe ----------
@@ -335,6 +351,7 @@ function listenFinanceMonths(uid, force = false) {
     if (!force && financeMonthWindowStart && startStr >= financeMonthWindowStart) return;
     financeMonthWindowStart = startStr;
     financeMonthLoaded = false;
+    financeMonthFromServer = false;
 
     const q = query(
         collection(db, "users", uid, "finance_transactions"),
@@ -343,14 +360,40 @@ function listenFinanceMonths(uid, force = false) {
     );
     registerFirestoreListener('fin_tx_months', onSnapshot(q, (snap) => {
         financeMonthTxs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        financeLoaded = true;
+        financeLoadError = false;
         financeMonthLoaded = true;
+        const fromServer = !snap.metadata?.fromCache;
+        if (fromServer) financeMonthFromServer = true;
         applyFinanceTransactions();
+        if (fromServer && pendingBalanceSync && currentUid === uid) {
+            pendingBalanceSync = false;
+            const monthlyBalance = calcBalance(txsInMonth(new Date()));
+            setDoc(getDailySummaryRef(uid), { monthlyBalance }, { merge: true }).catch(err => {
+                pendingBalanceSync = true;
+                console.error("Bakiye eşitlenemedi:", err);
+            });
+        }
+    }, (err) => {
+        console.error('Aylık işlemler yüklenemedi:', err);
+        if (!financeLoaded) {
+            financeLoadError = true;
+            scheduleRender();
+        }
     }));
 }
+
+window.addEventListener('online', () => {
+    if (pendingBalanceSync && currentUid) {
+        const uid = currentUid;
+        refreshMonthlyBalance(uid).then(() => { pendingBalanceSync = false; }).catch(() => {});
+    }
+});
 
 function stopFinanceListeners() {
     listening = false;
     financeMonthLoaded = false;
+    financeMonthFromServer = false;
     unregisterFirestoreListener('fin_tx_months');
     financeMonthWindowStart = null;
     unregisterFirestoreListener('fin_cat');
@@ -385,6 +428,9 @@ document.addEventListener('viewChanged', (e) => {
 
 export function clearFinance() {
     stopFinanceListeners();
+    financeLoaded = false;
+    financeLoadError = false;
+    pendingBalanceSync = false;
     currentUid = null;
     _subsCheckedDay = null;
     financeCategories = [];
@@ -819,6 +865,12 @@ function renderTransactions(isFromScroll = false) {
 
         const offset = 314.159 - (ratio * 314.159);
         ringEl.style.strokeDashoffset = offset;
+    }
+
+    if (financeLoadError && monthTxs.length === 0) {
+        list.innerHTML = `<div class="st-empty"><p class="mzr-text">Finans verileri yüklenemedi.</p><button type="button" class="mzr-btn mzr-secondary" data-fin-retry>Yeniden dene</button></div>`;
+        list.querySelector('[data-fin-retry]').onclick = () => { stopFinanceListeners(); startFinanceListeners(currentUid); };
+        return;
     }
 
     if (monthTxs.length === 0) {
@@ -1260,6 +1312,12 @@ export function renderFinanceDetail() {
         byDay.get(key).push(tx);
     });
     const txListEl = document.getElementById('fd-tx-list');
+    if (financeLoadError && byDay.size === 0) {
+        if (setHtml(txListEl, `<div class="st-empty"><p class="mzr-text">Finans verileri yüklenemedi.</p><button type="button" class="mzr-btn mzr-secondary" data-fin-retry>Yeniden dene</button></div>`)) {
+            txListEl.querySelector('[data-fin-retry]').onclick = () => { stopFinanceListeners(); startFinanceListeners(currentUid); };
+        }
+        return;
+    }
     const drawn = setHtml(txListEl, byDay.size === 0 ? `<div class="mzr-group">${emptyNote('Kayıt yok.')}</div>` : [...byDay.values()].map(txs => {
         return `
             <div class="fin-day" data-ids="${escapeHtml(txs.map(tx => tx.id).join(' '))}">

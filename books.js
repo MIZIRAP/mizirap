@@ -199,7 +199,10 @@ function renderActive() {
     input.disabled = !book;
     if (input !== document.activeElement) input.value = read;   // yazılmakta olan sayı bozulmaz
     $('book-active-total').textContent = `/ ${total} sayfa`;
-    $('book-active-title').textContent = book ? (book.title || "İsimsiz") : "Aktif Kitap Yok";
+    const titleBtn = $('book-active-title');
+    titleBtn.textContent = book ? (book.title || "İsimsiz") : "Aktif Kitap Yok";
+    titleBtn.disabled = !book;
+    titleBtn.setAttribute('aria-label', book ? `${book.title || "İsimsiz"} kitabını düzenle` : 'Aktif Kitap Yok');
     $('book-progress-circle').style.strokeDashoffset = RING * (1 - (total ? Math.min(1, read / total) : 0));
     $('book-active-minus').style.opacity = book && read > 0 ? "1" : "0.5";
     $('book-active-plus').style.opacity = book && (!total || read < total) ? "1" : "0.5";
@@ -281,6 +284,12 @@ export function initBooks(uid) {
     $('book-edit-delete').onclick = () => { closeSheet('book-edit-modal'); removeBook(editId); };
     $('book-active-minus').onclick = () => stepPages(-1);
     $('book-active-plus').onclick = () => stepPages(1);
+    $('book-active-title').onclick = () => {
+        const book = activeBook();
+        if (!book) return;
+        pendingPages.flush();
+        openEdit(book);
+    };
     const pages = $('book-active-pages');
     pages.onfocus = () => pages.select();
     pages.onblur = savePageInput;

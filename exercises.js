@@ -201,6 +201,7 @@ function toggleFavorite(item) {
 
 // ---------- Filtre ----------
 function applyFilters() {
+    let totalVisible = 0;
     document.querySelectorAll('#exercise-list-container .exercise-category').forEach(group => {
         let any = false;
         group.querySelectorAll('.exercise-item').forEach(item => {
@@ -209,9 +210,22 @@ function applyFilters() {
             const show = inTab && (!searchTerm || foldText(nameOf(item)).includes(searchTerm));
             item.classList.toggle('hidden', !show);
             any = any || show;
+            if (show) totalVisible++;
         });
         group.classList.toggle('hidden', !any);
     });
+    const box = document.getElementById('exercise-list-container');
+    if (box) {
+        let empty = document.getElementById('exercise-empty-msg');
+        if (!empty) {
+            empty = document.createElement('p');
+            empty.id = 'exercise-empty-msg';
+            empty.className = 'mzr-note mzr-center py-8 hidden';
+            box.appendChild(empty);
+        }
+        empty.textContent = category === 'Favoriler' && !searchTerm ? 'Henüz favori hareketin yok.' : 'Eşleşen hareket yok.';
+        empty.classList.toggle('hidden', totalVisible > 0);
+    }
 }
 
 window.handleExerciseSearch = (value) => {
@@ -245,6 +259,8 @@ function showExercise(item) {
     paintStar(document.getElementById('sheet-fav-btn'), item.dataset.fav === 'true');
     openSheet('exercise-bottom-sheet');
 
+    const mapEl = document.getElementById('sheet-interactive-map');
+    if (mapEl) mapEl.innerHTML = '';
     Promise.all([ensureMuscleMap(), window.__loadScript(PANZOOM_URL)]).then(() => {
         if (openItem !== item) return;
         window.renderMuscleMap(name);
@@ -258,7 +274,12 @@ function showExercise(item) {
         document.getElementById('zoom-in').onclick = () => panzoom.zoomIn();
         document.getElementById('zoom-out').onclick = () => panzoom.zoomOut();
         document.getElementById('zoom-reset').onclick = () => panzoom.reset();
-    }).catch(err => console.warn('Kas haritası yüklenemedi:', err));
+    }).catch(err => {
+        console.warn('Kas haritası yüklenemedi:', err);
+        if (openItem === item && mapEl) {
+            mapEl.innerHTML = '<p class="mzr-note mzr-center px-4">Kas haritası çevrimdışı yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.</p>';
+        }
+    });
 }
 
 document.addEventListener('click', (e) => {
