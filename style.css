@@ -57,6 +57,7 @@
     /* Dolu zeminler (üstünde beyaz yazı/simge); açık ve koyuda aynı */
     --red-fill: #D70015;  --red-fill-2: #B80012;
     --green-fill: #30B350;
+    --purple-fill: #9333EA;
 
     /* Grafik renkleri: renk körlüğü ve karşıtlık için doğrulanmış sıra */
     --c1: #257DE0; --c2: #F47230; --c3: #00B894; --c4: #F2A600;
@@ -225,7 +226,7 @@ input::placeholder, textarea::placeholder { color: var(--label-3) !important; op
 .bg-fill, .hover\:bg-fill:hover { background-color: var(--fill); }
 .bg-blue { background-color: var(--blue-fill); }
 .bg-green { background-color: var(--green-fill); }
-.bg-purple { background-color: var(--purple); }
+.bg-purple { background-color: var(--purple-fill); }
 .bg-red { background-color: var(--red-fill); }
 .bg-blue-soft { background-color: color-mix(in srgb, var(--blue) 13%, transparent); }
 .bg-green-soft { background-color: color-mix(in srgb, var(--green) 13%, transparent); }

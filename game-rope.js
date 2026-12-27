@@ -54,14 +54,15 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
     const play = () => {
         const places = level.places;
         let sim = new RopeSim(state, places);
-        let picked = null, queued = null, waiting = 0, busy = false, over = false, message = '';
+        let picked = null, queued = null, waiting = 0, busy = false, over = false, message = '', run = 0;
         const history = [];
         scene = createScene(stage, places, colorOf);
         const now = () => ({ slots: state.slots, word: state.word });
         const save = () => onChange(state, `${state.section}. bölüm · ${state.moves} / ${par} hamle`);
         const paint = () => {
             tip.textContent = message || TIP;
-            tool('undo').disabled = tool('restart').disabled = !history.length || over;
+            tool('undo').disabled = !history.length || over;
+            tool('restart').disabled = (!history.length && !state.moves) || over;
             tool('hint').disabled = over || busy;
             scene.showFree(picked && !busy ? emptySlots(state, places) : []);
         };
@@ -127,6 +128,7 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
             wake();
         };
         const load = (back) => {
+            run++;
             Object.assign(state, back);
             sim = new RopeSim(state, places);
             picked = queued = null;
@@ -148,9 +150,9 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
             busy = true;
             message = 'En kısa yol aranıyor…';
             paint();
-            const mark = history.length;
+            const mine = ++run;
             const found = state.best ? null : await findPath(now(), places, { width: 40, rest: breathe });
-            if (stopped || over || mark !== history.length) return;
+            if (stopped || over || mine !== run) return;
             state.path = found?.length && found.length <= state.path.length ? found : nextOnPath();
             if (!state.path.length) { busy = false; message = 'Buradan yol bulamadım. Birkaç hamle geri al ya da başa sar.'; paint(); return; }
             state.best = true;
@@ -202,7 +204,7 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
             clearTimeout(timer);
             message = '';
             if (key === 'undo' && history.length) load(history.pop());
-            else if (key === 'restart' && history.length) { history.length = 0; load({ slots: level.slots, word: level.word, path: level.path, best: true, moves: 0 }); }
+            else if (key === 'restart' && (history.length || state.moves)) { history.length = 0; load({ slots: level.slots, word: level.word, path: level.path, best: true, moves: 0 }); }
         };
         // Toplama sürerken çıkılmış olabilir
         Object.assign(state, collectAll(now()));
