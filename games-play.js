@@ -17,15 +17,15 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const animate = (el, frames, options) => { if (!calm.matches) el.animate?.(frames, options); };
 
 // ---------- Sudoku ----------
-export function mountSudoku(root, { spec, state: saved, onChange, onEnd }) {
+export function mountSudoku(root, { spec, state: saved, hint: hintCtl, onChange, onEnd }) {
     const state = saved || (() => {
         const { given, solution } = createSudoku(spec.level, spec.seed);
-        return { given: given.join(''), solution: solution.join(''), cells: given, notes: Array(81).fill(0), mistakes: 0, hints: 0 };
+        return { given: given.join(''), solution: solution.join(''), cells: given, notes: Array(81).fill(0), mistakes: 0, hints: 0, paidHint: null };
     })();
     const given = [...state.given].map(Number);
     const solution = [...state.solution].map(Number);
     const history = [];
-    let selected = -1, noting = false, hint = null, over = false, timer = null;
+    let selected = -1, noting = false, hint = null, notice = '', over = false, timer = null;
 
     root.innerHTML = `
         <div class="gm-sudoku" role="group" aria-label="Sudoku tahtası">${given.map((_, i) => `<button type="button" data-cell="${i}"></button>`).join('')}</div>
@@ -34,7 +34,7 @@ export function mountSudoku(root, { spec, state: saved, onChange, onEnd }) {
             <button type="button" data-key="undo">${icon('undo')}Geri al</button>
             <button type="button" data-key="erase">${icon('backspace')}Sil</button>
             <button type="button" data-key="note" aria-pressed="false">${icon('edit')}Not</button>
-            <button type="button" data-key="hint">${icon('lightbulb')}İpucu</button>
+            <button type="button" data-key="hint" aria-label="${hintCtl?.aria || 'İpucu'}">${hintCtl ? hintCtl.label : `${icon('lightbulb')}İpucu`}</button>
         </div>
         <div class="gm-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(d => `<button type="button" data-key="${d}"><b>${d}</b><small></small></button>`).join('')}</div>`;
     const cells = [...root.querySelectorAll('[data-cell]')];
@@ -64,7 +64,7 @@ export function mountSudoku(root, { spec, state: saved, onChange, onEnd }) {
         noteBtn.setAttribute('aria-pressed', String(noting));
         noteBtn.classList.toggle('is-on', noting);
         root.querySelector('[data-key="undo"]').disabled = !history.length;
-        tip.textContent = hint ? hint.text : noting ? 'Not açık: rakamlar kareye küçük aday olarak yazılır.' : '';
+        tip.textContent = notice || (hint ? hint.text : noting ? 'Not açık: rakamlar kareye küçük aday olarak yazılır.' : '');
     };
     const report = () => onChange(state, `${state.mistakes} hata · ${state.hints} ipucu`);
 
@@ -72,6 +72,7 @@ export function mountSudoku(root, { spec, state: saved, onChange, onEnd }) {
         history.push({ cells: [...state.cells], notes: [...state.notes] });
         state.cells[i] = digit;
         state.notes[i] = 0;
+        state.paidHint = null;
         if (!digit) return;
         if (!right(i)) { state.mistakes++; buzz(60); return; }
         PEERS[i].forEach(p => { state.notes[p] &= ~(1 << (digit - 1)); });
@@ -88,23 +89,30 @@ export function mountSudoku(root, { spec, state: saved, onChange, onEnd }) {
         if (over) return;
         const usedHint = hint;
         hint = null;
+        notice = '';
         if (key === 'undo') {
             const back = history.pop();
-            if (back) { state.cells = back.cells; state.notes = back.notes; }
+            if (back) { state.cells = back.cells; state.notes = back.notes; state.paidHint = null; }
         } else if (key === 'note') {
             noting = !noting;
         } else if (key === 'hint') {
-            if (usedHint) { hint = usedHint; selected = hint.cell; paint(); return; }      // aynı ipucu ikinci kez sayılmaz
+            const boardKey = state.cells.join('');
             const wrong = state.cells.findIndex((v, i) => v && !right(i));
-            if (wrong >= 0) {
-                selected = wrong;
-                hint = { cell: wrong, cells: [], text: 'Seçili karedeki rakam yanlış. Önce onu sil.' };
-            } else {
-                hint = nextHint(state.cells);
-                if (!hint) return;
-                selected = hint.cell;
+            const cand = wrong >= 0
+                ? { cell: wrong, cells: [], text: 'Seçili karedeki rakam yanlış. Önce onu sil.' }
+                : nextHint(state.cells);
+            if (!cand) return;
+            const alreadyPaid = Boolean(usedHint) || state.paidHint === boardKey;
+            if (!alreadyPaid) {
+                if (hintCtl) {
+                    const paid = hintCtl.charge();
+                    if (!paid.ok) { notice = paid.message; paint(); return; }
+                }
+                state.hints++;
+                state.paidHint = boardKey;
             }
-            state.hints++;
+            hint = cand;
+            selected = cand.cell;
         } else if (/^Arrow/.test(key)) {
             const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -9, ArrowDown: 9 }[key];
             selected = selected < 0 ? 40 : (selected + step + 81) % 81;
@@ -140,7 +148,7 @@ export function mountSudoku(root, { spec, state: saved, onChange, onEnd }) {
         const cell = e.target.closest('[data-cell]');
         const key = e.target.closest('[data-key]');
         if (key) press(key.dataset.key);
-        else if (cell && !over) { selected = Number(cell.dataset.cell); hint = null; paint(); }
+        else if (cell && !over) { selected = Number(cell.dataset.cell); hint = null; notice = ''; paint(); }
     };
     paint();
     report();
@@ -150,9 +158,9 @@ export function mountSudoku(root, { spec, state: saved, onChange, onEnd }) {
 // ---------- Mayın Tarlası ----------
 const HOLD_MS = 320;
 
-export function mountMines(root, { spec, state: saved, onChange, onEnd }) {
+export function mountMines(root, { spec, state: saved, hint: hintCtl, onChange, onEnd }) {
     const [w, h, total] = spec.size;
-    const state = saved || { mines: null, open: [], flags: [], hit: [], hints: 0 };
+    const state = saved || { mines: null, open: [], flags: [], hit: [], hints: 0, paidHint: null };
     const near = neighborsOf(w, h);
     const open = new Set(state.open), flags = new Set(state.flags), hit = new Set(state.hit);
     let counts = state.mines && countsOf(w, h, state.mines);
@@ -164,7 +172,7 @@ export function mountMines(root, { spec, state: saved, onChange, onEnd }) {
         <p class="gm-tip mzr-note" aria-live="polite"></p>
         <div class="gm-tools is-mines">
             <div class="mzr-seg"><button type="button" data-key="dig" class="is-on">Aç</button><button type="button" data-key="flag">Bayrak</button></div>
-            <button type="button" data-key="hint">${icon('lightbulb')}İpucu</button>
+            <button type="button" data-key="hint" aria-label="${hintCtl?.aria || 'İpucu'}">${hintCtl ? hintCtl.label : `${icon('lightbulb')}İpucu`}</button>
         </div>`;
     const cells = [...root.querySelectorAll('[data-cell]')];
     const board = root.firstElementChild;
@@ -243,20 +251,37 @@ export function mountMines(root, { spec, state: saved, onChange, onEnd }) {
         paint();
         report();
     };
+    const minesBoardKey = () => `${[...open].sort((a, b) => a - b).join(',')}|${[...flags].sort((a, b) => a - b).join(',')}|${[...hit].sort((a, b) => a - b).join(',')}`;
     const press = (key) => {
         if (over) return;
         if (key === 'dig' || key === 'flag') { flagging = key === 'flag'; paint(); return; }
         if (key !== 'hint' || hinted >= 0) return;
-        if (!mines.size) { paint(); return; }
+        if (!mines.size) { message = 'İpucu için önce bir kare aç.'; paint(); return; }
+        const boardKey = minesBoardKey();
+        if (state.paidHint?.boardKey === boardKey) {
+            hinted = state.paidHint.cell;
+            message = state.paidHint.message;
+            paint();
+            return;
+        }
         const wrong = [...flags].find(i => !mines.has(i));
+        let target = -1, nextMsg = '';
         if (wrong !== undefined) {
-            hinted = wrong;
-            message = 'Parlayan karedeki bayrak yanlış, orada mayın yok.';
+            target = wrong;
+            nextMsg = 'Parlayan karedeki bayrak yanlış, orada mayın yok.';
         } else {
             const { safe } = deduce(w, h, mines.size, counts, open, hit);
-            hinted = safe[0] ?? near.findIndex((_, i) => !open.has(i) && !mines.has(i));
-            message = 'Parlayan kare güvenli. Yanındaki sayılardan nedenini bulabilirsin.';
+            target = safe[0] ?? near.findIndex((_, i) => !open.has(i) && !mines.has(i));
+            nextMsg = 'Parlayan kare güvenli. Yanındaki sayılardan nedenini bulabilirsin.';
         }
+        if (target < 0) return;
+        if (hintCtl) {
+            const paid = hintCtl.charge();
+            if (!paid.ok) { message = paid.message; paint(); return; }
+        }
+        hinted = target;
+        message = nextMsg;
+        state.paidHint = { boardKey, cell: hinted, message };
         state.hints++;
         paint();
         report();

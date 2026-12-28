@@ -18,13 +18,13 @@ export const GAMES = {
     batak: {
         name: 'Batak', record: 'score', load: () => import('./game-batak.js'),
         levels: { ...prefixed('tek', 'Tek başına', batak(false)), ...prefixed('esli', 'Eşli', batak(true)) },
-        help: 'Beş el oynanır, puanı en yüksek olan kazanır. Herkes bir kez ihale söyler; en az 5, eşlide 8. En yükseği söyleyen kozu seçer ve ilk kartı atar. Kimse almazsa ihale ilk konuşana 4 ile, eşlide 7 ile kalır.\n\nYerdeki takıma uymak ve elinde varsa daha büyüğünü atmak zorunlu. O takımdan kartın yoksa koz çakarsın. Koz, çakılmadan önce açılamaz.\n\nİhaleyi alan tutarsa söylediği kadar puan alır, tutamazsa o kadar kaybeder. Ötekiler aldıkları el kadar puan alır, hiç el alamayan ihale kadar kaybeder. Eşlide karşında oturan Kemal ortağındır ve elleriniz birlikte sayılır.'
+        help: 'Beş el oynanır, puanı en yüksek olan kazanır. Herkes bir kez ihale söyler; en az 5, eşlide 8. En yükseği söyleyen kozu seçer ve ilk kartı atar. Kimse almazsa ihale ilk konuşana 4 ile, eşlide 7 ile kalır.\n\nYerdeki takıma uymak ve elinde varsa daha büyüğünü atmak zorunlu. O takımdan kartın yoksa koz çakarsın. Koz, çakılmadan önce açılamaz.\n\nİhaleyi alan tutarsa söylediği kadar puan alır, tutamazsa o kadar kaybeder. Ötekiler aldıkları el kadar puan alır, hiç el alamayan ihale kadar kaybeder. Eşlide karşında oturan Kemal ortağındır ve elleriniz birlikte sayılır.\n\nYıldızlar rakiplerin en yüksek puanıyla arandaki farka göre verilir: tek başına 5 ve üzeri fark 3 yıldız, 3-4 fark 2 yıldız; eşlide 15 ve üzeri 3 yıldız, 8-14 fark 2 yıldız, daha azı 1 yıldız.'
     },
     sudoku: {
         name: 'Sudoku', record: 'time', keys: /^([1-9]|Arrow(Left|Right|Up|Down)|erase)$/, load: board('mountSudoku'),
         levels: withSpec(SUDOKU_LEVELS, (level) => ({ level })), faultStars: 3,
         // Baştan başlayınca aynı sudoku boş hâline döner
-        reset: (state) => ({ ...state, cells: [...state.given].map(Number), notes: Array(81).fill(0), mistakes: 0, hints: 0 }),
+        reset: (state) => ({ ...state, cells: [...state.given].map(Number), notes: Array(81).fill(0), mistakes: 0, hints: 0, paidHint: null }),
         help: 'Her satırda, her sütunda ve kalın çizgili her kutuda 1\'den 9\'a kadar rakamlar birer kez bulunur. Kare seç, sonra rakama dokun. Emin değilsen Not\'u açıp adayları yaz. Aynı rakama ikinci kez dokunursan silinir.\n\nHatasız ve ipuçsuz bitirirsen 3 yıldız, en çok 3 hata ya da ipucuyla 2 yıldız alırsın.'
     },
     mines: {
@@ -48,7 +48,7 @@ export const GAMES = {
             orta: { name: 'Orta', about: '4×4, hedef 2048', spec: { size: 4, target: 2048, undo: true } },
             zor: { name: 'Zor', about: '4×4, hedef 4096, geri alma yok', spec: { size: 4, target: 4096, undo: false } }
         },
-        help: 'Parmağını kaydırınca bütün sayılar o yöne gider, yan yana gelen aynı sayılar birleşip iki katı olur. Her hamlede yeni bir sayı eklenir.\n\nHedef sayıya ulaşınca kazanırsın, istersen puan için sürdürürsün. Yer kalmayınca oyun biter.'
+        help: 'Parmağını kaydırınca bütün sayılar o yöne gider, yan yana gelen aynı sayılar birleşip iki katı olur. Her hamlede yeni bir sayı eklenir.\n\nHedef sayıya ulaşınca kazanırsın, istersen puan için sürdürürsün. Yer kalmayınca oyun biter.\n\nHedefe geri alma kullanmadan ulaşırsan 3 yıldız, 1-5 geri almayla 2 yıldız, daha fazlasında 1 yıldız alırsın.'
     },
     kelime: {
         name: 'Kelime Tahmini', record: 'tries', keys: /^(Enter|erase|[a-zA-ZçğıöşüÇĞİÖŞÜ])$/, load: () => import('./game-word.js'),

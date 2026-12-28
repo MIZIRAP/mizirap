@@ -6,7 +6,7 @@ const DIRS = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDo
 
 export function mount(root, { spec, state: saved, best, onChange, onEnd }) {
     const { size: n, target, undo } = spec;
-    const state = saved || { cells: Array(n * n).fill(0), score: 0, reached: false };
+    const state = saved ? { ...saved, undos: Number(saved.undos) || 0 } : { cells: Array(n * n).fill(0), score: 0, reached: false, undos: 0 };
     const history = [];
     let tiles = [], ids = 0, over = false, timer = null, from = null;
 
@@ -59,8 +59,12 @@ export function mount(root, { spec, state: saved, best, onChange, onEnd }) {
     const finish = () => {
         if (over) return;
         over = true;
+        const undos = Number(state.undos) || 0;
+        const stars = state.reached ? (undos === 0 ? 3 : undos <= 5 ? 2 : 1) : 0;
+        state.pendingEnd = { won: Boolean(state.reached), record: state.score, stars };
+        report();
         timer = setTimeout(() => onEnd({
-            won: state.reached, record: state.score, title: state.reached ? `${target} oldu` : 'Oyun bitti',
+            won: state.reached, stars, record: state.score, title: state.reached ? `${target} oldu` : 'Oyun bitti',
             text: `${state.score} puan topladın. En büyük sayın ${Math.max(...state.cells)}.`
         }), 700);
     };
@@ -124,7 +128,12 @@ export function mount(root, { spec, state: saved, best, onChange, onEnd }) {
     const press = (key) => {
         if (over) return;
         if (DIRS[key]) slide(key);
-        else if (key === 'undo' && history.length) { Object.assign(state, history.pop()); rebuild(); report(); }
+        else if (key === 'undo' && history.length) {
+            const nextUndos = (Number(state.undos) || 0) + 1;
+            Object.assign(state, history.pop(), { undos: nextUndos });
+            rebuild();
+            report();
+        }
         else if (key === 'finish' && state.score) finish();
     };
     root.onclick = (e) => { const key = e.target.closest('[data-key]')?.dataset.key; if (key) press(key); };

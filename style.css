@@ -1124,15 +1124,38 @@ body.ai-chat-open #main-bottom-navbar { opacity: 0 !important; visibility: hidde
 .gm-stars { flex: none; display: inline-flex; color: var(--label-3); }
 .gm-stars .material-symbols-rounded { font-size: 20px; opacity: 0.45; }
 .gm-stars .is-on { color: var(--amber); opacity: 1; font-variation-settings: 'FILL' 1; }
+.gm-coin-ic { color: var(--amber); font-variation-settings: 'FILL' 1; }
+.gm-bank { gap: 5px; padding: 0 13px; color: var(--label); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gm-bank .gm-coin-ic { font-size: 19px; }
+.gm-bank-summary { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--sep); }
+.gm-bank-summary strong { display: block; font-size: 20px; line-height: 24px; font-weight: 700; color: var(--label); font-variant-numeric: tabular-nums; }
+.gm-bank-summary small { display: block; margin-top: 2px; font-size: 13px; line-height: 17px; color: var(--label-2); }
+.gm-bank-summary .material-symbols-rounded { font-variation-settings: 'FILL' 1; }
+.gm-level-coin { flex: none; display: inline-flex; align-items: center; gap: 3px; margin-right: 2px; font-size: 13px; font-weight: 600; color: var(--amber); font-variant-numeric: tabular-nums; }
+.gm-level-coin .material-symbols-rounded { font-size: 16px; }
 .gm-help { padding: 14px 16px; }
 .gm-result { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 10px 16px; border-radius: 18px; background: var(--fill); box-shadow: var(--inset-sm); font-size: 15px; font-weight: 600; color: var(--label); font-variant-numeric: tabular-nums; }
+.gm-result.is-win { flex-direction: column; align-items: stretch; gap: 6px; padding: 12px 16px; }
+.gm-result-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.gm-result-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 500; color: var(--label-2); }
+.gm-coin-gain { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700; color: var(--amber); }
+.gm-coin-gain .material-symbols-rounded { font-size: 19px; }
+.gm-coin-total { font-weight: 600; color: var(--label); }
 .gm-result .gm-stars .material-symbols-rounded { font-size: 28px; }
 
 body.gm-playing #main-bottom-navbar { visibility: hidden; opacity: 0; pointer-events: none; }
 body.gm-playing #app-container { padding-bottom: 0; }
 .gm-play { display: flex; flex-direction: column; max-width: 420px; min-height: var(--app-vh, 100dvh); margin: 0 auto; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .gm-play .page-bar h1 { font-size: clamp(18px, 5.7vw, 22px); }
-.gm-info { display: flex; justify-content: space-between; gap: 12px; padding: 2px 24px 10px; font-size: 14px; line-height: 20px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.gm-info { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 24px 10px; font-size: 14px; line-height: 20px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+#game-info { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gm-info-right { flex: none; display: inline-flex; align-items: center; gap: 10px; }
+.gm-bank-inline { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px 9px; border: 0; border-radius: 999px; background: var(--fill); color: var(--label); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }
+.gm-bank-inline::after { content: ''; position: absolute; inset: -9px -4px; }
+.gm-bank-inline .gm-coin-ic { font-size: 16px; }
+.gm-hint-top { display: inline-flex; align-items: center; gap: 3px; line-height: 1; }
+.gm-cost { display: inline-flex; align-items: center; gap: 1px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gm-tools > button .gm-cost .material-symbols-rounded { font-size: 14px; }
 #game-board { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 12px; }
 .gm-wait { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
 .gm-tip { width: 100%; max-width: 372px; min-height: 36px; padding: 0 6px; }
@@ -1747,5 +1770,5 @@ body.st-playing #main-bottom-navbar { visibility: hidden; opacity: 0; pointer-ev
 @media (prefers-contrast: more) {
     :root { --label-2: #3A3E48; --label-3: #4A4F5B; --sep: rgba(0, 0, 0, 0.45); --glass: var(--bg); }
     html.dark-theme { --label-2: #D1D1D6; --label-3: #AEAEB2; --sep: rgba(255, 255, 255, 0.5); --glass: var(--bg); }
-    :is([style*="--raised"], .shadow-neo, .neo-surface, .mzr-card, .tool-card-item, .fin-card, .fin-kpi, .mzr-group, .mzr-input, .mzr-secondary, .mzr-chip, .mzr-seg, .mzr-round, .page-btn, .mzr-sheet, .session-num, #book-active-pages, .episode-next, #session-rest, .mzr-undo, .st-card, .st-item, .st-more, .st-pain button, .gm-sudoku, .bt-seat, .bt-bids button, .bt-suits button, .tz-board, .wd-board i, .wd-keys button, .tb-tube, .mm-board button, .gm-mines button, .gm-tools > button, .gm-pad button, .mzr-remind, #main-bottom-navbar, .rd-options button, .en-say, .en-tile, .en-match button, .en-rec, .en-cw button, .en-line) { outline: 1px solid var(--sep); }
+    :is([style*="--raised"], .shadow-neo, .neo-surface, .mzr-card, .tool-card-item, .fin-card, .fin-kpi, .mzr-group, .mzr-input, .mzr-secondary, .mzr-chip, .mzr-seg, .mzr-round, .page-btn, .gm-bank, .gm-bank-inline, .mzr-sheet, .session-num, #book-active-pages, .episode-next, #session-rest, .mzr-undo, .st-card, .st-item, .st-more, .st-pain button, .gm-sudoku, .bt-seat, .bt-bids button, .bt-suits button, .tz-board, .wd-board i, .wd-keys button, .tb-tube, .mm-board button, .gm-mines button, .gm-tools > button, .gm-pad button, .mzr-remind, #main-bottom-navbar, .rd-options button, .en-say, .en-tile, .en-match button, .en-rec, .en-cw button, .en-line) { outline: 1px solid var(--sep); }
 }

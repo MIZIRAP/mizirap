@@ -81,8 +81,9 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
         typed = '';
         tip.textContent = '';
         const won = state.guesses.at(-1) === state.answer;
+        const earnedStars = won ? (state.guesses.length <= 3 ? 3 : state.guesses.length <= 5 ? 2 : 1) : 0;
         state.done = won || state.guesses.length === TRIES;
-        if (state.done) state.pendingEnd = { won, record: state.guesses.length, keep: Boolean(spec.daily) };
+        if (state.done) state.pendingEnd = { won, stars: earnedStars, record: state.guesses.length, keep: Boolean(spec.daily) };
         paint();
         report();
         [...row.children].forEach((el, i) => el.animate?.([{ rotate: 'x 90deg' }, { rotate: 'x 0deg' }], { duration: 260, delay: i * 110, fill: 'backwards' }));
@@ -90,7 +91,7 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
         busy = true;
         timer = setTimeout(() => onEnd({
             won, record: state.guesses.length, keep: spec.daily, title: won ? 'Bildin' : 'Bu sefer olmadı',
-            stars: won ? (state.guesses.length <= 3 ? 3 : state.guesses.length <= 5 ? 2 : 1) : 0,
+            stars: earnedStars,
             text: `Kelime: ${upper(state.answer)}.${spec.daily ? ' Yarın yeni bir kelime var.' : ''}`
         }), n * 110 + 700);
     };

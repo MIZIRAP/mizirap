@@ -32,7 +32,7 @@ function readLevel(tier, section) {
 /** Bölümün ip renkleri numaraya göre döner ki her bölüm aynı görünmesin */
 const paletteOf = (section, count) => Array.from({ length: count }, (_, k) => (k * 3 + section * 5) % 8);
 
-export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
+export function mount(root, { spec, state: saved, section, hint: hintCtl, onChange, onEnd }) {
     let stopped = false, scene = null, timer = null;
     root.innerHTML = `
         <div class="rp-stage"></div>
@@ -40,7 +40,7 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
         <div class="gm-tools">
             <button type="button" data-key="undo">${icon('undo')}Geri al</button>
             <button type="button" data-key="restart">${icon('refresh')}Başa sar</button>
-            <button type="button" data-key="hint">${icon('lightbulb')}İpucu</button>
+            <button type="button" data-key="hint" aria-label="${hintCtl?.aria || 'İpucu'}">${hintCtl ? hintCtl.label : `${icon('lightbulb')}İpucu`}</button>
         </div>`;
     const stage = root.querySelector('.rp-stage'), tip = root.querySelector('.gm-tip');
     const tool = (key) => root.querySelector(`[data-key="${key}"]`);
@@ -85,11 +85,14 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
                 // Hızlı çekişte bir ip ötekinin içinden kaydıysa ipler doğru dolanmayla yeniden dizilir
                 if (!sim.matches(state.word)) sim.lay(state);
             }
-            save();
             if (isDone(state) && !over) {
                 over = true;
                 const stars = state.hints > 1 || state.moves > par * 2 ? 1 : state.hints || state.moves > par + 2 ? 2 : 3;
+                state.pendingEnd = { won: true, record: state.section, stars };
+                save();
                 timer = setTimeout(() => onEnd({ won: true, record: state.section, title: `${state.section}. bölüm bitti`, stars, text: `${state.moves} hamlede çözdün, en iyisi ${par}.${stars === 2 && !state.hints ? ' 3 yıldız için en çok ' + (par + 2) + ' hamle.' : ''}` }), 1400);
+            } else {
+                save();
             }
             paint();
         };
@@ -146,6 +149,10 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
         };
         const hint = async () => {
             if (busy || over) return;
+            if (hintCtl) {
+                const chk = hintCtl.check();
+                if (!chk.ok) { message = chk.message; paint(); return; }
+            }
             if (picked !== null) { sim.drop(sim.ropes[picked], state.slots[picked]); picked = null; }
             busy = true;
             message = 'En kısa yol aranıyor…';
@@ -160,6 +167,10 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
                 state.path = nextOnPath();
             }
             if (!state.path.length) { busy = false; message = 'Buradan yol bulamadım. Birkaç hamle geri al ya da başa sar.'; paint(); return; }
+            if (hintCtl) {
+                const paid = hintCtl.charge();
+                if (!paid.ok) { busy = false; message = paid.message; paint(); return; }
+            }
             state.hints++;
             const [id, to] = state.path[0];
             // Önce uç öne çıksın, oyuncu hangisinin taşındığını görsün

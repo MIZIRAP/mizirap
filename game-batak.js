@@ -98,10 +98,16 @@ export function mount(root, { spec, state, onChange, onEnd }) {
             if (isOver(s)) {
                 over = true;
                 panel();
+                const oppScores = team ? [s.scores[1], s.scores[3]] : [s.scores[1], s.scores[2], s.scores[3]];
+                const oppTop = Math.max(...oppScores);
                 const top = Math.max(...s.scores);
-                const won = s.scores[0] === top;
+                const won = s.scores[0] > oppTop;
+                const diff = s.scores[0] - oppTop;
+                const stars = won ? (team ? (diff >= 15 ? 3 : diff >= 8 ? 2 : 1) : (diff >= 5 ? 3 : diff >= 3 ? 2 : 1)) : 0;
+                s.pendingEnd = { won, record: s.scores[0], stars };
+                onChange(s, `${Math.min(s.hand, Math.max(HANDS, s.hand))}. el${s.hand <= HANDS ? ` / ${HANDS}` : ''} · puanın ${signed(s.scores[0])}`);
                 timer = setTimeout(() => onEnd({
-                    won, record: s.scores[0], title: won ? 'Kazandın' : 'Kaybettin',
+                    won, stars, record: s.scores[0], title: won ? 'Kazandın' : 'Kaybettin',
                     html: `${scoreTable()}<p class="mzr-text">${won ? `${s.hand === HANDS ? 'Beş' : s.hand} eli ${signed(s.scores[0])} puanla önde kapattın.` : `${team ? 'Selin ve Derya' : NAMES[s.scores.indexOf(top)]} ${signed(top)} puanla kazandı.`}</p>`
                 }), 500);
             }

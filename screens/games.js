@@ -3,7 +3,13 @@ import { mountScreen } from "../screen.js";
 
 mountScreen(/* html */`
     <section id="view-games" class="view hidden bg-page text-ink min-h-[100dvh]">
-        <header class="page-bar"><h1>Oyunlar</h1></header>
+        <header class="page-bar">
+            <h1>Oyunlar</h1>
+            <button type="button" class="page-btn is-wide gm-bank" id="games-bank" aria-label="Kumbara yükleniyor">
+                <span class="material-symbols-rounded gm-coin-ic" aria-hidden="true">paid</span>
+                <span class="gm-bank-val">…</span>
+            </button>
+        </header>
         <main class="w-full max-w-md mx-auto px-6 pt-2 pb-32">
             <div id="games-grid" class="grid grid-cols-2 gap-4 w-full gm-cards"></div>
         </main>
@@ -17,7 +23,16 @@ mountScreen(/* html */`
                 <button type="button" class="page-btn" id="game-restart" aria-label="Baştan başla" title="Baştan başla"><span class="material-symbols-rounded">restart_alt</span></button>
                 <button type="button" class="page-btn" id="game-exit" aria-label="Oyundan çık" title="Oyundan çık"><span class="material-symbols-rounded">close</span></button>
             </header>
-            <div class="gm-info"><span id="game-info"></span><span id="game-time"></span></div>
+            <div class="gm-info">
+                <span id="game-info"></span>
+                <span class="gm-info-right">
+                    <button type="button" class="gm-bank-inline" id="game-bank" aria-label="Kumbara yükleniyor">
+                        <span class="material-symbols-rounded gm-coin-ic" aria-hidden="true">paid</span>
+                        <span class="gm-bank-val">…</span>
+                    </button>
+                    <span id="game-time"></span>
+                </span>
+            </div>
             <div id="game-board"></div>
         </div>
     </section>

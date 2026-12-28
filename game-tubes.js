@@ -76,13 +76,13 @@ export async function createTubes(spec, section, opts = {}) {
     }
 }
 
-export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
+export function mount(root, { spec, state: saved, section, hint: hintCtl, onChange, onEnd }) {
     const cap = saved ? saved.cap || 4 : spec.cap || 4;
     CAP = cap;
     let state = null;
     const history = [];
     let plan = null;            // { shape, path } son ipucunun kalan yolu
-    let picked = -1, over = false, busy = false, stopped = false, token = 0, timer = null, sparkle = null, message = '';
+    let picked = -1, over = false, busy = false, hintCooling = false, stopped = false, token = 0, timer = null, sparkle = null, coolTimer = null, message = '';
 
     const setup = (readyState) => {
         if (stopped) return;
@@ -99,11 +99,12 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
             <button type="button" data-key="undo">${icon('undo')}Geri al</button>
             <button type="button" data-key="restart">${icon('refresh')}Başa sar</button>
             <button type="button" data-key="extra">${icon('add')}Ek tüp</button>
-            <button type="button" data-key="hint">${icon('lightbulb')}İpucu</button>
+            <button type="button" data-key="hint" aria-label="${hintCtl?.aria || 'İpucu'}">${hintCtl ? hintCtl.label : `${icon('lightbulb')}İpucu`}</button>
         </div>`;
         const rack = root.querySelector('.tb-rack');
 
         const paint = (fresh = []) => {
+            if (stopped) return;
             const count = state.tubes.length, per = count > 6 ? Math.ceil(count / 2) : count;
             rack.style.setProperty('--per', per);
             rack.style.setProperty('--cap', cap);
@@ -148,18 +149,22 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
             state.moves++;
             picked = -1;
             const won = isWon(state.tubes, cap);
+            const earnedStars = state.extra || state.hints > 1 ? 1 : state.hints ? 2 : 3;
             if (won) {
                 over = true;
-                state.pendingEnd = { won: true, record: state.section };
+                state.pendingEnd = { won: true, record: state.section, stars: earnedStars };
             }
             paint([b, count]);
             fly(from, a, b);
             if (isDone(state.tubes[b], cap)) sparkle = setTimeout(() => burst(tubeAt(b), [COLORS[color], '#fff', '#FFD23F'], 18, 90), 560);
             if (won) {
-                timer = setTimeout(() => onEnd({ won: true, record: state.section, title: `${state.section}. bölüm bitti`, stars: state.extra || state.hints > 1 ? 1 : state.hints ? 2 : 3, text: `${state.moves} hamlede ayırdın.` }), 1300);
+                timer = setTimeout(() => onEnd({ won: true, record: state.section, title: `${state.section}. bölüm bitti`, stars: earnedStars, text: `${state.moves} hamlede ayırdın.` }), 1300);
             }
         };
         const applyHint = (path) => {
+            hintCooling = true;
+            clearTimeout(coolTimer);
+            coolTimer = setTimeout(() => { hintCooling = false; }, 450);
             state.hints++;
             const [from, to] = path[0], whole = seenRun(from) >= Math.min(topRun(state.tubes[from]), cap - state.tubes[to].length);
             move(from, to);
@@ -222,8 +227,20 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
                 state.dark = [...state.dark, 0];
                 paint();
             } else if (key === 'hint') {
+                if (hintCooling) return;
+                if (hintCtl) {
+                    const chk = hintCtl.check();
+                    if (!chk.ok) { message = chk.message; paint(); return; }
+                }
                 // Önceki ipucunun yolu hâlâ geçerliyse sürdürülür, her seferinde başka yola sapılmaz
-                if (plan?.shape === shape() && plan.path?.length) { applyHint(plan.path); return; }
+                if (plan?.shape === shape() && plan.path?.length) {
+                    if (hintCtl) {
+                        const paid = hintCtl.charge();
+                        if (!paid.ok) { message = paid.message; paint(); return; }
+                    }
+                    applyHint(plan.path);
+                    return;
+                }
                 const mine = ++token;
                 busy = true;
                 message = 'Çözüm aranıyor…';
@@ -232,7 +249,14 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
                 if (stopped || over || mine !== token) return;
                 busy = false;
                 message = '';
-                if (path?.length) { applyHint(path); return; }
+                if (path?.length) {
+                    if (hintCtl) {
+                        const paid = hintCtl.charge();
+                        if (!paid.ok) { message = paid.message; paint(); return; }
+                    }
+                    applyHint(path);
+                    return;
+                }
                 message = 'Buradan çözüm görünmüyor. Birkaç hamle geri al ya da ek tüp kullan.';
                 paint();
             }
@@ -250,5 +274,5 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
             setup({ section, cap, tubes, initial: tubes.map(t => [...t]), dark: tubes.map(t => spec.hidden && t.length ? t.length - 1 : 0), moves: 0, extra: false, hints: 0 });
         });
     }
-    return { stop: () => { stopped = true; token++; clearTimeout(timer); clearTimeout(sparkle); } };
+    return { stop: () => { stopped = true; token++; clearTimeout(timer); clearTimeout(sparkle); clearTimeout(coolTimer); } };
 }

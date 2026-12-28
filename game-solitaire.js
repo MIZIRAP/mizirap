@@ -5,8 +5,8 @@ import { SUIT_MARKS, cardClass, cardFace, cardName, isRed } from "./cards.js";
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
 
-export function mount(root, { spec, state: saved, onChange, onEnd }) {
-    let s = saved || { ...createSolitaire(spec.draw), hints: 0 };
+export function mount(root, { spec, state: saved, hint: hintCtl, onChange, onEnd }) {
+    let s = saved || { ...createSolitaire(spec.draw), hints: 0, paidHint: null };
     const history = [];
     let over = false, timer = null, drag = null, message = '', glow = [], lastHint = '';
 
@@ -20,7 +20,7 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
         <p class="gm-tip mzr-note" aria-live="polite"></p>
         <div class="gm-tools is-two">
             <button type="button" data-key="undo">${icon('undo')}Geri al</button>
-            <button type="button" data-key="hint">${icon('lightbulb')}İpucu</button>
+            <button type="button" data-key="hint" aria-label="${hintCtl?.aria || 'İpucu'}">${hintCtl ? hintCtl.label : `${icon('lightbulb')}İpucu`}</button>
         </div>`;
     const table = root.firstElementChild;
     const cards = [...table.querySelectorAll('[data-card]')].sort((a, b) => a.dataset.card - b.dataset.card);
@@ -68,11 +68,16 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
         message = '';
         glow = [];
         lastHint = '';
-        paint();
         if (isWon(s)) {
             over = true;
-            timer = setTimeout(() => onEnd({ won: true, stars: s.hints === 0 ? 3 : s.hints <= 3 ? 2 : 1, text: `${s.moves} hamlede bitirdin.` }), 700);
-        } else if (canCollect(s)) {
+            const stars = s.hints === 0 ? 3 : s.hints <= 3 ? 2 : 1;
+            s.pendingEnd = { won: true, stars };
+            paint();
+            timer = setTimeout(() => onEnd({ won: true, stars, text: `${s.moves} hamlede bitirdin.` }), 700);
+            return;
+        }
+        paint();
+        if (canCollect(s)) {
             // Bütün kartlar açıksa gerisi kendiliğinden toplanır
             over = true;
             timer = setTimeout(collect, 90);
@@ -146,8 +151,8 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
         const key = e.target.closest('[data-key]')?.dataset.key;
         const card = e.target.closest('[data-card]')?.dataset.card;
         if (key === 'undo' && history.length) {
-            const { hints } = s;
-            s = { ...history.pop(), hints };
+            const { hints, paidHint } = s;
+            s = { ...history.pop(), hints, paidHint };
             message = '';
             glow = [];
             lastHint = '';
@@ -156,12 +161,19 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
             const [move] = goodMoves(s);
             if (move) {
                 const hintKey = `${move[0]}:${move[1]}:${move[2]}`;
+                const boardKey = `${hintKey}|${s.stock.length}|${s.waste.length}|${s.found.join(',')}|${s.tab.map(t => `${t.down.length}:${t.up.join(',')}`).join(';')}`;
+                const alreadyPaid = hintKey === lastHint || s.paidHint === boardKey;
+                if (!alreadyPaid) {
+                    if (hintCtl) {
+                        const paid = hintCtl.charge();
+                        if (!paid.ok) { message = paid.message; paint(); return; }
+                    }
+                    s.hints++;
+                    s.paidHint = boardKey;
+                }
+                lastHint = hintKey;
                 glow = cardsFrom(s, move[0], move[1]);
                 message = move[2][0] === 'f' ? 'Parlayan kartı yukarıda toplayabilirsin.' : 'Parlayan kartı başka bir sütuna taşıyabilirsin.';
-                if (hintKey !== lastHint) {
-                    s.hints++;
-                    lastHint = hintKey;
-                }
             } else {
                 message = s.stock.length || s.waste.length ? 'Masada işe yarar hamle yok, desteden kart aç.' : 'Hamle görünmüyor. Birkaç adım geri al.';
             }

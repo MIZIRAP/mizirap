@@ -6,9 +6,9 @@ import { PICTURES } from "./nonogram-pictures.js";
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
 const unpack = (hex, size) => [...hex].flatMap(h => [...parseInt(h, 16).toString(2).padStart(4, '0')].map(Number)).slice(0, size);
 
-export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
+export function mount(root, { spec, state: saved, section, hint: hintCtl, onChange, onEnd }) {
     const n = spec.size;
-    const state = saved || { section, cells: Array(n * n).fill(0), mistakes: 0, hints: 0 };
+    const state = saved || { section, cells: Array(n * n).fill(0), mistakes: 0, hints: 0, paidHint: null };
     const [title, hex] = PICTURES[spec.set][(state.section - 1) % PICTURES[spec.set].length];
     const picture = unpack(hex, n * n);
     const rows = Array.from({ length: n }, (_, r) => cluesOf(rowOf(n, r).map(i => picture[i])));
@@ -25,7 +25,7 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
         <p class="gm-tip mzr-note" aria-live="polite"></p>
         <div class="gm-tools is-mines">
             <div class="mzr-seg"><button type="button" data-key="fill">Doldur</button><button type="button" data-key="cross">Çarpı</button></div>
-            <button type="button" data-key="hint">${icon('lightbulb')}İpucu</button>
+            <button type="button" data-key="hint" aria-label="${hintCtl?.aria || 'İpucu'}">${hintCtl ? hintCtl.label : `${icon('lightbulb')}İpucu`}</button>
         </div>`;
     const board = root.querySelector('.ng-board');
     const cells = [...board.children];
@@ -117,11 +117,23 @@ export function mount(root, { spec, state: saved, section, onChange, onEnd }) {
         if (!key || over) return;
         if (key === 'hint') {
             if (marked >= 0) return;
+            const boardKey = state.cells.join('');
+            if (state.paidHint?.boardKey === boardKey) {
+                marked = state.paidHint.cell;
+                message = state.paidHint.message;
+                paint();
+                return;
+            }
             const next = nextCell(n, rows, cols, state.cells);
             if (!next) return;
+            if (hintCtl) {
+                const paid = hintCtl.charge();
+                if (!paid.ok) { message = paid.message; paint(); return; }
+            }
             state.hints++;
             marked = next.cell;
             message = next.value === 1 ? 'Parlayan kare kesin dolu. Satırına ve sütununa bak.' : 'Parlayan kare kesin boş.';
+            state.paidHint = { boardKey, cell: marked, message };
             report();
         } else {
             mode = key === 'fill' ? 1 : 2;

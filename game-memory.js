@@ -46,8 +46,9 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
                 open = [];
                 if (state.found.length === pairs) {
                     const rate = state.moves / pairs;
-                    state.pendingEnd = { won: true };
-                    endTimer = setTimeout(() => onEnd({ won: true, stars: rate <= 1.6 ? 3 : rate <= 2.2 ? 2 : 1, text: `${state.moves} denemede ${pairs} çifti buldun.` }), 900);
+                    const earnedStars = rate <= 1.6 ? 3 : rate <= 2.2 ? 2 : 1;
+                    state.pendingEnd = { won: true, stars: earnedStars };
+                    endTimer = setTimeout(() => onEnd({ won: true, stars: earnedStars, text: `${state.moves} denemede ${pairs} çifti buldun.` }), 900);
                 }
             } else {
                 timer = setTimeout(() => { settle(); paint(); }, 950);
