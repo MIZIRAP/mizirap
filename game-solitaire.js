@@ -1,6 +1,7 @@
 // Solitaire masası: dokununca uygun yere giden, sürüklenebilen kartlar. Kurallar solitaire.js dosyasındadır.
 import { canCollect, canDrop, cardsFrom, copyState, createSolitaire, drawStock, goodMoves, isWon, moveCards, rankOf, suitOf } from "./solitaire.js";
 import { SUIT_MARKS, cardClass, cardFace, cardName, isRed } from "./cards.js";
+import { fx } from "./game-sound.js";
 
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
@@ -83,10 +84,13 @@ export function mount(root, { spec, state: saved, hint: hintCtl, onChange, onEnd
             timer = setTimeout(collect, 90);
         }
     };
+    const moveSound = (to) => to[0] === 'f' ? fx('collect', s.found[Number(to[1])]) : fx('card');
     const collect = () => {
         const from = s.tab.map((_, i) => `t${i}`).find(f => { const c = cardsFrom(s, f); return c && canDrop(s, c, `f${suitOf(c[0])}`); });
         if (!from) { over = false; return; }
-        moveCards(s, from, 1, `f${suitOf(cardsFrom(s, from)[0])}`);
+        const to = `f${suitOf(cardsFrom(s, from)[0])}`;
+        moveCards(s, from, 1, to);
+        moveSound(to);
         over = false;
         after();
     };
@@ -94,6 +98,7 @@ export function mount(root, { spec, state: saved, hint: hintCtl, onChange, onEnd
         const before = copyState(s);
         if (!moveCards(s, from, count, to)) return false;
         history.push(before);
+        moveSound(to);
         after();
         return true;
     };
@@ -105,6 +110,7 @@ export function mount(root, { spec, state: saved, hint: hintCtl, onChange, onEnd
         const to = order.find(t => t !== from && !(from[0] === 'f' && t[0] === 'f') && canDrop(s, pack, t) && !(uselessKing && t[0] === 't' && !s.tab[Number(t[1])].up.length));
         if (to) { tryMove(from, count, to); return; }
         const el = cards[pack[0]];
+        fx('no');
         el.animate?.([{ translate: '0' }, { translate: '-4px' }, { translate: '4px' }, { translate: '0' }], { duration: 180 });
     };
 
@@ -180,11 +186,13 @@ export function mount(root, { spec, state: saved, hint: hintCtl, onChange, onEnd
             paint();
         } else if (e.target.closest('.is-stock') || (card !== undefined && s.stock.includes(Number(card)))) {
             remember();
-            if (drawStock(s)) after(); else history.pop();
+            const again = !s.stock.length;
+            if (drawStock(s)) { fx(again ? 'shuffle' : 'flip'); after(); } else history.pop();
         }
     };
     const onResize = () => paint();
     window.addEventListener('resize', onResize);
     paint();
+    if (!saved) fx('shuffle');
     return { stop: () => { clearTimeout(timer); window.removeEventListener('resize', onResize); } };
 }

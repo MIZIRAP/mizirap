@@ -5,6 +5,7 @@ import { collectAll, emptySlots, findPath, freeRopes, isDone, liveOf, moveEnd, r
 import { END_Y, LIFT_Z, NODES, RADIUS, REST_Z, RopeSim, TOP_Y, slotX } from "./rope-sim.js";
 import { ROPE_LEVELS } from "./rope-levels.js";
 import { burst } from "./game-fx.js";
+import { fx } from "./game-sound.js";
 
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
 const COLORS = ['#2F86EE', '#FF7A1F', '#1FB57F', '#FFC414', '#FF6FB0', '#8453F0', '#F0383F', '#12B5C9'];
@@ -76,7 +77,8 @@ export function mount(root, { spec, state: saved, section, hint: hintCtl, onChan
                     sim.ropes[id].gone = true;
                     scene.collect(id, k * 120, (x, y) => burst({ animate: true, getBoundingClientRect: () => ({ left: x, top: y, width: 0, height: 0 }) }, [COLORS[colorOf[id]], '#fff', '#FFD23F'], 16, 90));
                 });
-                try { navigator.vibrate?.(18); } catch {}
+                loose.forEach((_, k) => fx('free', 0, k * 120));
+                fx('plug');
                 const left = liveOf(state.slots).length;
                 message = left ? `${upper(loose.map(nameOf).join(', '))} ip kurtuldu. ${left} ip kaldı.` : 'Bütün ipler çözüldü!';
                 waiting = 1;
@@ -109,8 +111,8 @@ export function mount(root, { spec, state: saved, section, hint: hintCtl, onChan
         };
         scene.ropes = () => sim.ropes;
 
-        const pick = (id) => { picked = id; sim.hold(sim.ropes[id]); message = `${upper(nameOf(id))} ip seçildi. Boş yere götür.`; paint(); wake(); };
-        const putBack = () => { sim.drop(sim.ropes[picked], state.slots[picked]); picked = null; message = ''; paint(); wake(); };
+        const pick = (id) => { fx('pick'); picked = id; sim.hold(sim.ropes[id]); message = `${upper(nameOf(id))} ip seçildi. Boş yere götür.`; paint(); wake(); };
+        const putBack = () => { fx('drop'); sim.drop(sim.ropes[picked], state.slots[picked]); picked = null; message = ''; paint(); wake(); };
         const place = (id, to) => {
             const from = state.slots[id];
             history.push({ slots: state.slots, word: state.word, path: state.path, best: state.best, moves: state.moves });
@@ -126,6 +128,7 @@ export function mount(root, { spec, state: saved, section, hint: hintCtl, onChan
             busy = true;
             waiting = 1;
             message = '';
+            fx('plug', 0, 140);
             save();
             paint();
             wake();

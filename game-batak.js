@@ -4,6 +4,7 @@ import {
     nextHand, pickTrump, placeBid, playCard, rankOf, suitOf, trickWinner, tricksOf
 } from "./batak.js";
 import { cardClass, cardFace, cardName, isRed } from "./cards.js";
+import { fx } from "./game-sound.js";
 
 const NAMES = ['Sen', 'Selin', 'Kemal', 'Derya'];
 const THINK_MS = 620, SHOW_MS = 1050;
@@ -13,7 +14,7 @@ const signed = (n) => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
 export function mount(root, { spec, state, onChange, onEnd }) {
     const { team, level } = spec;
     let s = state || newMatch(team);
-    let timer = null, over = false;
+    let timer = null, over = false, drawn = false;     // drawn: yarım kalan masa açılırken kart sesi çıkmasın
 
     root.innerHTML = `
         <div class="bt-table">
@@ -77,6 +78,7 @@ export function mount(root, { spec, state, onChange, onEnd }) {
         const shown = [...trick.children].map(el => el.dataset.key).join();
         const keys = s.trick.map(t => `${t.player}-${t.card}`);
         if (!keys.join().startsWith(shown) || !shown) trick.innerHTML = '';
+        if (drawn && s.trick.length > trick.childElementCount) fx('card');
         s.trick.slice(trick.childElementCount).forEach(({ player, card }) => {
             trick.insertAdjacentHTML('beforeend', `<div class="${cardClass(suitOf(card))} is-${player}" data-key="${player}-${card}" role="img" aria-label="${NAMES[player]}: ${cardName(RANKS[rankOf(card)], suitOf(card))}">${cardFace(RANKS[rankOf(card)], suitOf(card))}</div>`);
         });
@@ -93,8 +95,11 @@ export function mount(root, { spec, state, onChange, onEnd }) {
     // Sıradaki bilgisayar hamlesini ya da elin toplanmasını zamanlar
     const go = () => {
         paint();
+        if (!drawn && !state) fx('shuffle');
+        drawn = true;
         clearTimeout(timer);
         if (s.phase === 'scored') {
+            if (!isOver(s)) fx(s.delta[0] > 0 ? 'line' : 'no', 0, 200);
             if (isOver(s)) {
                 over = true;
                 panel();
@@ -113,15 +118,15 @@ export function mount(root, { spec, state, onChange, onEnd }) {
             }
             return;
         }
-        if (s.trick.length === 4) { timer = setTimeout(() => { collect(s); go(); }, SHOW_MS); return; }
+        if (s.trick.length === 4) { timer = setTimeout(() => { const w = trickWinner(s); fx('sweep', w === 0 || (team && w === 2)); collect(s); go(); }, SHOW_MS); return; }
         if (s.turn === 0) {
             // Son kart zaten tek seçenek, dokunmaya gerek yok
             if (s.phase === 'play' && s.hands[0].length === 1) timer = setTimeout(() => { playCard(s, s.hands[0][0]); go(); }, THINK_MS);
             return;
         }
         timer = setTimeout(() => {
-            if (s.phase === 'bid') placeBid(s, chooseBid(s, level));
-            else if (s.phase === 'trump') pickTrump(s, chooseTrump(s, level));
+            if (s.phase === 'bid') { placeBid(s, chooseBid(s, level)); fx('drop'); }
+            else if (s.phase === 'trump') { pickTrump(s, chooseTrump(s, level)); fx('hint'); }
             else playCard(s, chooseCard(s, level));
             go();
         }, THINK_MS);
@@ -131,12 +136,13 @@ export function mount(root, { spec, state, onChange, onEnd }) {
         const btn = e.target.closest('button');
         if (!btn || over) return;
         const { bid, suit, card } = btn.dataset;
-        if (btn.hasAttribute('data-next')) { s = nextHand(s); go(); return; }
+        if (btn.hasAttribute('data-next')) { s = nextHand(s); fx('shuffle'); go(); return; }
         if (s.turn !== 0) return;
-        if (bid !== undefined && s.phase === 'bid') { placeBid(s, Number(bid)); go(); }
-        else if (suit !== undefined && s.phase === 'trump') { pickTrump(s, Number(suit)); go(); }
+        if (bid !== undefined && s.phase === 'bid') { placeBid(s, Number(bid)); fx('tap'); go(); }
+        else if (suit !== undefined && s.phase === 'trump') { pickTrump(s, Number(suit)); fx('hint'); go(); }
         else if (card !== undefined && s.phase === 'play' && s.trick.length < 4) {
             if (!legalCards(s).includes(Number(card))) {
+                fx('no');
                 $('.gm-tip').textContent = !s.trick.length ? 'Koz daha çakılmadı, kozla başlayamazsın.'
                     : s.hands[0].some(c => suitOf(c) === suitOf(s.trick[0].card)) ? `Yerdeki takıma uymalısın: ${SUIT_NAMES[suitOf(s.trick[0].card)].toLocaleLowerCase('tr-TR')}. Elinde büyüğü varsa onu oyna.`
                     : 'Bu takımdan kartın yok, koz çakmalısın. Yerde koz varsa daha büyüğünü oyna.';

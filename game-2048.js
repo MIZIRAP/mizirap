@@ -1,5 +1,6 @@
 // 2048: aynı sayıları kaydırıp birleştirme
 import { burst } from "./game-fx.js";
+import { fx } from "./game-sound.js";
 
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
 const DIRS = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
@@ -108,6 +109,7 @@ export function mount(root, { spec, state: saved, best, onChange, onEnd }) {
         if (history.length > 20) history.shift();
         state.cells = cells;
         tiles = tiles.filter(t => !gone.includes(t));
+        if (merged.length) fx('merge', Math.max(...merged.map(([, v]) => v))); else fx('slide');
         gone.forEach(t => setTimeout(() => t.el.remove(), 110));
         merged.forEach(([cell, value]) => {
             const t = add(cell, value, 'merge');
@@ -115,7 +117,7 @@ export function mount(root, { spec, state: saved, best, onChange, onEnd }) {
         });
         if (!state.reached && cells.some(v => v >= target)) {
             state.reached = true;
-            try { navigator.vibrate?.(40); } catch {}
+            fx('line', 0, 160);
         }
         spawn();
         report();

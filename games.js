@@ -9,6 +9,7 @@ import { HINT_COST, START_COINS, coinBalance, hintButtonHtml, hintCost, insuffic
 import { TILES, confetti } from "./game-fx.js";
 import { formatLocalDateYMD } from "./utils.js";
 import { gamesWon, paintGamesBox } from "./dashboard.js";
+import { buzz, fx, fxPrefs, isIos, setFxPrefs, soundActive, wakeSound } from "./game-sound.js";
 
 const EMPTY = { best: {}, wins: {}, coins: 0 };
 
@@ -72,13 +73,42 @@ function createHintController(level) {
         label: hintButtonHtml(cost),
         aria: `İpucu, ${cost} altın`,
         check: () => {
-            if (!loaded) return { ok: false, message: 'Kumbara yükleniyor, bir saniye bekle.' };
             const have = balance();
+            if (!loaded || have < cost) fx('no');
+            if (!loaded) return { ok: false, message: 'Kumbara yükleniyor, bir saniye bekle.' };
             if (have < cost) return { ok: false, message: insufficientCoinsText(cost, have) };
             return { ok: true };
         },
-        charge: () => spendCoins(cost)
+        charge: () => { const paid = spendCoins(cost); fx(paid.ok ? 'hint' : 'no'); return paid; }
     };
+}
+
+// ---------- Ses ve titreşim ayarı ----------
+function paintFx() {
+    const p = fxPrefs();
+    $('games-fx').querySelector('.material-symbols-rounded').textContent = $('game-fx').querySelector('.material-symbols-rounded').textContent = p.sound ? 'volume_up' : 'volume_off';
+    $('fx-sound').checked = p.sound;
+    $('fx-haptic').checked = p.haptic;
+    $('fx-level').classList.toggle('hidden', !p.sound);
+    $('fx-level').querySelectorAll('button').forEach(b => { const on = b.dataset.volume === p.level; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+}
+function bindFx() {
+    $('fx-note').textContent = isIos
+        ? 'iPhone, web uygulamalarına titreşim izni vermiyor. Yalnızca eski iOS sürümlerinde hafif bir tık hissedebilirsin. Telefon sessizdeyken oyun sesi de çıkmaz.'
+        : navigator.vibrate ? 'Titreşim için telefonunun dokunma titreşimi açık olmalı.' : 'Bu cihaz titreşimi desteklemiyor.';
+    ['games-fx', 'game-fx'].forEach(id => $(id).addEventListener('click', () => { paintFx(); openSheet('game-fx-modal'); }));
+    $('game-fx-modal').querySelector('.mzr-scrim').addEventListener('click', () => closeSheet('game-fx-modal'));
+    $('fx-sound').addEventListener('change', (e) => { setFxPrefs({ sound: e.target.checked }); wakeSound(); fx('good'); paintFx(); });
+    $('fx-haptic').addEventListener('change', (e) => { setFxPrefs({ haptic: e.target.checked }); buzz(40); });
+    $('fx-level').addEventListener('click', (e) => { const level = e.target.closest('[data-volume]')?.dataset.volume; if (!level) return; setFxPrefs({ level }); fx('good'); paintFx(); });
+    // Tarayıcı sesi dokunuşla açar; bazıları basmayı, bazıları kaldırmayı sayar
+    ['pointerdown', 'pointerup', 'click', 'keydown'].forEach(type => document.addEventListener(type, wakeSound, { capture: true, passive: true }));
+    // Bütün oyunlarda ortak düğmeler
+    $('view-game').addEventListener('click', (e) => {
+        const btn = e.target.closest('.gm-tools [data-key], .page-btn');
+        if (btn && !['hint', 'help', 'erase'].includes(btn.dataset.key)) fx(btn.dataset.key === 'undo' || btn.dataset.key === 'restart' ? 'undo' : 'tap');
+    }, true);
+    paintFx();
 }
 
 function openBankInfo() {
@@ -227,6 +257,7 @@ function openLevels(kind) {
         const level = e.target.closest('[data-level]')?.dataset.level;
         if (!level) return;
         closeSheet('game-level-modal');
+        fx('start');
         startLevel(kind, level);
     };
     openSheet('game-level-modal');
@@ -347,6 +378,8 @@ function endGame(g, result) {
     };
     openSheet('game-end-modal');
     if (won) confetti();
+    fx(won ? 'win' : 'lose');
+    if (earnedCoins > 0) fx('coins', Math.ceil(earnedCoins / 3), 750);
 }
 
 function tick() {
@@ -358,6 +391,7 @@ function tick() {
 
 function onViewChanged(e) {
     const view = e.detail?.viewId;
+    soundActive(view === 'view-game' || view === 'view-games');
     document.body.classList.toggle('gm-playing', view === 'view-game');
     clearInterval(ticker);
     if (view === 'view-game') {
@@ -394,6 +428,8 @@ export function initGames(uid) {
     bound = true;
     drawHub();
     renderCoins();
+    bindFx();
+    soundActive(isShown('view-games') || isShown('view-game'));
     document.addEventListener('viewChanged', onViewChanged);
     document.addEventListener('visibilitychange', () => { if (document.hidden && game?.board && !game.ended) saveGame(); });
     document.addEventListener('keydown', (e) => {
@@ -403,7 +439,7 @@ export function initGames(uid) {
     });
     $('view-games').addEventListener('click', (e) => {
         const kind = e.target.closest('[data-game]')?.dataset.game;
-        if (kind) openLevels(kind);
+        if (kind) { fx('tap'); openLevels(kind); }
     });
     $('games-bank').addEventListener('click', openBankInfo);
     $('game-bank').addEventListener('click', openBankInfo);
@@ -426,5 +462,6 @@ export function clearGames() {
     progress = EMPTY;
     loaded = false;
     document.body.classList.remove('gm-playing');
+    soundActive(false);
     currentUid = null;
 }

@@ -1,0 +1,174 @@
+// Oyun sesleri ve titreşim. Sesler dosyadan değil, Web Audio ile o anda üretilir: indirme yoktur, internetsiz çalışır.
+// Oyunlar yalnızca fx('ad', değer, gecikme) çağırır; ses ve titreşim açık mı, burada bakılır. Tercih cihazda saklanır.
+
+const KEY = 'miz_games_fx';
+const LEVELS = { low: 0.28, mid: 0.6, high: 1 };
+const DEFAULTS = { sound: true, haptic: true, level: 'mid' };
+let prefs = { ...DEFAULTS };
+try { prefs = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { /* bozuk ya da kapalı depo */ }
+if (!LEVELS[prefs.level]) prefs.level = 'mid';
+
+export const isIos = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+export const fxPrefs = () => ({ ...prefs });
+export function setFxPrefs(change) {
+    prefs = { ...prefs, ...change };
+    try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* yalnızca bu oturumda geçerli olur */ }
+    if (master) master.gain.value = LEVELS[prefs.level];
+    if (!prefs.sound) hush();
+}
+
+// ---------- Ses motoru ----------
+let ctx = null, master = null, noiseBuffer = null, active = false, waking = false;
+const lastAt = new Map();
+
+function engine() {
+    if (ctx) return ctx;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    ctx = new Ctx();
+    master = ctx.createGain();
+    master.gain.value = LEVELS[prefs.level];
+    // Üst üste binen sesler patlamasın
+    const limit = ctx.createDynamicsCompressor();
+    limit.threshold.value = -14; limit.ratio.value = 8; limit.attack.value = 0.003; limit.release.value = 0.16;
+    master.connect(limit).connect(ctx.destination);
+    noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return ctx;
+}
+/** Tarayıcı sesi ancak dokunuştan sonra açar; oyun ekranındaki her dokunuşta çağrılır */
+export function wakeSound() {
+    if (!active || !prefs.sound) return;
+    const c = engine();
+    // Açılırken verilen sesler sıraya girer, motor uyanınca çalar
+    if (c && c.state !== 'running') { waking = true; c.resume().catch(() => {}).finally(() => { waking = false; }); }
+}
+/** Oyunlara girince ve çıkınca. Çalan müziği kesmesin diye oturum türü yalnızca oyundayken değişir. */
+export function soundActive(on) {
+    active = on;
+    try { if (navigator.audioSession) navigator.audioSession.type = on ? 'ambient' : 'auto'; } catch { /* desteklemeyen tarayıcı */ }
+    if (!on) hush();
+}
+function hush() { if (ctx?.state === 'running') ctx.suspend().catch(() => {}); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); else wakeSound(); });
+
+function shape(node, at, time, gain, attack) {
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(gain, at + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + time);
+    node.connect(g).connect(master);
+}
+/** Tek nota: f frekans, to varsa oraya kayar */
+function tone(at, f, time, { to, type = 'sine', g = 0.3, attack = 0.004 } = {}) {
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f, at);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, at + time);
+    shape(o, at, time, g, attack);
+    o.start(at); o.stop(at + time + 0.02);
+}
+/** Hışırtı: kart, patlama, rüzgâr */
+function noise(at, f, time, { to, q = 1, type = 'bandpass', g = 0.3, attack = 0.003 } = {}) {
+    const s = ctx.createBufferSource(), filter = ctx.createBiquadFilter();
+    s.buffer = noiseBuffer;
+    filter.type = type; filter.Q.value = q;
+    filter.frequency.setValueAtTime(f, at);
+    if (to) filter.frequency.exponentialRampToValueAtTime(to, at + time);
+    s.connect(filter);
+    shape(filter, at, time, g, attack);
+    s.start(at, Math.random() * 0.5, time + 0.05);
+}
+// Do majör beşli dizi: art arda gelen sesler hep uyumlu çıkar
+const SCALE = [0, 2, 4, 7, 9];
+const note = (step, base = 523.25) => base * 2 ** ((SCALE[((step % 5) + 5) % 5] + 12 * Math.floor(step / 5)) / 12);
+const run = (at, steps, gap, time, o, base) => steps.forEach((s, i) => tone(at + i * gap, note(s, base), time, o));
+
+// ad: [ses(t, değer), titreşim, en sık kaç ms'de bir]
+const TICK = 8, SOFT = 14, FIRM = 28;
+const SOUNDS = {
+    // Ortak
+    tap: [(t) => tone(t, 620, 0.05, { to: 480, type: 'triangle', g: 0.16 }), TICK],
+    select: [(t) => tone(t, 880, 0.045, { type: 'triangle', g: 0.1 }), TICK],
+    undo: [(t) => tone(t, 560, 0.13, { to: 300, type: 'triangle', g: 0.17 }), SOFT],
+    error: [(t) => { tone(t, 196, 0.16, { to: 150, type: 'square', g: 0.08 }); tone(t + 0.1, 156, 0.18, { to: 118, type: 'square', g: 0.08 }); }, [30, 40, 40]],
+    no: [(t) => tone(t, 210, 0.1, { to: 165, type: 'triangle', g: 0.18 }), [12, 30, 12]],
+    hint: [(t) => run(t, [5, 7, 9], 0.07, 0.3, { g: 0.13 }), SOFT],
+    line: [(t) => run(t, [0, 2, 3, 5], 0.055, 0.28, { type: 'triangle', g: 0.17 }), [15, 40, 15]],
+    start: [(t) => run(t, [0, 3, 5], 0.08, 0.2, { type: 'triangle', g: 0.16 }), SOFT],
+    win: [(t) => { run(t, [0, 2, 3, 5], 0.11, 0.36, { type: 'triangle', g: 0.22 }); [5, 7, 8].forEach(s => tone(t + 0.48, note(s), 0.9, { type: 'triangle', g: 0.13, attack: 0.02 })); }, [25, 60, 25, 60, 60]],
+    lose: [(t) => [392, 349.2, 311.1, 233.1].forEach((f, i) => tone(t + i * 0.16, f, i === 3 ? 0.6 : 0.22, { type: 'triangle', g: 0.18 })), [60, 70, 40]],
+    coins: [(t, n = 3) => { for (let i = 0; i < Math.min(6, n); i++) { tone(t + i * 0.085, 1318, 0.06, { type: 'square', g: 0.045 }); tone(t + i * 0.085 + 0.045, 1760, 0.14, { type: 'square', g: 0.045 }); } }, null],
+    // Sudoku, nonogram
+    place: [(t) => { tone(t, 420, 0.07, { to: 330, g: 0.26 }); noise(t, 1800, 0.03, { g: 0.1 }); }, SOFT],
+    pencil: [(t) => noise(t, 3400, 0.06, { to: 2600, q: 2, g: 0.3 }), TICK],
+    fill: [(t, n = 0) => tone(t, note(Math.min(12, n), 392), 0.09, { type: 'triangle', g: 0.17 }), TICK, 25],
+    cross: [(t) => noise(t, 2400, 0.05, { q: 3, g: 0.55 }), TICK, 25],
+    // Mayın tarlası
+    reveal: [(t, n = 1) => { noise(t, 900, 0.08, { to: 500, g: 0.5 }); if (n > 4) for (let i = 0; i < Math.min(7, n / 4); i++) tone(t + 0.03 + i * 0.035, note(i, 392), 0.08, { type: 'triangle', g: 0.08 }); }, SOFT],
+    flag: [(t) => { tone(t, 700, 0.05, { type: 'triangle', g: 0.16 }); tone(t + 0.05, 1050, 0.09, { type: 'triangle', g: 0.16 }); }, 20],
+    boom: [(t) => { noise(t, 900, 0.7, { to: 60, type: 'lowpass', g: 0.95 }); tone(t, 130, 0.5, { to: 34, g: 0.6 }); }, [80, 50, 120]],
+    // Kartlar
+    card: [(t) => { noise(t, 2600, 0.05, { to: 1500, q: 0.8, g: 0.3 }); tone(t + 0.012, 190, 0.05, { to: 130, g: 0.18 }); }, TICK, 30],
+    flip: [(t) => noise(t, 1500, 0.08, { to: 3600, q: 1.2, g: 0.26 }), TICK, 30],
+    shuffle: [(t) => { for (let i = 0; i < 7; i++) noise(t + i * 0.042, 2200 + (i % 3) * 500, 0.045, { g: 0.2 }); }, SOFT],
+    collect: [(t, n = 0) => { noise(t, 2600, 0.04, { g: 0.16 }); tone(t, note(n % 13, 392), 0.16, { type: 'triangle', g: 0.15 }); }, SOFT, 40],
+    sweep: [(t, mine) => { noise(t, 900, 0.17, { to: 2600, q: 0.8, g: 0.2 }); if (mine) run(t + 0.04, [2, 5], 0.07, 0.18, { type: 'triangle', g: 0.13 }); }, SOFT],
+    match: [(t) => run(t, [3, 5, 7], 0.07, 0.3, { type: 'triangle', g: 0.18 }), [15, 40, 20]],
+    // 2048
+    slide: [(t) => noise(t, 500, 0.1, { to: 1100, q: 0.9, g: 0.42 }), TICK],
+    merge: [(t, v = 4) => { const s = Math.log2(v) - 2; tone(t, note(s, 261.6), 0.17, { type: 'triangle', g: 0.24 }); if (v >= 128) tone(t + 0.05, note(s + 3, 261.6), 0.26, { type: 'triangle', g: 0.14 }); }, SOFT],
+    // Kelime
+    key: [(t) => { noise(t, 2000, 0.022, { g: 0.2 }); tone(t, 340, 0.03, { g: 0.12 }); }, TICK, 20],
+    mark: [(t, m) => tone(t, [233, 440, 659][m], m ? 0.2 : 0.1, { type: 'triangle', g: m ? 0.18 : 0.13 }), TICK],
+    // Tüp ve ip
+    pick: [(t) => tone(t, 480, 0.08, { to: 760, g: 0.2 }), TICK],
+    drop: [(t) => tone(t, 520, 0.08, { to: 340, g: 0.18 }), TICK],
+    ball: [(t, n = 0) => { tone(t, 1150 + n * 130, 0.12, { type: 'sine', g: 0.17 }); tone(t, 2650 + n * 260, 0.05, { g: 0.06 }); }, SOFT, 0],
+    plug: [(t) => { noise(t, 700, 0.05, { g: 0.32 }); tone(t, 240, 0.09, { to: 130, g: 0.34 }); }, SOFT],
+    free: [(t) => { noise(t, 600, 0.28, { to: 3000, q: 1.4, g: 0.2 }); run(t + 0.06, [2, 4, 5, 7], 0.05, 0.2, { type: 'triangle', g: 0.15 }); }, [18, 40, 18]],
+    // Takım Koşusu
+    shot: [(t, gun = 0) => { if (gun > 2) tone(t, 1500 + gun * 160, 0.07, { to: 420, type: 'sawtooth', g: 0.035 }); else { noise(t, 1700 - gun * 250, 0.045, { g: 0.09 + gun * 0.02 }); tone(t, 260 - gun * 30, 0.04, { to: 120, type: 'square', g: 0.03 }); } }, null, 90],
+    kill: [(t) => { tone(t, 340 + Math.random() * 120, 0.07, { to: 120, type: 'triangle', g: 0.13 }); noise(t, 900, 0.04, { g: 0.09 }); }, null, 45],
+    good: [(t) => run(t, [0, 3, 5], 0.045, 0.16, { type: 'triangle', g: 0.2 }), 18],
+    bad: [(t) => tone(t, 330, 0.26, { to: 110, type: 'sawtooth', g: 0.1 }), FIRM],
+    power: [(t) => { tone(t, 300, 0.3, { to: 1200, type: 'sawtooth', g: 0.07 }); run(t + 0.16, [5, 7, 8], 0.05, 0.2, { type: 'triangle', g: 0.14 }); }, [15, 30, 25]],
+    crash: [(t) => { noise(t, 1300, 0.2, { to: 300, g: 0.45 }); tone(t, 170, 0.12, { to: 70, g: 0.3 }); }, FIRM],
+    hurt: [(t) => { tone(t, 190, 0.09, { to: 110, type: 'square', g: 0.06 }); noise(t, 500, 0.05, { g: 0.12 }); }, SOFT, 110],
+    roar: [(t) => { tone(t, 95, 0.8, { to: 55, type: 'sawtooth', g: 0.26, attack: 0.08 }); tone(t, 71, 0.8, { to: 48, type: 'square', g: 0.1, attack: 0.08 }); noise(t, 320, 0.75, { to: 160, g: 0.3, attack: 0.08 }); }, [70, 40, 90]],
+    warn: [(t) => [0, 0.14, 0.28].forEach(d => tone(t + d, 740, 0.09, { type: 'square', g: 0.06 })), [15, 60, 15]],
+    slam: [(t) => { noise(t, 420, 0.42, { to: 60, type: 'lowpass', g: 0.85 }); tone(t, 105, 0.34, { to: 34, g: 0.6 }); }, 55]
+};
+export const soundNames = Object.keys(SOUNDS);
+
+// ---------- Titreşim ----------
+// Android'de titreşim özelliği vardır. iPhone'da yoktur; eski iOS sürümlerinde gizli bir anahtarın etiketine
+// dokunulmuş sayılması kısa bir tık verir, yenilerinde sistem buna izin vermez ve hiçbir şey olmaz.
+let tick = null;
+function iosTick() {
+    if (!tick) {
+        tick = document.createElement('label');
+        tick.style.cssText = 'position:fixed;left:-99px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+        tick.setAttribute('aria-hidden', 'true');
+        tick.innerHTML = '<input type="checkbox" switch tabindex="-1">';
+        tick.addEventListener('click', (e) => e.stopPropagation());
+        document.body.appendChild(tick);
+    }
+    tick.click();
+}
+export function buzz(pattern) {
+    if (!prefs.haptic || !pattern) return;
+    try { if (navigator.vibrate) navigator.vibrate(pattern); else if (isIos) iosTick(); } catch { /* desteklemeyen cihaz */ }
+}
+
+/** Oyunun olayı: sesi ve titreşimi birlikte verir. delay (ms) sesi geciktirir, titreşim yalnızca gecikmesizde olur. */
+export function fx(name, value, delay = 0) {
+    const def = SOUNDS[name];
+    if (!def || !active) return;
+    const [play, pattern, every = 0] = def, now = performance.now();
+    if (every && !delay && now - (lastAt.get(name) || -1e9) < every) return;
+    if (!delay) { lastAt.set(name, now); buzz(pattern); }
+    if (!prefs.sound || document.hidden || !ctx || (ctx.state !== 'running' && !waking)) return;
+    try { play(ctx.currentTime + 0.005 + delay / 1000, value); } catch (err) { console.warn('Ses çalınamadı:', name, err); }
+}

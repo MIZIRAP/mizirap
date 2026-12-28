@@ -2,6 +2,7 @@
 import { seededRandom, shuffle } from "./sudoku.js";
 import { burst } from "./game-fx.js";
 import { TUBE_DEALS } from "./tube-levels.js";
+import { fx } from "./game-sound.js";
 
 // Tüpün boyu zorluğa göre değişir; oyun açılırken ayarlanır
 let CAP = 4;
@@ -135,7 +136,6 @@ export function mount(root, { spec, state: saved, section, hint: hintCtl, onChan
                 ], { duration: 400, delay: k * 55, fill: 'backwards' });
             });
             setTimeout(() => to.classList.remove('is-landing'), 400 + landed.length * 55);
-            try { navigator.vibrate?.(12); } catch {}
         };
         const move = (a, b) => {
             const source = tubeAt(a);
@@ -156,6 +156,9 @@ export function mount(root, { spec, state: saved, section, hint: hintCtl, onChan
             }
             paint([b, count]);
             fly(from, a, b);
+            fx('drop');
+            for (let k = 0; k < count; k++) fx('ball', k, (calm.matches ? 40 : 350) + k * 55);
+            if (isDone(state.tubes[b], cap)) fx('match', 0, 560);
             if (isDone(state.tubes[b], cap)) sparkle = setTimeout(() => burst(tubeAt(b), [COLORS[color], '#fff', '#FFD23F'], 18, 90), 560);
             if (won) {
                 timer = setTimeout(() => onEnd({ won: true, record: state.section, title: `${state.section}. bölüm bitti`, stars: earnedStars, text: `${state.moves} hamlede ayırdın.` }), 1300);
@@ -192,6 +195,7 @@ export function mount(root, { spec, state: saved, section, hint: hintCtl, onChan
                 if (picked === i) picked = -1;
                 else if (picked >= 0 && canPour(state.tubes[picked], state.tubes[i], cap)) { token++; busy = false; message = ''; move(picked, i); return; }
                 else picked = state.tubes[i].length && !isDone(state.tubes[i], cap) ? i : -1;
+                fx(picked >= 0 ? 'pick' : 'drop');
                 paint();
                 return;
             }

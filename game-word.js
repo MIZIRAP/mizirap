@@ -1,5 +1,6 @@
 // Kelime tahmini: gizli Türkçe kelimeyi altı denemede bulma. Kelimeler assets/words-tr.json dosyasındadır.
 import { formatLocalDateYMD } from "./utils.js";
+import { fx } from "./game-sound.js";
 
 const ROWS = ['ertyuıopğü', 'asdfghjklşi', 'zcvbnmöç'];
 const TRIES = 6;
@@ -70,8 +71,9 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
     const report = () => onChange(state, `${Math.min(state.guesses.length + (state.done ? 0 : 1), TRIES)}. deneme / ${TRIES}`);
 
     const submit = () => {
-        if (typed.length < n) { tip.textContent = `${n} harfli bir kelime yaz.`; return; }
+        if (typed.length < n) { fx('no'); tip.textContent = `${n} harfli bir kelime yaz.`; return; }
         if (!lists[n].words.has(typed)) {
+            fx('error');
             tip.textContent = `"${upper(typed)}" listede yok, başka bir kelime dene.`;
             rows[state.guesses.length].animate?.([{ translate: '0' }, { translate: '-6px' }, { translate: '5px' }, { translate: '0' }], { duration: 220 });
             return;
@@ -87,6 +89,7 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
         paint();
         report();
         [...row.children].forEach((el, i) => el.animate?.([{ rotate: 'x 90deg' }, { rotate: 'x 0deg' }], { duration: 260, delay: i * 110, fill: 'backwards' }));
+        rate(state.guesses.at(-1), state.answer).forEach((m, i) => fx('mark', m, 60 + i * 110));
         if (!state.done) return;
         busy = true;
         timer = setTimeout(() => onEnd({
@@ -98,10 +101,11 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
     const press = (raw) => {
         if (state.done || busy) return;
         if (raw === 'Enter') { submit(); return; }
-        if (raw === 'erase') { typed = typed.slice(0, -1); tip.textContent = ''; paint(); return; }
+        if (raw === 'erase') { if (typed) fx('undo'); typed = typed.slice(0, -1); tip.textContent = ''; paint(); return; }
         const ch = raw.toLocaleLowerCase('tr-TR');
         if (ch.length !== 1 || !ROWS.some(r => r.includes(ch)) || typed.length >= n) return;
         typed += ch;
+        fx('key');
         tip.textContent = '';
         paint();
     };

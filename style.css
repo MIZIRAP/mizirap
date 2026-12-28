@@ -1281,6 +1281,7 @@ body.gm-playing #app-container { padding-bottom: 0; }
 .gm-bank-inline { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px 9px; border: 0; border-radius: 999px; background: var(--fill); color: var(--label); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }
 .gm-bank-inline::after { content: ''; position: absolute; inset: -9px -4px; }
 .gm-bank-inline .gm-coin-ic { font-size: 16px; }
+.gm-fx-btn { padding: 2px 6px; } .gm-fx-btn .material-symbols-rounded { font-size: 18px; }
 .gm-hint-top { display: inline-flex; align-items: center; gap: 3px; line-height: 1; }
 .gm-cost { display: inline-flex; align-items: center; gap: 1px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .gm-tools > button .gm-cost .material-symbols-rounded { font-size: 14px; }

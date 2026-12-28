@@ -4,11 +4,11 @@
 // ve { press(key), stop() } döndürür. state düz veridir, olduğu gibi saklanıp geri verilebilir.
 import { PEERS, UNITS_OF, createSudoku, nextHint } from "./sudoku.js";
 import { burst } from "./game-fx.js";
+import { fx } from "./game-sound.js";
 import { countsOf, deduce, layMines, neighborsOf, reveal } from "./mines.js";
 
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
 const MINE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/><circle cx="12" cy="12" r="5.5"/></svg>';
-const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch {} };
 
 // Oyun bitince kutlama görünsün diye pencere biraz sonra açılır
 const END_DELAY = 900;
@@ -73,8 +73,8 @@ export function mountSudoku(root, { spec, state: saved, hint: hintCtl, onChange,
         state.cells[i] = digit;
         state.notes[i] = 0;
         state.paidHint = null;
-        if (!digit) return;
-        if (!right(i)) { state.mistakes++; buzz(60); return; }
+        if (!digit) { fx('undo'); return; }
+        if (!right(i)) { state.mistakes++; fx('error'); return; }
         PEERS[i].forEach(p => { state.notes[p] &= ~(1 << (digit - 1)); });
         // Tamamlanan satır, sütun ve kutu kısa bir dalgayla parlar
         const full = UNITS_OF[i].filter(u => u.every(right)).flat();
@@ -82,7 +82,7 @@ export function mountSudoku(root, { spec, state: saved, hint: hintCtl, onChange,
             const far = Math.abs(Math.floor(k / 9) - Math.floor(i / 9)) + Math.abs(k % 9 - i % 9);
             animate(cells[k], [{ backgroundColor: 'color-mix(in srgb, var(--green) 38%, var(--card))' }, {}], { duration: 700, delay: far * 35, easing: 'ease-out' });
         });
-        if (full.length) buzz(15);
+        fx(full.length ? 'line' : 'place');
     };
 
     const press = (key) => {
@@ -124,6 +124,7 @@ export function mountSudoku(root, { spec, state: saved, hint: hintCtl, onChange,
                 history.push({ cells: [...state.cells], notes: [...state.notes] });
                 state.cells[selected] = 0;
                 state.notes[selected] ^= 1 << (digit - 1);
+                fx('pencil');
             } else {
                 write(selected, digit);
             }
@@ -148,7 +149,7 @@ export function mountSudoku(root, { spec, state: saved, hint: hintCtl, onChange,
         const cell = e.target.closest('[data-cell]');
         const key = e.target.closest('[data-key]');
         if (key) press(key.dataset.key);
-        else if (cell && !over) { selected = Number(cell.dataset.cell); hint = null; notice = ''; paint(); }
+        else if (cell && !over) { selected = Number(cell.dataset.cell); hint = null; notice = ''; fx('select'); paint(); }
     };
     paint();
     report();
@@ -218,13 +219,15 @@ export function mountMines(root, { spec, state: saved, hint: hintCtl, onChange, 
         if (mines.has(i)) {
             hit.add(i);
             burst(cells[i], ['#FFD23F', '#F2541B', '#5B4632'], 22, 110);
-            buzz([80, 50, 120]);
+            fx('boom');
             animate(board, [{ translate: '0' }, { translate: '-6px 2px' }, { translate: '5px -2px' }, { translate: '0' }], { duration: 260 });
             if (hit.size > 1) { message = 'İkinci mayın da patladı.'; finish(false); }
             else message = 'Mayına bastın! Yedek hakkın gitti, bir daha olursa oyun biter.';
             return;
         }
-        reveal(w, h, counts, open, i, flags).forEach(k => {
+        const fresh = reveal(w, h, counts, open, i, flags);
+        if (fresh.length) fx('reveal', fresh.length);
+        fresh.forEach(k => {
             const far = Math.hypot(k % w - i % w, Math.floor(k / w) - Math.floor(i / w));
             animate(cells[k], [{ scale: 0.8, opacity: 0.4 }, { scale: 1, opacity: 1 }], { duration: 180, delay: far * 22, fill: 'backwards', easing: 'ease-out' });
         });
@@ -233,7 +236,7 @@ export function mountMines(root, { spec, state: saved, hint: hintCtl, onChange, 
     const toggleFlag = (i) => {
         if (over || open.has(i) || hit.has(i) || !mines.size) return;
         if (!flags.delete(i)) flags.add(i);
-        buzz(20);
+        fx('flag');
     };
     const act = (i, flag) => {
         if (over) return;

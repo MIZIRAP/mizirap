@@ -1,6 +1,7 @@
 // Nonogram: resmi sayılara bakarak doldurma. Çözüm motoru nonogram.js, resimler nonogram-pictures.js dosyasındadır.
 import { cluesOf, colOf, nextCell, rowOf } from "./nonogram.js";
 import { burst } from "./game-fx.js";
+import { fx } from "./game-sound.js";
 import { PICTURES } from "./nonogram-pictures.js";
 
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
@@ -60,6 +61,7 @@ export function mount(root, { spec, state: saved, section, hint: hintCtl, onChan
             state.pendingEnd = { won: true, faults: state.mistakes + state.hints, record: state.section };
             message = `Resim ortaya çıktı: ${title}.`;
             board.classList.add('is-solved');
+            fx('free');
             burst(board, ['#7FE0FF', '#FFD23F', '#fff'], 26, 190);
             timer = setTimeout(() => onEnd({ won: true, faults: state.mistakes + state.hints, record: state.section, title, picture: board.outerHTML }), 1300);
         }
@@ -75,10 +77,12 @@ export function mount(root, { spec, state: saved, section, hint: hintCtl, onChan
         if (!ok) {
             state.mistakes++;
             message = right === 1 ? 'O kare doluydu.' : 'O kare boş kalmalıydı.';
-            try { navigator.vibrate?.(60); } catch {}
+            fx('error');
             cells[i].animate?.([{ background: 'var(--red-fill)' }, {}], { duration: 650 });
         }
+        const lines = [rowOf(n, Math.floor(i / n)), colOf(n, i % n)], newLine = ok && right === 1 && lines.some(isFull);
         settle(i);
+        if (ok && !over) { if (newLine) fx('line'); else if (right === 1) fx('fill', stroke ? stroke.count = (stroke.count || 0) + 1 : 0); else fx('cross'); }
         paint();
         report();
         return ok;

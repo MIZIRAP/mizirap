@@ -1,6 +1,7 @@
 // Hafıza kartları: eş simgeleri bulma
 import { shuffle } from "./sudoku.js";
 import { burst } from "./game-fx.js";
+import { fx } from "./game-sound.js";
 
 const SYMBOLS = ['pets', 'flight', 'coffee', 'music_note', 'star', 'favorite', 'bolt', 'water_drop', 'local_fire_department', 'sports_esports', 'sports_tennis', 'directions_car', 'menu_book', 'wb_sunny', 'bedtime', 'shopping_cart', 'photo_camera', 'home'];
 const INKS = ['#1F6FD6', '#D9571A', '#0A8A68', '#A86A00', '#CC3B7E', '#177A25', '#6A3FE0', '#CF2A30'];
@@ -37,11 +38,13 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
         if (timer) settle();                    // yeni karta dokununca bekleme biter
         if (open.includes(i) || state.found.includes(state.cards[i])) { paint(); return; }
         open.push(i);
+        fx('flip');
         if (open.length === 2) {
             state.moves++;
             const [a, b] = open;
             if (state.cards[a] === state.cards[b]) {
                 state.found.push(state.cards[a]);
+                fx('match', 0, 330);
                 setTimeout(() => [a, b].forEach(k => burst(cards[k], ['#FFD23F', '#5CC56B', '#fff'], 10, 60)), 380);
                 open = [];
                 if (state.found.length === pairs) {
@@ -51,7 +54,8 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
                     endTimer = setTimeout(() => onEnd({ won: true, stars: earnedStars, text: `${state.moves} denemede ${pairs} çifti buldun.` }), 900);
                 }
             } else {
-                timer = setTimeout(() => { settle(); paint(); }, 950);
+                fx('no', 0, 420);
+                timer = setTimeout(() => { settle(); paint(); fx('flip'); }, 950);
             }
         }
         paint();

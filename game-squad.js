@@ -2,6 +2,7 @@
 import * as T from "./assets/vendor/three-lite.js";
 import { FOES, GUNS, NEWS, PER_TIER, RANGE, ROAD, Run, SPEED, STEP, TIERS, buildLevel, radiusOf, starsFor } from "./squad-core.js";
 import { LEVELS } from "./squad-levels.js";
+import { fx } from "./game-sound.js";
 
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -430,7 +431,6 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
         el.style.top = `${py}px`;
         setTimeout(() => el.remove(), 850);
     };
-    const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* desteklemeyen tarayıcı */ } };
 
     const showStart = (kind) => {
         mode = kind;
@@ -477,17 +477,19 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
 
     const events = () => {
         for (const e of run.events) {
-            if (e.type === 'hit') { if (e.foe) e.foe.flash = 1; else if (e.item) scene.pop(e.item); }
-            else if (e.type === 'kill') scene.spray(e.x, 0.5, e.z, e.foe.kind === 'runner' ? 0xD9363E : e.foe.kind === 'brute' ? 0xC4622D : 0x9BD770, e.foe.kind === 'brute' ? 12 : 5);
+            if (e.type === 'fire') fx('shot', run.gun);
+            else if (e.type === 'hit') { if (e.foe) e.foe.flash = 1; else if (e.item) scene.pop(e.item); }
+            else if (e.type === 'kill') { fx('kill'); scene.spray(e.x, 0.5, e.z, e.foe.kind === 'runner' ? 0xD9363E : e.foe.kind === 'brute' ? 0xC4622D : 0x9BD770, e.foe.kind === 'brute' ? 12 : 5); }
             else if (e.type === 'clash') scene.spray(e.x, 0.5, e.z, 0x2F80F5, 4);
-            else if (e.type === 'break') { scene.spray(e.item.x, 0.7, e.item.z, e.item.wall ? 0xD9483B : 0xC98A45, 16, 3.4); buzz(15); }
-            else if (e.type === 'gain' && e.n > 0) { float(`+${e.n}`, e.x, run.z + 1, 'good'); scene.spray(run.x, 0.4, run.z, 0x6FC3FF, 8); buzz(10); }
-            else if (e.type === 'lose') { float(`−${e.n}`, e.x, run.z + 0.8, 'bad'); if (e.why === 'slam' || e.why === 'crate' || e.why === 'gate') { scene.shake(0.8); buzz(35); } else scene.shake(0.25); }
-            else if (e.type === 'gun') { float(GUNS[run.gun].name, e.x, run.z + 1, 'gun'); scene.spray(run.x, 0.5, run.z, 0xB57BFF, 14); buzz(20); }
-            else if (e.type === 'power') { float('Güç +%25', e.x, run.z + 1, 'gun'); buzz(20); }
-            else if (e.type === 'boss') { bossBox.classList.remove('hidden'); scene.shake(1); buzz(60); }
-            else if (e.type === 'slam') { scene.slam(); scene.shake(1.2); buzz(40); e.lanes.forEach(l => scene.spray(l * 2, 0.1, run.z + 1.5, 0xFFB52E, 14, 4)); }
-            else if (e.type === 'bossdown') { scene.spray(e.x, 2, e.z, WORLDS[tier].boss, 50, 6); scene.shake(1.6); buzz(120); }
+            else if (e.type === 'break') { scene.spray(e.item.x, 0.7, e.item.z, e.item.wall ? 0xD9483B : 0xC98A45, 16, 3.4); fx('crash'); }
+            else if (e.type === 'gain' && e.n > 0) { float(`+${e.n}`, e.x, run.z + 1, 'good'); scene.spray(run.x, 0.4, run.z, 0x6FC3FF, 8); fx('good'); }
+            else if (e.type === 'lose') { float(`−${e.n}`, e.x, run.z + 0.8, 'bad'); const hard = e.why === 'crate' || e.why === 'gate' || e.why === 'slam'; scene.shake(hard ? 0.8 : 0.25); if (e.why !== 'slam') fx(e.why === 'gate' ? 'bad' : 'hurt'); }
+            else if (e.type === 'gun') { float(GUNS[run.gun].name, e.x, run.z + 1, 'gun'); scene.spray(run.x, 0.5, run.z, 0xB57BFF, 14); fx('power'); }
+            else if (e.type === 'power') { float('Güç +%25', e.x, run.z + 1, 'gun'); fx('power'); }
+            else if (e.type === 'boss' || e.type === 'call') { if (e.type === 'boss') bossBox.classList.remove('hidden'); scene.shake(1); fx('roar'); }
+            else if (e.type === 'warn') fx('warn');
+            else if (e.type === 'slam') { scene.slam(); scene.shake(1.2); fx('slam'); e.lanes.forEach(l => scene.spray(l * 2, 0.1, run.z + 1.5, 0xFFB52E, 14, 4)); }
+            else if (e.type === 'bossdown') { scene.spray(e.x, 2, e.z, WORLDS[tier].boss, 50, 6); scene.shake(1.6); fx('boom'); }
             else if (e.type === 'over') finish(e.won);
         }
         run.events.length = 0;
