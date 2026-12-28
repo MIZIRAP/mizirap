@@ -336,7 +336,7 @@ function endGame(g, result) {
     // Bitiş anında ekrandan çıkıldıysa sonuç kaydedilir, pencere açılmaz
     if (!isShown('view-game')) { dropGame(); renderHub(); return; }
     const next = $('game-end-next');
-    next.textContent = type.record === 'section' ? (type.unit === 'resim' ? 'Sıradaki resim' : 'Sıradaki bölüm') : won || type.record === 'score' ? 'Yeniden oyna' : 'Bir daha dene';
+    next.textContent = type.record === 'section' && !won ? 'Bir daha dene' : type.record === 'section' ? (type.unit === 'resim' ? 'Sıradaki resim' : 'Sıradaki bölüm') : won || type.record === 'score' ? 'Yeniden oyna' : 'Bir daha dene';
     next.classList.toggle('hidden', Boolean(type.levels[g.level].daily));
     const close = () => { closeSheet('game-end-modal'); dropGame(); leaveGame(); };
     $('game-end-back').onclick = close;

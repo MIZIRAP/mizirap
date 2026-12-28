@@ -15,6 +15,16 @@ const batak = (team) => ({
 const prefixed = (prefix, group, levels) => Object.fromEntries(Object.entries(levels).map(([k, l]) => [`${prefix}-${k}`, { ...l, group }]));
 
 export const GAMES = {
+    squad: {
+        name: 'Takım Koşusu', record: 'section', unit: 'bölüm', keys: /^(Arrow(Left|Right)|Enter| )$/, load: () => import('./game-squad.js'),
+        levels: {
+            kolay: { name: 'Yeşil Vadi', about: 'Kolay, 30 bölüm', total: 30, spec: { tier: 'kolay' } },
+            orta: { name: 'Kızıl Çöl', about: 'Orta, 30 bölüm', total: 30, spec: { tier: 'orta' } },
+            zor: { name: 'Buz Geçidi', about: 'Zor, 30 bölüm', total: 30, spec: { tier: 'zor' } },
+            usta: { name: 'Ateş Dağı', about: 'Usta, 30 bölüm', total: 30, spec: { tier: 'usta' } }
+        },
+        help: 'Takımın kendi koşar ve ateş eder. Parmağını sağa sola sürükleyerek yönlendir.\n\nMavi kapılar asker kazandırır, kırmızılar azaltır, morlar silahını güçlendirir. Üstünde hedef işareti olan kapıya ateş ettikçe sayısı artar. ×2 ile +20 arasında seçerken asker sayına bak.\n\nSandığı kırarsan içindeki askerler sana katılır. Testereden ve dikenlerden kaç. Her beşinci bölümün sonunda dev var: yer kırmızı yanınca o şeritten çık.\n\nNe kadar çok askerle bitirirsen o kadar yıldız alırsın. Destek çağırmak altın ister ve en çok 2 yıldız verir.'
+    },
     batak: {
         name: 'Batak', record: 'score', load: () => import('./game-batak.js'),
         levels: { ...prefixed('tek', 'Tek başına', batak(false)), ...prefixed('esli', 'Eşli', batak(true)) },

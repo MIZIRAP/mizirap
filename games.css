@@ -22,6 +22,7 @@
 #view-game[data-kind="mines"] { --sky: #2F86C9; --ground: #0E3F63; --btn: #3E9BE0; --btn-d: #1D659C; }
 #view-game[data-kind="nonogram"] { --sky: #3A5794; --ground: #111D3D; --btn: #4F75C6; --btn-d: #2C4A8C; }
 #view-game[data-kind="kelime"] { --sky: #355BB5; --ground: #14214F; --btn: #4C78DE; --btn-d: #2A4C9C; }
+#view-game[data-kind="squad"] { --sky: #2F7FC4; --ground: #123A66; --btn: #3E9BE0; --btn-d: #1D659C; }
 #view-game[data-kind="rope"] { --sky: #D9744C; --ground: #47162A; --btn: #E88752; --btn-d: #98432A; }
 #view-game:is([data-kind="batak"], [data-kind="solitaire"]) { --sky: #1F8455; --ground: #06331F; --btn: #2FA36D; --btn-d: #146341; }
 
@@ -245,3 +246,33 @@
     #view-game .wd-keys { gap: 9px; }
     #view-game .wd-keys button { height: 46px; }
 }
+
+/* Takım Koşusu (game-squad.js) */
+.sq-stage { position: relative; width: 100%; max-width: 440px; height: clamp(300px, calc(var(--app-vh, 100dvh) - 214px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 720px); border-radius: 24px; overflow: hidden; background: #9BDCF5; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.28), 0 14px 26px rgba(0, 0, 0, 0.3); touch-action: none; outline: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.sq-stage canvas { position: absolute; inset: 0; display: block; width: 100% !important; height: 100% !important; pointer-events: none; }
+.sq-top { position: absolute; top: 12px; left: 14px; right: 14px; display: flex; align-items: center; gap: 10px; pointer-events: none; }
+.sq-bar { flex: 1; height: 12px; border-radius: 6px; background: rgba(12, 22, 44, 0.55); overflow: hidden; }
+.sq-bar i { display: block; width: 0; height: 100%; border-radius: 6px; background: linear-gradient(180deg, #8DF0A6, #2FB866); }
+.sq-gun { flex: none; min-height: 26px; padding: 3px 11px; border-radius: 13px; background: #5B2AA0; color: #fff; font-size: 13px; line-height: 20px; font-weight: 700; }
+.sq-stage:has(.sq-boss:not(.hidden)) .sq-top .sq-bar { visibility: hidden; }
+.sq-boss { position: absolute; top: 9px; left: 12px; right: 106px; display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 12px; border-radius: 14px; background: rgba(12, 22, 44, 0.62); color: #fff; font-size: 14px; font-weight: 800; pointer-events: none; }
+.sq-boss.hidden, .sq-start.hidden, .sq-men.hidden { display: none; }
+.sq-bar.is-boss i { background: linear-gradient(180deg, #FF8A7A, #E02F3C); }
+.sq-men { position: absolute; top: 0; left: 0; min-width: 44px; padding: 2px 12px; border-radius: 14px; background: #1767D1; border: 2px solid #fff; color: #fff; font-size: 19px; line-height: 25px; font-weight: 900; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; will-change: transform; }
+.sq-pops { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.sq-pops b { position: absolute; translate: -50% -50%; font-size: 26px; font-weight: 900; color: #fff; -webkit-text-stroke: 5px #1767D1; paint-order: stroke fill; white-space: nowrap; animation: sq-pop 0.85s ease-out both; }
+.sq-pops .is-bad { -webkit-text-stroke-color: #B3202C; }
+.sq-pops .is-gun { -webkit-text-stroke-color: #5B2AA0; }
+@keyframes sq-pop { 0% { transform: scale(0.5); opacity: 0; } 18% { transform: scale(1.15); opacity: 1; } 100% { transform: translateY(-58px) scale(1); opacity: 0; } }
+.sq-start { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 64px 18px 24px; text-align: center; color: #fff; background: rgba(10, 20, 42, 0.5); cursor: pointer; }
+.sq-pick { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; max-width: 320px; }
+.sq-pick > span { flex: 1; min-width: 0; }
+.sq-pick b { display: block; font-size: 30px; line-height: 36px; font-weight: 900; }
+.sq-pick small { display: block; font-size: 14px; line-height: 19px; font-weight: 600; }
+.sq-pick button { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.22); color: #fff; }
+.sq-pick button:disabled { opacity: 0.3; }
+.sq-start[data-kind="paused"] .sq-pick button { visibility: hidden; }
+.sq-news { max-width: 300px; margin: 0; font-size: 17px; line-height: 23px; font-weight: 700; }
+.sq-go { display: flex; align-items: center; gap: 6px; margin: 0; padding: 12px 20px; border-radius: 24px; background: #FFC21A; color: #3A2300; font-size: 16px; font-weight: 800; }
+.sq-tools { grid-template-columns: repeat(2, 1fr); }
+@media (prefers-reduced-motion: reduce) { .sq-pops b { animation-duration: 0.01s; animation-delay: 0.7s; animation-fill-mode: forwards; } }
