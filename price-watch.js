@@ -29,9 +29,9 @@ export function compareWithRef(old, offer, name, day) {
     return { item: { ref: value, base }, drop: { name, store: offer.store, title: offer.item.t, price: offer.price, pct: Math.round((1 - value / old.ref) * 100), day } };
 }
 
-async function look(uid, knownNames = null) {
+async function look(uid) {
     const today = formatLocalDateYMD();
-    const names = Array.isArray(knownNames) ? [...new Set(knownNames.filter(Boolean))] : await openNames(uid);
+    const names = await openNames(uid);
     if (!names.length) return { drops: [], fresh: false };
     const [snap, place] = await Promise.all([getDoc(watchDoc(uid)), placeKey(uid)]);
     const data = snap.data() || {};
@@ -64,16 +64,13 @@ async function look(uid, knownNames = null) {
 }
 
 /** Bugünün fiyatlarına bakar (gün içinde yalnızca yeni eklenen ürünlere): { drops, fresh } */
-export function checkPrices(uid, knownNames = null) {
-    running ||= look(uid, knownNames).finally(() => { running = null; });
+export function checkPrices(uid) {
+    running ||= look(uid).finally(() => { running = null; });
     return running;
 }
 
-/** Ana ekran: ucuzlayan varsa Market kutusunda yazar */
-export async function showDrops(uid, knownNames = null) {
-    const { drops, fresh } = await checkPrices(uid, knownNames);
-    if (localStorage.getItem('uid') !== uid || !drops.length) return;
-    const el = document.getElementById('dashboard-market-sub');
-    if (el) el.textContent = drops.length > 1 ? `${drops[0].name} ve ${drops.length - 1} ürün daha ucuzladı` : dropText(drops[0]);
-    if (fresh) document.dispatchEvent(new CustomEvent('mizirap:summaryChanged'));
+/** Açılışta: yeni ucuzlama bulunduysa sabah/akşam özeti yenilenir */
+export async function watchPrices(uid) {
+    const { drops, fresh } = await checkPrices(uid);
+    if (fresh && drops.length && localStorage.getItem('uid') === uid) document.dispatchEvent(new CustomEvent('mizirap:summaryChanged'));
 }

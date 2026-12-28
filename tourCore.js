@@ -52,8 +52,8 @@ export const TOUR_STEPS = [
     {
         id: 'nav-shopping',
         selector: '#main-bottom-navbar [data-target="view-shopping"]',
-        title: 'Alışveriş Listesi',
-        text: 'Alınacak ürünleri hızlıca ekle, aldıkça tek dokunuşla tamamlandı olarak işaretle.',
+        title: 'Alışveriş ve Market',
+        text: 'Alınacakları listene ekle, market fiyatlarını karşılaştır, kampanyalara bak.',
         placement: 'top',
         requireView: 'view-dashboard'
     },

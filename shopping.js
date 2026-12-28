@@ -6,14 +6,19 @@ import { registerFirestoreListener, unregisterFirestoreListener } from "./listen
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
 import { STORES, fetchOffers, isOnSale, loadDeals, offersFor, titleOf } from "./market-data.js";
+import { checkPrices } from "./price-watch.js";
 
 let items = [];
 let currentUid = null;
 let deals = [];             // yüklenemezse liste önerisiz çalışır
 let loadError = false;
 let loaded = false;
+let drops = [];             // listede ucuzlayanlar
+let tab = 'list';           // list | prices | deals
+let market = null;          // market.js, ilk kez gerekince iner
 
 const $ = (id) => document.getElementById(id);
+const openNames = () => items.filter(i => !i.done).map(titleOf).filter(Boolean);
 const itemRef = (id) => doc(db, "users", currentUid, "shoppingList", id);
 const failed = (text) => (err) => {
     console.error(text, err);
@@ -23,6 +28,11 @@ const failed = (text) => (err) => {
 export function initShopping(uid) {
     if (!uid) return;
     currentUid = uid;
+
+    $("shop-tabs").onclick = (e) => {
+        const next = e.target.closest('[data-tab]')?.dataset.tab;
+        if (next && next !== tab) openTab(next);
+    };
 
     $("shopping-form").onsubmit = (e) => {
         e.preventDefault();
@@ -45,6 +55,27 @@ export function initShopping(uid) {
     };
 }
 
+/** Listem'i shopping.js, Ürünler ve Kampanyalar'ı market.js çizer */
+async function openTab(next) {
+    tab = next;
+    $("shop-tabs").querySelectorAll('button').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
+    $("shop-list").classList.toggle('hidden', tab !== 'list');
+    $("shop-market").classList.toggle('hidden', tab === 'list');
+    $("clear-shopping-btn").classList.toggle('hidden', tab !== 'list');
+    const box = $("app-container");
+    if (box) box.scrollTop = 0;
+    if (tab === 'list') return market?.hideMarket();
+    try {
+        market ||= await window.loadMarket();
+        if (tab === next) market.showMarket(tab, openNames());
+    } catch (err) {
+        console.error('Market açılamadı:', err);
+        if (tab !== next) return;
+        $("market-list").innerHTML = `<div class="mk-empty">Market fiyatları açılamadı. İnternet bağlantını kontrol et.<button type="button" class="mzr-btn mzr-secondary" data-market-retry>Yeniden dene</button></div>`;
+        $("market-list").querySelector('[data-market-retry]').onclick = () => openTab(next);
+    }
+}
+
 function startListener() {
     if (!currentUid) return;
     loadError = false;
@@ -54,7 +85,8 @@ function startListener() {
         loaded = true;
         loadError = false;
         render();
-        fetchOffers(items.filter(i => !i.done).map(titleOf), render).catch(err => console.warn('Market fiyatları alınamadı:', err));
+        market?.setList(openNames());
+        fetchOffers(openNames(), render).catch(err => console.warn('Market fiyatları alınamadı:', err));
     }, err => {
         console.error("Alışveriş listesi alınamadı:", err);
         if (!loaded) {
@@ -66,15 +98,22 @@ function startListener() {
 
 document.addEventListener('viewChanged', (e) => {
     if (e.detail.viewId === 'view-shopping') {
+        openTab(e.detail.tab || 'list');
         startListener();
+        const uid = currentUid;
+        if (uid) checkPrices(uid).then(r => { if (uid === currentUid) { drops = r.drops; render(); } }).catch(err => console.warn('Fiyat takibi çalışmadı:', err));
         loadDeals().then(data => { deals = data.deals; render(); }).catch(err => console.warn('Kampanyalar alınamadı:', err));
     }
-    else unregisterFirestoreListener('shopping');
+    else {
+        unregisterFirestoreListener('shopping');
+        market?.hideMarket();
+    }
 });
 
 export function clearShopping() {
     unregisterFirestoreListener('shopping');
     items = [];
+    drops = [];
     currentUid = null;
     loaded = false;
     loadError = false;
@@ -84,11 +123,12 @@ export function clearShopping() {
 function suggestion(title) {
     const best = offersFor(title)?.[0];
     const onSale = isOnSale(title, deals);
-    if (!best && !onSale) return null;
+    const drop = drops.find(d => d.name === title);
+    if (!best && !onSale && !drop) return null;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'mk-hint';
-    btn.innerHTML = `<span class="mk-hint-text">${best ? `${STORES[best.store]} <b>${formatMoney(best.price)}</b>` : 'Fiyatlara bak'}</span>${onSale ? '<em class="mk-best">Kampanyada</em>' : ''}<span class="material-symbols-rounded" aria-hidden="true">chevron_right</span>`;
+    btn.innerHTML = `<span class="mk-hint-text">${best ? `${STORES[best.store]} <b>${formatMoney(best.price)}</b>` : 'Fiyatlara bak'}</span>${drop ? `<em class="mk-best">%${drop.pct} ucuzladı</em>` : onSale ? '<em class="mk-best">Kampanyada</em>' : ''}<span class="material-symbols-rounded" aria-hidden="true">chevron_right</span>`;
     btn.setAttribute('aria-label', `${title}: market fiyatlarını karşılaştır`);
     btn.onclick = (e) => {
         e.stopPropagation();

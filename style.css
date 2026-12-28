@@ -1088,7 +1088,7 @@ body.ai-chat-open #main-bottom-navbar { opacity: 0 !important; visibility: hidde
 #ai-chat-panel.ai-keyboard-open #ai-chat-input-area { padding-bottom: 0.75rem; }
 
 /* Market (market.js) ve alışveriş listesindeki öneri satırı (shopping.js) */
-.mk-main { display: flex; flex-direction: column; gap: 18px; max-width: 448px; margin: 0 auto; padding: 8px 24px 128px; }
+#shop-market:not(.hidden) { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 #market-list { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .mk-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 24px 20px; border-radius: 20px; box-shadow: var(--inset); font-size: 14px; line-height: 20px; text-align: center; color: var(--label-2); }
 #market-list .mzr-chips.is-scroll { margin-inline: -24px; padding-inline: 24px; }

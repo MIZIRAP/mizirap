@@ -1,13 +1,13 @@
-// Market ekranı: A101, BİM, Migros ve ŞOK kampanyaları, aynı ürünün market fiyatları, alışveriş listesine göre öneriler.
+// Alışveriş ekranının Ürünler ve Kampanyalar sekmeleri: A101, BİM, Migros ve ŞOK kampanyaları, aynı ürünün market fiyatları.
+// Sekmeyi ve alışveriş listesini shopping.js verir (showMarket, setList, hideMarket).
 // Veriyi market-data.js okur, eşleştirmeyi market-match.js yapar.
+import "./screens/shopping.js";
 import "./screens/market.js";
 import { db } from "./firebase-config.js";
-import { addDoc, collection, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
+import { addDoc, collection, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, foldText, formatDate, formatLocalDateYMD, formatMoney } from "./utils.js";
 import { searchProducts, unitPrice } from "./market-match.js";
-import { SCAN, SCAN_PAGES, STORES, bargainsOf, dealsFor, fetchOffers, isLive, liveProducts, loadCategories, loadDeals, loadPrices, loadPlace, loadShelf, mergeItems, offersFor, savePlace, searchPlaces, searchReady, shelfOf, storeUrl, titleOf } from "./market-data.js";
-import { checkPrices, dropText } from "./price-watch.js";
+import { SCAN, SCAN_PAGES, STORES, bargainsOf, dealsFor, fetchOffers, isLive, liveProducts, loadCategories, loadDeals, loadPrices, loadPlace, loadShelf, mergeItems, offersFor, savePlace, searchPlaces, searchReady, shelfOf, storeUrl } from "./market-data.js";
 import { closeSheet, openSheet } from "./sheet.js";
 
 const PAGE = 40;
@@ -16,7 +16,6 @@ const PAGE = 40;
 const SCAN_STEP = 3;
 const A101_LINK = `<a class="mzr-btn mzr-secondary" href="https://www.a101.com.tr/aldin-aldin" target="_blank" rel="noopener noreferrer">A101 broşürünü aç</a>`;
 let currentUid = null;
-let drops = [];             // listede ucuzlayanlar
 let list = [];              // alınacaklar (ürün adları)
 let tab = 'prices';
 let place = null;           // açık kategori: { name, parts, part }
@@ -28,7 +27,7 @@ let run = 0;
 const $ = (id) => document.getElementById(id);
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
 const day = (ymd) => formatDate(ymd, { day: 'numeric', month: 'long' });
-const isShown = () => { const el = $('view-market'); return Boolean(el) && !el.classList.contains('hidden'); };
+const isShown = () => ['view-shopping', 'shop-market'].every(id => { const el = $(id); return Boolean(el) && !el.classList.contains('hidden'); });
 export const unitText = (name, price) => {
     const u = unitPrice(name, price);
     return u ? `${formatMoney(u.value)}/${u.base}` : '';
@@ -39,14 +38,6 @@ const note = (text) => `<div class="mk-empty">${text}</div>`;
 export function initMarket(uid) {
     if (!uid) return;
     currentUid = uid;
-    $('market-tabs').onclick = (e) => {
-        const next = e.target.closest('[data-tab]')?.dataset.tab;
-        if (!next || next === tab) return;
-        tab = next;
-        place = null;
-        $('market-tabs').querySelectorAll('button').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
-        reset();
-    };
     let typing = null;
     $('market-place').onclick = openPlace;
     document.querySelector('#market-place-modal .mzr-scrim').addEventListener('click', () => closeSheet('market-place-modal'));
@@ -69,8 +60,6 @@ export function initMarket(uid) {
     $('market-list').onclick = (e) => {
         const add = e.target.closest('[data-add]');
         if (add) { if (add.disabled) return; add.disabled = true; return addToList(add.dataset.add, add); }
-        const item = e.target.closest('[data-compare]');
-        if (item) return openCompare(item.dataset.compare);
         const category = e.target.closest('[data-category]')?.dataset.category;
         if (category !== undefined) return openCategory(category);
         const part = e.target.closest('[data-part-name]')?.dataset.partName;
@@ -138,28 +127,31 @@ async function openCategory(name) {
     const found = (await loadCategories().catch(() => [])).find(c => c.name === name);
     if (!found) return;
     place = { ...found, part: found.parts[0] };
-    window.scrollTo(0, 0);
+    const page = $('app-container');
+    if (page) page.scrollTop = 0;
     render();
 }
 
 function reset() { shown = PAGE; render(); }
 
-document.addEventListener('viewChanged', (e) => {
-    if (e.detail.viewId !== 'view-market') return unregisterFirestoreListener('market');
+/** Sekme açılınca: next = prices | deals, names = alınacaklar */
+export function showMarket(next, names) {
     if (!currentUid) return;
+    if (next !== tab) { tab = next; place = null; }
+    list = names;
     loadPlace(currentUid).then(p => showNear(p.label)).catch(() => {});
-    checkPrices(currentUid).then(r => { drops = r.drops; if (r.drops.length) render(); }).catch(err => console.warn('Fiyat takibi çalışmadı:', err));
-    registerFirestoreListener('market', onSnapshot(collection(db, "users", currentUid, "shoppingList"), snap => {
-        list = snap.docs.map(d => d.data()).filter(i => !i.done).map(titleOf).filter(Boolean);
-        render();
-    }, err => { console.error("Alışveriş listesi alınamadı:", err); render(); }));
-});
+    reset();
+}
+export function setList(names) {
+    list = names;
+    render();
+}
+export function hideMarket() { run++; }      // süren çizimler durur
 
 export function clearMarket() {
-    unregisterFirestoreListener('market');
+    run++;
     currentUid = null;
     list = [];
-    drops = [];
     tab = 'prices';
     place = null;
     scanned = SCAN_STEP;
@@ -281,13 +273,6 @@ function priceRow(item) {
         <button type="button" class="mzr-round mk-add" data-add="${escapeHtml(item.t)}" ${inList(item.t) ? 'disabled' : ''} aria-label="${inList(item.t) ? 'Listende var' : 'Listeye ekle'}: ${escapeHtml(item.t)}">${icon(inList(item.t) ? 'check' : 'add')}</button></div>`;
 }
 
-function listRow(name) {
-    const offers = offersFor(name);
-    const best = offers?.find(o => !STORES[filter] || o.store === filter);
-    const about = best ? `${STORES[filter] ? '' : 'En uygun '}${STORES[best.store]}: ${best.item.t}` : offers ? 'Eşleşen ürün bulunamadı' : 'Fiyatlara bakılıyor…';
-    return `<button type="button" class="mzr-row mzr-row-btn" data-compare="${escapeHtml(name)}"><span class="mzr-row-label">${escapeHtml(name)}<small>${escapeHtml(about)}</small></span>${best ? `<span class="mzr-row-value"><span>${formatMoney(best.price)}</span></span>` : ''}${icon('chevron_right')}</button>`;
-}
-
 let near = 'İstanbul (Fatih)';     // fiyatların alındığı yer
 const showNear = (label) => { near = label; $('market-place-name').textContent = label; };
 const liveInfo = () => `Raf fiyatları marketfiyati.org.tr'den canlı alınır: ${near} çevresindeki şubeler.`;
@@ -362,13 +347,13 @@ async function drawPrices(stored, query, current) {
     if (!query) {
         const draw = () => {
             if (!current()) return;
-            const cheaper = drops.filter(d => inList(d.name));
-            box.innerHTML = (cheaper.length ? `<h2 class="text-h2">Ucuzlayanlar</h2><div class="mzr-group">${cheaper.map(d => `<button type="button" class="mzr-row mzr-row-btn" data-compare="${escapeHtml(d.name)}"><span class="mzr-row-label">${escapeHtml(dropText(d))}<small>${escapeHtml(d.title)}</small></span>${icon('chevron_right')}</button>`).join('')}</div>` : '') + categoriesHtml(cats) + (list.length ? `<h2 class="text-h2">Listendekiler</h2>${group(list, listRow)}` : '');
+            box.innerHTML = categoriesHtml(cats);
         };
         let cats = null;
         draw();
-        await Promise.all([loadCategories().then(c => { cats = c; }).catch(err => { console.warn('Kategoriler alınamadı:', err); cats = []; }).then(draw), fetchOffers(list, draw).catch(err => console.warn('Liste fiyatları alınamadı:', err))]);
-        if (current()) $('market-info').textContent = !cats.length || (list.length && !list.some(isLive)) ? LIVE_DOWN : liveInfo();
+        cats = await loadCategories().catch(err => { console.warn('Kategoriler alınamadı:', err); return []; });
+        draw();
+        if (current()) $('market-info').textContent = cats.length ? liveInfo() : LIVE_DOWN;
         return;
     }
     const draw = (items) => {

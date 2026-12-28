@@ -98,7 +98,7 @@ export function composeBrief(data, now, money, buildDosesFn = null) {
     if (tight) rows.push({ icon: 'account_balance_wallet', view: 'view-finance-detail', text: budgetText(tight, money) });
 
     const drops = activeDrops(data.watch, data.names || [], today);
-    if (drops.length) rows.push({ icon: 'trending_down', view: 'view-market', text: `${dropText(drops[0])}${drops.length > 1 ? ` (+${drops.length - 1} ürün)` : ''}` });
+    if (drops.length) rows.push({ icon: 'trending_down', view: 'view-shopping', text: `${dropText(drops[0])}${drops.length > 1 ? ` (+${drops.length - 1} ürün)` : ''}` });
 
     return {
         title: morning ? 'Sabah özeti' : 'Akşam özeti', rows, tip,

@@ -2,7 +2,7 @@
 // 1) GitHub Actions'ın (scripts/market) günde iki kez topladığı kampanyalar ve Migros fiyatları,
 // 2) marketfiyati.org.tr (TÜBİTAK): dört marketin raf fiyatı, ürün sorulduğunda canlı alınır.
 import { db } from "./firebase-config.js";
-import { collection, doc, getDoc, getDocs, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { foldText, formatLocalDateYMD } from "./utils.js";
 import { compareStores, findProducts, keyOf, prepareMatch, prepareSearch, productKey, searchText } from "./market-match.js";
 
@@ -240,30 +240,3 @@ export async function fetchOffers(names, onStep = () => {}) {
     }
 }
 export const isLive = (name) => Boolean(offers.get(name)?.live);
-
-const BOX_MS = 6 * 3600_000;
-/** Ana ekran kutusu: listedeki kaç ürün kampanyada */
-export async function updateMarketBox(uid) {
-    const el = document.getElementById('dashboard-market-sub');
-    if (!el || !uid) return;
-    const snap = await getDocs(collection(db, "users", uid, "shoppingList"));
-    const names = snap.docs.map(d => d.data()).filter(i => !i.done).map(titleOf);
-    // Kampanya dosyası büyüktür; liste aynıysa her açılışta yeniden indirilmez
-    const key = `miz_market_box_${uid}`, sign = names.join('|');
-    const show = (text) => { if (localStorage.getItem('uid') === uid) el.textContent = text; };
-    let old = null;
-    try { old = JSON.parse(localStorage.getItem(key)); } catch {}
-    if (old?.sign === sign && old.day === formatLocalDateYMD() && Date.now() - old.at < BOX_MS) {
-        show(old.text);
-        return names;
-    }
-    const { deals } = await loadDeals();
-    if (names.length) await prepareMatch(deals);
-    const onSale = names.filter(name => isOnSale(name, deals));
-    const text = onSale.length
-        ? `Listendeki ${onSale.length === 1 ? onSale[0] : `${onSale.length} ürün`} kampanyada`
-        : `${deals.length.toLocaleString('tr-TR')} kampanyalı ürün`;
-    show(text);
-    try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), day: formatLocalDateYMD(), sign, text })); } catch {}
-    return names;
-}

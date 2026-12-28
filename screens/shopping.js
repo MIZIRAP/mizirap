@@ -1,16 +1,23 @@
-// Alışveriş: ekranın ve pencerelerinin HTML'i. İşleyişi shopping.js dosyasındadır.
+// Alışveriş: liste, market fiyatları ve kampanyalar tek ekranda, üç sekmede. İşleyişi shopping.js (Listem) ve market.js (öbür ikisi) dosyasındadır.
 import { mountScreen } from "../screen.js";
 
 mountScreen(/* html */`
     <section id="view-shopping" class="view hidden bg-page text-ink min-h-[100dvh] pb-[128px]">
 <!-- Top App Bar -->
 <header class="page-bar">
-            <h1>Alışveriş Listesi</h1>
-            <button type="button" class="page-btn nav-tab" data-target="view-market" aria-label="Market fiyatları ve kampanyalar" title="Market"><span class="material-symbols-rounded">storefront</span></button>
+            <h1>Alışveriş</h1>
             <button type="button" class="page-btn" id="clear-shopping-btn" aria-label="Listeyi temizle"><span class="material-symbols-rounded">delete</span></button>
         </header>
 <!-- Main Content Container -->
-<main class="w-full max-w-md mx-auto px-6 flex flex-col gap-8 pt-4">
+<main class="w-full max-w-md mx-auto px-6 flex flex-col gap-6 pt-2">
+    <div class="mzr-seg" id="shop-tabs">
+        <button type="button" class="is-on" data-tab="list" aria-pressed="true">Listem</button>
+        <button type="button" data-tab="prices" aria-pressed="false">Ürünler</button>
+        <button type="button" data-tab="deals" aria-pressed="false">Kampanyalar</button>
+    </div>
+
+    <!-- Listem -->
+    <div id="shop-list" class="flex flex-col gap-8">
 
     <!-- Quick Add Section -->
     <section class="flex flex-col gap-4">
@@ -41,6 +48,16 @@ mountScreen(/* html */`
             <!-- Dynamic -->
         </div>
     </section>
+    </div>
+
+    <!-- Ürünler ve Kampanyalar (market.js) -->
+    <div id="shop-market" class="hidden">
+        <label class="mzr-search"><span class="material-symbols-rounded" aria-hidden="true">search</span><input id="market-search" type="search" placeholder="Ürün ara" aria-label="Ürün ara" autocomplete="off"></label>
+        <button type="button" id="market-place" class="mk-place"><span class="material-symbols-rounded" aria-hidden="true">location_on</span><span id="market-place-name">Şube konumu</span><b>Değiştir</b></button>
+        <div class="mzr-chips is-scroll" id="market-filters"></div>
+        <div id="market-list" aria-live="polite"><div class="mk-empty"><div class="mzr-spinner"></div></div></div>
+        <p class="mzr-note" id="market-info"></p>
+    </div>
 </main>
 </section>
 `);

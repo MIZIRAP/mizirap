@@ -192,7 +192,7 @@ onAuthStateChanged(auth, async (user) => {
             setTimeout(() => startBrief(user.uid), 600);
             setTimeout(() => startPush(user.uid), 7000);
             setTimeout(() => startWeekly(user.uid), 900);
-            setTimeout(() => startMarketBox(user.uid), 4000);
+            setTimeout(() => startPriceWatch(user.uid), 4000);
             try {
                 const medsRaw = localStorage.getItem(`miz_meds_dash_${user.uid}`);
                 const mTitle = document.getElementById('dashboard-meds-title');
@@ -359,7 +359,8 @@ window.askAssistant = async function(text) {
 window.openMealPlan = () => import('./meal-plan.js').then(m => m.openMealPlan(localStorage.getItem('uid')))
     .catch(err => console.error("Yemek planı açılamadı:", err));
 
-window.openMarketCompare = (name) => loadModule('market', localStorage.getItem('uid')).then(() => import('./market.js')).then(m => m.openCompare(name))
+window.loadMarket = () => loadModule('market', localStorage.getItem('uid')).then(() => import('./market.js'));
+window.openMarketCompare = (name) => window.loadMarket().then(m => m.openCompare(name))
     .catch(err => console.error("Fiyat karşılaştırma açılamadı:", err));
 
 // ---------- Sekme (view) geçişleri (Uygulama İçi, History API Destekli) ----------
@@ -374,7 +375,6 @@ const VIEW_MODULES = {
     'view-books': 'books',
     'view-movies': 'movies',
     'view-shopping': 'shopping',
-    'view-market': 'market',
     'view-history': 'history',
     'view-tools': 'tools',
     'view-meds': 'meds',
@@ -554,13 +554,11 @@ function startWeekly(uid) {
     import('./weekly.js').then(m => { _clearHooks.weekly = m.clearWeekly; m.initWeekly(uid); }).catch(err => console.warn('Haftalık özet başlatılamadı:', err));
 }
 
-// Ana ekrandaki Market kutusu: listedeki kaç ürün kampanyada
-function startMarketBox(uid) {
+// Listedeki ürünlerin fiyatına günde bir kez bakılır; ucuzlayan sabah/akşam özetinde ve alışveriş listesinde yazar
+function startPriceWatch(uid) {
     if (localStorage.getItem('uid') !== uid) return;
-    import('./market-data.js')
-        .then(m => m.updateMarketBox(uid))
-        .catch(err => { console.warn('Market kutusu güncellenemedi:', err); return undefined; })
-        .then(names => import('./price-watch.js').then(m => m.showDrops(uid, names)))
+    import('./price-watch.js')
+        .then(m => m.watchPrices(uid))
         .catch(err => console.warn('Fiyat takibi çalışmadı:', err));
 }
 
@@ -595,6 +593,9 @@ async function ensureModule(key, uid) {
 
 window.showView = async function(viewId) {
     // Dinleyiciler her modülün kendi viewChanged olayında yönetilir
+    // Market artık Alışveriş ekranının bir sekmesi; eski bağlantılar oraya açılır
+    const tab = viewId === 'view-market' ? 'prices' : undefined;
+    if (tab) viewId = 'view-shopping';
     const uid = localStorage.getItem('uid');
     const modKey = VIEW_MODULES[viewId];
     const request = ++_viewRequest;
@@ -642,7 +643,7 @@ window.showView = async function(viewId) {
 
 
 
-        document.dispatchEvent(new CustomEvent('viewChanged', { detail: { viewId: viewId } }));
+        document.dispatchEvent(new CustomEvent('viewChanged', { detail: { viewId, tab } }));
     } else {
         const dash = document.getElementById("view-dashboard");
         if (dash) {
