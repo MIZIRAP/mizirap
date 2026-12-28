@@ -233,3 +233,15 @@
 .rp-stage .gm-wait { height: 100%; }
 .rp-stage ~ .gm-tools { grid-template-columns: repeat(3, 1fr); }
 .rp-stage ~ .gm-tip { min-height: 54px; }
+
+/* ---------- Kısa ekran (320×568 gibi): tahta ve düğmeler kaydırmadan sığar ---------- */
+@media (max-height: 600px) {
+    #view-game .gm-info { padding-bottom: 6px; }
+    #view-game #game-board { gap: 6px; }
+    #view-game .gm-sudoku ~ .gm-pad button { height: 52px; }
+    #view-game .gm-mines { grid-template-columns: repeat(var(--w), max(var(--s), 25px)); grid-auto-rows: max(var(--s), 25px); }
+    #view-game .gm-tools.is-mines > button { min-height: 48px; }
+    #view-game .wd-board { gap: 6px; }
+    #view-game .wd-keys { gap: 9px; }
+    #view-game .wd-keys button { height: 46px; }
+}

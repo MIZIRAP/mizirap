@@ -25,6 +25,9 @@ const DAY_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 const LISTENER = 'reminders_all';
 const SNOOZE_MIN = 10;
 const CHECK_MS = 10_000;
+const SHOW_MS = 10_000;            // kart bu sürede kendiliğinden gizlenir, kayıt bekler
+// Bu ekranlarda kart araya girmez; çıkınca görünür
+const QUIET_VIEWS = ['view-game', 'view-active-session', 'view-stretch-player', 'view-reading-session', 'view-english-play'];
 
 let currentUid = null;
 let items = [];
@@ -34,6 +37,8 @@ let loadError = false;
 let timer = null;
 let shown = null;                  // ekrandaki kart: { id, key }
 const announced = new Set();       // sesi bir kez çalınanlar
+const putAway = new Set();         // kartı gizlenen ama hâlâ bekleyen saatler (oturum boyunca)
+let hideTimer = null;
 let editingId = null;
 let routineLink = null;            // { id, name } seanstan açıldıysa
 
@@ -102,6 +107,10 @@ export function repeatText(r) {
                     : [1, 2, 3, 4, 5, 6, 0].filter(d => days.includes(d)).map(d => DAY_SHORT[d]).join(', ');
     if (times.length < 2) return when;
     const gap = toMin(times[1]) - toMin(times[0]);
+    // Aralık bütün saatlerde aynı değilse ya da yalnızca iki saat varsa saatler yazılır
+    if (times.length === 2 || times.some((t, i) => i && toMin(t) - toMin(times[i - 1]) !== gap)) {
+        return `${when}, ${times.slice(0, -1).join(', ')} ve ${times.at(-1)}`;
+    }
     return `${when}, ${times.at(-1)} saatine kadar ${gap % 60 ? `${gap} dakikada` : `${gap / 60} saatte`} bir`;
 }
 
@@ -173,7 +182,16 @@ function card() {
             <button type="button" class="mzr-btn mzr-secondary" data-remind="snooze">${SNOOZE_MIN} dk ertele</button>
             <button type="button" class="mzr-btn mzr-primary" data-remind="done">Tamam</button>
         </div>`;
+    // Yukarı kaydırınca gizlenir; "Tamam" sayılmaz
+    let startY = null, swiped = false;
+    el.addEventListener('pointerdown', (e) => { startY = e.clientY; swiped = false; });
+    el.addEventListener('pointerup', (e) => {
+        if (startY !== null && startY - e.clientY > 24) { swiped = true; putCardAway(); }
+        startY = null;
+    });
+    el.addEventListener('pointercancel', () => { startY = null; });
     el.addEventListener('click', (e) => {
+        if (swiped) { swiped = false; return; }
         const action = e.target.closest('[data-remind]')?.dataset.remind;
         const r = items.find(i => i.id === shown?.id);
         if (!action || !r) return;
@@ -195,7 +213,26 @@ function openTarget(r) {
     });
 }
 
+const dueKey = ({ r, time }, today = formatLocalDateYMD()) => `${r.id}_${today}_${time}`;
+const dueNow = (now = new Date()) => items.map(r => ({ r, time: dueTime(r, now) })).filter(d => d.time).sort((a, b) => b.time.localeCompare(a.time));
+const isQuiet = () => QUIET_VIEWS.some(id => { const v = document.getElementById(id); return v && !v.classList.contains('hidden'); });
+
+// Kart gizlenir, bekleyenler zil noktasında ve Hatırlatıcılar ekranında kalır
+function putCardAway() {
+    dueNow().forEach(d => putAway.add(dueKey(d)));
+    hideCard();
+}
+function scheduleHide() {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+        // Ekran kapalıyken ya da klavyeyle kart üzerindeyken süre baştan sayılır
+        if (document.visibilityState !== 'visible' || document.getElementById('mzr-remind')?.contains(document.activeElement)) scheduleHide();
+        else putCardAway();
+    }, SHOW_MS);
+}
+
 function hideCard() {
+    clearTimeout(hideTimer);
     shown = null;
     const el = document.getElementById('mzr-remind');
     if (!el) return;
@@ -221,13 +258,13 @@ async function notify(r, time) {
 function check() {
     if (!currentUid || !loaded) return;
     const now = new Date();
-    const due = items.map(r => ({ r, time: dueTime(r, now) })).filter(d => d.time).sort((a, b) => b.time.localeCompare(a.time));
+    const due = dueNow(now);
     const badge = document.getElementById('reminders-badge');
     if (badge) badge.classList.toggle('hidden', !due.length);
 
     const today = formatLocalDateYMD(now);
-    const fresh = due.filter(d => !announced.has(`${d.r.id}_${today}_${d.time}`));
-    fresh.forEach(d => announced.add(`${d.r.id}_${today}_${d.time}`));
+    const fresh = due.filter(d => !announced.has(dueKey(d, today)));
+    fresh.forEach(d => announced.add(dueKey(d, today)));
     if (fresh.length) {
         if (document.visibilityState === 'visible') {
             playBeep();
@@ -236,9 +273,10 @@ function check() {
             fresh.forEach(d => notify(d.r, d.time));
         }
     }
-    if (!due.length) return hideCard();
+    const open = isQuiet() ? [] : due.filter(d => !putAway.has(dueKey(d, today)));
+    if (!open.length) return hideCard();
 
-    const { r, time } = due[0];
+    const { r, time } = open[0];
     const key = `${r.id}_${time}_${due.length}_${r.title}`;
     if (shown?.key === key) return;
     shown = { id: r.id, key };
@@ -251,6 +289,7 @@ function check() {
     el.querySelector('small').textContent = due.length > 1 ? `${late} · ${due.length - 1} hatırlatma daha bekliyor` : late;
     el.inert = false;
     el.classList.add('is-open');
+    scheduleHide();
 }
 
 // ---------- Liste ekranı ----------
@@ -426,6 +465,7 @@ function bindEvents() {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
     document.addEventListener('viewChanged', (e) => {
         if (e.detail.viewId === 'view-reminders') { render(); syncNotifySwitch(); }
+        check();       // oyun ve antrenmana girince kart çekilir, çıkınca döner
     });
 }
 

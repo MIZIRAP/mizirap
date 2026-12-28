@@ -149,7 +149,7 @@ function renderTodayCard(split, day) {
             const on = d === day;
             const bar = document.createElement('button');
             bar.type = 'button';
-            bar.className = `h-2 rounded-full transition-all duration-300 cursor-pointer ${on ? 'w-10 bg-blue' : 'w-6 bg-track'}`;
+            bar.className = `split-day-bar h-2 rounded-full transition-all duration-300 cursor-pointer ${on ? 'w-10 bg-blue' : 'w-6 bg-track'}`;
             bar.title = d.name;
             bar.setAttribute('aria-label', d.name);
             bar.onclick = () => selectActiveDay(d.id);

@@ -34,7 +34,7 @@ mountScreen(/* html */`
             </button>
 
             <div class="text-center mt-2">
-                <button type="button" onclick="history.pushState({view: 'view-my-splits'}, '', '?view=view-my-splits'); window.showView('view-my-splits');" class="text-xs font-medium text-ink-2 hover:text-ink transition-colors">Farklı bir program seç</button>
+                <button type="button" onclick="history.pushState({view: 'view-my-splits'}, '', '?view=view-my-splits'); window.showView('view-my-splits');" class="mzr-hit-text text-xs font-medium text-ink-2 hover:text-ink transition-colors">Farklı bir program seç</button>
             </div>
             </div>
         </div>
@@ -197,7 +197,7 @@ mountScreen(/* html */`
                         <div class="flex items-center gap-2">
                             <h3 class="text-h2 font-bold text-ink" id="edit-split-day-title">Gün Egzersiz Akışı</h3>
                         </div>
-                        <button class="flex items-center gap-1 text-blue active:scale-95 transition-transform font-bold" id="btn-add-exercise-to-day">
+                        <button class="mzr-hit-text flex items-center gap-1 text-blue active:scale-95 transition-transform font-bold" id="btn-add-exercise-to-day">
                             <span class="material-symbols-rounded text-[18px]">add_circle</span>
                             <span class="text-sm">Hareket Ekle</span>
                         </button>
