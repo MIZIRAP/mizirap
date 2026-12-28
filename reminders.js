@@ -27,7 +27,7 @@ const SNOOZE_MIN = 10;
 const CHECK_MS = 10_000;
 const SHOW_MS = 10_000;            // kart bu sürede kendiliğinden gizlenir, kayıt bekler
 // Bu ekranlarda kart araya girmez; çıkınca görünür
-const QUIET_VIEWS = ['view-game', 'view-active-session', 'view-stretch-player', 'view-reading-session', 'view-english-play'];
+const QUIET_VIEWS = ['view-game', 'view-active-session', 'view-stretch-player', 'view-reading-session', 'view-english-play', 'view-reader'];
 
 let currentUid = null;
 let items = [];

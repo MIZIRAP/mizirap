@@ -15,9 +15,10 @@ mountScreen(/* html */`
     <section id="view-english" class="view hidden bg-page text-ink min-h-[100dvh]">
         <header class="page-bar">
             <button type="button" class="page-btn hidden" id="english-back" aria-label="Geri" title="Geri"><span class="material-symbols-rounded">arrow_back</span></button>
-            <h1 id="english-title">İngilizce</h1>
+            <h1 id="english-title">Öğrenme</h1>
             <button type="button" class="page-btn" id="english-settings" aria-label="Hedef ve düzey" title="Hedef ve düzey"><span class="material-symbols-rounded">tune</span></button>
         </header>
+        <div class="mzr-seg view-tabs" id="english-tabs"><button type="button" data-sibling="view-english" class="is-on" aria-pressed="true">İngilizce</button><button type="button" data-sibling="view-reading" class="" aria-pressed="false">Hızlı Okuma</button></div>
         <main id="english-home" class="w-full max-w-md mx-auto px-6 pt-2 pb-32"></main>
     </section>
 

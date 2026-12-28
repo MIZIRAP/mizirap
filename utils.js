@@ -348,6 +348,7 @@ export function getLastActiveBookId(uid) {
 }
 
 export const bookSummary = (book) => ({
+    activeBookTitle: book?.title || '',
     activeBookRead: Number(book?.readPages) || 0,
     activeBookTotal: Number(book?.totalPages) || 0
 });

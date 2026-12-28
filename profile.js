@@ -1665,6 +1665,7 @@ async function deleteAccountAndAllData() {
             new Promise(done => setTimeout(done, 2000))
         ]);
         const uid = currentUid;
+        await import('./reader-files.js').then(m => m.removeAllFiles(uid)).catch(() => {});     // bu cihazdaki kitap dosyaları
         // "uid" anahtarı kalır: çıkış algılanınca app.js sayfayı yenileyip onu da siler
         Object.keys(localStorage)
             .filter(k => (k.startsWith('miz_') || k.startsWith('lastActiveBookId_')) && k.includes(uid))

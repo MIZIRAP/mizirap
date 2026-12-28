@@ -5,10 +5,11 @@ mountScreen(/* html */`
     <section id="view-books" class="view hidden">
         <!-- Top App Bar -->
         <header class="page-bar">
-            <h1>Kitap Takibi</h1>
+            <h1>Kitap ve Dizi</h1>
             <button type="button" class="page-btn nav-tab" data-target="view-profile" title="Ayarlar" aria-label="Ayarlar"><span class="material-symbols-rounded">settings</span></button>
         </header>
 
+        <div class="mzr-seg view-tabs"><button type="button" data-sibling="view-books" class="is-on" aria-pressed="true">Kitaplar</button><button type="button" data-sibling="view-movies" class="" aria-pressed="false">Film ve Dizi</button></div>
         <!-- Main Content Container -->
         <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
             <!-- Circular Progress Section -->
@@ -41,14 +42,19 @@ mountScreen(/* html */`
                 <button id="book-active-title" class="px-8 py-3 rounded-full bg-page text-ink font-bold text-sm mt-4 truncate max-w-full focus:outline-none" style="background-color: var(--bg); box-shadow: var(--raised);">
                     Aktif Kitap Yok
                 </button>
+                <button type="button" id="book-read-btn" class="mzr-btn mzr-primary hidden"></button>
             </section>
 
             <!-- Quick Add Section -->
             <section class="flex flex-col gap-4">
                 <div class="grid grid-cols-2 gap-6">
-                    <button id="add-book-btn-new" class="flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-page col-span-2 active:scale-95 transition-transform focus:outline-none" style="background-color: var(--bg); box-shadow: var(--raised);">
+                    <button id="add-book-btn-new" class="flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-page active:scale-95 transition-transform focus:outline-none" style="background-color: var(--bg); box-shadow: var(--raised);">
                         <span class="material-symbols-rounded text-blue text-3xl">auto_stories</span>
                         <span class="text-xs font-bold text-ink">Kitap Ekle</span>
+                    </button>
+                    <button id="book-upload-btn" class="flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-page active:scale-95 transition-transform focus:outline-none" style="background-color: var(--bg); box-shadow: var(--raised);">
+                        <span class="material-symbols-rounded text-blue text-3xl">upload</span>
+                        <span class="text-xs font-bold text-ink">PDF, EPUB Yükle</span>
                     </button>
                 </div>
             </section>
@@ -60,6 +66,14 @@ mountScreen(/* html */`
                 <div id="books-all-list-new" class="flex flex-col gap-4">
                 </div>
             </section>
+
+            <!-- Okuyucuda altı çizilenler (seçili kitap) -->
+            <section id="book-marks" class="hidden flex-col gap-4">
+                <h3 class="text-h2 font-bold text-ink">Altını Çizdiklerim</h3>
+                <div id="book-marks-list" class="mzr-group"></div>
+                <button type="button" id="book-marks-more" class="mzr-btn mzr-secondary hidden"></button>
+            </section>
+            <input id="book-file-input" type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" class="hidden" aria-hidden="true" tabindex="-1">
         </main>
 
     </section>
@@ -73,6 +87,7 @@ mountScreen(/* html */`
                 <button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button>
             </div>
             <div class="mzr-body">
+                <p id="book-add-file" class="mzr-note hidden"></p>
                 <div class="mzr-field">
                     <label class="mzr-label" for="book-add-title">Kitap Adı</label>
                     <input id="book-add-title" type="text" class="mzr-input" placeholder="Örn: Suç ve Ceza">
@@ -133,6 +148,7 @@ mountScreen(/* html */`
                         <label><input type="radio" name="book-edit-status" value="finished" class="book-edit-status-radio"><span>Bitti</span></label>
                     </div>
                 </div>
+                <button type="button" id="book-edit-file" class="mzr-btn mzr-secondary hidden">Dosyayı bu cihazdan kaldır</button>
             </div>
             <div class="mzr-foot">
                 <button type="button" id="book-edit-delete" class="mzr-btn mzr-danger-soft">Sil</button>

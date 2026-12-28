@@ -252,6 +252,8 @@ function bindNavIndicator() {
 // ---------- Ekran geçişi ----------
 // Alt sekmeler yer değiştirir (yalnızca belirme). İç ekranlar sağdan gelir.
 // Geri dönüşte kaydırma yok: iOS kenar hareketi zaten kendi animasyonunu yapar.
+// Aynı başlık altındaki iki sekme de yalnızca belirir
+const TWINS = { 'view-english': 'view-reading', 'view-reading': 'view-english', 'view-books': 'view-movies', 'view-movies': 'view-books' };
 function bindViewTransitions() {
     const roots = new Set(['view-dashboard', 'view-workout', 'view-finance', 'view-shopping']);
     let current = null;
@@ -262,7 +264,7 @@ function bindViewTransitions() {
         const el = document.getElementById(id);
         const first = current === null;
         const same = current === id;
-        const slide = !back && !roots.has(id) && !reduced.matches;
+        const slide = !back && !roots.has(id) && TWINS[id] !== current && !reduced.matches;
         current = id;
         back = false;
         if (!el || first || same || !el.animate) return;

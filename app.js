@@ -373,6 +373,7 @@ const VIEW_MODULES = {
     'view-finance': 'finance',
     'view-finance-detail': 'finance',
     'view-books': 'books',
+    'view-reader': 'reader',
     'view-movies': 'movies',
     'view-shopping': 'shopping',
     'view-history': 'history',
@@ -398,6 +399,7 @@ const MODULE_LOADERS = {
     calories: async (uid) => { const m = await import('./calories.js'); _clearHooks.calories = m.clearCalories; m.initCalories(uid); },
     finance: async (uid) => { const m = await import('./finance.js'); _clearHooks.finance = m.clearFinance; m.initFinance(uid); },
     books: async (uid) => { const m = await import('./books.js'); _clearHooks.books = m.clearBooks; m.initBooks(uid); },
+    reader: async (uid) => { const m = await import('./reader.js'); _clearHooks.reader = m.clearReader; m.initReader(uid); },
     movies: async (uid) => { const m = await import('./movies.js'); _clearHooks.movies = m.clearMovies; m.initMovies(uid); },
     shopping: async (uid) => { const m = await import('./shopping.js'); _clearHooks.shopping = m.clearShopping; m.initShopping(uid); },
     market: async (uid) => { const m = await import('./market.js'); _clearHooks.market = m.clearMarket; m.initMarket(uid); },
@@ -756,6 +758,14 @@ document.addEventListener("keydown", (e) => {
     if (!card || card.tagName === "BUTTON" || card.tagName === "A") return;
     e.preventDefault();
     card.click();
+});
+
+// Aynı başlık altındaki sekmeler (İngilizce ve Hızlı Okuma, Kitaplar ve Film): geçmişe yeni kayıt eklenmez
+document.addEventListener('click', (e) => {
+    const view = e.target.closest('[data-sibling]')?.dataset.sibling;
+    if (!view || document.querySelector('.view:not(.hidden)')?.id === view) return;
+    history.replaceState({ view }, '', '?view=' + view);
+    window.showView(view);
 });
 
 document.addEventListener("click", (e) => {

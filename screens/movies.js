@@ -5,9 +5,10 @@ mountScreen(/* html */`
     <section id="view-movies" class="view hidden">
     <!-- Top App Bar -->
     <header class="page-bar">
-            <h1>Film &amp; Dizi</h1>
+            <h1>Kitap ve Dizi</h1>
             <button type="button" class="page-btn nav-tab" data-target="view-profile" title="Ayarlar" aria-label="Ayarlar"><span class="material-symbols-rounded">settings</span></button>
         </header>
+    <div class="mzr-seg view-tabs"><button type="button" data-sibling="view-books" class="" aria-pressed="false">Kitaplar</button><button type="button" data-sibling="view-movies" class="is-on" aria-pressed="true">Film ve Dizi</button></div>
     <!-- Main Content Container -->
     <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
         <!-- Search Box -->

@@ -7,7 +7,7 @@ import { registerFirestoreListener, unregisterFirestoreListener } from "./listen
 import { closeSheet, openSheet, showConfirm } from "./sheet.js";
 import { escapeHtml as esc, foldText, formatLocalDateYMD } from "./utils.js";
 import {
-    INTERVALS, LEVELS, PASS, STEPS, UNITS, buildDictionary, dayNumber, dueWords, graded, grammarLesson, ieltsBand, levelDone, levelUnits, listeningLesson, lookup,
+    readMarks, INTERVALS, LEVELS, PASS, STEPS, UNITS, buildDictionary, dayNumber, dueWords, graded, grammarLesson, ieltsBand, levelDone, levelUnits, listeningLesson, lookup,
     nextStep, pack, PLACE_SIZE, parseExam, parseLevel, parsePacks, pictureLesson, placementRound, placementVerdict, reviewQuestion, shuffle, spellingLesson, streak, testFrom, unitDone, unpack, wordGoal, wordLesson, wordStats, ydsLevel
 } from "./english-core.js";
 import { canSpeak, hush, say } from "./english-speech.js";
@@ -41,6 +41,7 @@ let data = EMPTY, words = {}, draft = null;
 let loaded = false;
 let apiKey = '';
 let run = null;            // süren ders: { title, start(), stop, since, seen, shown }
+let mine = {};             // kitaplardan eklenen kelimeler (english/mine): { kelime: { t, ex } }
 let books = {};            // yüklenmiş içerik: a1…c2, yds, toefl, ielts
 let timeTicker = null;
 
@@ -75,7 +76,9 @@ async function exam(id) {
     }).catch(err => { delete books[id]; throw err; });
     return books[id];
 }
-const unitById = async (id) => { const [level, n] = id.split('-'); return level === 'yds' ? (await exam('yds')).packs[n - 1] : (await units(level))[n - 1]; };
+// Okuyucudan eklenen ve programda olmayan kelimeler "my" ünitesinde durur
+const myUnit = () => ({ id: 'my', title: 'Kitaplardan', words: Object.entries(mine).map(([w, x]) => ({ w, t: x.t || '', ex: readMarks(x.ex || w), emoji: '', unit: 'my' })) });
+const unitById = async (id) => { if (id === 'my') return myUnit(); const [level, n] = id.split('-'); return level === 'yds' ? (await exam('yds')).packs[n - 1] : (await units(level))[n - 1]; };
 
 // ---------- Kayıt ----------
 const ref = (id) => doc(db, 'users', currentUid, 'english', id);
@@ -117,6 +120,7 @@ function listen() {
         got('progress');
     }, failed));
     registerFirestoreListener('english-words', onSnapshot(ref('words'), (s) => { words = s.data()?.units || {}; got('words'); }, failed));
+    registerFirestoreListener('english-mine', onSnapshot(ref('mine'), (s) => { mine = s.data()?.words || {}; if (loaded) render(); }, () => {}));
     registerFirestoreListener('english-draft', onSnapshot(ref('draft'), (s) => { const d = s.data(); draft = d?.key && d.until > Date.now() ? d : null; if (loaded) render(); }, () => {}));
     registerFirestoreListener('english-key', onSnapshot(doc(db, 'users', currentUid, 'settings', 'aiAssistant'), (s) => { apiKey = (s.data()?.geminiApiKey || '').trim(); }, () => {}));
 }
@@ -135,6 +139,8 @@ async function render(fresh = false) {
     const [kind, id] = page().split(':');
     $('english-back').classList.toggle('hidden', !kind);
     $('english-settings').classList.toggle('hidden', Boolean(kind));
+    $('english-tabs').classList.toggle('hidden', Boolean(kind));
+    if (!kind) $('english-title').textContent = 'Öğrenme';
     if (!loaded) { home.innerHTML = '<div class="rd-wait"><div class="mzr-spinner"></div></div>'; return; }
     let html;
     try {
@@ -144,7 +150,7 @@ async function render(fresh = false) {
         html = { title: 'İngilizce', body: `<p class="mzr-text">${navigator.onLine ? 'Bu bölüm yüklenemedi. İnternet bağlantını kontrol edip yeniden dene.' : 'Bu bölüm henüz cihaza inmedi. İnternet bağlantısı gelince açabilirsin.'}</p>` };
     }
     if (mine !== drawing) return;
-    $('english-title').textContent = html.title;
+    if (kind) $('english-title').textContent = html.title;
     home.innerHTML = html.body;
     html.ready?.(home);
     if (fresh) { $('app-container').scrollTop = 0; window.scrollTo(0, 0); }
@@ -492,10 +498,13 @@ async function startReview(chained = false) {
     const loadedUnits = new Map(await Promise.all([...new Set(due.map(d => d.unit))].map(async id => [id, await unitById(id).catch(() => null)])));
     const items = due.map(d => ({ ...d, word: loadedUnits.get(d.unit)?.words.find(w => w.w === d.w) })).filter(d => d.word);
     if (!items.length) return;
+    // Kendi kelimeleri az olabilir; yanlış şıklar programdan tamamlanır
+    const extra = loadedUnits.has('my') ? (await units(data.level || 'a2')).flatMap(u => u.words) : [];
+    const poolOf = (d) => d.unit === 'my' ? [...loadedUnits.get('my').words, ...extra] : loadedUnits.get(d.unit).words;
     return (chained ? chain : begin)('Kelime tekrarı', (r) => {
         const graded1 = (q, ok) => saveWords([{ unit: q.unit, w: q.word }], (rec) => graded(q.before ||= rec, ok, dayNumber()));
         r.stop = play({
-            ...kit(), questions: shuffle(items).map(d => reviewQuestion(d.word, loadedUnits.get(d.unit).words, d.box)),
+            ...kit(), questions: shuffle(items).map(d => reviewQuestion(d.word, poolOf(d), d.box)),
             // Her cevap anında işlenir: tekrar yarıda kalsa da sorulanlar kaybolmaz
             onAnswer: graded1,
             onDone: ({ percent, right, total, review }) => {
@@ -687,7 +696,7 @@ function onViewChanged(e) {
     stopTimeTicker();
     pauseRun();
     if (view === 'view-english') { render(true); if (currentUid) listen(); }
-    else ['english-progress', 'english-words', 'english-draft', 'english-key'].forEach(unregisterFirestoreListener);
+    else ['english-progress', 'english-words', 'english-mine', 'english-draft', 'english-key'].forEach(unregisterFirestoreListener);
 }
 
 export function initEnglish(uid) {
@@ -708,11 +717,11 @@ export function initEnglish(uid) {
 
 export function clearEnglish() {
     stopTimeTicker();
-    ['english-progress', 'english-words', 'english-draft', 'english-key'].forEach(unregisterFirestoreListener);
+    ['english-progress', 'english-words', 'english-mine', 'english-draft', 'english-key'].forEach(unregisterFirestoreListener);
     run?.stop?.();
     run = null;
     hush();
-    data = EMPTY; words = {}; draft = null; apiKey = ''; loaded = false;
+    data = EMPTY; words = {}; mine = {}; draft = null; apiKey = ''; loaded = false;
     document.body.classList.remove('en-playing');
     currentUid = null;
 }

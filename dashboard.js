@@ -51,6 +51,7 @@ let currentDashboardData = {
     caloriesGoal: 2000,
     activeSplitName: "Yapılmadı",
     monthlyBalance: 0,
+    activeBookTitle: '',
     activeBookRead: 0,
     activeBookTotal: 0,
     activeMovieTitle: 'YOK',
@@ -233,7 +234,9 @@ async function initWidgetSorting(uid) {
         if (!Array.isArray(order) || !grid || order.join() === applied) return;
         applied = order.join();
         const frag = document.createDocumentFragment();
-        order.forEach(id => {
+        // Birleşen kutular eski sıralardaki yerini korur
+        const merged = { books: 'library', movies: 'library', english: 'learn', reading: 'learn' };
+        new Set(order.map(id => merged[id] || id)).forEach(id => {
             const el = grid.querySelector(`[data-widget-id="${id}"]`);
             if (el) frag.appendChild(el);
         });
@@ -325,6 +328,7 @@ export function clearDashboard() {
         caloriesGoal: 2000,
         activeSplitName: "Yapılmadı",
         monthlyBalance: 0,
+        activeBookTitle: '',
         activeBookRead: 0,
         activeBookTotal: 0,
         activeMovieTitle: 'YOK',
@@ -371,9 +375,10 @@ function renderDashboard() {
         const total = Number(currentDashboardData.activeBookTotal) || 0;
         if(total > 0) {
             const read = Number(currentDashboardData.activeBookRead) || 0;
-            dashBooksText.innerHTML = `<span class="text-2xl font-bold text-ink leading-none">${read}</span><span class="text-xs text-ink-2 mb-1">/${total} sf.</span>`;
+            const title = currentDashboardData.activeBookTitle;
+            dashBooksText.innerHTML = `<b>${escapeHtml(title || `${read} sayfa`)}</b><small>${title ? `${read} / ${total} sayfa` : `${total} sayfadan`}</small>`;
         } else {
-            dashBooksText.innerHTML = `<span class="text-2xl font-bold text-ink leading-none">0</span><span class="text-xs text-ink-2 mb-1">/0 sf.</span>`;
+            dashBooksText.innerHTML = '<b>Kitap ekle</b><small>PDF ve EPUB de okunur</small>';
         }
     }
 
@@ -384,12 +389,12 @@ function renderDashboard() {
             if (currentDashboardData.activeMovieType === 'series') {
                 const season = Number(currentDashboardData.activeMovieSeason) || 1;
                 const episode = Number(currentDashboardData.activeMovieEpisode) || 1;
-                dashMoviesText.innerHTML = `<span class="text-sm font-bold text-ink truncate block max-w-full">S${season} B${episode}</span>`;
+                dashMoviesText.innerHTML = `<b>${escapeHtml(currentDashboardData.activeMovieTitle)}</b><small>${season}. sezon ${episode}. bölüm</small>`;
             } else {
-                dashMoviesText.innerHTML = `<span class="text-sm font-bold text-ink truncate block max-w-full">${escapeHtml(currentDashboardData.activeMovieTitle)}</span>`;
+                dashMoviesText.innerHTML = `<b>${escapeHtml(currentDashboardData.activeMovieTitle)}</b><small>Film</small>`;
             }
         } else {
-            dashMoviesText.innerHTML = `<span class="text-sm font-bold text-ink-2">İzlenmiyor</span>`;
+            dashMoviesText.innerHTML = '<b>Film ya da dizi ekle</b><small>İzlenen bir şey yok</small>';
         }
     }
 

@@ -4,9 +4,10 @@ import { mountScreen } from "../screen.js";
 mountScreen(/* html */`
     <section id="view-reading" class="view hidden bg-page text-ink min-h-[100dvh]">
         <header class="page-bar">
-            <h1>Hızlı Okuma</h1>
+            <h1>Öğrenme</h1>
             <button type="button" class="page-btn" id="reading-info" aria-label="Teknikler ve kaynaklar" title="Teknikler ve kaynaklar"><span class="material-symbols-rounded">info</span></button>
         </header>
+        <div class="mzr-seg view-tabs"><button type="button" data-sibling="view-english" class="" aria-pressed="false">İngilizce</button><button type="button" data-sibling="view-reading" class="is-on" aria-pressed="true">Hızlı Okuma</button></div>
         <main id="reading-home" class="w-full max-w-md mx-auto px-6 pt-2 pb-32"></main>
     </section>
 

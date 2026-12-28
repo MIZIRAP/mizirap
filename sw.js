@@ -4,7 +4,7 @@
 // - Network-first (with cache fallback) for same-origin HTML & JS so updates appear immediately
 // - Never intercept Firestore / Auth / Gemini API calls
 
-const CACHE_NAME = 'mizirap-static-v76';
+const CACHE_NAME = 'mizirap-static-v77';
 // Yazı tipleri, Firebase ve jsDelivr dosyaları sürümlü adreslerden gelir; yeni yayında silinip yeniden indirilmez
 const VENDOR_CACHE = 'mizirap-vendor-v1';
 // İlk kullanımda inen ağır dosyalar (three-lite, english/*, games.css); uygulama güncellenince silinmez
@@ -24,7 +24,7 @@ const KEPT = 3;     // kaç sürümün dosyaları saklanır
 
 function isOnDemandAsset(url) {
     const p = url.pathname;
-    return p.includes('/assets/vendor/three-lite.js')
+    return p.includes('/assets/vendor/')
         || p.includes('/english/')
         || p.endsWith('/games.css');
 }

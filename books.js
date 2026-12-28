@@ -4,9 +4,10 @@ import { collection, onSnapshot, serverTimestamp, doc, writeBatch, query, orderB
 import { escapeHtml, toMillisSafe, pickActiveBook, bookSummary, getLastActiveBookId, pendingEdit } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
-import { openSheet, closeSheet } from "./sheet.js";
+import { openSheet, closeSheet, showConfirm } from "./sheet.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
+import { fileIds, open, pagesOf, removeFile, saveFile, takeFile } from "./reader-files.js";
 
 const RING = 314.159;           // ilerleme halkasının çevresi (yarıçap 50)
 const MAX_PAGES = 10000;
@@ -20,6 +21,11 @@ let currentUid = null;
 let books = [];
 let activeId = null;            // üstteki halkada gösterilen kitap
 let editId = null;
+let files = new Set();          // dosyası bu cihazda olan kitaplar
+let cleaned = false;            // silinmiş kitapların dosyaları oturumda bir kez temizlenir
+let newFile = null;             // eklenmekte olan kitabın dosyası
+let fileFor = null;             // dosya seçici hangi kitap için açıldı; null ise yeni kitap
+let allMarks = false;
 
 const $ = (id) => document.getElementById(id);
 const activeBook = () => books.find(b => b.id === activeId) || null;
@@ -66,14 +72,18 @@ function fillForm(mode, book) {
     document.querySelectorAll(`input[name="book-${mode}-status"]`).forEach(r => { r.checked = r.value === status; });
 }
 
-function openAdd() {
-    fillForm('add', null);
+function openAdd(draft = null) {
+    newFile = draft?.file || null;
+    fillForm('add', draft);
+    $('book-add-file').textContent = newFile ? `${newFile.name} yüklenecek. Bilgileri kontrol edip kaydet.` : '';
+    $('book-add-file').classList.toggle('hidden', !newFile);
     openSheet('book-add-modal');
 }
 
 function openEdit(book) {
     editId = book.id;
     fillForm('edit', book);
+    $('book-edit-file').classList.toggle('hidden', !files.has(book.id));
     openSheet('book-edit-modal');
 }
 
@@ -96,6 +106,12 @@ function saveNew() {
     return withBusy($('book-add-save'), "Kitap eklenirken bir hata oluştu.", async () => {
         const ref = doc(collection(db, "users", currentUid, "books"));
         const data = { ...form, readPages: form.status === 'finished' ? form.totalPages : 0 };
+        if (newFile) {
+            data.file = fileInfo(newFile);
+            if (!await keepFile(ref.id, newFile)) return;
+            newFile = null;
+            setActive(ref.id);
+        }
         closeSheet('book-add-modal');
         await commit(
             batch => batch.set(ref, { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }),
@@ -132,6 +148,104 @@ function removeBook(id) {
             writeSummary(batch, [{ id, ...data }, ...others()]);
         }
     });
+}
+
+// ---------- Kitap dosyası ----------
+const fileInfo = ({ name, kind, size }) => ({ name: name.slice(0, 200), kind, size });
+async function keepFile(id, file) {
+    try {
+        await saveFile(currentUid, id, file);
+        files.add(id);
+        return true;
+    } catch (err) {
+        console.error('Dosya saklanamadı:', err);
+        alert('Dosya bu cihaza kaydedilemedi. Telefonunda yer olmayabilir.');
+        return false;
+    }
+}
+function chooseFile(book = null) {
+    fileFor = book?.id || null;
+    $('book-file-input').value = '';
+    $('book-file-input').click();
+}
+async function onFile() {
+    const picked = $('book-file-input').files[0], id = fileFor, uid = currentUid;
+    if (!picked || !uid) return;
+    const btn = id ? $('book-read-btn') : $('book-upload-btn');
+    btn.disabled = true;
+    document.body.classList.add('rb-busy');
+    let opened = null;
+    try {
+        const file = await takeFile(picked);
+        opened = await open(file.buffer, file.kind);       // açılmayan dosya hiç saklanmaz
+        if (uid !== currentUid) return;
+        if (id) {
+            const book = books.find(b => b.id === id);
+            if (!book || !await keepFile(id, file)) return;
+            const change = { file: fileInfo(file) };
+            books = replaceBook(id, change);
+            render();
+            commit(batch => batch.update(bookRef(id), { ...change, updatedAt: serverTimestamp() }), books).catch(e => console.error(e));
+            openReader(books.find(b => b.id === id));
+        } else {
+            const bare = picked.name.replace(/\.(pdf|epub)$/i, '').replace(/[_]+/g, ' ').trim();
+            openAdd({ title: opened.title || bare, author: opened.author || 'Bilinmiyor', totalPages: Math.min(MAX_PAGES, pagesOf(opened)), status: 'reading', file });
+        }
+    } catch (err) {
+        console.error('Dosya açılamadı:', err);
+        alert(err instanceof TypeError ? 'Okuyucu yüklenemedi. İlk kullanımda internet gerekir.' : err.message);
+    } finally {
+        opened?.close();
+        btn.disabled = false;
+        document.body.classList.remove('rb-busy');
+    }
+}
+function openReader(book, jump) {
+    pendingPages.flush();
+    import('./reader.js').then(m => m.openBook({ ...book }, jump)).catch(err => {
+        console.error('Okuyucu açılamadı:', err);
+        alert('Okuyucu açılamadı. İnternet bağlantını kontrol edip yeniden dene.');
+    });
+}
+function onRead() {
+    const book = activeBook();
+    if (!book) return;
+    if (files.has(book.id)) openReader(book);
+    else chooseFile(book);
+}
+async function dropFile() {
+    const id = editId;
+    if (!await showConfirm('Kaldığın yer ve altını çizdiklerin kalır. Yeniden okumak için dosyayı tekrar seçmen gerekir.', { title: 'Dosya kaldırılsın mı?', ok: 'Kaldır' })) return;
+    await removeFile(currentUid, id).catch(e => console.error(e));
+    files.delete(id);
+    closeSheet('book-edit-modal');
+    render();
+}
+// Silinen kitabın dosyası hemen değil, sonraki açılışta temizlenir; "Geri al" çalışsın
+async function loadFiles(fromServer) {
+    const uid = currentUid;
+    try {
+        const ids = await fileIds(uid);
+        if (uid !== currentUid) return;
+        if (fromServer && !cleaned && books.length < 100) {
+            cleaned = true;
+            for (const id of ids) if (!books.some(b => b.id === id)) { await removeFile(uid, id); ids.delete(id); }
+        }
+        files = ids;
+        render();
+    } catch (err) {
+        console.warn('Kitap dosyaları okunamadı:', err);
+    }
+}
+
+// ---------- Altı çizilenler ----------
+function renderMarks() {
+    const book = activeBook(), marks = [...(book?.marks || [])].sort((a, b) => a.sec - b.sec || a.start - b.start);
+    $('book-marks').classList.toggle('hidden', !marks.length);
+    $('book-marks').classList.toggle('flex', marks.length > 0);
+    $('book-marks-list').innerHTML = (allMarks ? marks : marks.slice(0, 5)).map(m => `<button type="button" class="mzr-row mzr-row-btn" data-mark-id="${escapeHtml(m.id)}"><span class="mzr-row-label rb-line">${escapeHtml(m.text)}${m.note ? `<small>${escapeHtml(m.note)}</small>` : ''}</span></button>`).join('');
+    $('book-marks-more').classList.toggle('hidden', allMarks || marks.length <= 5);
+    $('book-marks-more').textContent = `Tümünü göster (${marks.length})`;
 }
 
 // ---------- Sayfa sayacı ----------
@@ -180,6 +294,7 @@ function selectBook(book) {
     if (book.id === activeId) return;
     pendingPages.flush();
     setActive(book.id);
+    allMarks = false;
     render();
     commit(() => {}, books).catch(e => console.error(e));
 }
@@ -189,10 +304,15 @@ function render() {
     if (!activeBook()) setActive(pickActiveBook(books, getLastActiveBookId(currentUid))?.id || null);
     renderActive();
     renderList();
+    renderMarks();
 }
 
 function renderActive() {
     const book = activeBook();
+    const readBtn = $('book-read-btn'), here = book && files.has(book.id);
+    readBtn.classList.toggle('hidden', !book);
+    readBtn.className = readBtn.className.replace(/mzr-(primary|secondary)/, here ? 'mzr-primary' : 'mzr-secondary');
+    readBtn.textContent = here ? (book.pos ? 'Okumaya devam et' : 'Oku') : book?.file ? 'Okumak için dosyayı seç' : 'PDF ya da EPUB ekle';
     const read = Number(book?.readPages) || 0;
     const total = Number(book?.totalPages) || 0;
     const input = $('book-active-pages');
@@ -231,7 +351,7 @@ function renderList() {
         card.style.boxShadow = 'var(--raised)';
         card.innerHTML = `
                 <div class="w-12 h-12 shrink-0 rounded-xl flex items-center justify-center" style="box-shadow: var(--inset);">
-                    <span class="material-symbols-rounded text-blue text-2xl">menu_book</span>
+                    <span class="material-symbols-rounded text-blue text-2xl">${files.has(book.id) ? 'auto_stories' : 'menu_book'}</span>
                 </div>
                 <div class="flex-1 min-w-0">
                     <h4 class="font-bold text-ink truncate">${escapeHtml(book.title || "İsimsiz")}</h4>
@@ -265,6 +385,7 @@ function startListener() {
             .sort((a, b) => toMillisSafe(b.updatedAt) - toMillisSafe(a.updatedAt));
         books = pendingPages.apply(books);
         render();
+        if (!snap.metadata.hasPendingWrites) loadFiles(!snap.metadata.fromCache);
     }, (error) => console.error("Kitaplar alınamadı:", error)));
 }
 
@@ -276,7 +397,18 @@ document.addEventListener('viewChanged', (e) => {
 
 export function initBooks(uid) {
     currentUid = uid;
-    $('add-book-btn-new').onclick = openAdd;
+    $('add-book-btn-new').onclick = () => openAdd();
+    $('book-upload-btn').onclick = () => chooseFile();
+    $('book-file-input').onchange = onFile;
+    $('book-read-btn').onclick = onRead;
+    $('book-edit-file').onclick = dropFile;
+    $('book-marks-more').onclick = () => { allMarks = true; renderMarks(); };
+    $('book-marks-list').onclick = (e) => {
+        const id = e.target.closest('[data-mark-id]')?.dataset.markId, book = activeBook(), m = book?.marks?.find(x => x.id === id);
+        if (!m) return;
+        if (files.has(book.id)) openReader(book, { sec: m.sec, start: m.start });
+        else alert('Kitapta görmek için önce dosyayı bu cihazda seç.');
+    };
     $('book-add-backdrop').onclick = () => closeSheet('book-add-modal');
     $('book-edit-backdrop').onclick = () => closeSheet('book-edit-modal');
     $('book-add-save').onclick = saveNew;
@@ -303,6 +435,9 @@ export function clearBooks() {
     books = [];
     activeId = null;
     editId = null;
+    files = new Set();
+    cleaned = false;
+    newFile = null;
     const list = $('books-all-list-new');
     if (list) list.innerHTML = "";
 }
