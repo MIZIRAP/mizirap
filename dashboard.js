@@ -71,6 +71,7 @@ export async function initDashboard(uid) {
     // Kayıtlı özet cihazdaki önbellekten hemen çizilir; aşağıdaki ağ okumaları ekranı bekletmez
     startDashboardListener(uid);
     initWidgetSorting(uid);
+    startGamesBox(uid);
 
     // Bugünün özeti yoksa ya da eksikse kayıtlardan hazırlanır; dinleyici sonucu kendiliğinden çizer
     const openedDay = formatLocalDateYMD();
@@ -235,6 +236,13 @@ async function initWidgetSorting(uid) {
         applied = order.join();
         const frag = document.createDocumentFragment();
         // Birleşen kutular eski sıralardaki yerini korur
+        // Araçlar kutusu başlığa taşınmadan önceki sıra: ilaç ve oyunlar su ile kalorinin hemen altına gelir
+        if (order.includes('tools') || !order.includes('library')) {
+            const four = ['water', 'calories', 'meds', 'games'], at = order.findIndex(id => id === 'water' || id === 'calories');
+            const top = order.filter(id => four.slice(0, 2).includes(id)), rest = order.filter(id => !four.includes(id));
+            const before = order.slice(0, Math.max(0, at)).filter(id => !four.includes(id)).length;
+            order = [...rest.slice(0, before), ...new Set([...top, ...four]), ...rest.slice(before)];
+        }
         const merged = { books: 'library', movies: 'library', english: 'learn', reading: 'learn' };
         new Set(order.map(id => merged[id] || id)).forEach(id => {
             const el = grid.querySelector(`[data-widget-id="${id}"]`);
@@ -338,6 +346,37 @@ export function clearDashboard() {
     };
     
     // Reset grids to hidden state to prevent flash for next user
+}
+
+// Halkalı kutu (ilaç, oyunlar): ortak çizim; değerleri kendi modülleri verir
+export function paintRingBox(id, value, unit, part, label) {
+    const text = document.getElementById(`dashboard-${id}-text`), ring = document.getElementById(`dash-prog-${id}`);
+    if (!text || !ring) return;
+    text.innerHTML = `${escapeHtml(String(value))}${unit ? `<span class="text-xs font-normal text-ink-2">${escapeHtml(unit)}</span>` : ''}`;
+    ring.style.strokeDashoffset = 251.2 * (1 - Math.min(1, Math.max(0, Number(part) || 0)));
+    text.closest('[data-widget-id]').setAttribute('aria-label', label);
+}
+
+const GAME_COUNT = 10;
+const gamesKey = (uid) => `miz_games_dash_${uid}`;
+/** Kumbaradaki altın ve kaç farklı oyunun kazanıldığı; açılışta cihazdaki son değer hemen çizilir */
+export function paintGamesBox(uid, { coins, won }) {
+    paintRingBox('games', coins, ' altın', won / GAME_COUNT, `Oyunlar: ${coins} altın, ${GAME_COUNT} oyundan ${won} tanesini kazandın`);
+    try { localStorage.setItem(gamesKey(uid), JSON.stringify({ coins, won })); } catch { /* yer yoksa yalnızca çizilir */ }
+}
+export const gamesWon = (wins) => Object.values(wins || {}).filter(n => Number(n) > 0).length;
+
+async function startGamesBox(uid) {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(gamesKey(uid))); } catch { /* bozuk kayıt */ }
+    if (saved) return paintGamesBox(uid, saved);
+    // Bu cihazda oyunlar hiç açılmadıysa bir kez okunur; sonrasını games.js günceller
+    try {
+        const [{ coinBalance }, snap] = await Promise.all([import('./games-coins.js'), getDoc(doc(db, 'users', uid, 'games', 'progress'))]);
+        if (uid === currentUid) paintGamesBox(uid, { coins: coinBalance(snap.data()?.coins), won: gamesWon(snap.data()?.wins) });
+    } catch (err) {
+        console.warn('Oyun özeti okunamadı:', err);
+    }
 }
 
 function renderDashboard() {

@@ -8,6 +8,7 @@ import { GAMES } from "./games-list.js";
 import { HINT_COST, START_COINS, coinBalance, hintButtonHtml, hintCost, insufficientCoinsText, winCoins } from "./games-coins.js";
 import { TILES, confetti } from "./game-fx.js";
 import { formatLocalDateYMD } from "./utils.js";
+import { gamesWon, paintGamesBox } from "./dashboard.js";
 
 const EMPTY = { best: {}, wins: {}, coins: 0 };
 
@@ -40,6 +41,7 @@ const isShown = (id) => { const el = $(id); return Boolean(el) && !el.classList.
 const balance = () => coinBalance(progress.coins);
 
 function renderCoins() {
+    if (loaded && currentUid) paintGamesBox(currentUid, { coins: balance(), won: gamesWon(progress.wins) });
     const val = loaded ? String(balance()) : '…';
     const label = loaded ? `Altın kumbarası: ${balance()} altın. Kurallar için dokun.` : 'Altın kumbarası yükleniyor';
     for (const id of ['games-bank', 'game-bank']) {
@@ -124,7 +126,10 @@ export async function saveResult({ id, kind }, won, value, earnedCoins = 0) {
         change.best = { [id]: best };
         progress = { ...progress, best: { ...progress.best, [id]: best } };
     }
-    if (won) change.wins = { [kind]: increment(1) };
+    if (won) {
+        change.wins = { [kind]: increment(1) };
+        progress = { ...progress, wins: { ...progress.wins, [kind]: (Number(progress.wins[kind]) || 0) + 1 } };
+    }
     if (won && earnedCoins > 0) {
         change.coins = increment(earnedCoins);
         progress = { ...progress, coins: (Number(progress.coins) || 0) + earnedCoins };

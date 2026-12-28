@@ -402,6 +402,7 @@ div:has(> [data-profile-save-status]):not(#_) { margin: -12px 0 -20px; }
 .page-btn > img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .page-btn.is-wide { display: flex; align-items: center; gap: 6px; width: auto; padding: 0 16px; border-radius: 20px; font-size: 15px; font-weight: 600; }
 .page-btn.is-wide.text-red { color: var(--red); }
+#dashboard-photo { margin-right: auto; }   /* ana sayfa: profil solda, ötekiler sağda */
 /* Fotoğraf yoksa boş daire yerine kişi simgesi */
 #dashboard-photo, #profile-edit-photo {
     background: var(--track) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='%2385858B'%3E%3Ccircle cx='20' cy='15.5' r='6.5'/%3E%3Cpath d='M7 36c0-8 5.8-12 13-12s13 4 13 12z'/%3E%3C/svg%3E") center/cover !important;
@@ -750,7 +751,8 @@ main .mzr-chips.is-scroll { margin-inline: -24px; padding-inline: 24px; }
 :is(#library-food-list, #catalog-food-list):not(#_) { margin-block: -16px; padding-block: 24px; }
 
 /* Ana ekranın halkalı kartları: içerik nefes alsın */
-#dashboard-widgets-grid :is([data-widget-id="water"], [data-widget-id="calories"]) > div { aspect-ratio: auto; padding: 16px 12px; gap: 6px; }
+#dashboard-widgets-grid :is([data-widget-id="water"], [data-widget-id="calories"], [data-widget-id="meds"], [data-widget-id="games"]) > div { aspect-ratio: auto; padding: 16px 12px; gap: 6px; }
+#dashboard-widgets-grid .aspect-square > h3 { white-space: nowrap; }
 /* Kitap ve dizi: tek kutu, iki yarı */
 .dash-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .dash-pair > div { min-width: 0; padding: 18px 16px; border-radius: 22px; }

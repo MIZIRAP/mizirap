@@ -9,6 +9,7 @@ import { escapeHtml, formatLocalDateYMD, settleSave, toMillisSafe } from "./util
 import { openSheet, closeSheet } from "./sheet.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
+import { paintRingBox } from "./dashboard.js";
 
 let currentUid = null;
 let medsItems = [];
@@ -205,44 +206,18 @@ function renderDashboardMedsWidget(uid, items, logs) {
     const todayDoses = buildDoses(items, logs, todayStr).filter(d => d.med.frequency !== 'as_needed');
     const takenCount = todayDoses.filter(d => d.status === 'taken').length;
     const totalCount = todayDoses.length;
-    const lowStockCount = items.filter(m => m.active !== false && isLowStock(m)).length;
 
-    const nowHHMM = toHHMM(new Date());
-    const nextDose = todayDoses.find(d => d.status === 'pending' && d.time >= nowHHMM)
-        || todayDoses.find(d => d.status === 'snoozed')
-        || todayDoses.find(d => d.status === 'pending');
-
-    let title = 'Takip Başlat';
-    let sub = 'İlaç, takviye & vitamin planı';
-
-    if (totalCount > 0) {
-        title = `Bugün ${takenCount}/${totalCount} doz alındı`;
-        const parts = [];
-        if (nextDose) {
-            const label = nextDose.status === 'snoozed' && nextDose.snoozedUntil ? nextDose.snoozedUntil : nextDose.time;
-            parts.push(`Sıradaki: ${label}`);
-        } else if (takenCount === totalCount) {
-            parts.push('Tüm dozlar tamamlandı');
-        }
-        if (lowStockCount > 0) parts.push(`${lowStockCount} az stok`);
-        sub = parts.join(' • ') || 'Plan güncel';
-    } else if (items.length > 0) {
-        title = `${items.length} kayıtlı ürün`;
-        sub = lowStockCount > 0 ? `${lowStockCount} üründe az stok` : 'Bugün planlı doz yok';
-    }
-
-    const titleEl = document.getElementById('dashboard-meds-title');
-    const subEl = document.getElementById('dashboard-meds-sub');
-    if (titleEl) titleEl.textContent = title;
-    if (subEl) subEl.textContent = sub;
+    const activeCount = items.filter(m => m.active !== false).length;
+    if (totalCount > 0) paintRingBox('meds', takenCount, `/${totalCount} doz`, takenCount / totalCount, `İlaç ve takviye: bugün ${totalCount} dozdan ${takenCount} tanesi alındı`);
+    else if (activeCount > 0) paintRingBox('meds', activeCount, ' ürün', 0, `İlaç ve takviye: ${activeCount} ürün, bugün planlı doz yok`);
+    else paintRingBox('meds', 'Başla', '', 0, 'İlaç ve Takviye Takibi');
 
     try {
         localStorage.setItem(getDashCacheKey(uid), JSON.stringify({
             dateStr: todayStr,
-            title,
-            sub,
-            activeCount: items.filter(m => m.active !== false).length,
-            lowStockCount
+            taken: takenCount,
+            total: totalCount,
+            activeCount
         }));
     } catch {}
 }

@@ -13,7 +13,7 @@ export const TOUR_STEPS = [
         id: 'dashboard-widgets',
         selector: '#dashboard-widgets-grid',
         title: 'Günlük Özet Kartların',
-        text: 'Su, kalori, kitap, film ve ilaç özetlerini tek bakışta gör. Kartlara basılı tutup sürükleyerek yerini değiştirebilirsin.',
+        text: 'Su, kalori, ilaç, oyun, kitap ve film özetlerini tek bakışta gör. Kartlara basılı tutup sürükleyerek yerini değiştirebilirsin.',
         placement: 'auto',
         requireView: 'view-dashboard'
     },
@@ -67,10 +67,10 @@ export const TOUR_STEPS = [
     },
     {
         id: 'header-tools',
-        selector: '#dashboard-widgets-grid [data-target="view-tools"]',
+        selector: '#view-dashboard header [data-target="view-tools"]',
         title: 'Araçlar & Geçmiş',
-        text: 'Sağlık hesaplayıcıları (VKİ, kalori, yağ oranı) burada. Tüm geçmiş kayıtların üst çubuktaki saat simgesinde.',
-        placement: 'top',
+        text: 'Sağlık hesaplayıcıları (VKİ, kalori, yağ oranı) burada. Tüm geçmiş kayıtların yandaki saat simgesinde.',
+        placement: 'bottom',
         requireView: 'view-dashboard'
     },
     {

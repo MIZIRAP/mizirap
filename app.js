@@ -1,7 +1,7 @@
 import { auth } from "./firebase-config.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { setupAuthUI } from "./auth.js";
-import { initDashboard, clearDashboard } from "./dashboard.js";
+import { initDashboard, clearDashboard, paintRingBox } from "./dashboard.js";
 import { clearAllListeners, clearAllFirestoreListeners } from "./listenerManager.js";
 import { clearSharedState, fetchSharedProfile } from "./sharedState.js";
 import { initFluid } from "./fluid.js";
@@ -195,17 +195,10 @@ onAuthStateChanged(auth, async (user) => {
             setTimeout(() => startPriceWatch(user.uid), 4000);
             try {
                 const medsRaw = localStorage.getItem(`miz_meds_dash_${user.uid}`);
-                const mTitle = document.getElementById('dashboard-meds-title');
-                const mSub = document.getElementById('dashboard-meds-sub');
-                if (medsRaw && mTitle && mSub) {
+                if (medsRaw) {
                     const md = JSON.parse(medsRaw);
-                    if (md.dateStr === todayYMD()) {
-                        mTitle.textContent = md.title || 'Takip Başlat';
-                        mSub.textContent = md.sub || 'İlaç, takviye & vitamin planı';
-                    } else if (md.activeCount > 0) {
-                        mTitle.textContent = `${md.activeCount} aktif takip`;
-                        mSub.textContent = md.lowStockCount > 0 ? `${md.lowStockCount} üründe az stok` : 'Günlük planı görüntüle';
-                    }
+                    if (md.dateStr === todayYMD() && md.total > 0) paintRingBox('meds', md.taken, `/${md.total} doz`, md.taken / md.total, `İlaç ve takviye: bugün ${md.total} dozdan ${md.taken} tanesi alındı`);
+                    else if (md.activeCount > 0) paintRingBox('meds', md.activeCount, ' ürün', 0, `İlaç ve takviye: ${md.activeCount} ürün`);
                 }
             } catch {}
             fetchSharedProfile(user.uid).then(profileData => {
