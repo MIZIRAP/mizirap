@@ -306,7 +306,7 @@ html.dark-theme :is(button, a)[style*="--inset"] {
 
 /* Ana ekran kutuları: çevresinde neon. Işık, kutunun altında dönen
    renk çarkının 2 px'lik kenar boşluğundan görünür. */
-.neon-box { position: relative; isolation: isolate; padding: 2px; border-radius: 24px; overflow: hidden; box-shadow: var(--raised); }
+.neon-box { position: relative; isolation: isolate; padding: 2px; border-radius: 24px; overflow: hidden; overflow: clip; box-shadow: var(--raised); }
 .neon-box::before {
     content: ''; position: absolute; z-index: -1;
     top: 50%; left: 50%; width: 200%; min-width: 0; aspect-ratio: 1; translate: -50% -50%;
@@ -744,6 +744,15 @@ main .mzr-chips.is-scroll { margin-inline: -24px; padding-inline: 24px; }
 
 /* Ana ekranın halkalı kartları: içerik nefes alsın */
 #dashboard-widgets-grid :is([data-widget-id="water"], [data-widget-id="calories"]) > div { aspect-ratio: auto; padding: 16px 12px; gap: 6px; }
+#dashboard-widgets-grid [data-widget-id="books"] > div { min-height: 100%; }
+#dashboard-books-text { white-space: nowrap; min-width: 0; }
+#dashboard-books-text > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 359px) {
+    #dashboard-widgets-grid [data-widget-id="books"] > div { padding: 20px 12px 16px 20px; }
+    #dashboard-books-text { gap: 2px; }
+    #dashboard-books-text .text-2xl { font-size: 18px; line-height: 20px; }
+    #dashboard-books-text .mb-1 { margin-bottom: 1px; }
+}
 
 /* Aktif antrenman: ağırlık ve tekrar düğmeleri karta sığar */
 #session-exercises-container .expandable-inner { padding: 0 12px 16px; }
