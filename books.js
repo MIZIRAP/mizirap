@@ -7,7 +7,7 @@ import { getDailySummaryRef } from "./dashboard.js";
 import { openSheet, closeSheet, showConfirm } from "./sheet.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
-import { fileIds, open, pagesOf, removeFile, saveFile, takeFile } from "./reader-files.js";
+import { describe, fileIds, open, readFile, removeFile, saveFile, takeFile } from "./reader-files.js";
 
 const RING = 314.159;           // ilerleme halkasının çevresi (yarıçap 50)
 const MAX_PAGES = 10000;
@@ -56,8 +56,8 @@ function readForm(mode) {
     const title = $(`book-${mode}-title`).value.trim();
     const author = $(`book-${mode}-author`).value.trim();
     const totalPages = parseInt($(`book-${mode}-pages`).value, 10) || 0;
-    if (!title || !author || totalPages <= 0 || totalPages > MAX_PAGES) {
-        alert("Lütfen tüm alanları geçerli şekilde doldur (en fazla 10.000 sayfa).");
+    if (!title || totalPages <= 0 || totalPages > MAX_PAGES) {
+        alert("Kitap adını ve sayfa sayısını yaz (en fazla 10.000 sayfa).");
         return null;
     }
     const status = document.querySelector(`input[name="book-${mode}-status"]:checked`)?.value || 'to_read';
@@ -106,7 +106,7 @@ function saveNew() {
         const ref = doc(collection(db, "users", currentUid, "books"));
         const data = { ...form, readPages: form.status === 'finished' ? form.totalPages : 0 };
         if (newFile) {
-            data.file = fileInfo(newFile);
+            data.file = { ...fileInfo(newFile), own: true };
             if (!await keepFile(ref.id, newFile)) return;
             newFile = null;
         }
@@ -169,13 +169,14 @@ function paintFile(mode) {
     const file = mode === 'add' ? newFile : files.has(id) ? (book?.file || { name: 'Kitap dosyası' }) : null;
     const box = $(`book-${mode}-file`);
     if (mode === 'card') box.classList.toggle('hidden', !file);
-    box.innerHTML = file ? `<span class="material-symbols-rounded" aria-hidden="true">description</span><span class="lib-file-name"><b>${escapeHtml(file.name)}</b><small>${[(file.kind || '').toUpperCase(), sizeText(file.size)].filter(Boolean).join(', ')}</small></span><button type="button" class="lib-file-drop" data-file="drop" aria-label="${escapeHtml(file.name)} dosyasını sil"><span class="material-symbols-rounded">delete</span>Sil</button>`
-        : mode === 'card' ? '' : `<button type="button" class="mzr-btn mzr-secondary" data-file="pick"><span class="material-symbols-rounded">upload</span>PDF ya da EPUB seç</button>${mode === 'add' ? '<p class="mzr-note">Dosya seçersen aşağıdakiler kendiliğinden dolar. Basılı kitap için dosya gerekmez.</p>' : ''}`;
+    box.innerHTML = file ? `<span class="material-symbols-rounded" aria-hidden="true">description</span><span class="lib-file-name"><b>${escapeHtml(file.name)}</b><small>${[(file.kind || '').toUpperCase(), sizeText(file.size)].filter(Boolean).join(', ')}</small></span><button type="button" class="lib-file-drop" data-file="drop" aria-label="${escapeHtml(file.name)} dosyasını sil"><span class="material-symbols-rounded">delete</span>Sil</button>${mode !== 'add' && !file.own ? '<button type="button" class="mzr-link lib-file-split" data-file="split">Bu dosya başka bir kitap mı? Ayır</button>' : ''}`
+        : mode === 'card' ? '' : `<button type="button" class="mzr-btn mzr-secondary" data-file="pick"><span class="material-symbols-rounded">upload</span>PDF ya da EPUB seç</button>${mode === 'add' ? '<p class="mzr-note">Dosya seçersen aşağıdakiler kendiliğinden dolar. Basılı kitap için dosya gerekmez.</p>' : '<p class="mzr-note">Yalnızca bu kitabın kendi dosyasını seç. Başka bir kitabın PDF\'i için üstteki Ekle düğmesini kullan.</p>'}`;
 }
 function onFileButton(mode, what) {
     if (what === 'pick') chooseFile(mode, editId);
     else if (what === 'drop' && mode === 'add') { newFile = null; paintFile('add'); }
     else if (what === 'drop') dropFile(mode === 'card' ? activeId : editId);
+    else if (what === 'split') splitFile(mode === 'card' ? activeId : editId);
 }
 function chooseFile(mode, id = null) {
     picking = { mode, id };
@@ -195,14 +196,14 @@ async function onFile() {
         if (uid !== currentUid) return;
         if (mode === 'add') {
             newFile = file;
-            const bare = picked.name.replace(/\.(pdf|epub)$/i, '').replace(/_+/g, ' ').trim();
+            const about = describe(opened, picked.name);
             const fill = (field, value) => { const el = $(`book-add-${field}`); el.value = el.value.trim() || value; };   // elle yazılan korunur
-            fill('title', opened.title || bare);
-            fill('author', opened.author || 'Bilinmiyor');
-            $('book-add-pages').value = Math.min(MAX_PAGES, pagesOf(opened));
+            fill('title', about.title);
+            fill('author', about.author);
+            $('book-add-pages').value = Math.min(MAX_PAGES, about.pages);
         } else {
             if (!books.some(b => b.id === id) || !await keepFile(id, file)) return;
-            const change = { file: fileInfo(file) };
+            const change = { file: { ...fileInfo(file), own: true } };
             books = replaceBook(id, change);
             render();
             commit(batch => batch.update(bookRef(id), { ...change, updatedAt: serverTimestamp() }), books).catch(e => console.error(e));
@@ -247,6 +248,47 @@ async function dropFile(id) {
     render();
     if (editId === id) paintFile('edit');
     commit(batch => batch.update(bookRef(id), { file: deleteField(), updatedAt: serverTimestamp() }), books).catch(e => console.error(e));
+}
+// Yanlış kitaba bağlanan dosyayı kendi kitabı yapar: dosyadaki yer ve çizilenler yeni kitaba geçer, eski kitap basılı kitap olarak kalır
+async function splitFile(id) {
+    const uid = currentUid;
+    pendingPages.flush();
+    if (!files.has(id) || !await showConfirm('Dosya listede yeni bir kitap olur. Dosyada kaldığın yer ve altını çizdiklerin de ona geçer. Bu kitap dosyasız, yalnızca sayfa takibiyle kalır.', { title: 'Dosya ayrılsın mı?', ok: 'Ayır', danger: false })) return;
+    const old = books.find(b => b.id === id);
+    if (!old || uid !== currentUid) return;
+    let opened = null;
+    document.body.classList.add('rb-busy');
+    try {
+        const saved = await readFile(uid, id);
+        opened = await open(saved.buffer.slice(0), saved.kind);
+        const about = describe(opened, saved.name), pages = Math.min(MAX_PAGES, about.pages), pos = old.pos || null;
+        const sum = opened.sizes.reduce((a, b) => a + b, 0) || 1;
+        const done = !pos ? 0 : opened.kind === 'pdf' ? (pos.sec + 1) / opened.count
+            : (opened.sizes.slice(0, pos.sec).reduce((a, b) => a + b, 0) + (opened.sizes[pos.sec] || 0) * pos.at) / sum;
+        const ref = doc(collection(db, "users", uid, "books"));
+        const data = { title: about.title, author: about.author, totalPages: pages, readPages: Math.min(pages, Math.round(done * pages)), status: 'reading',
+            file: { ...fileInfo({ ...saved, size: saved.buffer.byteLength }), own: true }, ...(pos && { pos }), ...(old.marks?.length && { marks: old.marks }) };
+        if (uid !== currentUid || !await keepFile(ref.id, saved)) return;
+        const rest = { ...old };
+        ['file', 'pos', 'marks'].forEach(k => delete rest[k]);
+        files.delete(id);
+        books = [{ id: ref.id, ...data, updatedAt: new Date() }, ...books.map(b => b.id === id ? rest : b)];
+        setActive(ref.id);
+        render();
+        // Eski kopya, yeni kitap kaydedildikten sonra silinir; yarıda kalırsa dosya kaybolmaz
+        commit(batch => {
+            batch.set(ref, { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+            batch.update(bookRef(id), { file: deleteField(), pos: deleteField(), marks: deleteField(), updatedAt: serverTimestamp() });
+        }, books).then(() => removeFile(uid, id)).then(() => { if (uid === currentUid) { files.delete(id); render(); } })
+            .catch(e => { console.error(e); alert('Dosya ayrılamadı. Yeniden dene.'); });
+        openEdit(books[0]);         // ad ve yazar dosyadan gelir, bir bakılsın
+    } catch (err) {
+        console.error('Dosya ayrılamadı:', err);
+        alert(err instanceof TypeError ? 'Dosya açılamadı. İlk kullanımda internet gerekir.' : err.message);
+    } finally {
+        opened?.close();
+        document.body.classList.remove('rb-busy');
+    }
 }
 // Silinen kitabın dosyası hemen değil, sonraki açılışta temizlenir; "Geri al" çalışsın
 async function loadFiles(fromServer) {
@@ -376,7 +418,7 @@ function bookRow(book) {
     card.className = 'lib-row';
     card.innerHTML = `<button type="button" class="lib-main">
             <span class="mzr-icon text-blue"><span class="material-symbols-rounded">${files.has(book.id) ? 'auto_stories' : 'menu_book'}</span></span>
-            <span class="lib-text"><b>${escapeHtml(book.title || 'İsimsiz')}</b><small>${escapeHtml(book.author || 'Yazar yok')}</small>${reading && total ? `<i class="lib-bar"><i style="width:${Math.min(100, read / total * 100)}%"></i></i>` : ''}</span>
+            <span class="lib-text"><b>${escapeHtml(book.title || 'İsimsiz')}</b><small>${escapeHtml([book.author, book.file?.kind?.toUpperCase()].filter(Boolean).join(', ') || 'Yazar yok')}</small>${reading && total ? `<i class="lib-bar"><i style="width:${Math.min(100, read / total * 100)}%"></i></i>` : ''}</span>
             <span class="lib-side">${reading ? `${read} / ${total}` : `${total} sayfa`}</span>
         </button>`;
     card.querySelector('button').onclick = () => selectBook(book);

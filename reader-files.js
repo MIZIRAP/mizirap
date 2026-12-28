@@ -50,6 +50,26 @@ export async function takeFile(file) {
 export const open = (buffer, kind) => kind === 'pdf' ? openPdf(buffer) : openEpub(buffer);
 export const pagesOf = (book) => book.kind === 'pdf' ? book.count : Math.max(1, Math.round(book.sizes.reduce((a, b) => a + b, 0) / CHARS_PER_PAGE));
 
+// Dosyanın içindeki bilgi çoğu PDF'te boş ya da anlamsızdır (bilgisayar adı, site adı); o zaman dosya adına bakılır
+const NOT_AUTHOR = /^(user|admin|administrator|pc|hp|asus|acer|lenovo|dell|casper|toshiba|windows|microsoft|owner|unknown|author|yazar|bilinmiyor|anonymous|kullanıcı)([ -]?(pc|inc\.?))?$|[\d@_]|www|\.(com|org|net)/i;
+const same = (a, b) => a.toLocaleLowerCase('tr') === b.toLocaleLowerCase('tr');
+/** { title, author, pages }: bulunamayan yazar boş kalır */
+export function describe(book, fileName) {
+    const bare = fileName.replace(/\.(pdf|epub)$/i, '').replace(/_+/g, ' ')
+        .replace(/[([][^)\]]*(z-?lib|library|\.(com|org|net)|pdfdrive)[^)\]]*[)\]]/gi, ' ').replace(/\s+/g, ' ').trim();
+    let title = book.title, author = NOT_AUTHOR.test(book.author) ? '' : book.author;
+    const tail = bare.match(/^(.+?) \(([^()]+)\)$/), parts = bare.split(/ [-–] /).map(p => p.trim()).filter(Boolean);
+    let [name, writer] = [bare, ''];
+    if (tail && !/\d/.test(tail[2])) [, name, writer] = tail;
+    else if (parts.length === 2 && /\d/.test(parts[0]) && !/\d/.test(parts[1])) [name, writer] = parts;
+    else if (parts.length === 2 && !/\d/.test(parts[0])) {
+        // "Yazar - Kitap" yaygın sıradır; içindeki ad ya da yazar tersini gösteriyorsa çevrilir
+        [writer, name] = parts;
+        if ((title && same(title, writer)) || (author && same(author, name))) [name, writer] = parts;
+    }
+    return { title: (title || name || 'İsimsiz').slice(0, 200), author: (author || writer).slice(0, 120), pages: pagesOf(book) };
+}
+
 const dense = (s) => s.replace(/\s+/g, '').length;
 const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
 
