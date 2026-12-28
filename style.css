@@ -764,7 +764,57 @@ main .mzr-chips.is-scroll { margin-inline: -24px; padding-inline: 24px; }
 
 /* Aynı başlık altındaki iki ekranın sekmesi */
 .view-tabs { width: calc(100% - 48px); max-width: 400px; margin: 8px auto 12px; }
-#book-read-btn { flex: none; width: 100%; margin-top: 16px; }
+
+/* Kitaplar ile Film ve Dizi: aynı düzen (books.js, movies.js) */
+.lib { width: 100%; max-width: 448px; margin: 0 auto; padding: 12px 24px 128px; display: flex; flex-direction: column; gap: 28px; }
+.lib-lists { display: flex; flex-direction: column; gap: 28px; }
+.lib-lists:empty { display: none; }
+.lib section > h2 { margin: 0 0 12px; font-size: 20px; line-height: 25px; font-weight: 700; letter-spacing: -0.016em; color: var(--label); }
+.lib section > h2 small { margin-left: 4px; font-size: 15px; font-weight: 600; color: var(--label-2); }
+.lib section > .mzr-link { min-height: 44px; margin-top: 4px; }
+.lib-tools { display: flex; flex-direction: column; gap: 14px; }
+.lib-none { padding: 20px 0; text-align: center; }
+.lib-text { flex: 1; min-width: 0; }
+.lib-text :is(b, small) { display: block; }
+.lib-text b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 16px; line-height: 20px; font-weight: 600; letter-spacing: -0.015em; color: var(--label); }
+.lib-text small { margin-top: 2px; font-size: 13px; line-height: 17px; color: var(--label-2); }
+.lib-now { display: flex; flex-direction: column; gap: 16px; padding: 18px; }
+.lib-now.hidden, .lib-empty.hidden { display: none; }
+.lib-top { display: flex; align-items: center; gap: 14px; }
+.lib-top h2 { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-size: 19px; line-height: 24px; font-weight: 700; letter-spacing: -0.02em; color: var(--label); }
+.lib-top p { margin: 3px 0 0; font-size: 14px; line-height: 19px; color: var(--label-2); overflow-wrap: anywhere; }
+.lib-top .page-btn { align-self: flex-start; }
+.lib-ring { position: relative; flex: none; display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; box-shadow: var(--inset-sm); }
+.lib-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.lib-ring circle { fill: none; stroke-width: 11; stroke: var(--blue); stroke-linecap: round; transition: stroke-dashoffset 0.5s ease; }
+.lib-ring .lib-ring-bed { stroke: var(--track); }
+.lib-ring b { font-size: 16px; font-weight: 700; color: var(--label); font-variant-numeric: tabular-nums; }
+.lib-pages { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lib-pages > div { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; font-size: 15px; color: var(--label-2); white-space: nowrap; }
+.lib-pages .mzr-round:disabled { opacity: 0.4; }
+@media (max-width: 374px) { .lib-pages > div { flex-direction: column; gap: 4px; } .lib-ring { width: 64px; height: 64px; } }
+#book-read-btn { flex: none; width: 100%; }
+.lib-file { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.lib-file.hidden { display: none; }
+.lib-now .lib-file { margin: -4px 0 -6px; padding-top: 6px; border-top: 0.5px solid var(--sep); }
+.lib-file > .material-symbols-rounded { flex: none; font-size: 22px; color: var(--label-2); }
+.lib-file-name { flex: 1; min-width: 0; }
+.lib-file-name :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-file-name b { font-size: 14px; line-height: 18px; font-weight: 600; color: var(--label); }
+.lib-file-name small { font-size: 12.5px; line-height: 16px; color: var(--label-2); }
+.lib-file-drop { flex: none; display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--red); font-size: 15px; font-weight: 600; }
+.lib-file-drop .material-symbols-rounded { font-size: 20px; }
+.lib-file.is-field { flex-wrap: wrap; }
+.lib-file.is-field .mzr-btn { flex: 1 0 100%; }
+.lib-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 26px 20px 20px; text-align: center; }
+.lib-empty p { margin: 0; font-size: 15px; line-height: 21px; color: var(--label-2); }
+.lib-empty .mzr-btn { flex: none; width: 100%; }
+.lib-row { display: flex; align-items: center; gap: 10px; min-height: 68px; padding-right: 14px; background: var(--card); }
+.lib-main { flex: 1; min-width: 0; min-height: 68px; display: flex; align-items: center; gap: 12px; padding: 12px 0 12px 14px; border: 0; background: none; text-align: left; }
+.lib-side { flex: none; font-size: 13px; font-weight: 600; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.lib-bar { display: block; height: 6px; margin-top: 8px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.lib-bar i { display: block; height: 100%; border-radius: 3px; background: var(--blue); }
+.swipe-row + .swipe-row > .lib-row::before { content: ''; position: absolute; top: 0; left: 66px; right: 0; height: 0.5px; background: var(--sep); }
 body.rb-busy { cursor: progress; }
 
 /* Aktif antrenman: ağırlık ve tekrar düğmeleri karta sığar */
@@ -791,11 +841,11 @@ body.rb-busy { cursor: progress; }
     .session-num { font-size: 16px; }
 }
 
-/* Kitap: kaldığın sayfa halkanın içine yazılır */
+/* Kitap: kaldığın sayfa */
 #book-active-pages {
-    width: 124px; height: 58px; padding: 0; border: 0; border-radius: 18px; text-align: center;
+    width: 92px; height: 46px; padding: 0; border: 0; border-radius: 15px; text-align: center; color: var(--label);
     background: var(--card); box-shadow: var(--inset-sm);
-    font-size: 36px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
+    font-size: 24px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
 }
 #book-active-pages:focus { outline: none; box-shadow: var(--inset-sm), 0 0 0 2px var(--blue); }
 #book-active-pages:disabled { opacity: 1; box-shadow: none; }

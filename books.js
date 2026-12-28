@@ -1,6 +1,6 @@
 import "./screens/books.js";
 import { db } from "./firebase-config.js";
-import { collection, onSnapshot, serverTimestamp, doc, writeBatch, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, onSnapshot, serverTimestamp, doc, writeBatch, query, orderBy, limit, deleteField } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, toMillisSafe, pickActiveBook, bookSummary, getLastActiveBookId, pendingEdit } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
@@ -11,11 +11,10 @@ import { fileIds, open, pagesOf, removeFile, saveFile, takeFile } from "./reader
 
 const RING = 314.159;           // ilerleme halkasının çevresi (yarıçap 50)
 const MAX_PAGES = 10000;
-const STATUS = {
-    to_read: ['Okunacak', 'text-ink-2'],
-    reading: ['Okuyorum', 'text-blue'],
-    finished: ['Bitti', 'text-green']
-};
+const MARKS_SHOWN = 3;
+const DONE_SHOWN = 5;
+const GROUPS = { reading: 'Okuyorum', to_read: 'Okunacak', finished: 'Bitti' };
+const statusOf = (b) => GROUPS[b.status] ? b.status : 'to_read';
 
 let currentUid = null;
 let books = [];
@@ -24,7 +23,8 @@ let editId = null;
 let files = new Set();          // dosyası bu cihazda olan kitaplar
 let cleaned = false;            // silinmiş kitapların dosyaları oturumda bir kez temizlenir
 let newFile = null;             // eklenmekte olan kitabın dosyası
-let fileFor = null;             // dosya seçici hangi kitap için açıldı; null ise yeni kitap
+let picking = { mode: 'add' };  // dosya seçici nereden açıldı: add (yeni kitap), edit (düzenleme) ya da card (karttan okuma)
+let allDone = false;
 let allMarks = false;
 
 const $ = (id) => document.getElementById(id);
@@ -68,22 +68,21 @@ function fillForm(mode, book) {
     $(`book-${mode}-title`).value = book?.title || '';
     $(`book-${mode}-author`).value = book?.author || '';
     $(`book-${mode}-pages`).value = book?.totalPages || '';
-    const status = STATUS[book?.status] ? book.status : 'to_read';
+    const status = book ? statusOf(book) : 'reading';
     document.querySelectorAll(`input[name="book-${mode}-status"]`).forEach(r => { r.checked = r.value === status; });
 }
 
-function openAdd(draft = null) {
-    newFile = draft?.file || null;
-    fillForm('add', draft);
-    $('book-add-file').textContent = newFile ? `${newFile.name} yüklenecek. Bilgileri kontrol edip kaydet.` : '';
-    $('book-add-file').classList.toggle('hidden', !newFile);
+function openAdd() {
+    newFile = null;
+    fillForm('add', null);
+    paintFile('add');
     openSheet('book-add-modal');
 }
 
 function openEdit(book) {
     editId = book.id;
     fillForm('edit', book);
-    $('book-edit-file').classList.toggle('hidden', !files.has(book.id));
+    paintFile('edit');
     openSheet('book-edit-modal');
 }
 
@@ -110,8 +109,8 @@ function saveNew() {
             data.file = fileInfo(newFile);
             if (!await keepFile(ref.id, newFile)) return;
             newFile = null;
-            setActive(ref.id);
         }
+        if (form.status === 'reading') setActive(ref.id);
         closeSheet('book-add-modal');
         await commit(
             batch => batch.set(ref, { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }),
@@ -163,41 +162,60 @@ async function keepFile(id, file) {
         return false;
     }
 }
-function chooseFile(book = null) {
-    fileFor = book?.id || null;
+const sizeText = (n) => !n ? '' : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} MB`;
+// Dosya satırı: dosya varsa adı ve silme düğmesi, yoksa (pencerelerde) seçme düğmesi
+function paintFile(mode) {
+    const id = mode === 'card' ? activeId : editId, book = books.find(b => b.id === id);
+    const file = mode === 'add' ? newFile : files.has(id) ? (book?.file || { name: 'Kitap dosyası' }) : null;
+    const box = $(`book-${mode}-file`);
+    if (mode === 'card') box.classList.toggle('hidden', !file);
+    box.innerHTML = file ? `<span class="material-symbols-rounded" aria-hidden="true">description</span><span class="lib-file-name"><b>${escapeHtml(file.name)}</b><small>${[(file.kind || '').toUpperCase(), sizeText(file.size)].filter(Boolean).join(', ')}</small></span><button type="button" class="lib-file-drop" data-file="drop" aria-label="${escapeHtml(file.name)} dosyasını sil"><span class="material-symbols-rounded">delete</span>Sil</button>`
+        : mode === 'card' ? '' : `<button type="button" class="mzr-btn mzr-secondary" data-file="pick"><span class="material-symbols-rounded">upload</span>PDF ya da EPUB seç</button>${mode === 'add' ? '<p class="mzr-note">Dosya seçersen aşağıdakiler kendiliğinden dolar. Basılı kitap için dosya gerekmez.</p>' : ''}`;
+}
+function onFileButton(mode, what) {
+    if (what === 'pick') chooseFile(mode, editId);
+    else if (what === 'drop' && mode === 'add') { newFile = null; paintFile('add'); }
+    else if (what === 'drop') dropFile(mode === 'card' ? activeId : editId);
+}
+function chooseFile(mode, id = null) {
+    picking = { mode, id };
     $('book-file-input').value = '';
     $('book-file-input').click();
 }
 async function onFile() {
-    const picked = $('book-file-input').files[0], id = fileFor, uid = currentUid;
+    const picked = $('book-file-input').files[0], { mode, id } = picking, uid = currentUid;
     if (!picked || !uid) return;
-    const btn = id ? $('book-read-btn') : $('book-upload-btn');
-    btn.disabled = true;
+    const btn = mode === 'card' ? $('book-read-btn') : $(`book-${mode}-file`).querySelector('button');
+    if (btn) btn.disabled = true;
     document.body.classList.add('rb-busy');
     let opened = null;
     try {
         const file = await takeFile(picked);
         opened = await open(file.buffer, file.kind);       // açılmayan dosya hiç saklanmaz
         if (uid !== currentUid) return;
-        if (id) {
-            const book = books.find(b => b.id === id);
-            if (!book || !await keepFile(id, file)) return;
+        if (mode === 'add') {
+            newFile = file;
+            const bare = picked.name.replace(/\.(pdf|epub)$/i, '').replace(/_+/g, ' ').trim();
+            const fill = (field, value) => { const el = $(`book-add-${field}`); el.value = el.value.trim() || value; };   // elle yazılan korunur
+            fill('title', opened.title || bare);
+            fill('author', opened.author || 'Bilinmiyor');
+            $('book-add-pages').value = Math.min(MAX_PAGES, pagesOf(opened));
+        } else {
+            if (!books.some(b => b.id === id) || !await keepFile(id, file)) return;
             const change = { file: fileInfo(file) };
             books = replaceBook(id, change);
             render();
             commit(batch => batch.update(bookRef(id), { ...change, updatedAt: serverTimestamp() }), books).catch(e => console.error(e));
-            openReader(books.find(b => b.id === id));
-        } else {
-            const bare = picked.name.replace(/\.(pdf|epub)$/i, '').replace(/[_]+/g, ' ').trim();
-            openAdd({ title: opened.title || bare, author: opened.author || 'Bilinmiyor', totalPages: Math.min(MAX_PAGES, pagesOf(opened)), status: 'reading', file });
+            if (mode === 'card') openReader(books.find(b => b.id === id));
         }
     } catch (err) {
         console.error('Dosya açılamadı:', err);
         alert(err instanceof TypeError ? 'Okuyucu yüklenemedi. İlk kullanımda internet gerekir.' : err.message);
     } finally {
         opened?.close();
-        btn.disabled = false;
+        if (btn) btn.disabled = false;
         document.body.classList.remove('rb-busy');
+        if (mode !== 'card' && currentUid) paintFile(mode);
     }
 }
 function openReader(book, jump) {
@@ -211,15 +229,24 @@ function onRead() {
     const book = activeBook();
     if (!book) return;
     if (files.has(book.id)) openReader(book);
-    else chooseFile(book);
+    else chooseFile('card', book.id);
 }
-async function dropFile() {
-    const id = editId;
-    if (!await showConfirm('Kaldığın yer ve altını çizdiklerin kalır. Yeniden okumak için dosyayı tekrar seçmen gerekir.', { title: 'Dosya kaldırılsın mı?', ok: 'Kaldır' })) return;
-    await removeFile(currentUid, id).catch(e => console.error(e));
+async function dropFile(id) {
+    const book = books.find(b => b.id === id), uid = currentUid;
+    if (!book || !await showConfirm('Dosya bu cihazdan silinir. Kitap listende kalır, kaldığın sayfa ve altını çizdiklerin silinmez.', { title: 'Dosya silinsin mi?', ok: 'Sil' })) return;
+    if (uid !== currentUid) return;
+    try {
+        await removeFile(uid, id);
+    } catch (err) {
+        console.error('Dosya silinemedi:', err);
+        alert('Dosya silinemedi. Uygulamayı kapatıp yeniden dene.');
+        return;
+    }
     files.delete(id);
-    closeSheet('book-edit-modal');
+    books = books.map(b => { if (b.id !== id) return b; const rest = { ...b }; delete rest.file; return rest; });
     render();
+    if (editId === id) paintFile('edit');
+    commit(batch => batch.update(bookRef(id), { file: deleteField(), updatedAt: serverTimestamp() }), books).catch(e => console.error(e));
 }
 // Silinen kitabın dosyası hemen değil, sonraki açılışta temizlenir; "Geri al" çalışsın
 async function loadFiles(fromServer) {
@@ -242,9 +269,8 @@ async function loadFiles(fromServer) {
 function renderMarks() {
     const book = activeBook(), marks = [...(book?.marks || [])].sort((a, b) => a.sec - b.sec || a.start - b.start);
     $('book-marks').classList.toggle('hidden', !marks.length);
-    $('book-marks').classList.toggle('flex', marks.length > 0);
-    $('book-marks-list').innerHTML = (allMarks ? marks : marks.slice(0, 5)).map(m => `<button type="button" class="mzr-row mzr-row-btn" data-mark-id="${escapeHtml(m.id)}"><span class="mzr-row-label rb-line">${escapeHtml(m.text)}${m.note ? `<small>${escapeHtml(m.note)}</small>` : ''}</span></button>`).join('');
-    $('book-marks-more').classList.toggle('hidden', allMarks || marks.length <= 5);
+    $('book-marks-list').innerHTML = (allMarks ? marks : marks.slice(0, MARKS_SHOWN)).map(m => `<button type="button" class="mzr-row mzr-row-btn" data-mark-id="${escapeHtml(m.id)}"><span class="mzr-row-label rb-line">${escapeHtml(m.text)}${m.note ? `<small>${escapeHtml(m.note)}</small>` : ''}</span></button>`).join('');
+    $('book-marks-more').classList.toggle('hidden', allMarks || marks.length <= MARKS_SHOWN);
     $('book-marks-more').textContent = `Tümünü göster (${marks.length})`;
 }
 
@@ -278,9 +304,6 @@ function setPages(value) {
     pendingPages.set(book.id, { readPages, status });
     books = replaceBook(book.id, { readPages, status });
     renderActive();
-    // Satır yeniden kurulmaz: sayı yazılırken başka satıra dokunulursa dokunuş kaybolmasın
-    const row = document.querySelector(`#books-all-list-new [data-book-id="${CSS.escape(book.id)}"]`);
-    if (row) paintProgress(row, activeBook());
 }
 
 const pendingPages = pendingEdit((id, data) => {
@@ -296,6 +319,7 @@ function selectBook(book) {
     setActive(book.id);
     allMarks = false;
     render();
+    $('book-active').scrollIntoView({ block: 'center' });
     commit(() => {}, books).catch(e => console.error(e));
 }
 
@@ -309,70 +333,56 @@ function render() {
 
 function renderActive() {
     const book = activeBook();
-    const readBtn = $('book-read-btn'), here = book && files.has(book.id);
-    readBtn.classList.toggle('hidden', !book);
-    readBtn.className = readBtn.className.replace(/mzr-(primary|secondary)/, here ? 'mzr-primary' : 'mzr-secondary');
-    readBtn.textContent = here ? (book.pos ? 'Okumaya devam et' : 'Oku') : book?.file ? 'Okumak için dosyayı seç' : 'PDF ya da EPUB ekle';
-    const read = Number(book?.readPages) || 0;
-    const total = Number(book?.totalPages) || 0;
+    $('book-active').classList.toggle('hidden', !book);
+    if (!book) return;
+    const readBtn = $('book-read-btn'), here = files.has(book.id);
+    // Dosyası başka cihazda duran kitap burada bir kez seçilir; dosyası hiç olmayan kitapta düğme çıkmaz
+    readBtn.classList.toggle('hidden', !here && !book.file);
+    readBtn.textContent = !here ? 'Okumak için dosyayı seç' : book.pos ? 'Okumaya devam et' : 'Oku';
+    paintFile('card');
+    const read = Number(book.readPages) || 0, total = Number(book.totalPages) || 0;
+    const part = total ? Math.min(1, read / total) : 0;
     const input = $('book-active-pages');
-    input.disabled = !book;
     if (input !== document.activeElement) input.value = read;   // yazılmakta olan sayı bozulmaz
     $('book-active-total').textContent = `/ ${total} sayfa`;
-    const titleBtn = $('book-active-title');
-    titleBtn.textContent = book ? (book.title || "İsimsiz") : "Aktif Kitap Yok";
-    titleBtn.disabled = !book;
-    titleBtn.setAttribute('aria-label', book ? `${book.title || "İsimsiz"} kitabını düzenle` : 'Aktif Kitap Yok');
-    $('book-progress-circle').style.strokeDashoffset = RING * (1 - (total ? Math.min(1, read / total) : 0));
-    $('book-active-minus').style.opacity = book && read > 0 ? "1" : "0.5";
-    $('book-active-plus').style.opacity = book && (!total || read < total) ? "1" : "0.5";
+    $('book-active-title').textContent = book.title || 'İsimsiz';
+    $('book-active-author').textContent = book.author || 'Yazar yok';
+    $('book-active-percent').textContent = `%${Math.floor(part * 100)}`;
+    $('book-progress-circle').style.strokeDashoffset = RING * (1 - part);
+    $('book-active-minus').disabled = read <= 0;
+    $('book-active-plus').disabled = Boolean(total) && read >= total;
 }
 
-function paintProgress(row, book) {
-    const [text, color] = STATUS[book.status] || STATUS.to_read;
-    const status = row.querySelector('.book-row-status');
-    status.textContent = text;
-    status.className = `book-row-status text-xs font-bold ${color}`;
-    row.querySelector('.book-row-pages').textContent = `${Number(book.readPages) || 0} / ${Number(book.totalPages) || 0}`;
-}
-
+// Karttaki kitap listede yinelenmez; ötekiler duruma göre gruplanır
 function renderList() {
-    const list = $('books-all-list-new');
-    if (!list) return;
-    if (books.length === 0) {
-        list.innerHTML = `<p class="text-sm text-ink-2 text-center py-4">Henüz kitap eklemedin.</p>`;
-        return;
-    }
+    const list = $('books-list');
+    $('book-empty').classList.toggle('hidden', books.length > 0);
     list.innerHTML = '';
-    // Seçili kitap en üstte, kalanlar son güncellenene göre
-    [...books].sort((a, b) => (b.id === activeId) - (a.id === activeId)).forEach(book => {
-        const card = document.createElement('div');
-        card.className = 'bg-page rounded-2xl p-4 flex gap-4 items-center cursor-pointer';
-        card.style.boxShadow = 'var(--raised)';
-        card.innerHTML = `
-                <div class="w-12 h-12 shrink-0 rounded-xl flex items-center justify-center" style="box-shadow: var(--inset);">
-                    <span class="material-symbols-rounded text-blue text-2xl">${files.has(book.id) ? 'auto_stories' : 'menu_book'}</span>
-                </div>
-                <div class="flex-1 min-w-0">
-                    <h4 class="font-bold text-ink truncate">${escapeHtml(book.title || "İsimsiz")}</h4>
-                    <p class="text-xs text-ink-2 truncate">${escapeHtml(book.author || "Yazar Yok")}</p>
-                </div>
-                <div class="shrink-0 flex flex-col items-end gap-1">
-                    <span class="book-row-status"></span>
-                    <span class="book-row-pages text-xs font-semibold text-ink"></span>
-                </div>`;
-        paintProgress(card, book);
-        const row = swipeRow(card, {
-            onEdit: () => {
-                pendingPages.flush();
-                openEdit(books.find(b => b.id === book.id) || book);
-            },
-            onDelete: () => removeBook(book.id)
-        });
-        row.dataset.bookId = book.id;
-        row.classList.add('mb-4');
-        card.addEventListener('click', () => selectBook(book));
-        list.appendChild(row);
+    for (const [status, title] of Object.entries(GROUPS)) {
+        const all = books.filter(b => b.id !== activeId && statusOf(b) === status);
+        if (!all.length) continue;
+        const cutOff = status === 'finished' && !allDone && all.length > DONE_SHOWN;
+        const section = document.createElement('section');
+        section.innerHTML = `<h2>${title} <small>${all.length}</small></h2><div class="mzr-group"></div>${cutOff ? `<button type="button" class="mzr-link">Tümünü göster (${all.length})</button>` : ''}`;
+        section.querySelector('.mzr-link')?.addEventListener('click', () => { allDone = true; renderList(); });
+        section.querySelector('.mzr-group').append(...(cutOff ? all.slice(0, DONE_SHOWN) : all).map(bookRow));
+        list.append(section);
+    }
+}
+
+function bookRow(book) {
+    const read = Number(book.readPages) || 0, total = Number(book.totalPages) || 0, reading = statusOf(book) === 'reading';
+    const card = document.createElement('div');
+    card.className = 'lib-row';
+    card.innerHTML = `<button type="button" class="lib-main">
+            <span class="mzr-icon text-blue"><span class="material-symbols-rounded">${files.has(book.id) ? 'auto_stories' : 'menu_book'}</span></span>
+            <span class="lib-text"><b>${escapeHtml(book.title || 'İsimsiz')}</b><small>${escapeHtml(book.author || 'Yazar yok')}</small>${reading && total ? `<i class="lib-bar"><i style="width:${Math.min(100, read / total * 100)}%"></i></i>` : ''}</span>
+            <span class="lib-side">${reading ? `${read} / ${total}` : `${total} sayfa`}</span>
+        </button>`;
+    card.querySelector('button').onclick = () => selectBook(book);
+    return swipeRow(card, {
+        onEdit: () => { pendingPages.flush(); openEdit(books.find(b => b.id === book.id) || book); },
+        onDelete: () => removeBook(book.id)
     });
 }
 
@@ -397,11 +407,10 @@ document.addEventListener('viewChanged', (e) => {
 
 export function initBooks(uid) {
     currentUid = uid;
-    $('add-book-btn-new').onclick = () => openAdd();
-    $('book-upload-btn').onclick = () => chooseFile();
+    $('book-add-btn').onclick = $('book-empty-add').onclick = openAdd;
     $('book-file-input').onchange = onFile;
     $('book-read-btn').onclick = onRead;
-    $('book-edit-file').onclick = dropFile;
+    ['add', 'edit', 'card'].forEach(mode => { $(`book-${mode}-file`).onclick = (e) => onFileButton(mode, e.target.closest('[data-file]')?.dataset.file); });
     $('book-marks-more').onclick = () => { allMarks = true; renderMarks(); };
     $('book-marks-list').onclick = (e) => {
         const id = e.target.closest('[data-mark-id]')?.dataset.markId, book = activeBook(), m = book?.marks?.find(x => x.id === id);
@@ -416,7 +425,7 @@ export function initBooks(uid) {
     $('book-edit-delete').onclick = () => { closeSheet('book-edit-modal'); removeBook(editId); };
     $('book-active-minus').onclick = () => stepPages(-1);
     $('book-active-plus').onclick = () => stepPages(1);
-    $('book-active-title').onclick = () => {
+    $('book-active-edit').onclick = () => {
         const book = activeBook();
         if (!book) return;
         pendingPages.flush();
@@ -438,6 +447,9 @@ export function clearBooks() {
     files = new Set();
     cleaned = false;
     newFile = null;
-    const list = $('books-all-list-new');
-    if (list) list.innerHTML = "";
+    picking = { mode: 'add' };
+    allMarks = allDone = false;
+    $('books-list').innerHTML = '';
+    $('book-active').classList.add('hidden');
+    $('book-marks').classList.add('hidden');
 }

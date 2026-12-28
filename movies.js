@@ -7,42 +7,24 @@ import { getDailySummaryRef } from "./dashboard.js";
 import { openSheet, closeSheet, isSheetOpen } from "./sheet.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
-import { markChip } from "./exercises.js";
 
-const STATUS = {
-    watchlist: ['İstek Listesi', 'text-amber'],
-    watching: ['İzliyorum', 'text-blue'],
-    completed: ['Bitti', 'text-green']
-};
-const FILTERS = {
-    'Tümü': () => true,
-    'Film': (m) => m.type === 'movie',
-    'Dizi': (m) => m.type !== 'movie',          // türsüz eski kayıtlar dizi sayılır
-    'İzlenenler': (m) => m.status === 'completed',
-    'İzlenecekler': (m) => m.status === 'watchlist',
-    'Devam Edenler': (m) => statusOf(m) === 'watching'
-};
+const GROUPS = { watching: 'İzliyorum', watchlist: 'İzlenecek', completed: 'Bitti' };
+const DONE_SHOWN = 5;
+const SEARCH_FROM = 6;          // bundan az içerikte arama kutusu yer kaplamaz
+const isMovie = (m) => m.type === 'movie';      // türsüz eski kayıtlar dizi sayılır
 const SERIES_FIELDS = { totalSeason: 'total-season', totalEpisode: 'total-episode', season: 'season', episode: 'episode' };
 
 let currentUid = null;
 let movies = [];
 let editId = null;
-let filter = 'Tümü';
+let type = 'all';
 let search = '';
+let allDone = false;
+let movedAt = 0;                // satır başka gruba geçince hemen gelen ikinci dokunuş alttaki satıra işlemesin
 
 const $ = (id) => document.getElementById(id);
-const statusOf = (m) => STATUS[m.status] ? m.status : 'watching';
+const statusOf = (m) => GROUPS[m.status] ? m.status : 'watching';
 const movieRef = (id) => doc(db, "users", currentUid, "movies", id);
-
-window.handleMovieSearch = (value) => {
-    search = foldText(value);
-    render();
-};
-window.filterMovies = (category, btn) => {
-    filter = category;
-    markChip(btn);
-    render();
-};
 
 function commit(change, nextMovies) {
     const batch = writeBatch(db);
@@ -61,9 +43,11 @@ let heldOrder = null;           // art arda dokunurken satırlar yer değiştirm
 // Toplam 1 ise bölüm sayısı hiç girilmemiş demektir (asistanla eklenen diziler)
 const knownEpisodes = (m) => Number(m.totalEpisode) > 1 ? Number(m.totalEpisode) : 0;
 
-// İzlenen dizide sıradaki adım: bölüm, sezon ya da bitirme
+// Satırdaki düğme: başlama, sonraki bölüm, sonraki sezon ya da bitirme
 function nextStep(m) {
-    if (m.type === 'movie' || statusOf(m) !== 'watching') return null;
+    if (statusOf(m) === 'completed') return null;
+    if (statusOf(m) === 'watchlist') return { label: 'Başla', data: { status: 'watching' } };
+    if (isMovie(m)) return { label: 'İzledim', data: { status: 'completed' } };
     const season = Number(m.season) || 1;
     const episode = Number(m.episode) || 1;
     const total = knownEpisodes(m);
@@ -75,7 +59,8 @@ function nextStep(m) {
 function advance(id) {
     const movie = movies.find(m => m.id === id);
     const step = movie && nextStep(movie);
-    if (!step) return;
+    if (!step || Date.now() - movedAt < 500) return;
+    if (step.data.status) movedAt = Date.now();
     heldOrder = heldOrder || movies.map(m => m.id);
     const change = { ...step.data, updatedAt: new Date() };
     pendingStep.set(id, change);
@@ -184,46 +169,39 @@ function removeMovie(id) {
 
 // ---------- Görünüm ----------
 function render() {
-    const list = $('movies-all-list-new');
-    if (!list) return;
-    const shown = movies.filter(m => FILTERS[filter](m) && (!search || foldText(m.title || 'İsimsiz').includes(search)));
-    if (shown.length === 0) {
-        list.innerHTML = `<p class="text-center text-ink-2 py-8 text-sm">${movies.length ? 'Hiçbir içerik bulunamadı.' : 'Henüz film ya da dizi eklemedin.'}</p>`;
-        return;
+    const list = $('movies-list');
+    $('movie-empty').classList.toggle('hidden', movies.length > 0);
+    $('movie-tools').classList.toggle('hidden', movies.length < 2);
+    $('movie-search-box').classList.toggle('hidden', movies.length < SEARCH_FROM && !search);
+    const shown = movies.filter(m => (type === 'all' || isMovie(m) === (type === 'movie')) && (!search || foldText(m.title || 'İsimsiz').includes(search)));
+    list.innerHTML = movies.length && !shown.length ? '<p class="mzr-note lib-none">Buna uyan bir kayıt yok.</p>' : '';
+    for (const [status, title] of Object.entries(GROUPS)) {
+        const all = shown.filter(m => statusOf(m) === status);
+        if (!all.length) continue;
+        const cutOff = status === 'completed' && !allDone && !search && all.length > DONE_SHOWN;
+        const section = document.createElement('section');
+        section.innerHTML = `<h2>${title} <small>${all.length}</small></h2><div class="mzr-group"></div>${cutOff ? `<button type="button" class="mzr-link">Tümünü göster (${all.length})</button>` : ''}`;
+        section.querySelector('.mzr-link')?.addEventListener('click', () => { allDone = true; render(); });
+        section.querySelector('.mzr-group').append(...(cutOff ? all.slice(0, DONE_SHOWN) : all).map(movieRow));
+        list.append(section);
     }
-    list.innerHTML = '';
-    shown.forEach(movie => {
-        const isMovie = movie.type === 'movie';
-        const [statusText, statusColor] = STATUS[statusOf(movie)];
-        const sub = isMovie ? 'Film'
-            : `Sezon ${Number(movie.season) || 1} • Bölüm ${Number(movie.episode) || 1}${knownEpisodes(movie) ? ` / ${knownEpisodes(movie)}` : ''}`;
-        const step = nextStep(movie);
-        const card = document.createElement('div');
-        card.className = 'bg-page rounded-2xl p-4 flex gap-4 items-center';
-        card.style.boxShadow = 'var(--raised)';
-        card.innerHTML = `
-                <div class="w-12 h-12 shrink-0 rounded-xl flex items-center justify-center" style="box-shadow: var(--inset);">
-                    <span class="material-symbols-rounded text-blue text-2xl">${isMovie ? 'movie' : 'live_tv'}</span>
-                </div>
-                <div class="flex flex-col flex-1 min-w-0">
-                    <span class="text-sm font-bold text-ink truncate">${escapeHtml(movie.title || 'İsimsiz')}</span>
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs text-ink-2${step ? '' : ' truncate'}">${sub}</span>
-                        ${step ? '' : `<span class="text-[10px] ${statusColor} font-bold ml-auto">${statusText}</span>`}
-                    </div>
-                </div>
-                ${step ? `<button type="button" class="episode-next" aria-label="${escapeHtml(movie.title || 'İsimsiz')}: ${step.label}">${step.label}</button>` : ''}`;
-        card.querySelector('.episode-next')?.addEventListener('click', () => advance(movie.id));
-        const row = swipeRow(card, {
-            onEdit: () => {
-                pendingStep.flush();
-                openEdit(movie);
-            },
-            onDelete: () => removeMovie(movie.id)
-        });
-        row.classList.add('mb-4');
-        list.appendChild(row);
-    });
+}
+
+function movieRow(movie) {
+    const step = nextStep(movie), total = knownEpisodes(movie), episode = Number(movie.episode) || 1;
+    const going = !isMovie(movie) && statusOf(movie) === 'watching';
+    const sub = isMovie(movie) ? 'Film' : going ? `${Number(movie.season) || 1}. sezon, ${episode}${total ? ` / ${total}` : '.'} bölüm` : 'Dizi';
+    const name = escapeHtml(movie.title || 'İsimsiz');
+    const card = document.createElement('div');
+    card.className = 'lib-row';
+    card.innerHTML = `<button type="button" class="lib-main" aria-label="${name}, ${sub}. Düzenle">
+            <span class="mzr-icon text-blue"><span class="material-symbols-rounded">${isMovie(movie) ? 'movie' : 'live_tv'}</span></span>
+            <span class="lib-text"><b>${name}</b><small>${sub}</small>${going && total ? `<i class="lib-bar"><i style="width:${Math.min(100, episode / total * 100)}%"></i></i>` : ''}</span>
+        </button>${step ? `<button type="button" class="episode-next" aria-label="${name}: ${step.label}">${step.label}</button>` : ''}`;
+    const edit = () => { pendingStep.flush(); openEdit(movies.find(m => m.id === movie.id) || movie); };
+    card.querySelector('.lib-main').onclick = edit;
+    card.querySelector('.episode-next')?.addEventListener('click', () => advance(movie.id));
+    return swipeRow(card, { onEdit: edit, onDelete: () => removeMovie(movie.id) });
 }
 
 // ---------- Oturum ----------
@@ -254,7 +232,15 @@ export function initMovies(uid) {
         ['add', 'edit'].forEach(mode => document.querySelectorAll(`input[name="movie-${mode}-type-radio"]`)
             .forEach(r => r.addEventListener('change', () => syncSeriesFields(mode))));
     }
-    $('add-movie-btn-new').onclick = openAdd;
+    $('movie-add-btn').onclick = $('movie-empty-add').onclick = openAdd;
+    $('movie-search-input').oninput = (e) => { search = foldText(e.target.value); render(); };
+    $('movie-type').onclick = (e) => {
+        const btn = e.target.closest('[data-type]');
+        if (!btn) return;
+        type = btn.dataset.type;
+        $('movie-type').querySelectorAll('button').forEach(b => { b.classList.toggle('is-on', b === btn); b.setAttribute('aria-pressed', b === btn); });
+        render();
+    };
     $('movie-add-backdrop').onclick = () => closeSheet('movie-add-modal');
     $('movie-edit-backdrop').onclick = () => closeSheet('movie-edit-modal');
     $('movie-add-save').onclick = saveNew;
@@ -269,6 +255,6 @@ export function clearMovies() {
     movies = [];
     heldOrder = null;
     editId = null;
-    const list = $('movies-all-list-new');
-    if (list) list.innerHTML = '';
+    allDone = false;
+    $('movies-list').innerHTML = '';
 }
