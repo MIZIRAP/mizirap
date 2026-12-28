@@ -790,53 +790,17 @@ function renderTransactions(isFromScroll = false) {
     let currentMonthIncomeCents = 0;
     let currentMonthExpenseCents = 0;
 
-    const barsContainer = document.getElementById("finance-expense-bars");
-    let categoryExpenses = {};
-
     monthTxs.forEach(tx => {
         const val = toCents(tx.amount);
         const change = tx.type === 'income' ? val : -val;
         currentMonthBalanceCents += change;
 
-        if (tx.type === 'expense') {
-            currentMonthExpenseCents += val;
-            if (!categoryExpenses[tx.categoryId]) categoryExpenses[tx.categoryId] = 0;
-            categoryExpenses[tx.categoryId] += val;
-        } else {
-            currentMonthIncomeCents += val;
-        }
+        if (tx.type === 'expense') currentMonthExpenseCents += val;
+        else currentMonthIncomeCents += val;
     });
     const currentMonthBalance = fromCents(currentMonthBalanceCents);
     const currentMonthIncome = fromCents(currentMonthIncomeCents);
     const currentMonthExpense = fromCents(currentMonthExpenseCents);
-
-    if (barsContainer) {
-        if (currentMonthExpenseCents === 0) {
-            barsContainer.innerHTML = '<div class="text-sm text-ink-2 italic">Henüz harcama yok.</div>';
-        } else {
-            const sortedCats = Object.keys(categoryExpenses).sort((a, b) => categoryExpenses[b] - categoryExpenses[a]);
-            const colors = ['purple', 'blue', 'green', 'amber'];
-
-            barsContainer.innerHTML = sortedCats.slice(0, 4).map((catId, index) => {
-                const amount = categoryExpenses[catId];
-                const percentage = Math.round((amount / currentMonthExpenseCents) * 100);
-                const catObj = financeCategories.find(c => c.id === catId) || { name: 'Genel' };
-                const color = colors[index];
-
-                return `
-                <div class="flex flex-col gap-2">
-                    <div class="flex justify-between items-center">
-                        <span class="text-sm font-bold text-ink">${escapeHtml(catObj.name)}</span>
-                        <span class="text-sm font-bold text-${color}">%${percentage}</span>
-                    </div>
-                    <div class="h-2 w-full bg-track rounded-full relative overflow-hidden">
-                        <div class="absolute inset-y-0 left-0 rounded-full bg-${color}" style="width: ${percentage}%;"></div>
-                    </div>
-                </div>
-                `;
-            }).join('');
-        }
-    }
 
     if(balanceEl) {
         balanceEl.textContent = formatFinMoney(currentMonthBalance);

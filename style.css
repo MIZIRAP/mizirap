@@ -234,7 +234,6 @@ input::placeholder, textarea::placeholder { color: var(--label-3) !important; op
 .bg-amber-soft { background-color: color-mix(in srgb, var(--amber) 14%, transparent); }
 .border-sep { border-color: var(--sep); }
 .border-blue, .focus\:border-blue:focus { border-color: var(--blue); }
-.border-red { border-color: var(--red); }
 .border-t-blue { border-top-color: var(--blue); }
 .focus\:ring-blue:focus { --tw-ring-color: var(--blue); }
 .focus\:ring-purple:focus { --tw-ring-color: var(--purple); }
@@ -647,7 +646,6 @@ main .mzr-chips.is-scroll { margin-inline: -24px; padding-inline: 24px; }
 .mzr-group { border-radius: 22px; background: var(--card) var(--sheen); box-shadow: var(--raised); overflow: hidden; }
 .mzr-group > .mzr-note { padding: 16px; }
 .mzr-list { max-height: 292px; overflow-y: auto; overscroll-behavior: contain; }
-.mzr-results { max-height: 220px; overflow-y: auto; }
 .mzr-row {
     position: relative; width: 100%; min-height: 50px; padding: 8px 10px 8px 16px;
     display: flex; align-items: center; gap: 10px;
@@ -729,15 +727,12 @@ main .mzr-chips.is-scroll { margin-inline: -24px; padding-inline: 24px; }
     transform: rotate(-90deg);
     transform-origin: 50% 50%;
 }
-.accordion-content { max-height: 0; overflow: hidden; opacity: 0; transition: max-height 0.4s var(--spring), opacity 0.25s ease-out, margin 0.3s ease-out; }
-.accordion-content.expanded { opacity: 1; }
 .chevron { transition: transform 0.3s var(--spring); }
 .expanded > .accordion-header .chevron { transform: rotate(180deg); }
 .expandable-content { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.36s var(--spring); }
 .expandable-content.expanded { grid-template-rows: 1fr; visibility: visible; }
 .expandable-inner { overflow: hidden; }
 .expandable-content:not(.expanded) .expandable-inner { padding-block: 0 !important; }
-.icon-md { font-size: 20px !important; }
 
 .auth-tab.active { background-color: var(--card); color: var(--blue); font-weight: 600; box-shadow: var(--raised-sm); }
 #auth-screen h1 { font-size: 34px; line-height: 40px; font-weight: 700; letter-spacing: -0.028em; color: var(--label); }
@@ -953,8 +948,6 @@ button.fin-bar { width: 100%; padding: 0; border: 0; background: none; text-alig
 }
 [data-widget-id] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 [data-widget-id] img, [data-widget-id] svg { -webkit-user-drag: none; }
-.ex-sortable-ghost, .day-sortable-ghost { opacity: 0 !important; visibility: hidden !important; }
-.ex-sortable-ghost *, .day-sortable-ghost * { opacity: 0 !important; box-shadow: none !important; background: transparent !important; }
 
 /* Silinen her şeyden sonra çıkan silik "Geri al" düğmesi; pencerelerin de üstünde durur */
 .mzr-undo {
