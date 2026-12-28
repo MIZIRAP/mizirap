@@ -1659,7 +1659,11 @@ async function deleteAccountAndAllData() {
             await batch.commit();
         }
 
-        // 3. Clear user-scoped localStorage entries
+        // 3. Clear push registrations on server (all devices of this user) & user-scoped localStorage entries
+        await Promise.race([
+            import('./push.js').then(m => m.unregisterAllPushOnDelete()).catch(() => {}),
+            new Promise(done => setTimeout(done, 2000))
+        ]);
         const uid = currentUid;
         // "uid" anahtarı kalır: çıkış algılanınca app.js sayfayı yenileyip onu da siler
         Object.keys(localStorage)

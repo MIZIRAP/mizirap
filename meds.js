@@ -14,6 +14,10 @@ let currentUid = null;
 let medsItems = [];
 let medsLogs = [];
 let medsSymptoms = [];
+let medsItemsLoaded = false;
+let medsLogsLoaded = false;
+let medsItemsServerSynced = false;
+let medsLogsServerSynced = false;
 
 let itemsFilter = 'all';   // 'all' | 'ilac' | 'takviye' | 'vitamin'
 let selectedDateStr = formatLocalDateYMD();
@@ -74,7 +78,7 @@ function loadPrefs(uid) {
 }
 
 function savePrefs() {
-    queueMicrotask(() => document.dispatchEvent(new CustomEvent('mizirap:planChanged')));
+    queueMicrotask(() => document.dispatchEvent(new CustomEvent('mizirap:planChanged', { detail: { scope: 'meds', mutated: true, immediate: true } })));
     if (!currentUid) return;
     try {
         localStorage.setItem(getPrefsKey(currentUid), JSON.stringify(medsPrefs));
@@ -269,6 +273,10 @@ export async function refreshDashboardMedsWidget(uid) {
 export function initMeds(uid) {
     if (!uid) return;
     currentUid = uid;
+    medsItemsLoaded = false;
+    medsLogsLoaded = false;
+    medsItemsServerSynced = false;
+    medsLogsServerSynced = false;
     selectedDateStr = lastTodayStr = formatLocalDateYMD();
     loadPrefs(uid);
     setupMedsEvents();
@@ -289,6 +297,10 @@ export function clearMeds() {
     medsItems = [];
     medsLogs = [];
     medsSymptoms = [];
+    medsItemsLoaded = false;
+    medsLogsLoaded = false;
+    medsItemsServerSynced = false;
+    medsLogsServerSynced = false;
     editingMedId = null;
 }
 
@@ -315,10 +327,17 @@ function startMedsListeners(uid) {
     if (!uid) return;
     const itemsQ = query(collection(db, "users", uid, "meds_items"));
     registerFirestoreListener('meds_items', onSnapshot(itemsQ, snap => {
+        const wasLoaded = medsItemsLoaded;
+        const fromCache = Boolean(snap.metadata?.fromCache);
+        if (!fromCache) medsItemsServerSynced = true;
+        medsItemsLoaded = true;
         medsItems = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         renderAllMedsViews();
         updateDashboardMedsWidget();
-        document.dispatchEvent(new CustomEvent('mizirap:planChanged'));
+        const mutated = wasLoaded && snap.docChanges().length > 0;
+        document.dispatchEvent(new CustomEvent('mizirap:planChanged', {
+            detail: { scope: 'meds', meds: medsItems, logs: medsLogs, fromCache: !(medsItemsServerSynced && medsLogsServerSynced) || fromCache, mutated }
+        }));
     }, err => console.error('meds_items listener error:', err)));
 
     const startWindow = minSelectableDateStr();
@@ -328,8 +347,15 @@ function startMedsListeners(uid) {
         orderBy("dateStr", "desc")
     );
     registerFirestoreListener('meds_logs', onSnapshot(logsQ, snap => {
+        const wasLoaded = medsLogsLoaded;
+        const fromCache = Boolean(snap.metadata?.fromCache);
+        if (!fromCache) medsLogsServerSynced = true;
+        medsLogsLoaded = true;
         medsLogs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        document.dispatchEvent(new CustomEvent('mizirap:planChanged'));
+        const mutated = wasLoaded && snap.docChanges().length > 0;
+        document.dispatchEvent(new CustomEvent('mizirap:planChanged', {
+            detail: { scope: 'meds', meds: medsItems, logs: medsLogs, fromCache: !(medsItemsServerSynced && medsLogsServerSynced) || fromCache, mutated }
+        }));
         renderAllMedsViews();
         updateDashboardMedsWidget();
     }, err => console.error('meds_logs listener error:', err)));
@@ -695,6 +721,7 @@ export async function writeDose(uid, dose, status) {
         dose.status = prevStatus;
         throw err;
     }
+    document.dispatchEvent(new CustomEvent('mizirap:planChanged', { detail: { scope: 'meds', mutated: true } }));
     return { snoozedUntil, stock };
 }
 
@@ -769,7 +796,8 @@ function renderItemsTab() {
 function deleteMedItem(med) {
     return deleteWithUndo([doc(db, "users", currentUid, "meds_items", med.id)], {
         label: 'Kayıt silindi',
-        errorText: 'Kayıt silinirken hata oluştu.'
+        errorText: 'Kayıt silinirken hata oluştu.',
+        onUndo: () => document.dispatchEvent(new CustomEvent('mizirap:planChanged', { detail: { scope: 'meds', mutated: true } }))
     });
 }
 

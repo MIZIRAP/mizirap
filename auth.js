@@ -143,9 +143,11 @@ export function setupAuthUI() {
         }
     }
 
-    // Çıkış yap
+    // Çıkış yap (önce bu cihazın bildirim kaydını sunucudan sil, ağ yoksa çıkışı bekletme)
     document.addEventListener("click", (e) => {
-        if (e.target.closest(".logout-trigger")) signOut(auth);
+        if (!e.target.closest(".logout-trigger")) return;
+        const cleanup = import("./push.js").then(m => m.unregisterPushOnLogout()).catch(() => {});
+        Promise.race([cleanup, new Promise(done => setTimeout(done, 1500))]).finally(() => signOut(auth));
     });
 
     // Doğrulama e-postası tekrar gönder

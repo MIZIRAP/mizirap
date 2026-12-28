@@ -29,6 +29,7 @@ const CHECK_MS = 10_000;
 let currentUid = null;
 let items = [];
 let loaded = false;
+let serverSynced = false;
 let loadError = false;
 let timer = null;
 let shown = null;                  // ekrandaki kart: { id, key }
@@ -420,7 +421,7 @@ function bindEvents() {
         try { localStorage.setItem(notifyKey(), sw.checked ? '1' : '0'); } catch {}
         pushState = '';
         drawPushNote();
-        document.dispatchEvent(new CustomEvent('mizirap:planChanged'));
+        document.dispatchEvent(new CustomEvent('mizirap:planChanged', { detail: { scope: 'reminders', mutated: true, immediate: true } }));
     });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
     document.addEventListener('viewChanged', (e) => {
@@ -433,12 +434,18 @@ function startRemindersListener(uid) {
     loadError = false;
     if (!loaded) render();
     registerFirestoreListener(LISTENER, onSnapshot(collection(db, "users", uid, "reminders"), snap => {
+        const wasLoaded = loaded;
+        const fromCache = Boolean(snap.metadata?.fromCache);
+        if (!fromCache) serverSynced = true;
         items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         loaded = true;
         loadError = false;
         render();
         check();
-        document.dispatchEvent(new CustomEvent('mizirap:planChanged'));
+        const mutated = wasLoaded && snap.docChanges().length > 0;
+        document.dispatchEvent(new CustomEvent('mizirap:planChanged', {
+            detail: { scope: 'reminders', items, fromCache: !serverSynced && fromCache, mutated }
+        }));
     }, err => {
         console.error('Hatırlatıcılar yüklenemedi:', err);
         if (!loaded) {
@@ -451,6 +458,7 @@ function startRemindersListener(uid) {
 export function initReminders(uid) {
     currentUid = uid;
     loaded = false;
+    serverSynced = false;
     loadError = false;
     bindEvents();
     render();
@@ -474,6 +482,7 @@ export function clearReminders() {
     currentUid = null;
     items = [];
     loaded = false;
+    serverSynced = false;
     loadError = false;
     announced.clear();
 }

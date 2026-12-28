@@ -2839,6 +2839,7 @@ export async function executeAiTool(funcCall) {
                         updatedAt: serverTimestamp()
                     });
                     await refreshDashboardMedsWidget(currentUid).catch(() => {});
+                    document.dispatchEvent(new CustomEvent('mizirap:planChanged', { detail: { scope: 'meds', mutated: true } }));
                     message = `'${name}' (${timing}${times.length ? ', ' + times.join(', ') : ''}${stockCount !== null ? ', stok: ' + stockCount : ''}) eklendi.`;
                 }
 
@@ -2847,9 +2848,13 @@ export async function executeAiTool(funcCall) {
                 const uid = currentUid;
                 await deleteWithUndo([doc(userCol("meds_items"), target.id)], {
                     label: 'Kayıt silindi',
-                    onUndo: () => { refreshDashboardMedsWidget(uid).catch(() => {}); }
+                    onUndo: () => {
+                        refreshDashboardMedsWidget(uid).catch(() => {});
+                        document.dispatchEvent(new CustomEvent('mizirap:planChanged', { detail: { scope: 'meds', mutated: true } }));
+                    }
                 });
                 await refreshDashboardMedsWidget(uid).catch(() => {});
+                document.dispatchEvent(new CustomEvent('mizirap:planChanged', { detail: { scope: 'meds', mutated: true } }));
                 message = `'${target.name}' ilaç/takviye listesinden silindi.`;
 
             } else if (funcCall.name === "log_med_dose") {

@@ -223,8 +223,22 @@ onAuthStateChanged(auth, async (user) => {
         // Eğer daha önceden uygulamaya girilmişse (DOM kirlenmiş olabilir), en temiz çıkış sayfa yenilemektir.
         if (localStorage.getItem('uid')) {
             localStorage.removeItem('uid');
-            // Çıkıştan sonra bu cihaza hesabın bildirimleri gelmesin
-            const leave = (async () => (await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription())?.unsubscribe())();
+            // Çıkıştan sonra bu cihaza hesabın bildirimleri gelmesin (IndexedDB planı ve abonelik temizliği)
+            const leave = (async () => {
+                try {
+                    const open = indexedDB.open('mizirap-push', 1);
+                    open.onupgradeneeded = () => open.result.createObjectStore('plan');
+                    await new Promise(res => {
+                        open.onerror = res;
+                        open.onsuccess = () => {
+                            const tx = open.result.transaction('plan', 'readwrite');
+                            tx.objectStore('plan').put([], 'items');
+                            tx.oncomplete = tx.onerror = () => { open.result.close(); res(); };
+                        };
+                    });
+                } catch {}
+                await (await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription())?.unsubscribe();
+            })();
             Promise.race([leave.catch(() => {}), new Promise(done => setTimeout(done, 1500))]).then(() => window.location.reload());
             return;
         }
@@ -493,10 +507,47 @@ document.addEventListener('viewChanged', (e) => {
 });
 
 // Uygulama kapalıyken bildirim planı (push.js)
+let _pushPromise = null;
+function loadPush() {
+    if (!_pushPromise) {
+        _pushPromise = import('./push.js').catch(err => {
+            _pushPromise = null;
+            throw err;
+        });
+    }
+    return _pushPromise;
+}
+
+function hasPushWork(uid) {
+    try {
+        if (localStorage.getItem(`miz_reminders_notify_${uid}`) === '1') return true;
+        if (JSON.parse(localStorage.getItem(`miz_meds_prefs_${uid}`) || '{}').notifyEnabled) return true;
+        const sent = localStorage.getItem(`miz_push_sent_${uid}`) || '';
+        if (sent.includes('|dirty:')) return true;
+    } catch {}
+    return false;
+}
+
 function startPush(uid) {
     if (localStorage.getItem('uid') !== uid) return;
-    import('./push.js').then(m => m.syncPush(uid)).catch(err => console.warn('Bildirim planı hazırlanamadı:', err));
+    const go = () => loadPush().then(m => m.syncPush(uid)).catch(err => console.warn('Bildirim planı hazırlanamadı:', err));
+    if (hasPushWork(uid)) { go(); return; }
+    // Bildirim kapalıysa yalnızca yarım kalmış eski abonelik varsa push.js'i yükle
+    navigator.serviceWorker?.getRegistration?.()
+        .then(r => r?.pushManager?.getSubscription?.())
+        .then(sub => { if (sub && localStorage.getItem('uid') === uid) go(); })
+        .catch(() => {});
 }
+
+// İlk 7 saniyede yapılan silme/değişiklik kaçmasın diye planChanged açılıştan itibaren dinlenir
+window.__mizPushHooked = true;
+document.addEventListener('mizirap:planChanged', (e) => {
+    const uid = localStorage.getItem('uid');
+    if (!uid) return;
+    const detail = e.detail || {};
+    if (detail.mutated === false && !hasPushWork(uid)) return;
+    loadPush().then(m => m.syncPush(uid, detail)).catch(err => console.warn('Bildirim planı güncellenemedi:', err));
+});
 
 function startWeekly(uid) {
     if (localStorage.getItem('uid') !== uid || new Date().getDay() !== 0) return;

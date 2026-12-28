@@ -1018,6 +1018,7 @@ export const extraTools = {
             if (!Object.keys(next).length) throw new Error("Değişecek alan belirtilmedi.");
             await updateDoc(doc(ctx.userCol("meds_items"), med.id), { ...next, updatedAt: serverTimestamp() });
             await refreshDashboardMedsWidget(ctx.uid).catch(() => {});
+            document.dispatchEvent(new CustomEvent('mizirap:planChanged', { detail: { scope: 'meds', mutated: true } }));
             return `'${med.name}' güncellendi.`;
         }
     },
@@ -1126,7 +1127,10 @@ export const extraTools = {
             if (a.repeat === 'gunler' && !days.length) throw new Error("Gün listesi gerekli.");
             const data = buildReminder({ title: a.title, kind: a.kind, time: a.time, days, dateStr: textOf(a.date), everyHours: a.every_hours, until: a.until });
             const ref = await addDoc(ctx.userCol("reminders"), { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-            offerUndo('Hatırlatıcı kuruldu', () => ctx.quietly(deleteDoc(ref)));
+            document.dispatchEvent(new CustomEvent('mizirap:planChanged', { detail: { scope: 'reminders', mutated: true } }));
+            offerUndo('Hatırlatıcı kuruldu', () => ctx.quietly(deleteDoc(ref).then(() => {
+                document.dispatchEvent(new CustomEvent('mizirap:planChanged', { detail: { scope: 'reminders', mutated: true } }));
+            })));
             return `Kuruldu: ${data.title}, ${data.times[0]}, ${data.dateStr || repeatText(data)}. ${pushOn(ctx.uid) ? 'Uygulama kapalıyken de bildirim gelecek.' : 'Uygulama kapalıyken bildirim için Hatırlatıcılar ekranındaki ayar açılmalı.'}`;
         }
     },
@@ -1169,7 +1173,10 @@ export const extraTools = {
             const { done, snooze } = r;
             const old = Object.fromEntries(['title', 'kind', 'times', 'days', 'dateStr', 'active', 'routineId'].map(k => [k, r[k] ?? null]));
             await updateDoc(ref, { ...data, done: { dateStr: formatLocalDateYMD(now), time: now.toTimeString().slice(0, 5) }, snooze: null, updatedAt: serverTimestamp() });
-            offerUndo('Hatırlatıcı değişti', () => ctx.quietly(updateDoc(ref, { ...old, done: done ?? null, snooze: snooze ?? null })));
+            document.dispatchEvent(new CustomEvent('mizirap:planChanged', { detail: { scope: 'reminders', mutated: true } }));
+            offerUndo('Hatırlatıcı değişti', () => ctx.quietly(updateDoc(ref, { ...old, done: done ?? null, snooze: snooze ?? null }).then(() => {
+                document.dispatchEvent(new CustomEvent('mizirap:planChanged', { detail: { scope: 'reminders', mutated: true } }));
+            })));
             const next = { ...r, ...data };
             return `Güncellendi: ${next.title}, ${next.times[0]}, ${next.dateStr || repeatText(next)}${next.active ? '' : ' (kapalı)'}.`;
         }
@@ -1180,7 +1187,11 @@ export const extraTools = {
         describe: a => `🗑️ Hatırlatıcıyı Sil: ${a.title}`,
         async run(a, ctx) {
             const r = ctx.findByName(await ctx.readAll("reminders"), a.title, 'hatırlatıcı', 'title');
-            await deleteWithUndo([doc(ctx.userCol("reminders"), r.id)], { label: 'Hatırlatıcı silindi' });
+            await deleteWithUndo([doc(ctx.userCol("reminders"), r.id)], {
+                label: 'Hatırlatıcı silindi',
+                onUndo: () => document.dispatchEvent(new CustomEvent('mizirap:planChanged', { detail: { scope: 'reminders', mutated: true } }))
+            });
+            document.dispatchEvent(new CustomEvent('mizirap:planChanged', { detail: { scope: 'reminders', mutated: true } }));
             return `Silindi: ${r.title}`;
         }
     },
