@@ -1273,7 +1273,12 @@ export function renderFinanceDetail() {
         return rowHtml({ iconName: cat.icon || 'payments', title: tx.title, sub: `${cat.name} • ${safeDayLabel(tx.dateStr)}`, amount: formatTL(tx.amount || 0) });
     }).join('') : emptyNote('Harcama bulunmuyor.'));
 
-    // 6. İşlemler: arama ve filtre
+    // 6. İşlemler: arama ve filtre (yalnızca işlem listesi yenilenir)
+    renderFinanceDetailTxList(monthTxs);
+}
+
+function renderFinanceDetailTxList(monthTxs = txsInMonth(currentDetailDate)) {
+    const catOf = (tx) => financeCategories.find(c => c.id === tx.categoryId) || { name: 'Genel', icon: 'payments' };
     const catFilterEl = document.getElementById('finance-tx-cat-filter');
     if (catFilterEl) {
         const prevVal = txFilterCategory || 'all';
@@ -1312,6 +1317,7 @@ export function renderFinanceDetail() {
         byDay.get(key).push(tx);
     });
     const txListEl = document.getElementById('fd-tx-list');
+    if (!txListEl) return;
     if (financeLoadError && byDay.size === 0) {
         if (setHtml(txListEl, `<div class="st-empty"><p class="mzr-text">Finans verileri yüklenemedi.</p><button type="button" class="mzr-btn mzr-secondary" data-fin-retry>Yeniden dene</button></div>`)) {
             txListEl.querySelector('[data-fin-retry]').onclick = () => { stopFinanceListeners(); startFinanceListeners(currentUid); };
@@ -1685,12 +1691,14 @@ function setupFinanceUpgradeEvents() {
         if (code && CURRENCY_SYMBOLS[code]) setActiveCurrency(code);
     });
 
-    // 1. Arama girişi (Aylık Analiz)
+    // 1. Arama girişi (Aylık Analiz — 130 ms bekleme, yalnızca işlem listesi yenilenir)
     const searchEl = document.getElementById('finance-tx-search');
     if (searchEl) {
+        let searchTimer = null;
         searchEl.addEventListener('input', () => {
             txFilterSearch = searchEl.value || '';
-            renderFinanceDetail();
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => renderFinanceDetailTxList(), 130);
         });
     }
 
@@ -1706,7 +1714,7 @@ function setupFinanceUpgradeEvents() {
                 b.classList.toggle('is-on', isSel);
                 b.setAttribute('aria-pressed', String(isSel));
             });
-            renderFinanceDetail();
+            renderFinanceDetailTxList();
         });
     }
 
@@ -1715,7 +1723,7 @@ function setupFinanceUpgradeEvents() {
     if (catFilterEl) {
         catFilterEl.addEventListener('change', () => {
             txFilterCategory = catFilterEl.value || 'all';
-            renderFinanceDetail();
+            renderFinanceDetailTxList();
         });
     }
 

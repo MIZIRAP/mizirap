@@ -392,7 +392,11 @@ const MODULE_LOADERS = {
     meds: async (uid) => { const m = await import('./meds.js'); _clearHooks.meds = m.clearMeds; m.initMeds(uid); },
     stretch: async (uid) => { const m = await import('./stretch.js'); _clearHooks.stretch = m.clearStretch; m.initStretch(uid); },
     reminders: async (uid) => { const m = await import('./reminders.js'); _clearHooks.reminders = m.clearReminders; m.initReminders(uid); },
-    games: async (uid) => { const m = await import('./games.js'); _clearHooks.games = m.clearGames; m.initGames(uid); },
+    games: async (uid) => {
+        const [m] = await Promise.all([import('./games.js'), ensureGamesCss()]);
+        _clearHooks.games = m.clearGames;
+        m.initGames(uid);
+    },
     reading: async (uid) => { const m = await import('./reading.js'); _clearHooks.reading = m.clearReading; m.initReading(uid); },
     english: async (uid) => { const m = await import('./english.js'); _clearHooks.english = m.clearEnglish; m.initEnglish(uid); },
     workout: async (uid) => {
@@ -405,6 +409,28 @@ const MODULE_LOADERS = {
 };
 const _modulePromises = {};
 let _viewRequest = 0;
+const GAMES_CSS_URL = 'games.css?v=20261227-10';
+let _gamesCssPromise = null;
+
+function ensureGamesCss() {
+    if (_gamesCssPromise) return _gamesCssPromise;
+    _gamesCssPromise = new Promise((resolve, reject) => {
+        const existing = document.querySelector('link[data-games-css]');
+        if (existing) return resolve();
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = GAMES_CSS_URL;
+        link.dataset.gamesCss = '1';
+        link.onload = resolve;
+        link.onerror = (err) => {
+            _gamesCssPromise = null;
+            link.remove();
+            reject(err);
+        };
+        document.head.appendChild(link);
+    });
+    return _gamesCssPromise;
+}
 
 // Aynı modül hızlı dokunuşlarda iki kez başlatılmaz
 function loadModule(key, uid) {
@@ -429,10 +455,42 @@ function startMedsInBackground(uid) {
     }
 }
 
-function startBrief(uid) {
-    if (localStorage.getItem('uid') !== uid) return;
-    import('./brief.js').then(m => { _clearHooks.brief = m.clearBrief; m.initBrief(uid); }).catch(err => console.warn('Günlük özet başlatılamadı:', err));
+let _briefLoaded = false;
+function isBriefDueNow(uid) {
+    const now = new Date();
+    const h = now.getHours();
+    const period = h >= 5 && h < 12 ? 'sabah' : h >= 18 ? 'aksam' : null;
+    if (!period) return false;
+    try {
+        if (localStorage.getItem(`miz_brief_closed_${uid}`) === `${todayYMD()}_${period}`) return false;
+    } catch {}
+    return true;
 }
+
+function startBrief(uid) {
+    if (localStorage.getItem('uid') !== uid || _briefLoaded || !isBriefDueNow(uid)) return;
+    _briefLoaded = true;
+    import('./brief.js').then(m => {
+        _clearHooks.brief = () => { _briefLoaded = false; m.clearBrief(); };
+        m.initBrief(uid);
+    }).catch(err => {
+        _briefLoaded = false;
+        console.warn('Günlük özet başlatılamadı:', err);
+    });
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+        const uid = localStorage.getItem('uid');
+        if (uid) startBrief(uid);
+    }
+});
+document.addEventListener('viewChanged', (e) => {
+    if (e.detail?.viewId === 'view-dashboard') {
+        const uid = localStorage.getItem('uid');
+        if (uid) startBrief(uid);
+    }
+});
 
 // Uygulama kapalıyken bildirim planı (push.js)
 function startPush(uid) {
@@ -448,8 +506,11 @@ function startWeekly(uid) {
 // Ana ekrandaki Market kutusu: listedeki kaç ürün kampanyada
 function startMarketBox(uid) {
     if (localStorage.getItem('uid') !== uid) return;
-    import('./market-data.js').then(m => m.updateMarketBox(uid)).catch(err => console.warn('Market kutusu güncellenemedi:', err))
-        .then(() => import('./price-watch.js')).then(m => m.showDrops(uid)).catch(err => console.warn('Fiyat takibi çalışmadı:', err));
+    import('./market-data.js')
+        .then(m => m.updateMarketBox(uid))
+        .catch(err => { console.warn('Market kutusu güncellenemedi:', err); return undefined; })
+        .then(names => import('./price-watch.js').then(m => m.showDrops(uid, names)))
+        .catch(err => console.warn('Fiyat takibi çalışmadı:', err));
 }
 
 function todayYMD() {
@@ -492,7 +553,9 @@ window.showView = async function(viewId) {
             await ensureModule(modKey, uid);
         } catch (err) {
             console.error(viewId, "lazy load hatası:", err);
-            alert('Bu bölüm yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.');
+            alert(navigator.onLine
+                ? 'Bu bölüm yüklenemedi. İnternet bağlantını kontrol edip tekrar dene.'
+                : 'Bu bölüm henüz cihaza inmedi. İnternet bağlantısı gelince açabilirsin.');
         }
         // Yükleme sürerken başka bir ekrana geçildiyse ya da ekran inemediyse açık olan kalsın
         if (request !== _viewRequest || !document.getElementById(viewId)) return;

@@ -141,7 +141,7 @@ async function render(fresh = false) {
         html = await ({ level: levelPage, unit: unitPage, exam: examPage, words: wordsPage }[kind] || homePage)(id);
     } catch (err) {
         console.error('İngilizce içeriği yüklenemedi:', err);
-        html = { title: 'İngilizce', body: '<p class="mzr-text">Bu bölüm yüklenemedi. İnternet bağlantını kontrol edip yeniden dene.</p>' };
+        html = { title: 'İngilizce', body: `<p class="mzr-text">${navigator.onLine ? 'Bu bölüm yüklenemedi. İnternet bağlantını kontrol edip yeniden dene.' : 'Bu bölüm henüz cihaza inmedi. İnternet bağlantısı gelince açabilirsin.'}</p>` };
     }
     if (mine !== drawing) return;
     $('english-title').textContent = html.title;
@@ -284,7 +284,14 @@ async function wordsPage() {
     return {
         title: 'Kelimelerim',
         body: `<p class="mzr-text en-lead">Zor hatırladıkların üstte. Bir kelime altı basamağı geçtikçe daha seyrek sorulur.</p><input type="search" class="mzr-input" id="english-search" placeholder="İngilizce ya da Türkçe ara" aria-label="Kelime ara" autocomplete="off"><div id="english-words">${draw('')}</div>`,
-        ready: (root) => { root.querySelector('#english-search').oninput = (e) => { root.querySelector('#english-words').innerHTML = draw(e.target.value.trim()); }; }
+        ready: (root) => {
+            let searchTimer = null;
+            root.querySelector('#english-search').oninput = (e) => {
+                const q = e.target.value.trim();
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(() => { root.querySelector('#english-words').innerHTML = draw(q); }, 130);
+            };
+        }
     };
 }
 
@@ -323,7 +330,7 @@ function openRun() {
     $('english-stage').innerHTML = '<div class="rd-wait"><div class="mzr-spinner"></div></div>';
     (async () => run.start(mine))().catch(err => {
         console.error('Ders açılamadı:', err);
-        if (run === mine) { run = null; $('english-stage').innerHTML = `<p class="mzr-text">Ders yüklenemedi. İnternet bağlantını kontrol edip yeniden dene.</p>`; }
+        if (run === mine) { run = null; $('english-stage').innerHTML = `<p class="mzr-text">${navigator.onLine ? 'Ders yüklenemedi. İnternet bağlantını kontrol edip yeniden dene.' : 'Bu bölüm henüz cihaza inmedi. İnternet bağlantısı gelince açabilirsin.'}</p>`; }
     });
 }
 

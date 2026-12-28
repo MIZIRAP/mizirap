@@ -253,7 +253,10 @@ export async function updateMarketBox(uid) {
     const show = (text) => { if (localStorage.getItem('uid') === uid) el.textContent = text; };
     let old = null;
     try { old = JSON.parse(localStorage.getItem(key)); } catch {}
-    if (old?.sign === sign && old.day === formatLocalDateYMD() && Date.now() - old.at < BOX_MS) return show(old.text);
+    if (old?.sign === sign && old.day === formatLocalDateYMD() && Date.now() - old.at < BOX_MS) {
+        show(old.text);
+        return names;
+    }
     const { deals } = await loadDeals();
     if (names.length) await prepareMatch(deals);
     const onSale = names.filter(name => isOnSale(name, deals));
@@ -262,4 +265,5 @@ export async function updateMarketBox(uid) {
         : `${deals.length.toLocaleString('tr-TR')} kampanyalı ürün`;
     show(text);
     try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), day: formatLocalDateYMD(), sign, text })); } catch {}
+    return names;
 }

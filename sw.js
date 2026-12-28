@@ -4,9 +4,11 @@
 // - Network-first (with cache fallback) for same-origin HTML & JS so updates appear immediately
 // - Never intercept Firestore / Auth / Gemini API calls
 
-const CACHE_NAME = 'mizirap-static-v70';
+const CACHE_NAME = 'mizirap-static-v71';
 // Yazı tipleri, Firebase ve jsDelivr dosyaları sürümlü adreslerden gelir; yeni yayında silinip yeniden indirilmez
 const VENDOR_CACHE = 'mizirap-vendor-v1';
+// İlk kullanımda inen ağır dosyalar (three-lite, english/*, games.css); uygulama güncellenince silinmez
+const LAZY_CACHE = 'mizirap-lazy-v1';
 // Bağlantı yavaşsa kayıtlı sayfa en geç bu süre sonunda açılır (yenisi arkada iner, sonraki açılışta görünür)
 const SLOW_NETWORK_MS = 1500;
 const PAGE_KEY = new URL('./', self.location).href;
@@ -20,25 +22,38 @@ const STATIC_DATA_URLS = [
 const FALLBACK_MUSCLE_MAP = 'assets/exercises/muscle-map.js?v=20261226-1';
 const KEPT = 3;     // kaç sürümün dosyaları saklanır
 
-// Her sürüm kendi dosyalarını eksiksiz saklar: ekranlar ilk açılışta da ağı beklemez ve açık kalmış eski sayfa
-// yeni sürümün dosyalarıyla karışmaz (karışınca yeni oyun kodu eski stille açılıyordu). Değişmeyen dosya
-// önceki sürümün önbelleğinden kopyalanır, yalnızca değişenler iner.
+function isOnDemandAsset(url) {
+    const p = url.pathname;
+    return p.includes('/assets/vendor/three-lite.js')
+        || p.includes('/english/')
+        || p.endsWith('/games.css');
+}
+
+// Her sürüm çekirdek dosyalarını saklar; ağır bölümler (three-lite, english/*, games.css) ilk kullanımda
+// LAZY_CACHE'e iner ve güncellemelerde daha önce inmiş olanlar korunur / yenilenir.
 async function storeRelease() {
     const page = await fetch(PAGE_KEY, { cache: 'no-cache' });
     if (!page.ok) return;
     const html = await page.clone().text();
     const cache = await caches.open(CACHE_NAME);
+    const lazyCache = await caches.open(LAZY_CACHE);
     await cache.put(PAGE_KEY, page);
-    const urls = [...new Set([
+    const allUrls = [...new Set([
         ...[...html.matchAll(/["'](?:\.\/)?([\w./-]+\.(?:js|css)\?v=[\w-]+)["']/g)].map(m => new URL(m[1], PAGE_KEY).href),
         ...STATIC_DATA_URLS.map(u => new URL(u, PAGE_KEY).href)
     ])];
-    const store = async (url) => {
-        if (await cache.match(url)) return;
+    const eager = [];
+    const onDemand = [];
+    for (const u of allUrls) {
+        if (isOnDemandAsset(new URL(u))) onDemand.push(u);
+        else eager.push(u);
+    }
+    const store = async (url, target = cache) => {
+        if (await target.match(url)) return;
         const res = await caches.match(url) || await fetch(url, { cache: 'no-cache' });
-        if (res.ok) await cache.put(url, res);
+        if (res.ok) await target.put(url, res);
     };
-    const next = async () => { while (urls.length) await store(urls.shift()).catch(() => {}); };
+    const next = async () => { while (eager.length) await store(eager.shift()).catch(() => {}); };
     await Promise.all(Array.from({ length: 6 }, next));
     // exercises.js içindeki MUSCLE_MAP_URL ile birebir aynı ?v= adresini önbelleğe al
     let muscleMapPath = FALLBACK_MUSCLE_MAP;
@@ -52,6 +67,45 @@ async function storeRelease() {
         }
     }
     await store(new URL(muscleMapPath, PAGE_KEY).href).catch(() => {});
+
+    // app.js içindeki GAMES_CSS_URL'yi de isteğe bağlı listeye kat
+    const appMatch = html.match(/["'](?:\.\/)?(app\.js\?v=[\w-]+)["']/);
+    if (appMatch) {
+        const appRes = await cache.match(new URL(appMatch[1], PAGE_KEY).href);
+        if (appRes) {
+            const appText = await appRes.text().catch(() => '');
+            const gm = appText.match(/GAMES_CSS_URL\s*=\s*['"]([^'"]+)['"]/);
+            if (gm) onDemand.push(new URL(gm[1], PAGE_KEY).href);
+        }
+    }
+
+    // Daha önce indirilmiş ağır dosyalar güncellemede internetsiz kalmasın; hiç indirilmemişler kurulurken inmesin
+    const existingKeys = [];
+    for (const name of await caches.keys()) {
+        if (name === VENDOR_CACHE) continue;
+        const c = await caches.open(name);
+        for (const req of await c.keys()) existingKeys.push({ cache: c, url: req.url, path: new URL(req.url).pathname });
+    }
+    for (const url of [...new Set(onDemand)]) {
+        if (await lazyCache.match(url)) continue;
+        const exact = await caches.match(url);
+        if (exact) {
+            await lazyCache.put(url, exact).catch(() => {});
+            continue;
+        }
+        const path = new URL(url).pathname;
+        const hadEarlier = existingKeys.filter(k => k.path === path);
+        if (!hadEarlier.length) continue;
+        try {
+            const res = await fetch(url, { cache: 'no-cache' });
+            if (res.ok) {
+                await lazyCache.put(url, res);
+                for (const old of hadEarlier) {
+                    if (old.cache === lazyCache && old.url !== url) await lazyCache.delete(old.url);
+                }
+            }
+        } catch {}
+    }
 }
 
 self.addEventListener('install', (event) => {
@@ -64,7 +118,7 @@ self.addEventListener('activate', (event) => {
         caches.keys().then((keys) => {
             const version = (k) => Number(k.match(/^mizirap-static-v(\d+)$/)?.[1]) || 0;
             const kept = keys.filter(version).sort((a, b) => version(b) - version(a)).slice(0, KEPT);
-            return Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== VENDOR_CACHE && !kept.includes(k)).map((k) => caches.delete(k)));
+            return Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== VENDOR_CACHE && k !== LAZY_CACHE && !kept.includes(k)).map((k) => caches.delete(k)));
         }).then(() => self.clients.claim())
     );
 });
@@ -110,11 +164,11 @@ self.addEventListener('fetch', (event) => {
                     const allowOpaque = url.hostname !== 'cdn.jsdelivr.net' && req.mode !== 'cors';
                     if (res && (res.status === 200 || (allowOpaque && res.type === 'opaque'))) {
                         const copy = res.clone();
-                        const name = url.origin === self.location.origin ? CACHE_NAME : VENDOR_CACHE;
+                        const name = url.origin !== self.location.origin ? VENDOR_CACHE : (isOnDemandAsset(url) ? LAZY_CACHE : CACHE_NAME);
                         caches.open(name).then((c) => c.put(req, copy));
                     }
                     return res;
-                });
+                }).catch(() => Response.error());
             })
         );
         return;

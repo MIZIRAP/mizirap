@@ -680,9 +680,13 @@ function bindEvents() {
     $('save-new-food-btn').onclick = saveNewFood;
     $('add-portion-backdrop').onclick = () => closeSheet('addPortionModal');
     $('add-food-to-log-btn').onclick = addPortionToLog;
+    let foodSearchTimer = null;
     $('food-search-input').addEventListener('input', () => {
-        loadCatalog();
-        renderLibrary();
+        clearTimeout(foodSearchTimer);
+        foodSearchTimer = setTimeout(() => {
+            loadCatalog();
+            renderLibrary();
+        }, 130);
     });
     setupPhotoCaloriesUI();
 }

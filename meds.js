@@ -295,7 +295,24 @@ export function clearMeds() {
 const HISTORY_WINDOW_DAYS = 35;
 const minSelectableDateStr = () => addDaysYMD(formatLocalDateYMD(), -HISTORY_WINDOW_DAYS);
 
+const isMedsVisible = () => Boolean(document.getElementById('view-meds')) && !document.getElementById('view-meds').classList.contains('hidden');
+const medsRemindersOn = () => Boolean(medsPrefs.notifyEnabled && typeof Notification !== 'undefined' && Notification.permission === 'granted');
+
+function startSymptomsListener(uid) {
+    if (!uid || firestoreListeners.has('meds_symptoms')) return;
+    const sympQ = query(
+        collection(db, "users", uid, "meds_symptoms"),
+        where("dateStr", ">=", minSelectableDateStr()),
+        orderBy("dateStr", "desc")
+    );
+    registerFirestoreListener('meds_symptoms', onSnapshot(sympQ, snap => {
+        medsSymptoms = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderSymptomsAndReports();
+    }, err => console.error('meds_symptoms listener error:', err)));
+}
+
 function startMedsListeners(uid) {
+    if (!uid) return;
     const itemsQ = query(collection(db, "users", uid, "meds_items"));
     registerFirestoreListener('meds_items', onSnapshot(itemsQ, snap => {
         medsItems = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -317,16 +334,26 @@ function startMedsListeners(uid) {
         updateDashboardMedsWidget();
     }, err => console.error('meds_logs listener error:', err)));
 
-    const sympQ = query(
-        collection(db, "users", uid, "meds_symptoms"),
-        where("dateStr", ">=", startWindow),
-        orderBy("dateStr", "desc")
-    );
-    registerFirestoreListener('meds_symptoms', onSnapshot(sympQ, snap => {
-        medsSymptoms = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        renderSymptomsAndReports();
-    }, err => console.error('meds_symptoms listener error:', err)));
+    if (isMedsVisible()) startSymptomsListener(uid);
 }
+
+function syncMedsViewListeners() {
+    if (!currentUid) return;
+    if (isMedsVisible()) {
+        if (!firestoreListeners.has('meds_items') || !firestoreListeners.has('meds_logs')) {
+            startMedsListeners(currentUid);
+        }
+        startSymptomsListener(currentUid);
+    } else {
+        unregisterFirestoreListener('meds_symptoms');
+        if (!medsRemindersOn()) {
+            unregisterFirestoreListener('meds_items');
+            unregisterFirestoreListener('meds_logs');
+        }
+    }
+}
+
+document.addEventListener('viewChanged', () => syncMedsViewListeners());
 
 // Uygulama gece açık kaldıysa "bugün" ilerler; kullanıcı başka bir güne bakıyorsa seçimi korunur
 function syncToday() {

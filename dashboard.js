@@ -62,6 +62,7 @@ let currentDashboardData = {
 let currentUid = null;
 let currentListenerDateStr = null;
 let widgetSortingListenersBound = false;
+let lastSummarySig = null;
 
 export async function initDashboard(uid) {
     currentUid = uid;
@@ -80,13 +81,11 @@ export async function initDashboard(uid) {
         
         if (!isDailySummaryComplete(snap)) {
             await runDashboardMigration(uid, dailyRef);
-        } else {
-            // Auto-heal calories if they fell out of sync due to previous bugs
+        } else if (typeof snap.data()?.caloriesConsumed !== 'number' || snap.data().caloriesConsumed < 0) {
+            // Yalnızca özet kalori alanı eksik ya da bozuksa kayıtlardan onarılır
             setTimeout(async () => {
                 try {
                     const todayCals = await sumDay(uid, 'calorieLogs', 'kcal', openedDay);
-
-                    // Re-read dailyRef to avoid overwriting recent increments
                     const freshSnap = await getDoc(dailyRef);
                     if (freshSnap.exists() && (freshSnap.data().caloriesConsumed || 0) !== todayCals) {
                         await setDoc(dailyRef, { caloriesConsumed: todayCals }, { merge: true });
@@ -110,13 +109,18 @@ function startDashboardListener(uid) {
     if (!uid) return;
     currentListenerDateStr = formatLocalDateYMD();
     const dailyRef = getDailySummaryRef(uid);
+    lastSummarySig = null;
     registerFirestoreListener('dashboard', onSnapshot(dailyRef, (docSnap) => {
         try {
             if (docSnap.exists()) {
                 currentDashboardData = { ...currentDashboardData, ...docSnap.data() };
             }
             renderDashboard();
-            document.dispatchEvent(new Event('mizirap:summaryChanged'));
+            const sig = `${currentDashboardData.waterAmount}|${currentDashboardData.waterGoal}|${currentDashboardData.caloriesConsumed}|${currentDashboardData.caloriesGoal}|${currentDashboardData.monthlyBalance}|${currentDashboardData.activeSplitName}`;
+            if (lastSummarySig !== null && lastSummarySig !== sig) {
+                document.dispatchEvent(new Event('mizirap:summaryChanged'));
+            }
+            lastSummarySig = sig;
         } catch (err) {
             console.error("Dashboard render error:", err);
         }

@@ -203,7 +203,7 @@ function mountGame() {
         if (g.board.done) g.ended = true;
     }).catch(err => {
         console.error('Oyun açılamadı:', err);
-        if (game === g) $('game-board').innerHTML = '<div class="gm-wait"><p class="mzr-text">Oyun açılamadı. İnternet bağlantını kontrol edip tekrar dene.</p></div>';
+        if (game === g) $('game-board').innerHTML = `<div class="gm-wait"><p class="mzr-text">${navigator.onLine ? 'Oyun açılamadı. İnternet bağlantını kontrol edip tekrar dene.' : 'Bu oyun henüz cihaza inmedi. İnternet bağlantısı gelince açabilirsin.'}</p></div>`;
     });
 }
 

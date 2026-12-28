@@ -2,7 +2,6 @@
 import { db } from "./firebase-config.js";
 import { collection, doc, getDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, formatLocalDateYMD, formatMoney, getFinanceCurrency, getNextSubscriptionDateStr, toMillisSafe } from "./utils.js";
-import { buildDoses } from "./meds.js";
 import { activeDrops, dropText } from "./price-watch.js";
 import { BUDGETS, budgetStatus, budgetText } from "./budget.js";
 
@@ -51,7 +50,7 @@ async function readData(uid, now) {
 }
 
 /** Okunan kayıtlardan özet satırları: { title, rows: [{ icon, text, view }], tip, ask } ya da null */
-export function composeBrief(data, now, money) {
+export function composeBrief(data, now, money, buildDosesFn = null) {
     const morning = briefPeriod(now) === 'sabah';
     const today = formatLocalDateYMD(now);
     const from = dayStart(0, now).getTime();
@@ -81,7 +80,9 @@ export function composeBrief(data, now, money) {
         else tip = 'Bugünü iyi kapattın.';
     }
 
-    const waiting = buildDoses(data.meds, data.medLogs, today).filter(d => d.med.frequency !== 'as_needed' && (d.status === 'pending' || d.status === 'snoozed'));
+    const waiting = data.meds?.length && buildDosesFn
+        ? buildDosesFn(data.meds, data.medLogs, today).filter(d => d.med.frequency !== 'as_needed' && (d.status === 'pending' || d.status === 'snoozed'))
+        : [];
     if (waiting.length) rows.push({ icon: 'medication', view: 'view-meds', text: `${waiting.length} ilaç/takviye dozu bekliyor, ilki ${waiting[0].time}` });
 
     const last = formatLocalDateYMD(dayStart(PAYMENT_DAYS, now));
@@ -152,8 +153,9 @@ async function refresh(force = false) {
     const mine = ++run;
     try {
         const data = await readData(uid, now);
+        const buildDosesFn = data.meds.length ? (await import("./meds.js")).buildDoses : null;
         if (mine !== run || uid !== currentUid || isClosed(now)) return;
-        draw(composeBrief(data, now, (v) => formatMoney(v, getFinanceCurrency(uid), 0)), now);
+        draw(composeBrief(data, now, (v) => formatMoney(v, getFinanceCurrency(uid), 0), buildDosesFn), now);
         drawnKey = keyOf(now);
         drawnAt = Date.now();
     } catch (err) {

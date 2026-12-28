@@ -574,7 +574,12 @@ function bindEvents() {
             draw();
             $(areas).scrollLeft = x;
         });
-        $(search).addEventListener('input', (e) => { state().text = e.target.value; draw(); });
+        let searchTimer = null;
+        $(search).addEventListener('input', (e) => {
+            state().text = e.target.value;
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(draw, 130);
+        });
         $(list).addEventListener('click', (e) => {
             const row = e.target.closest(`[data-${attr}]`);
             if (row) pick(row.dataset[attr]);

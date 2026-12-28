@@ -37,8 +37,9 @@ document.addEventListener('click', (e) => {
 // OTURUM
 // ==========================================
 
-function startWorkoutListeners(uid) {
+function startWorkoutListeners(uid, force = false) {
     if (!uid) return;
+    if (!force && unsubSplits && unsubLogs) return;
     splitsError = false;
     if (unsubSplits) { unsubSplits(); unsubSplits = null; }
     if (unsubLogs) { unsubLogs(); unsubLogs = null; }
@@ -71,7 +72,7 @@ export function initWorkout(uid) {
     if (!uid) return;
     currentUid = uid;
     initExercises(uid);
-    startWorkoutListeners(uid);
+    startWorkoutListeners(uid, true);
 }
 
 export function clearWorkout() {
@@ -324,7 +325,7 @@ function renderDayExercises(split, day) {
     list.innerHTML = '';
     if (splitsError && !split) {
         list.innerHTML = `<div class="st-empty"><p class="mzr-text">Antrenman programları yüklenemedi.</p><button type="button" class="mzr-btn mzr-secondary" data-wk-retry>Yeniden dene</button></div>`;
-        list.querySelector('[data-wk-retry]').onclick = () => startWorkoutListeners(currentUid);
+        list.querySelector('[data-wk-retry]').onclick = () => startWorkoutListeners(currentUid, true);
         return;
     }
     if (!day) {
@@ -484,7 +485,11 @@ function openExercisePicker(splitId, dayId, exId = null) {
     setText('picker-set-count', picker.sets);
     const search = document.getElementById('exercise-picker-search');
     search.value = '';
-    search.oninput = renderPickerList;
+    let pickerSearchTimer = null;
+    search.oninput = () => {
+        clearTimeout(pickerSearchTimer);
+        pickerSearchTimer = setTimeout(renderPickerList, 130);
+    };
     filterPickerCategory('Tümü');
     openSheet(modal);
 }
@@ -751,9 +756,11 @@ function renderProgress() {
     renderProgressList();
 }
 
+let progressSearchTimer = null;
 window.handleProgressSearch = (val) => {
     progressSearch = foldText(val);
-    renderProgressList();
+    clearTimeout(progressSearchTimer);
+    progressSearchTimer = setTimeout(renderProgressList, 130);
 };
 
 window.filterProgress = (category, btn) => {

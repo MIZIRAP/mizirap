@@ -228,9 +228,11 @@ function applyFilters() {
     }
 }
 
+let searchTimer = null;
 window.handleExerciseSearch = (value) => {
     searchTerm = foldText(value);
-    applyFilters();
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(applyFilters, 130);
 };
 
 window.filterExercises = (cat, btn) => {
@@ -345,15 +347,33 @@ window.deleteCurrentExercise = () => {
 };
 
 // ---------- Oturum ----------
+const EXERCISE_VIEWS = new Set(['view-workout', 'view-my-splits', 'view-exercise-library', 'view-progress', 'view-active-session']);
+
+function startExercisesListener(userId) {
+    if (!userId || unsubscribe) return;
+    unsubscribe = onSnapshot(doc(db, "users", userId, "settings", "exercises"), snap => {
+        // Çevrimdışı ve daha önce hiç okunmamışsa "kayıt yok" yanıtı güvenilir değildir
+        if (uid === userId && (snap.exists() || !snap.metadata.fromCache)) receive(snap.data() || {});
+    }, err => console.error('Hareketler okunamadı:', err));
+}
+
+function stopExercisesListener() {
+    unsubscribe?.();
+    unsubscribe = null;
+}
+
+document.addEventListener('viewChanged', (e) => {
+    if (!uid) return;
+    if (EXERCISE_VIEWS.has(e.detail?.viewId)) startExercisesListener(uid);
+    else stopExercisesListener();
+});
+
 export function initExercises(userId) {
     clearExercises();
     uid = userId;
     drawBuiltIns();
     redraw();
-    unsubscribe = onSnapshot(doc(db, "users", userId, "settings", "exercises"), snap => {
-        // Çevrimdışı ve daha önce hiç okunmamışsa "kayıt yok" yanıtı güvenilir değildir
-        if (uid === userId && (snap.exists() || !snap.metadata.fromCache)) receive(snap.data() || {});
-    }, err => console.error('Hareketler okunamadı:', err));
+    startExercisesListener(userId);
 }
 
 // Hesaptaki liste cihaza yazılır. İlk seferde cihazda birikmiş kayıtlar hesaba eklenir.
