@@ -1712,7 +1712,7 @@ export const extraTools = {
     },
     start_game: {
         description: "Bir oyunu açar; sohbet kapanır. Zorluklar sırayla açılır; söylenmediyse uygun olan seçilir.",
-        props: { game: ONE_OF(["squad", "batak", "sudoku", "mines", "nonogram", "n2048", "kelime", "tubes", "rope", "solitaire", "memory"], "squad: Takım Koşusu, mines: mayın tarlası, n2048: 2048, kelime: kelime tahmini, tubes: renk sıralama, memory: hafıza kartları, rope: ip çözme (3B)"), level: STR("kolay, orta, zor, usta; sudokuda uzman, kelimede gunluk; batakta tek-kolay ya da esli-orta gibi") },
+        props: { game: ONE_OF(["squad", "batak", "chess", "sudoku", "mines", "nonogram", "n2048", "kelime", "tubes", "rope", "solitaire", "memory"], "squad: Takım Koşusu, chess: satranç, mines: mayın tarlası, n2048: 2048, kelime: kelime tahmini, tubes: renk sıralama, memory: hafıza kartları, rope: ip çözme (3B)"), level: STR("kolay, orta, zor, usta; sudokuda uzman, kelimede gunluk; batakta tek-kolay ya da esli-orta, satrançta tek-kolay, tek-orta, tek-zor ya da iki gibi") },
         required: ["game"], instant: true,
         describe: a => `🎮 Oyunu Aç: ${a.game}${a.level ? ` (${a.level})` : ''}`,
         async run(a, ctx) {

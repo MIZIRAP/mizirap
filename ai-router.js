@@ -56,7 +56,7 @@ export const GROUPS = {
         tools: ['get_weekly_overview', 'get_monthly_report', 'get_connections'], rules: ['HAFTALIK ÖZET', 'BAĞLANTI', 'KARNE']
     },
     play: {
-        about: 'oyunlar ve uygulama teması', words: /\b(oyun|oyna|sudoku|batak|solitaire|mayin|2048|nonogram|takim kosusu|hafiza kart|ip cozme|rekor|altin(im)?\b|tema|gece mod|modu|koyu|acik mod|karanlik|palet|renk)/,
+        about: 'oyunlar ve uygulama teması', words: /\b(oyun|oyna|satranc|sudoku|batak|solitaire|mayin|2048|nonogram|takim kosusu|hafiza kart|ip cozme|rekor|altin(im)?\b|tema|gece mod|modu|koyu|acik mod|karanlik|palet|renk)/,
         tools: ['get_game_records', 'start_game', 'set_theme'], rules: ['OYUN']
     }
 };

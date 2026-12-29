@@ -20,12 +20,14 @@ export const STAR_SHARE = {
 // Uzunluk katsayısı: varsayılan 1; oyun ya da oyun-seviye bazlı geçersiz kılınabilir
 const LENGTH_BY_GAME = {
     sudoku: 3,
+    chess: 3,
     batak: 3,
     n2048: 3,
     solitaire: 2
 };
 
 const LENGTH_BY_ID = {
+    'chess-iki': 0,
     'kelime-gunluk': 2,
     'nonogram-orta': 2,
     'nonogram-zor': 2,

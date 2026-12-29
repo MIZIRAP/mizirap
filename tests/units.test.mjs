@@ -202,7 +202,11 @@ test('asistan: alışkanlık yalnızca yeterince tekrarlanınca önerilir', asyn
 });
 test('oyun kilitleri: zorluklar sırayla açılır, oynanmış olan kapanmaz', async () => {
     const { defaultLevel, levelLock, openLevelIds } = await import('../games-locks.js'), { GAMES } = await import('../games-list.js');
-    for (const [kind, g] of Object.entries(GAMES)) assert.deepEqual(openLevelIds(kind, {}), Object.keys(g.levels).filter(l => g.levels[l].daily || /(^|-)kolay$/.test(l)), kind);
+    for (const [kind, g] of Object.entries(GAMES)) assert.deepEqual(openLevelIds(kind, {}), Object.keys(g.levels).filter(l => g.levels[l].daily || g.levels[l].free || /(^|-)kolay$/.test(l)), kind);
+    assert.equal(defaultLevel('chess', {}), 'tek-kolay');
+    assert.equal(levelLock('chess', 'iki', {}), null);
+    assert.ok(levelLock('chess', 'tek-orta', {}));
+    assert.equal(levelLock('chess', 'tek-orta', { best: { 'chess-tek-kolay': 180 }, levelWins: { 'chess-tek-kolay': 2 } }), null);
     assert.equal(levelLock('rope', 'orta', { best: { 'rope-kolay': 9 } }).have, 9);
     assert.equal(levelLock('rope', 'orta', { best: { 'rope-kolay': 10 } }), null);
     assert.ok(levelLock('rope', 'zor', { best: { 'rope-kolay': 60 } }));
@@ -225,4 +229,64 @@ test('güvenlik: görsel ve market bağlantıları doğrulanır', async () => {
     assert.equal(storeUrl('migros', { t: 'Süt', u: { migros: 'bad' } }), 'https://www.migros.com.tr/arama?q=S%C3%BCt');
     assert.equal(storeUrl('sok', { t: 'Süt', u: { sok: '/urun-123' } }), 'https://www.sokmarket.com.tr/urun-123');
     assert.equal(storeUrl('bim', { t: 'Süt', u: { bim: 'aktuel-urunler/a' } }), 'https://www.bim.com.tr/aktuel-urunler/a');
+});
+test('satranç: kurallar, yasaklı hamle engeli, beraberlik ve bilgisayar', async () => {
+    const C = await import('../chess.js');
+    // Açılışta tam 20 yasal hamle
+    const start = C.createChess();
+    assert.equal(C.legalMoves(start).length, 20);
+    assert.deepEqual(C.gameStatus(start), { over: false, check: false });
+
+    // Açmazdaki kale şahını açacak yatay hamle yapamaz
+    const pinned = C.fromFen('4r2k/8/8/8/8/8/4R3/4K3 w - - 0 1');
+    const rookMoves = C.legalMovesFor(pinned, C.parseSq('e2'));
+    assert.ok(rookMoves.length > 0 && rookMoves.every(m => (m.to & 7) === 4));
+
+    // Rok: güvenli iken serbest, geçilen kare tehditteyken yasak
+    const castleOk = C.fromFen('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');
+    assert.ok(C.legalMovesFor(castleOk, C.parseSq('e1')).some(m => m.castle === 'K'));
+    assert.ok(C.legalMovesFor(castleOk, C.parseSq('e1')).some(m => m.castle === 'Q'));
+    const castleBlocked = C.fromFen('5r1k/8/8/8/8/8/8/R3K2R w KQ - 0 1');
+    assert.equal(C.legalMovesFor(castleBlocked, C.parseSq('e1')).some(m => m.castle === 'K'), false);
+    assert.equal(C.legalMovesFor(castleBlocked, C.parseSq('e1')).some(m => m.castle === 'Q'), true);
+
+    // Geçerken alma (en passant): normal durumda serbest, yatay açmazda yasak
+    let epPos = C.fromFen('4k3/3p4/8/4P3/8/8/8/4K3 b - - 0 1');
+    const d5 = C.legalMovesFor(epPos, C.parseSq('d7')).find(m => m.to === C.parseSq('d5'));
+    epPos = C.applyMove(epPos, d5);
+    const epMove = C.legalMovesFor(epPos, C.parseSq('e5')).find(m => m.ep && m.to === C.parseSq('d6'));
+    assert.ok(epMove);
+    const afterEp = C.applyMove(epPos, epMove);
+    assert.equal(afterEp.board[C.parseSq('d5')], '');
+    assert.equal(afterEp.board[C.parseSq('d6')], 'P');
+    const epPinned = C.fromFen('4k3/8/8/K2pP2r/8/8/8/8 w - d6 0 1');
+    assert.equal(C.legalMovesFor(epPinned, C.parseSq('e5')).some(m => m.ep), false);
+
+    // Piyon terfisi: 4 seçenek üretir
+    const promoPos = C.fromFen('7k/P7/8/8/8/8/8/4K3 w - - 0 1');
+    assert.deepEqual(C.legalMovesFor(promoPos, C.parseSq('a7')).map(m => m.promo).sort(), ['B', 'N', 'Q', 'R']);
+
+    // Çoban matı -> şah mat
+    let sm = C.createChess();
+    for (const [f, t] of [['e2', 'e4'], ['e7', 'e5'], ['f1', 'c4'], ['b8', 'c6'], ['d1', 'h5'], ['g8', 'f6'], ['h5', 'f7']]) {
+        const mv = C.legalMovesFor(sm, C.parseSq(f)).find(m => m.to === C.parseSq(t));
+        assert.ok(mv, `${f}-${t}`);
+        sm = C.applyMove(sm, mv);
+    }
+    assert.deepEqual(C.gameStatus(sm), { over: true, winner: 'w', reason: 'checkmate', check: true });
+
+    // Pat, yetersiz materyal, 50 hamle ve üçlü tekrar beraberlikleri
+    assert.deepEqual(C.gameStatus(C.fromFen('7k/5Q2/6K1/8/8/8/8/8 b - - 0 1')), { over: true, winner: null, reason: 'stalemate', check: false });
+    assert.equal(C.gameStatus(C.fromFen('7k/8/8/8/8/8/3B4/4K3 w - - 0 1')).reason, 'insufficient');
+    assert.equal(C.gameStatus(C.fromFen('7k/8/8/8/8/8/4R3/4K3 w - - 100 60')).reason, 'fifty');
+    let rep = C.createChess();
+    for (const [f, t] of [['g1', 'f3'], ['g8', 'f6'], ['f3', 'g1'], ['f6', 'g8'], ['g1', 'f3'], ['g8', 'f6'], ['f3', 'g1'], ['f6', 'g8']]) {
+        rep = C.applyMove(rep, C.legalMovesFor(rep, C.parseSq(f)).find(m => m.to === C.parseSq(t)));
+    }
+    assert.equal(C.gameStatus(rep).reason, 'repetition');
+
+    // Bilgisayar 1 hamlede matı bulur
+    const mateIn1 = C.fromFen('6k1/5ppp/8/8/8/8/5PPP/4Q1K1 w - - 0 1');
+    const aiMove = C.chooseMove(mateIn1, 'orta');
+    assert.equal(C.sqName(aiMove.to), 'e8');
 });

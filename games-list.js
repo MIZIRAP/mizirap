@@ -31,6 +31,16 @@ export const GAMES = {
         levels: { ...prefixed('tek', 'Tek başına', batak(false)), ...prefixed('esli', 'Eşli', batak(true)) },
         help: 'Beş el oynanır, puanı en yüksek olan kazanır. Herkes bir kez ihale söyler; en az 5, eşlide 8. En yükseği söyleyen kozu seçer ve ilk kartı atar. Kimse almazsa ihale ilk konuşana 4 ile, eşlide 7 ile kalır.\n\nYerdeki takıma uymak ve elinde varsa daha büyüğünü atmak zorunlu. O takımdan kartın yoksa koz çakarsın. Koz, çakılmadan önce açılamaz.\n\nİhaleyi alan tutarsa söylediği kadar puan alır, tutamazsa o kadar kaybeder. Ötekiler aldıkları el kadar puan alır, hiç el alamayan ihale kadar kaybeder. Eşlide karşında oturan Kemal ortağındır ve elleriniz birlikte sayılır.\n\nYıldızlar rakiplerin en yüksek puanıyla arandaki farka göre verilir: tek başına 5 ve üzeri fark 3 yıldız, 3-4 fark 2 yıldız; eşlide 15 ve üzeri 3 yıldız, 8-14 fark 2 yıldız, daha azı 1 yıldız.'
     },
+    chess: {
+        name: 'Satranç', record: 'time', load: () => import('./game-chess.js'),
+        levels: {
+            'tek-kolay': { name: 'Kolay', about: 'Bilgisayar rahat oynar', group: 'Bilgisayara karşı', spec: { mode: 'ai', level: 'kolay' } },
+            'tek-orta': { name: 'Orta', about: 'Bilgisayar taktik arar', group: 'Bilgisayara karşı', spec: { mode: 'ai', level: 'orta' } },
+            'tek-zor': { name: 'Zor', about: 'Bilgisayar derin hesaplar', group: 'Bilgisayara karşı', spec: { mode: 'ai', level: 'zor' } },
+            iki: { name: 'İki kişilik', about: 'Aynı ekranda karşılıklı', group: 'İki kişilik', free: true, spec: { mode: 'pvp' } }
+        },
+        help: 'Beyaz başlar, oyuncular sırayla birer hamle yapar. Amaç rakip şahı kaçacak yeri kalmadan tehdit etmek, yani şah mat etmektir.\n\nTaşların hareketi: Piyon ileri bir kare gider (ilk hamlesinde iki kare), çapraz taş alır. Kale yatay ve dikey, Fil çapraz, Vezir her yöne düz gider. At L şeklinde sıçrar, diğer taşların üzerinden atlayabilir. Şah her yöne bir kare gider.\n\nÖzel kurallar ve yasaklı hamleler: Kendi şahını tehdit altında bırakan veya mevcut şah tehdidini kaldırmayan hiçbir hamle yapılamaz. Şah ve kale hiç oynamamış, araları boş ve geçilen kareler tehdit altında değilse rok yapılabilir. Piyon iki kare çıkıp rakip piyonun yanına gelirse hemen sonraki hamlede geçerken alma yapılabilir. Karşı son sıraya ulaşan piyon Vezir, Kale, Fil ya da Ata terfi eder.\n\nBeraberlik: Pat (hamle kalmaması), yetersiz materyal, aynı konumun üç kez tekrarı veya 50 hamle kuralıyla oyun berabere biter.\n\nBilgisayara karşı ipucu ve geri alma kullanmadan kazanırsan 3 yıldız, en çok 3 kullanımla 2 yıldız alırsın. İki kişilik modda tahtayı çevirebilir, karşılıklı oynayabilirsin.'
+    },
     sudoku: {
         name: 'Sudoku', record: 'time', keys: /^([1-9]|Arrow(Left|Right|Up|Down)|erase)$/, load: board('mountSudoku'),
         levels: withSpec(SUDOKU_LEVELS, (level) => ({ level })), faultStars: 3,

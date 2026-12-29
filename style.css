@@ -1463,6 +1463,31 @@ body.gm-playing #app-container { padding-bottom: 0; }
 .bt-score small { white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--label-2); }
 .bt-score .is-minus { color: var(--red); }
 
+/* Satranç */
+.ch-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; max-width: 372px; min-height: 36px; padding: 6px 12px; border-radius: 14px; background: var(--card); box-shadow: var(--raised-sm); }
+.ch-who { display: inline-flex; align-items: center; gap: 7px; min-width: 0; font-size: 14px; line-height: 18px; color: var(--label); }
+.ch-who strong { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+.ch-caps { display: inline-flex; align-items: center; justify-content: flex-end; flex-wrap: nowrap; min-width: 0; overflow: hidden; gap: 1px; }
+.ch-adv { margin-left: 5px; font-size: 12px; font-weight: 700; color: var(--amber); font-variant-numeric: tabular-nums; }
+.ch-wrap {
+    position: relative;
+    width: min(100%, 372px, calc(var(--app-vh, 100dvh) - 310px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+    min-width: 264px;
+    aspect-ratio: 1;
+}
+.ch-board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; height: 100%; border-radius: 13px; overflow: hidden; }
+.ch-sq { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 0; border: 0; cursor: pointer; touch-action: manipulation; }
+.ch-p { width: 84%; height: 84%; display: block; pointer-events: none; }
+.ch-p.is-mini { width: 17px; height: 17px; flex: none; }
+.ch-p.is-mini + .ch-p.is-mini { margin-left: -4px; }
+.ch-coord { position: absolute; font-size: 9.5px; line-height: 1; font-weight: 700; pointer-events: none; opacity: 0.78; }
+.ch-coord.is-r { top: 2px; left: 3px; }
+.ch-coord.is-f { right: 3px; bottom: 2px; }
+.ch-promo-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ch-promo-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 70px; padding: 6px 4px; border: 0; border-radius: 14px; font-size: 12px; font-weight: 700; }
+.ch-promo-btn .ch-p { width: 34px; height: 34px; }
+
 /* Nonogram */
 .ng, .gm-picture { --cell: 20px; }
 .ng {

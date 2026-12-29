@@ -359,7 +359,7 @@ export function paintRingBox(id, value, unit, part, label) {
     text.closest('[data-widget-id]').setAttribute('aria-label', label);
 }
 
-const GAME_COUNT = 11;
+const GAME_COUNT = 12;
 const gamesKey = (uid) => `miz_games_dash_${uid}`;
 /** Kumbaradaki altın ve kaç farklı oyunun kazanıldığı; açılışta cihazdaki son değer hemen çizilir */
 export function paintGamesBox(uid, { coins, won }) {

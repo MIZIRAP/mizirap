@@ -25,6 +25,7 @@
 #view-game[data-kind="squad"] { --sky: #2F7FC4; --ground: #123A66; --btn: #3E9BE0; --btn-d: #1D659C; }
 #view-game[data-kind="rope"] { --sky: #D9744C; --ground: #47162A; --btn: #E88752; --btn-d: #98432A; }
 #view-game:is([data-kind="batak"], [data-kind="solitaire"]) { --sky: #1F8455; --ground: #06331F; --btn: #2FA36D; --btn-d: #146341; }
+#view-game[data-kind="chess"] { --sky: #22635A; --ground: #0B2522; --btn: #2E8377; --btn-d: #164C45; }
 
 #view-game .page-bar { position: relative; background: none; }
 #view-game .page-bar::after { display: none; }
@@ -36,10 +37,10 @@
 #view-game .gm-tools > button .gm-cost .gm-coin-ic { color: #FFD24D; }
 
 /* Düğmeler: basınca aşağı iner */
-#view-game :is(.page-btn, .gm-tools > button, .gm-pad button, .wd-keys button, .bt-bids button, .bt-suits button, .bt-panel .mzr-btn) {
+#view-game :is(.page-btn, .gm-tools > button, .gm-pad button, .wd-keys button, .bt-bids button, .bt-suits button, .bt-panel .mzr-btn, .ch-promo-btn) {
     background: var(--face), var(--btn); color: var(--btn-ink, #fff); box-shadow: var(--thick); transition: translate 0.09s ease-out, box-shadow 0.09s ease-out;
 }
-#view-game :is(.page-btn, .gm-tools > button, .gm-pad button, .wd-keys button, .bt-bids button, .bt-suits button, .bt-panel .mzr-btn):active,
+#view-game :is(.page-btn, .gm-tools > button, .gm-pad button, .wd-keys button, .bt-bids button, .bt-suits button, .bt-panel .mzr-btn, .ch-promo-btn):active,
 #view-game .gm-tools > button.is-on { translate: 0 3px; box-shadow: var(--pushed) !important; }
 #view-game .gm-tools > button { min-height: 54px; font-weight: 600; }
 #view-game .gm-tools > button.is-on { --btn: #F0A31C; --btn-d: #A2650A; --btn-ink: #2E1B02; }
@@ -224,9 +225,41 @@
     #view-game .bt-table { min-height: 214px; border-radius: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    #view-game :is(.tb-tube, .mm-board, .ng-board, .wd-board, .gm-mines) * { animation: none !important; }
+    #view-game :is(.tb-tube, .mm-board, .ng-board, .wd-board, .gm-mines, .ch-board) * { animation: none !important; }
     #view-game .mm-board button > span { transition-duration: 0.01s; }
 }
+
+/* ---------- Satranç: ceviz çerçeve, fildişi ve abanoz taşlar ---------- */
+#view-game .ch-bar { background: rgba(0, 0, 0, 0.28); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16); transition: box-shadow 0.18s ease-out, background 0.18s ease-out; }
+#view-game .ch-bar.is-turn { background: rgba(0, 0, 0, 0.42); box-shadow: 0 0 0 2px #FFD24D, 0 4px 12px rgba(0, 0, 0, 0.28); }
+#view-game .ch-dot.is-w { background: #FFFDF7; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.35); }
+#view-game .ch-dot.is-b { background: #262329; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.55); }
+#view-game .ch-wrap {
+    padding: 7px; border-radius: 20px;
+    background: linear-gradient(180deg, #9C6738, #6C4220 55%, #4C2B11);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 6px 0 #371E0B, 0 14px 24px rgba(0, 0, 0, 0.38);
+}
+#view-game .ch-board { box-shadow: inset 0 0 0 1.5px rgba(45, 24, 8, 0.65); }
+#view-game .ch-sq.is-light { background: #F3E4C6; color: #7F5530; }
+#view-game .ch-sq.is-dark { background: #B47E4F; color: #F5E7CB; }
+#view-game .ch-sq.is-light.is-last { background: #EBDB83; }
+#view-game .ch-sq.is-dark.is-last { background: #C8A54A; }
+#view-game .ch-sq.is-sel { box-shadow: inset 0 0 0 3px #FFD24D; background: color-mix(in srgb, #FFD24D 34%, #E8D090); }
+#view-game .ch-sq.is-hint { box-shadow: inset 0 0 0 3px #35E082; background: color-mix(in srgb, #35E082 32%, #DDF5E5); }
+#view-game .ch-sq.is-check { background: radial-gradient(circle, rgba(255, 72, 66, 0.94) 0%, rgba(214, 34, 34, 0.72) 56%, rgba(168, 22, 22, 0.32) 100%); }
+#view-game .ch-sq.is-go::after { content: ''; position: absolute; width: 30%; height: 30%; border-radius: 50%; background: rgba(14, 52, 42, 0.42); pointer-events: none; }
+#view-game .ch-sq.is-cap::after { content: ''; position: absolute; inset: 7%; border-radius: 50%; border: 3.5px solid rgba(14, 52, 42, 0.46); pointer-events: none; }
+#view-game .ch-sq.is-bad { box-shadow: inset 0 0 0 3px #FF5757; animation: ch-shake 0.34s ease-out; }
+@keyframes ch-shake { 0%, 100% { translate: 0 0; } 25% { translate: -3px 0; } 55% { translate: 3px 0; } 80% { translate: -2px 0; } }
+#view-game .ch-p { filter: drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, 0.34)); }
+#view-game .ch-p.is-w { fill: #FFFDF7; stroke: #241D19; stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
+#view-game .ch-p.is-w .ch-hi { stroke: #4D4036; stroke-width: 1.45; }
+#view-game .ch-p.is-w .ch-eye { fill: #241D19; stroke: none; }
+#view-game .ch-p.is-b { fill: #29252E; stroke: #100E14; stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
+#view-game .ch-p.is-b .ch-hi { stroke: #ECE0CA; stroke-width: 1.5; }
+#view-game .ch-p.is-b .ch-eye { fill: #ECE0CA; stroke: none; }
+#view-game .ch-promo-btn { --btn: #F5E9D3; --btn-d: #B69B74; --btn-ink: #2A1D12; }
+#view-game .ch-promo-btn .ch-p { filter: none; }
 
 /* ---------- İp Çözme: sahneyi three.js çizer, burada yalnızca yeri ---------- */
 .rp-stage { position: relative; width: 100%; max-width: 440px; height: clamp(300px, calc(var(--app-vh, 100dvh) - 300px), 620px); }
@@ -245,6 +278,9 @@
     #view-game .wd-board { gap: 6px; }
     #view-game .wd-keys { gap: 9px; }
     #view-game .wd-keys button { height: 46px; }
+    #view-game .ch-bar { min-height: 30px; padding: 4px 10px; }
+    #view-game .ch-wrap { padding: 5px; width: min(100%, 372px, calc(var(--app-vh, 100dvh) - 274px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); min-width: 244px; }
+    #view-game[data-kind="chess"] .gm-tip { min-height: 28px; }
 }
 
 /* Kilitli zorluklar */

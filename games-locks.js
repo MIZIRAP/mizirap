@@ -3,16 +3,16 @@
 import { GAMES } from "./games-list.js";
 
 // Önceki zorlukta gereken bölüm ya da kazanma sayısı
-export const NEED = { squad: 15, tubes: 10, rope: 10, nonogram: 10, sudoku: 3, mines: 3, memory: 3, kelime: 3, solitaire: 3, batak: 2, n2048: 1 };
+export const NEED = { squad: 15, tubes: 10, rope: 10, nonogram: 10, sudoku: 3, mines: 3, memory: 3, kelime: 3, solitaire: 3, batak: 2, chess: 2, n2048: 1 };
 const SPECIAL = { 'squad-sonsuz': { after: 'kolay', need: 10 } };
 const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
 
-/** Bu zorluktan önce gelen zorluk; her grubun ilki ve günlük oyun baştan açıktır */
+/** Bu zorluktan önce gelen zorluk; her grubun ilki, serbest ve günlük oyun baştan açıktır */
 function before(kind, level) {
     const special = SPECIAL[`${kind}-${level}`], levels = GAMES[kind].levels;
     if (special) return special;
-    if (levels[level].daily) return null;
-    const same = Object.keys(levels).filter(id => !levels[id].daily && levels[id].group === levels[level].group), at = same.indexOf(level);
+    if (levels[level].daily || levels[level].free) return null;
+    const same = Object.keys(levels).filter(id => !levels[id].daily && !levels[id].free && levels[id].group === levels[level].group), at = same.indexOf(level);
     return at > 0 ? { after: same[at - 1], need: NEED[kind] } : null;
 }
 /** O zorluktaki ilerleme. Sayım başlamadan önceki oyunlar, oyunun toplam kazanma sayısından kabul edilir. */
@@ -34,6 +34,6 @@ export function levelLock(kind, level, progress) {
 export const openLevelIds = (kind, progress) => Object.keys(GAMES[kind].levels).filter(level => !levelLock(kind, level, progress));
 /** Zorluk söylenmeden açılınca: açık olanların en zoru, ama ortadan yukarısı değil */
 export function defaultLevel(kind, progress) {
-    const open = openLevelIds(kind, progress).filter(id => !GAMES[kind].levels[id].daily);
+    const open = openLevelIds(kind, progress).filter(id => !GAMES[kind].levels[id].daily && !GAMES[kind].levels[id].free);
     return open.find(id => /(^|-)orta$/.test(id)) || open[0];
 }

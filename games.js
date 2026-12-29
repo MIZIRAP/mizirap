@@ -169,7 +169,7 @@ function openBankInfo() {
         </div>
         <p class="mzr-text gm-help"><strong>İpucu fiyatları:</strong> Kolay ${HINT_COST.kolay}, Orta ve Günün kelimesi ${HINT_COST.orta}, Zor ${HINT_COST.zor}, Usta ve Uzman ${HINT_COST.usta} altın. Çözüm bulunamazsa veya aynı ipucunu tekrar istersen ücret düşmez; geri al, başa sar ve ek tüp ücretsizdir.</p>
         <p class="mzr-text gm-help"><strong>Yıldız kazancı:</strong> Kazandığın her oyundan zorluğuna ve yıldızına göre altın alırsın — 1 yıldız yarım, 2 yıldız tam, 3 yıldız bir buçuk kat kazandırır. Kaybedilen oyun altın vermez. Günlük Görevler de altın kazandırır.</p>
-        <p class="mzr-text gm-help"><strong>Uzun oyunlar daha çok kazandırır:</strong> Sudoku, Batak ve 2048 en yüksek; Solitaire, Günün kelimesi ile Orta/Zor Nonogram ve Mayın Tarlası orta; kısa oyunlar daha az altın verir.</p>`;
+        <p class="mzr-text gm-help"><strong>Uzun oyunlar daha çok kazandırır:</strong> Sudoku, Satranç, Batak ve 2048 en yüksek; Solitaire, Günün kelimesi ile Orta/Zor Nonogram ve Mayın Tarlası orta; kısa oyunlar daha az altın verir.</p>`;
     openSheet('game-level-modal');
 }
 
@@ -244,6 +244,7 @@ export function flushPendingEnds() {
             writeSave(id, null);
         }
         const type = GAMES[kind];
+        if (type.levels[level]?.free) continue;
         const value = type.record === 'time' ? (saved.seconds || 0) : pending.record;
         const earned = pending.won ? starsOf(type, pending) : 0;
         const earnedCoins = earned ? winCoins(kind, level, earned) : 0;
@@ -327,7 +328,8 @@ function drawLevels(kind) {
         const head = l.group && l.group !== group ? `<p class="gm-group">${group = l.group}</p>` : '';
         const lock = lockOf(kind, level, saves);
         if (lock) return `${head}<button type="button" class="mzr-row mzr-row-btn gm-locked" data-level="${level}" aria-disabled="true"><span class="mzr-row-label">${l.name}<small>${lock.text}</small>${lock.need ? `<i class="gm-lock-bar"><i style="width:${Math.min(100, lock.have / lock.need * 100)}%"></i></i>` : ''}</span>${icon('lock')}</button>`;
-        return `${head}<button type="button" class="mzr-row mzr-row-btn" data-level="${level}"><span class="mzr-row-label">${l.name}<small>${sub}</small></span><span class="gm-level-coin" aria-label="3 yıldızda ${maxCoins} altın">${coinIcon()}+${maxCoins}</span>${icon('chevron_right')}</button>`;
+        const coinTag = maxCoins > 0 ? `<span class="gm-level-coin" aria-label="3 yıldızda ${maxCoins} altın">${coinIcon()}+${maxCoins}</span>` : '';
+        return `${head}<button type="button" class="mzr-row mzr-row-btn" data-level="${level}"><span class="mzr-row-label">${l.name}<small>${sub}</small></span>${coinTag}${icon('chevron_right')}</button>`;
     }).join('');
     $('game-level-list').dataset.kind = kind;
 }
@@ -412,36 +414,39 @@ function endGame(g, result) {
     if (!result.keep) writeSave(g.id, null);
     else if (g.state?.pendingEnd) { delete g.state.pendingEnd; saveGame(); }
     const type = GAMES[g.kind];
+    const isFree = Boolean(type.levels[g.level]?.free);
     const { won } = result;
     const best = progress.best[g.id];
     const value = type.record === 'time' ? g.seconds : result.record;
-    const isBest = best !== undefined && value !== best && RECORDS[type.record].better(value, best) === value;
-    const earned = won ? starsOf(type, result) : 0;
-    const earnedCoins = won && earned ? winCoins(g.kind, g.level, earned) : 0;
+    const isBest = !isFree && best !== undefined && value !== best && RECORDS[type.record].better(value, best) === value;
+    const earned = !isFree && won ? starsOf(type, result) : 0;
+    const earnedCoins = !isFree && won && earned ? winCoins(g.kind, g.level, earned) : 0;
     const newTotal = coinBalance((Number(progress.coins) || 0) + earnedCoins);
     const wasLocked = Object.keys(type.levels).filter(l => levelLock(g.kind, l, progress));
-    // Puanlı oyunlarda kaybedilen oyun da rekor olabilir; kaybedilen oyun 0 altın verir
-    if (won || type.record === 'score') saveResult(g, won, value, earnedCoins);
+    // Puanlı oyunlarda kaybedilen oyun da rekor olabilir; kaybedilen oyun 0 altın verir; serbest (iki kişilik) mod kaydedilmez
+    if (!isFree && (won || type.record === 'score')) saveResult(g, won, value, earnedCoins);
     const opened = wasLocked.filter(l => !levelLock(g.kind, l, progress));
     if (result.after) result.html = result.after();      // kayıttan sonra hesaplanan bölüm
     const note = type.record === 'time' ? (isBest ? ', yeni rekorun' : best !== undefined ? `, rekorun ${clock(best)}` : '') : isBest && type.record !== 'section' ? ', yeni rekorun' : '';
     const coinHtml = won && earned && earnedCoins > 0
         ? `<span class="gm-coin-gain" aria-label="${earnedCoins} altın kazandın">${coinIcon()}+${earnedCoins} altın</span>`
         : '';
-    const resultBlock = won && earned
-        ? `<div class="gm-result is-win">
-            <div class="gm-result-row">${stars(earned)}${coinHtml}</div>
-            <div class="gm-result-sub"><span>${type.record === 'score' ? `${value} puan · ` : ''}${clock(g.seconds)}${note}</span>${earnedCoins > 0 ? `<span class="gm-coin-total">Kumbara: ${newTotal}</span>` : ''}</div>
-          </div>`
-        : won || type.record === 'score'
-            ? `<div class="gm-result"><span>${type.record === 'score' ? `${value} puan` : 'Süre'}</span><span>${clock(g.seconds)}${note}</span></div>`
-            : '';
+    const resultBlock = isFree
+        ? ''
+        : won && earned
+            ? `<div class="gm-result is-win">
+                <div class="gm-result-row">${stars(earned)}${coinHtml}</div>
+                <div class="gm-result-sub"><span>${type.record === 'score' ? `${value} puan · ` : ''}${clock(g.seconds)}${note}</span>${earnedCoins > 0 ? `<span class="gm-coin-total">Kumbara: ${newTotal}</span>` : ''}</div>
+              </div>`
+            : won || type.record === 'score'
+                ? `<div class="gm-result"><span>${type.record === 'score' ? `${value} puan` : 'Süre'}</span><span>${clock(g.seconds)}${note}</span></div>`
+                : '';
     $('game-end-title').textContent = result.title || (won ? 'Kazandın' : 'Bitti');
     $('game-end-body').innerHTML = `${result.picture ? `<div class="gm-picture">${result.picture}</div>` : ''}${result.after ? '' : result.html || ''}${result.text ? `<p class="mzr-text">${result.text}</p>` : ''}${resultBlock}${opened.map(l => `<p class="gm-opened">${icon('lock_open')}<span><b>${type.levels[l].group ? `${type.levels[l].group}, ` : ''}${type.levels[l].name}</b> açıldı</span></p>`).join('')}${result.after ? result.html : ''}`;
     // Bitiş anında ekrandan çıkıldıysa sonuç kaydedilir, pencere açılmaz
     if (!isShown('view-game')) { dropGame(); renderHub(); return; }
     const next = $('game-end-next');
-    next.textContent = type.record === 'section' && !won ? 'Bir daha dene' : type.record === 'section' && !type.levels[g.level].unit ? (type.unit === 'resim' ? 'Sıradaki resim' : 'Sıradaki bölüm') : won || type.record === 'score' ? 'Yeniden oyna' : 'Bir daha dene';
+    next.textContent = type.record === 'section' && !won ? 'Bir daha dene' : type.record === 'section' && !type.levels[g.level].unit ? (type.unit === 'resim' ? 'Sıradaki resim' : 'Sıradaki bölüm') : won || result.celebrate || result.draw || type.record === 'score' ? 'Yeniden oyna' : 'Bir daha dene';
     next.classList.toggle('hidden', Boolean(type.levels[g.level].daily));
     const close = () => { closeSheet('game-end-modal'); dropGame(); leaveGame(); };
     $('game-end-back').onclick = close;
@@ -451,8 +456,8 @@ function endGame(g, result) {
         startLevel(g.kind, g.level);
     };
     openSheet('game-end-modal');
-    if (won) confetti();
-    fx(won ? 'win' : 'lose');
+    if (won || result.celebrate) confetti();
+    fx(won || result.celebrate ? 'win' : result.draw ? 'line' : 'lose');
     if (earnedCoins > 0) fx('coins', Math.ceil(earnedCoins / 3), 750);
 }
 
