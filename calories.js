@@ -53,11 +53,25 @@ function saveGoals() {
 }
 
 // ---------- Besin kütüphanesi ----------
-function openNewFood() {
-    $('new-food-name').value = '';
-    steppers.foodKcal.set(100);
-    MACROS.forEach(m => steppers.food[m].set(0));
+let scanned = null;         // barkoddan gelen { barcode, unit }; kaydedince besine yazılır
+function openNewFood(food = null) {
+    scanned = food?.barcode ? { barcode: food.barcode, ...(food.unit === 'ml' && { unit: 'ml' }) } : null;
+    $('new-food-name').value = food?.name || '';
+    steppers.foodKcal.set(food ? food.kcal ?? 100 : 100);
+    MACROS.forEach(m => steppers.food[m].set(food?.[m] || 0));
+    $('new-food-hint').textContent = scanned ? `Değerler 100 ${scanned.unit || 'gr'} için. Paketle karşılaştır, kaydedince miktarı sorarım.` : 'Değerler 100 gr için.';
     openSheet('newFoodModal');
+}
+
+async function scanBarcode() {
+    const { openBarcode } = await import('./barcode.js');
+    openBarcode({
+        own: (code) => libraryFoods.find(f => f.barcode === code),
+        onOwn: openPortion,
+        onFood: openNewFood,
+        onManual: openNewFood,
+        onPhoto: () => $('calories-photo-input').click()
+    });
 }
 
 async function saveNewFood() {
@@ -70,15 +84,16 @@ async function saveNewFood() {
     const btn = $('save-new-food-btn');
     btn.disabled = true;
     try {
-        await settleSave(setDoc(doc(collection(db, "users", currentUid, "foodLibrary")), {
+        const food = {
             name,
             kcal: steppers.foodKcal.get(),
             protein: steppers.food.protein.get(),
             karb: steppers.food.karb.get(),
             yag: steppers.food.yag.get(),
-            createdAt: serverTimestamp()
-        }));
-        closeSheet('newFoodModal');
+            ...scanned
+        };
+        await settleSave(setDoc(doc(collection(db, "users", currentUid, "foodLibrary")), { ...food, createdAt: serverTimestamp() }));
+        closeSheet('newFoodModal', () => { if (food.barcode) openPortion(food); });
     } catch (err) {
         console.error("Besin eklenemedi:", err);
         alert("Besin kaydedilemedi.");
@@ -675,7 +690,8 @@ function bindEvents() {
     $('calories-goal-btn').onclick = openGoals;
     $('calories-goal-backdrop').onclick = () => closeSheet('calories-goal-modal');
     $('save-calories-goal-btn').onclick = saveGoals;
-    document.querySelectorAll('.open-new-food-modal-btn').forEach(btn => { btn.onclick = openNewFood; });
+    document.querySelectorAll('.open-new-food-modal-btn').forEach(btn => { btn.onclick = () => openNewFood(); });
+    document.querySelector('.foods-barcode-btn').onclick = () => scanBarcode().catch(err => { console.error('Barkod okuyucu yüklenemedi:', err); alert('Barkod okuyucu yüklenemedi. İnternet bağlantını kontrol et.'); });
     $('new-food-backdrop').onclick = () => closeSheet('newFoodModal');
     $('save-new-food-btn').onclick = saveNewFood;
     $('add-portion-backdrop').onclick = () => closeSheet('addPortionModal');

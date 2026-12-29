@@ -849,6 +849,19 @@ body.rb-busy { cursor: progress; }
 .tr-goal-row .material-symbols-rounded { flex: none; font-size: 20px; color: var(--label-2); }
 .mzr-row > .body-num:not(#_) { flex: 1; text-align: right; }
 
+/* Barkod okuyucu (barcode.js) */
+.bar-cam { position: relative; aspect-ratio: 4 / 3; max-height: 42vh; border-radius: 22px; background: #000; overflow: hidden; }
+.bar-cam.hidden, .bar-acts.hidden { display: none; }
+.bar-cam video { width: 100%; height: 100%; object-fit: cover; }
+.bar-cam i { position: absolute; inset: 27% 10%; border: 3px solid #fff; border-radius: 18px; box-shadow: 0 0 0 999px rgb(0 0 0 / 0.35); }
+.bar-acts { display: flex; flex-direction: column; gap: 12px; }
+.bar-acts .mzr-btn { flex: none; width: 100%; }
+#barcode-again { align-self: center; min-height: 44px; }
+#barcode-again.hidden { display: none; }
+.fin-bar.is-goal i { background: var(--green); }
+
+@media (max-width: 374px) { :is(#newFoodModal, #calories-goal-modal) .mzr-row-label { font-size: 13px; } :is(#newFoodModal, #calories-goal-modal) .mzr-row-value input:not(#_) { width: 42px; } }
+
 /* Ödevler (tasks.js) */
 .task-tick { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
 .task-tick::before { content: ''; position: absolute; width: 26px; height: 26px; border-radius: 9px; background: var(--card); box-shadow: var(--inset-sm); }

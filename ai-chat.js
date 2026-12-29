@@ -17,6 +17,7 @@ import { deleteWithUndo, placeUndo } from "./undo.js";
 import { extraTools, extraDeclarations, AI_NOTES, bodyCareContext, learningContext, learningWeek, monthBudgets, libraryName } from "./ai-tools.js";
 import { budgetText } from "./budget.js";
 import { logMeasures } from "./body-log.js";
+import { cleanInstallments, installmentInfo } from "./installments.js";
 import { finishMark, logPages } from "./read-log.js";
 import { canRecord, startRecording, MAX_SECONDS } from "./voice.js";
 
@@ -61,6 +62,7 @@ FİNANS KURALI:
 ÖDEV KURALI: 'Cumaya makale özeti var' gibi teslim tarihi olan işlerde add_task kullan, hatırlatma onunla birlikte kurulur. Uyku saatlerinde ('gece 1'de yattım, 8'de kalktım') log_sleep, kilo ve ölçü geçmişi sorusunda get_body_history, okuma hızı ve kitap hedefinde get_reading_stats kullan.
 PROGRAM OLUŞTURMA KURALI: Kullanıcı program veya hareket oluşturmanı istediğinde (örn. 'PPL oluştur'), önce get_user_workout_context aracını çağırarak kullanıcının geçmiş antrenman verilerini ve mevcut programlarını incele. Kullanıcının daha önce yaptığı hareketleri dikkate alarak makul, kişiselleştirilmiş bir program/hareket seti oluştur. 'PPL oluştur' gibi kısa bir istekte detay sorma: list_exercises ile ilgili kas gruplarının hareket adlarını al, sonra create_full_program ile bütün günleri ve hareketleri TEK çağrıda oluştur. Var olan programa ekleme için add_day_to_program ve add_exercise_to_day kullan. Kullanıcının özel isteğine (örn. 'sadece dambıl', bel ağrısı) uy. İlerleme ve kilo önerisi sorularında get_workout_history çağır. Yaptığı antrenmanı anlatırsa log_workout ile kaydet, 'antrenmanı başlat' dendiğinde start_workout kullan.
 HEDEF PROGRAMLAR (100 ŞINAV / 100 MEKİK / 50 BARFİKS) KURALI: Uygulamada pushup (100 Şınav), situp (100 Mekik) ve pullup (50 Barfiks) olmak üzere 3 adet 18 günlük 5 setlik hedef modülü vardır. Kullanıcı bunların durumunu/gününü/setlerini sorduğunda get_challenge_status, başlatmak/seviye belirlemek istediğinde start_challenge, bugünkü günü tamamladığını söylediğinde log_challenge_day aracını kullan.
+TAKSİT VE BİRİKİM KURALI: 'Telefonu 6 taksitle aldım, ayda 2000' gibi isteklerde add_subscription'ı installments ile çağır. Birikim hedefinde set_savings_goal, 'tatil için 500 daha ayırdım' dendiğinde add_to_savings, durum sorusunda get_savings_goals kullan; birikim harcama değildir, işlem ekleme.
 BÜTÇE KURALI: 'Market için ayda 8000 TL sınır' gibi isteklerde set_budget, durum sorusunda get_budgets, kaldırmada delete_budget kullan. Harcama ekleme sonucunda BÜTÇE uyarısı dönerse yanıtında kısaca söyle.
 HER ZAMANKİ KURALI: 'Her zamanki kahvaltım' gibi bir ifadede HATIRLANANLAR'da o öğünün tarifi varsa onu, yoksa get_usual_meals sonucunu addCalorieLog ile kaydet ve ne kaydettiğini söyle. 'Dünkü öğlenin aynısı' için copy_meals kullan.
 YEMEK PLANI KURALI: Plan isteğinde soru sorma; günlük kalori ve protein hedefine ±%10 yaklaşan, HATIRLANANLAR'a uyan, Türkiye'de kolay bulunan malzemelerle, günde kahvaltı, öğle, ara öğün ve akşam olacak biçimde planı kur ve save_meal_plan'ı TEK çağrıda gönder. Malzemeleri birkaç gün ortak kullan. Plandaki bir öğün yendiyse addCalorieLog ile planın değerlerini kaydet. Tek öğün değişikliğinde önce get_meal_plan çağır.
@@ -1137,7 +1139,8 @@ export const aiTools = [{
                     amount: { type: "NUMBER", description: "Aylık tutar (pozitif sayı)" },
                     dayOfMonth: { type: "NUMBER", description: "Ödemenin yapıldığı ayın günü (1-31 arası). Belirtilmezse bugünün günü kullanılır." },
                     categoryId: { type: "STRING", description: "Mevcut Finans Kategorileri listesindeki uygun kategori ID'si (opsiyonel)" },
-                    paymentMethodId: { type: "STRING", description: "Kullanıcının seçtiği ödeme yönteminin FinPM listesindeki ID'si. Kullanıcı belirtmediyse önce sor." }
+                    paymentMethodId: { type: "STRING", description: "Kullanıcının seçtiği ödeme yönteminin FinPM listesindeki ID'si. Kullanıcı belirtmediyse önce sor." },
+                    installments: { type: "NUMBER", description: "Taksitliyse kalan taksit sayısı (2-120); amount bir taksitin tutarıdır. Sürekli giderde gönderme." }
                 },
                 required: ["title", "amount", "paymentMethodId"]
             }
@@ -1858,7 +1861,7 @@ function describeCall(funcCall) {
         desc = `📺 Film/Dizi: ${args.title} → ${[{ watchlist: 'izlenecek', watching: 'izleniyor', completed: 'bitti' }[args.status], args.season && `${args.season}. sezon`, args.episode && `${args.episode}. bölüm`].filter(Boolean).join(', ')}`;
     } else if (funcCall.name === "add_subscription") {
         const dayText = args.dayOfMonth ? `her ayın ${args.dayOfMonth}. günü` : 'bugünden itibaren';
-        desc = `🔁 Sabit Gider Ekle: ${args.title} (${formatAiMoney(args.amount)}, ${dayText})`;
+        desc = `🔁 Sabit Gider Ekle: ${args.title} (${formatAiMoney(args.amount)}, ${dayText}${args.installments ? `, ${args.installments} taksit` : ''})`;
     } else if (funcCall.name === "toggle_subscription") {
         const actionText = args.active ? 'Aktif Et' : 'Durdur';
         desc = `🔁 Sabit Gider ${actionText}: ${args.title || ''}`;
@@ -2280,10 +2283,10 @@ export async function executeAiTool(funcCall) {
                     subsSnap.forEach(d => {
                         const s = d.data();
                         const amt = parseFloat(s.amount) || 0;
-                        const isActive = s.active !== false;
+                        const parts = installmentInfo(s), isActive = s.active !== false && parts?.left !== 0;
                         if (isActive) activeTotal += amt;
                         const catText = (s.categoryId && catMap[s.categoryId]) ? `, ${catMap[s.categoryId]}` : '';
-                        lines.push(`${s.title || 'Sabit Gider'}: ${formatAiMoney(amt)} (Her ayın ${s.dayOfMonth || 1}. günü${catText}, ${isActive ? 'Aktif' : 'Pasif'})`);
+                        lines.push(`${s.title || 'Sabit Gider'}: ${formatAiMoney(amt)} (Her ayın ${s.dayOfMonth || 1}. günü${catText}, ${parts ? `taksit ${parts.paid}/${parts.total}, kalan ${formatAiMoney(parts.leftAmount)}, ` : ''}${isActive ? 'Aktif' : 'Pasif'})`);
                     });
                     message = `Aylık Sabit Giderler (${lines.length} adet, aktif toplam ${formatAiMoney(activeTotal)}/ay): ${lines.join(' | ')}`;
                 }
@@ -2310,12 +2313,14 @@ export async function executeAiTool(funcCall) {
                 }
                 const categoryId = await checkedId("finance_categories", funcCall.args?.categoryId);
 
+                const installments = cleanInstallments(funcCall.args?.installments);
                 const subId = "sub_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
                 const occurrences = getPendingSubscriptionOccurrences({
                     startDateStr: todayStr,
                     dayOfMonth,
                     lastGeneratedMonth: null,
-                    todayDate: now
+                    todayDate: now,
+                    installments
                 });
                 const lastGeneratedMonth = occurrences.length > 0 ? occurrences[occurrences.length - 1].monthKey : null;
 
@@ -2327,6 +2332,7 @@ export async function executeAiTool(funcCall) {
                     paymentMethodId: pmId,
                     dayOfMonth,
                     startDateStr: todayStr,
+                    installments,
                     active: true,
                     lastGeneratedMonth,
                     createdAt: serverTimestamp(),
@@ -2366,7 +2372,8 @@ export async function executeAiTool(funcCall) {
                         startDateStr: target.startDateStr || formatLocalDateYMD(now),
                         dayOfMonth: target.dayOfMonth,
                         lastGeneratedMonth,
-                        todayDate: now
+                        todayDate: now,
+                        installments: target.installments
                     });
                     if (occurrences.length > 0) {
                         lastGeneratedMonth = occurrences[occurrences.length - 1].monthKey;

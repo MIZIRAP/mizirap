@@ -19,7 +19,7 @@
       "imports": {
         "./app.js": "./app.js?v=20261229-6",
         "./dashboard.js": "./dashboard.js?v=20261229-6",
-        "./calories.js": "./calories.js?v=20261229-5",
+        "./calories.js": "./calories.js?v=20261229-7",
         "./water.js": "./water.js?v=20261227-13",
         "./workout.js": "./workout.js?v=20261229-5",
         "./sharedState.js": "./sharedState.js?v=20261225-3",
@@ -27,9 +27,9 @@
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
         "./auth.js": "./auth.js?v=20261228-1",
         "./profile.js": "./profile.js?v=20261229-6",
-        "./finance.js": "./finance.js?v=20261229-5",
+        "./finance.js": "./finance.js?v=20261229-7",
         "./tools.js": "./tools.js?v=20261229-5",
-        "./ai-chat.js": "./ai-chat.js?v=20261229-6",
+        "./ai-chat.js": "./ai-chat.js?v=20261229-7",
         "./activeSession.js": "./activeSession.js?v=20261227-14",
         "./reader.js": "./reader.js?v=20261229-6",
         "./reader-files.js": "./reader-files.js?v=20261229-1",
@@ -43,7 +43,7 @@
         "./market-match.js": "./market-match.js?v=20261227-4",
         "./history.js": "./history.js?v=20261228-1",
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261227-14",
-        "./utils.js": "./utils.js?v=20261228-10",
+        "./utils.js": "./utils.js?v=20261229-7",
         "./challenges.js": "./challenges.js?v=20261229-5",
         "./meds.js": "./meds.js?v=20261229-5",
         "./photoCaloriesCore.js": "./photoCaloriesCore.js?v=20261216-1",
@@ -57,7 +57,7 @@
         "./stretch-moves.js": "./stretch-moves.js?v=20261225-20",
         "./stretch-figure.js": "./stretch-figure.js?v=20261227-13",
         "./reminders.js": "./reminders.js?v=20261229-6",
-        "./ai-tools.js": "./ai-tools.js?v=20261229-6",
+        "./ai-tools.js": "./ai-tools.js?v=20261229-7",
         "./undo.js": "./undo.js?v=20261227-11",
         "./swipe.js": "./swipe.js?v=20261225-15",
         "./exercise-list.js": "./exercise-list.js?v=20261227-1",
@@ -105,8 +105,8 @@
         "./english/sozluk.js": "./english/sozluk.js?v=20261226-1",
         "./screens/ai-chat.js": "./screens/ai-chat.js?v=20261227-6",
         "./screens/books.js": "./screens/books.js?v=20261229-6",
-        "./screens/calories.js": "./screens/calories.js?v=20261229-5",
-        "./screens/finance.js": "./screens/finance.js?v=20261228-1",
+        "./screens/calories.js": "./screens/calories.js?v=20261229-7",
+        "./screens/finance.js": "./screens/finance.js?v=20261229-7",
         "./screens/history.js": "./screens/history.js?v=20261226-1",
         "./screens/meal-plan.js": "./screens/meal-plan.js?v=20261226-1",
         "./screens/meds.js": "./screens/meds.js?v=20261229-5",
@@ -146,6 +146,9 @@
         "./task-log.js": "./task-log.js?v=20261229-6",
         "./trend.js": "./trend.js?v=20261229-6",
         "./tasks.js": "./tasks.js?v=20261229-6",
+        "./barcode.js": "./barcode.js?v=20261229-7",
+        "./goals.js": "./goals.js?v=20261229-7",
+        "./installments.js": "./installments.js?v=20261229-7",
         "./meal-plan.js": "./meal-plan.js?v=20261229-5"
       }
     }
@@ -154,7 +157,7 @@
     <link rel="modulepreload" href="dashboard.js?v=20261229-6">
     <link rel="modulepreload" href="firebase-config.js?v=20261208-1">
     <link rel="modulepreload" href="auth.js?v=20261228-1">
-    <link rel="modulepreload" href="utils.js?v=20261228-10">
+    <link rel="modulepreload" href="utils.js?v=20261229-7">
     <link rel="modulepreload" href="sheet.js?v=20261226-1">
     <link rel="modulepreload" href="fluid.js?v=20261229-6">
     <link rel="modulepreload" href="undo.js?v=20261227-11">
@@ -218,7 +221,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261229-6" rel="stylesheet" />
+    <link href="style.css?v=20261229-7" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -731,6 +734,7 @@
     <template data-part="meal-plan-modal"></template>
 
     <template data-part="finance-budget-modal"></template>
+    <template data-part="finance-goal-modal"></template>
 
     <template data-part="water-goal-modal"></template>
 
@@ -742,6 +746,7 @@
 
     <template data-part="addPortionModal"></template>
 
+    <template data-part="barcode-modal"></template>
     <template data-part="photo-calories-modal"></template>
 
     <template data-part="finance-add-tx-modal"></template>

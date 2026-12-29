@@ -12,6 +12,7 @@ import { normalizeTimes, refreshDashboardMedsWidget } from "./meds.js";
 import { deleteWithUndo, offerUndo } from "./undo.js";
 import { buildReminder, isPast, nextTime, repeatText, REMINDER_KINDS } from "./reminders.js";
 import { BUDGETS, TOTAL_BUDGET, budgetStatus, budgetText } from "./budget.js";
+import { GOALS, buildGoal, goalStatus } from "./goals.js";
 import { MEASURES, logMeasures, sleepFields, sleepText } from "./body-log.js";
 import { finishEstimate, finishMark, readingRef, readingStats } from "./read-log.js";
 import { buildTask, byDue, dueText, leftText, remindersChanged, syncTaskReminders } from "./task-log.js";
@@ -537,6 +538,38 @@ export const extraTools = {
             if (!(await ctx.readAll(BUDGETS)).some(b => b.id === target.id)) throw new Error(`${target.name} için bütçe yok.`);
             await deleteWithUndo([doc(ctx.userCol(BUDGETS), target.id)], { label: 'Bütçe silindi' });
             return `${target.name} bütçesi kaldırıldı.`;
+        }
+    },
+    set_savings_goal: {
+        description: "Birikim hedefi ekler ya da aynı adlı hedefi değiştirir.",
+        props: { name: STR("Ne için (örn. Tatil)"), target: NUM("Hedef tutar"), saved: NUM("Şu an biriken"), dateStr: STR("Ne zamana, YYYY-MM-DD (söylendiyse)") },
+        required: ["name", "target"],
+        describe: (a, ctx) => `🐷 Birikim Hedefi: ${a.name} ${ctx.money(a.target)}`,
+        async run(a, ctx) {
+            const old = (await ctx.readAll(GOALS)).find(g => foldText(g.name) === foldText(textOf(a.name)));
+            const goal = buildGoal({ name: a.name, target: a.target, saved: given(a.saved) ? a.saved : old?.saved || 0, dateStr: textOf(a.dateStr) || old?.dateStr || '' });
+            const ref = old ? doc(ctx.userCol(GOALS), old.id) : doc(ctx.userCol(GOALS));
+            await setDoc(ref, { ...goal, ...(old ? {} : { createdAt: serverTimestamp() }), updatedAt: serverTimestamp() }, { merge: true });
+            return `${goal.name}: ${goalStatus(goal, ctx.money).text}.`;
+        }
+    },
+    add_to_savings: {
+        description: "Birikim hedefine para ekler; eksi tutar geri alır. Harcama kaydı oluşturmaz.",
+        props: { name: STR("Hedefin adı"), amount: NUM("Eklenen tutar") }, required: ["name", "amount"],
+        describe: (a, ctx) => `🐷 ${a.name}: ${ctx.money(a.amount)} ekle`,
+        async run(a, ctx) {
+            const goal = ctx.findByName(await ctx.readAll(GOALS), a.name, 'birikim hedefi');
+            if (!num(a.amount)) throw new Error("Geçersiz tutar.");
+            const next = buildGoal({ ...goal, saved: num(goal.saved) + num(a.amount) });
+            await updateDoc(doc(ctx.userCol(GOALS), goal.id), { saved: next.saved, updatedAt: serverTimestamp() });
+            return `${goal.name}: biriken ${ctx.money(next.saved)}. ${goalStatus(next, ctx.money).text}.`;
+        }
+    },
+    get_savings_goals: {
+        description: "Birikim hedeflerini, biriken ve kalan tutarla listeler.",
+        async run(a, ctx) {
+            const list = await ctx.readAll(GOALS);
+            return list.length ? list.map(g => { const s = goalStatus(g, ctx.money); return `${g.name}: ${ctx.money(g.saved)} / ${ctx.money(g.target)} (%${s.pct}), ${s.text}`; }).join(' ; ') : "Birikim hedefi yok.";
         }
     },
     get_nutrition_trend: {

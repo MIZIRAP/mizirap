@@ -66,7 +66,7 @@ mountScreen(/* html */`
 <main class="flex-1 w-full max-w-md mx-auto px-container-padding pb-32 flex flex-col gap-section-margin pt-4">
 
 <!-- Quick Add Section -->
-<section class="flex flex-col gap-card-gap"><div class="flex flex-col gap-6"><button class="open-new-food-modal-btn flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-page w-full active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);"><span class="material-symbols-rounded text-blue text-3xl">add</span><span class="text-xs font-bold text-ink">Besin Ekle</span></button></div></section>
+<section class="grid grid-cols-2 gap-4"><button class="open-new-food-modal-btn flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-page w-full active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);"><span class="material-symbols-rounded text-blue text-3xl">add</span><span class="text-xs font-bold text-ink">Besin Ekle</span></button><button type="button" class="foods-barcode-btn flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-page w-full active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);"><span class="material-symbols-rounded text-blue text-3xl">barcode_scanner</span><span class="text-xs font-bold text-ink">Barkod Okut</span></button></section>
 
 <!-- Search Section -->
 <section class="flex flex-col gap-4">
@@ -151,6 +151,7 @@ mountScreen(/* html */`
                     <label class="mzr-label" for="new-food-name">Besin Adı</label>
                     <input id="new-food-name" type="text" class="mzr-input" placeholder="Örn: Izgara Tavuk">
                 </div>
+                <p id="new-food-hint" class="mzr-note"></p>
                 <div class="mzr-dial">
                     <button type="button" id="new-food-kcal-minus" class="mzr-round" aria-label="Azalt"><span class="material-symbols-rounded">remove</span></button>
                     <div class="mzr-dial-value">
@@ -213,6 +214,28 @@ mountScreen(/* html */`
             </div>
             <div class="mzr-foot">
                 <button type="button" id="add-food-to-log-btn" class="mzr-btn mzr-primary">Ekle</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="barcode-modal" class="mzr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="barcode-modal-title">
+        <div class="mzr-scrim"></div>
+        <div class="mzr-sheet">
+            <div class="mzr-grab"></div>
+            <div class="mzr-head">
+                <h2 id="barcode-modal-title">Barkod Okut</h2>
+                <button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button>
+            </div>
+            <div class="mzr-body">
+                <div id="barcode-cam" class="bar-cam"><video id="barcode-video" playsinline muted></video><i></i></div>
+                <p id="barcode-status" class="mzr-text mzr-center" role="status"></p>
+                <div id="barcode-missing" class="bar-acts hidden">
+                    <button type="button" id="barcode-photo" class="mzr-btn mzr-primary">Fotoğraftan tahmin et</button>
+                    <button type="button" id="barcode-manual" class="mzr-btn mzr-secondary">Elle gir</button>
+                </div>
+                <button type="button" id="barcode-again" class="mzr-link hidden">Yeniden okut</button>
+                <div class="mzr-inline-add"><input id="barcode-number" class="mzr-input" type="text" inputmode="numeric" maxlength="13" placeholder="Barkod numarası" aria-label="Barkod numarası" autocomplete="off" enterkeyhint="search"><button type="button" id="barcode-find" class="mzr-round" aria-label="Numarayı ara"><span class="material-symbols-rounded">search</span></button></div>
+                <p class="mzr-note">Ürün bilgileri Open Food Facts'ten (ODbL) gelir ve gönüllülerce girilir. Kaydetmeden önce paketle karşılaştır. Kamera görüntüsü telefonundan çıkmaz.</p>
             </div>
         </div>
     </div>

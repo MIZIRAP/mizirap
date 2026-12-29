@@ -10,6 +10,8 @@ import { registerFirestoreListener, unregisterFirestoreListener } from "./listen
 import { getDailySummaryRef } from "./dashboard.js";
 import { openSheet, closeSheet, showConfirm, showAlert } from "./sheet.js";
 import { BUDGETS, TOTAL_BUDGET, budgetStatus, budgetText, newlyCrossed } from "./budget.js";
+import { GOALS, buildGoal, goalStatus } from "./goals.js";
+import { cleanInstallments, comingMonths, installmentInfo } from "./installments.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
 import { setHtml, emptyNote, heroHtml, kpiHtml, cumulative, renderFlow, renderDonut, barsHtml, rowHtml } from "./finance-charts.js";
@@ -277,6 +279,12 @@ function startFinanceListeners(uid) {
         financeBudgets = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         scheduleRender();
     }, (err) => console.error('Bütçeler yüklenemedi:', err)));
+
+    // 6. Birikim hedefleri
+    registerFirestoreListener('fin_goals', onSnapshot(collection(db, "users", uid, GOALS), (snap) => {
+        financeGoals = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        scheduleRender();
+    }, (err) => console.error('Hedefler yüklenemedi:', err)));
 }
 
 // ---------- Aylık bütçe ----------
@@ -304,7 +312,73 @@ function openBudget(id = null) {
     openSheet('finance-budget-modal');
 }
 
+// ---------- Gelecek aylar ve birikim hedefleri ----------
+let financeGoals = [];
+let editingGoalId = null;
+function renderComing(fmt) {
+    const box = document.getElementById('fd-coming'), months = comingMonths(financeSubscriptions, 6), top = Math.max(...months.map(m => m.total));
+    document.getElementById('fd-coming-card').classList.toggle('hidden', !(top > 0));
+    if (!(top > 0)) return;
+    setHtml(box, months.map(m => `
+        <div class="fin-bar"><span>${MONTH_NAMES[Number(m.key.slice(5)) - 1]}</span><small>${[m.installment && `${m.installment} taksit`, m.fixed && `${m.fixed} sabit`].filter(Boolean).join(', ')}</small><b>${escapeHtml(fmt(m.total))}</b><div><i style="width:${Math.max(m.total ? 1.5 : 0, m.total / top * 100)}%"></i></div></div>`).join(''));
+}
+
+function renderGoals(fmt) {
+    const list = financeGoals.map(g => ({ g, s: goalStatus(g, fmt) })).sort((a, b) => a.s.pct === 100 ? 1 : b.s.pct === 100 ? -1 : b.s.pct - a.s.pct);
+    setHtml(document.getElementById('fd-goals'), list.length ? list.map(({ g, s }) => `
+        <button type="button" class="fin-bar is-goal" data-goal="${escapeHtml(g.id)}" aria-label="${escapeHtml(g.name)} hedefini düzenle">
+            <span>${escapeHtml(g.name)}</span><small>%${s.pct}</small><b>${escapeHtml(fmt(g.saved))}</b>
+            <div><i style="width:${Math.max(s.pct, 1.5)}%"></i></div><em>${escapeHtml(s.text)}</em>
+        </button>`).join('') : emptyNote('Hedef yok. Artı düğmesiyle ekle, biriktirdikçe buraya yaz.'));
+}
+
+function openGoal(id = null) {
+    const goal = financeGoals.find(g => g.id === id), $ = (x) => document.getElementById(x);
+    editingGoalId = goal ? id : null;
+    $('finance-goal-title').textContent = goal ? 'Hedefi Düzenle' : 'Yeni Hedef';
+    $('goal-name').value = goal?.name || '';
+    $('goal-target').value = goal?.target ?? '';
+    $('goal-saved').value = goal?.saved || '';
+    $('goal-date').value = goal?.dateStr || '';
+    $('goal-add').value = '';
+    $('goal-add-row').classList.toggle('hidden', !goal);
+    $('goal-delete').classList.toggle('hidden', !goal);
+    openSheet('finance-goal-modal');
+}
+
+function setupGoalEvents() {
+    const $ = (x) => document.getElementById(x), close = () => closeSheet('finance-goal-modal');
+    document.querySelector('#finance-goal-modal .mzr-scrim').addEventListener('click', close);
+    $('fd-goal-add').addEventListener('click', () => openGoal());
+    $('fd-goals').addEventListener('click', (e) => { const id = e.target.closest('[data-goal]')?.dataset.goal; if (id) openGoal(id); });
+    $('goal-save').addEventListener('click', async () => {
+        let data;
+        try {
+            data = buildGoal({ name: $('goal-name').value, target: $('goal-target').value, saved: sumMoney([$('goal-saved').value, $('goal-add').value]), dateStr: $('goal-date').value });
+        } catch (err) { return void alert(err.message); }
+        const btn = $('goal-save');
+        btn.disabled = true;
+        try {
+            const ref = editingGoalId ? doc(db, "users", currentUid, GOALS, editingGoalId) : doc(collection(db, "users", currentUid, GOALS));
+            await settleSave(setDoc(ref, { ...data, ...(editingGoalId ? {} : { createdAt: serverTimestamp() }), updatedAt: serverTimestamp() }, { merge: true }));
+            close();
+        } catch (err) {
+            console.error("Hedef kaydedilemedi:", err);
+            alert('Hedef kaydedilemedi.');
+        } finally {
+            btn.disabled = false;
+        }
+    });
+    $('goal-delete').addEventListener('click', () => {
+        if (!editingGoalId) return;
+        close();
+        deleteWithUndo([doc(db, "users", currentUid, GOALS, editingGoalId)], { label: 'Hedef silindi', errorText: 'Hedef silinirken bir hata oluştu.' });
+    });
+    ['tx-installments', 'tx-amount'].forEach(id => $(id)?.addEventListener('input', paintInstallmentHint));
+}
+
 function setupBudgetEvents() {
+    setupGoalEvents();
     const close = () => closeSheet('finance-budget-modal');
     document.querySelector('#finance-budget-modal .mzr-scrim').addEventListener('click', close);
     document.getElementById('fd-budget-add').addEventListener('click', () => openBudget());
@@ -401,6 +475,7 @@ function stopFinanceListeners() {
     unregisterFirestoreListener('fin_tx');
     unregisterFirestoreListener('fin_subs');
     unregisterFirestoreListener('fin_budgets');
+    unregisterFirestoreListener('fin_goals');
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -440,6 +515,7 @@ export function clearFinance() {
     financeMonthTxs = [];
     financeSubscriptions = [];
     financeBudgets = [];
+    financeGoals = [];
     _defaultsSeededCheckDone = false;
 
     const subsList = document.getElementById("finance-subscriptions-list");
@@ -553,6 +629,13 @@ function syncSubscriptionDayFromDate(force = false) {
     subDaySelect.value = String(day);
 }
 
+function paintInstallmentHint() {
+    const el = document.getElementById('tx-installment-hint');
+    if (!el) return;
+    const n = Number(document.getElementById('tx-installments').value) || 0, amount = parseFloat(document.getElementById('tx-amount')?.value) || 0;
+    el.textContent = n >= 2 && amount > 0 ? `Toplam ${formatFinMoney(fromCents(toCents(amount) * n), false)}` : 'Boş bırakırsan her ay sürer';
+}
+
 function updateSubscriptionToggleVisibility() {
     const row = document.getElementById('tx-subscription-row');
     const dayRow = document.getElementById('tx-subscription-day-row');
@@ -607,6 +690,11 @@ function updateSubscriptionToggleVisibility() {
             dayRow.classList.remove('flex');
         }
     }
+
+    const partRow = document.getElementById('tx-installment-row');
+    partRow?.classList.toggle('hidden', !isChecked);
+    partRow?.classList.toggle('flex', isChecked);
+    paintInstallmentHint();
 
     if (hint) {
         if (isChecked) {
@@ -985,6 +1073,11 @@ async function saveTransaction() {
         } catch {}
     }
 
+    let installmentCount = null;
+    try { installmentCount = document.getElementById('tx-is-subscription')?.checked ? cleanInstallments(document.getElementById('tx-installments')?.value) : null; } catch (err) { alert(err.message); return; }
+    // Durdurulan taksitin sayısı silinmesin
+    if (editingSubId && !document.getElementById('tx-is-subscription')?.checked) installmentCount = financeSubscriptions.find(s => s.id === editingSubId)?.installments || null;
+
     const saveBtn = document.getElementById('finance-save-tx-btn');
     const originalText = saveBtn.innerHTML;
     saveBtn.innerHTML = 'Kaydediliyor...';
@@ -1002,6 +1095,7 @@ async function saveTransaction() {
         const pickedDay = parseInt(document.getElementById('tx-subscription-day')?.value, 10);
         const dayOfMonth = pickedDay >= 1 && pickedDay <= 31 ? pickedDay : Number(dateStr.slice(8, 10));
         const wasSubActive = Boolean(subCheckEl && subCheckEl.checked);
+        const installments = isEditingSub || createAsSubscription ? installmentCount : null;
 
         if (isEditingSub) {
             const before = financeSubscriptions.find(sub => sub.id === editingSubId) || {};
@@ -1013,6 +1107,7 @@ async function saveTransaction() {
                 paymentMethodId,
                 dayOfMonth,
                 startDateStr: dateStr,
+                installments,
                 note,
                 active: wasSubActive,
                 ...(resumed ? { lastGeneratedMonth: resumedGeneratedMonth({ ...before, dayOfMonth }, now) } : {}),
@@ -1025,7 +1120,8 @@ async function saveTransaction() {
                 dayOfMonth,
                 lastGeneratedMonth: null,
                 todayDate: now,
-                maxMonths: 24
+                maxMonths: 24,
+                installments
             });
 
             const lastGeneratedMonth = occurrences.length > 0 ? occurrences[occurrences.length - 1].monthKey : null;
@@ -1036,6 +1132,7 @@ async function saveTransaction() {
                 paymentMethodId,
                 dayOfMonth,
                 startDateStr: dateStr,
+                installments,
                 note,
                 active: true,
                 lastGeneratedMonth,
@@ -1220,6 +1317,8 @@ export function renderFinanceDetail() {
     ]));
 
     renderBudgets(monthTxs, formatTL);
+    renderGoals(formatTL);
+    renderComing(formatTL);
 
     // 4. Harcama dağılımı ve ödeme yöntemleri
     renderDonut(document.getElementById('fd-category-distribution'), {
@@ -1422,7 +1521,8 @@ async function processActiveSubscriptions(uid) {
                 dayOfMonth: sub.dayOfMonth,
                 lastGeneratedMonth: sub.lastGeneratedMonth || null,
                 todayDate: now,
-                maxMonths: 24
+                maxMonths: 24,
+                installments: sub.installments
             });
 
             if (occurrences.length === 0) continue;
@@ -1470,7 +1570,7 @@ function renderSubscriptions() {
     if (!listEl) return;
 
     if (countEl) {
-        const activeCount = financeSubscriptions.filter(s => s.active !== false).length;
+        const activeCount = financeSubscriptions.filter(s => s.active !== false && installmentInfo(s)?.left !== 0).length;
         countEl.textContent = String(activeCount);
     }
 
@@ -1491,17 +1591,20 @@ function renderSubscriptions() {
             startDateStr: sub.startDateStr,
             dayOfMonth: sub.dayOfMonth,
             lastGeneratedMonth: sub.lastGeneratedMonth || null,
-            todayDate: now
+            todayDate: now,
+            installments: sub.installments
         }) : '';
-        const nextLabel = isActive
+        const parts = installmentInfo(sub), finished = parts?.left === 0;
+        const nextLabel = finished ? 'Taksitler bitti' : isActive
             ? (nextDateStr ? `Sonraki: ${formatDate(nextDateStr, { day: 'numeric', month: 'short' })}` : '')
             : 'Pasif';
-        const subMetaParts = [`Her ayın ${Number(sub.dayOfMonth || 1)}. günü`];
-        if (pm?.name) subMetaParts.push(pm.name);
+        const subMetaParts = [parts ? `Taksit ${parts.paid} / ${parts.total}` : `Her ayın ${Number(sub.dayOfMonth || 1)}. günü`];
+        if (parts && !finished) subMetaParts.push(`${formatFinMoney(parts.leftAmount, false)} kaldı`);
+        if (pm?.name && !parts) subMetaParts.push(pm.name);
         if (nextLabel) subMetaParts.push(nextLabel);
 
         const card = document.createElement('div');
-        card.className = `fin-row ${isActive ? '' : 'is-off'}`;
+        card.className = `fin-row ${isActive && !finished ? '' : 'is-off'}`;
         card.innerHTML = `
             <span class="fin-badge is-purple"><span class="material-symbols-rounded">${escapeHtml(safeIcon(cat.icon, 'receipt_long'))}</span></span>
             <span class="fin-row-text"><b>${escapeHtml(sub.title || 'Sabit Gider')}</b><small>${escapeHtml(subMetaParts.join(' · '))}</small></span>
@@ -1639,6 +1742,7 @@ function openTxModal({ tx = null, copy = false, sub = null } = {}) {
     const check = document.getElementById('tx-is-subscription');
     if (check) check.checked = Boolean(sub && sub.active !== false);
     subDayManuallyChanged = Boolean(sub);
+    set('tx-installments', sub?.installments || '');
     if (sub) set('tx-subscription-day', String(Math.min(31, Math.max(1, parseInt(sub.dayOfMonth, 10) || 1))));
     else syncSubscriptionDayFromDate(true);
     updateSubscriptionToggleVisibility();

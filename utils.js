@@ -94,6 +94,14 @@ function buildClampedDateStr(year, monthIndex0, dayOfMonth) {
     return `${year}-${mm}-${dd}`;
 }
 
+/** Taksitli giderin son ayı (yıl * 12 + ay); taksit sayısı yoksa null */
+export function installmentEnd({ startDateStr, dayOfMonth, installments } = {}) {
+    const n = Number(installments) || 0, [y, m, d] = String(startDateStr || '').split('-').map(Number);
+    if (!(n > 0) || !y || !m) return null;
+    const first = y * 12 + m - 1;
+    return first + n - 1 + (buildClampedDateStr(y, m - 1, Number(dayOfMonth) || d) < startDateStr ? 1 : 0);
+}
+
 /**
  * Saf tarih motoru: verilen abonelik için startDateStr'dan bugüne kadar
  * vadesi gelmiş (bugün dahil) ve henüz üretilmemiş aylık dönemleri yerel saatle döndürür.
@@ -106,7 +114,8 @@ export function getPendingSubscriptionOccurrences({
     dayOfMonth,
     lastGeneratedMonth = null,
     todayDate = new Date(),
-    maxMonths = 24
+    maxMonths = 24,
+    installments = null
 } = {}) {
     if (!startDateStr || typeof startDateStr !== 'string') return [];
     const sParts = startDateStr.split('-').map(Number);
@@ -145,7 +154,8 @@ export function getPendingSubscriptionOccurrences({
     }
 
     const occurrences = [];
-    for (let m = cursorTotalMonths; m <= todayTotalMonths; m++) {
+    const end = Math.min(todayTotalMonths, installmentEnd({ startDateStr, dayOfMonth, installments }) ?? todayTotalMonths);
+    for (let m = cursorTotalMonths; m <= end; m++) {
         const year = Math.floor(m / 12);
         const month0 = m % 12;
         const monthKey = `${year}-${String(month0 + 1).padStart(2, '0')}`;
@@ -167,7 +177,8 @@ export function getNextSubscriptionDateStr({
     startDateStr,
     dayOfMonth,
     lastGeneratedMonth = null,
-    todayDate = new Date()
+    todayDate = new Date(),
+    installments = null
 } = {}) {
     if (!startDateStr || typeof startDateStr !== 'string') return '';
     const sParts = startDateStr.split('-').map(Number);
@@ -183,6 +194,8 @@ export function getNextSubscriptionDateStr({
 
     const dateAt = (m) => buildClampedDateStr(Math.floor(m / 12), m % 12, effectiveDay);
     while (dateAt(month) < startDateStr || dateAt(month) < todayStr) month++;
+    const end = installmentEnd({ startDateStr, dayOfMonth, installments });
+    if (end !== null && month > end) return '';          // son taksit ödendi
     return dateAt(month);
 }
 

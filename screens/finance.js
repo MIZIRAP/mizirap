@@ -77,6 +77,16 @@ mountScreen(/* html */`
     </section>
 
     <section class="fin-card">
+        <div class="fin-title"><h3>Birikim Hedefi</h3><button type="button" id="fd-goal-add" class="mzr-round" aria-label="Hedef ekle"><span class="material-symbols-rounded">add</span></button></div>
+        <div id="fd-goals" class="fin-bars"></div>
+    </section>
+
+    <section id="fd-coming-card" class="fin-card hidden">
+        <div class="fin-title"><h3>Gelecek Aylar</h3><span class="fin-caption">Bilinen giderler</span></div>
+        <div id="fd-coming" class="fin-bars"></div>
+    </section>
+
+    <section class="fin-card">
         <div class="fin-title"><h3>Harcama Dağılımı</h3></div>
         <div id="fd-category-distribution" class="fin-dist"></div>
     </section>
@@ -132,6 +142,31 @@ mountScreen(/* html */`
             <div class="mzr-foot">
                 <button type="button" id="budget-delete" class="mzr-btn mzr-danger-soft">Sil</button>
                 <button type="button" id="budget-save" class="mzr-btn mzr-primary">Kaydet</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="finance-goal-modal" class="mzr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="finance-goal-title">
+        <div class="mzr-scrim"></div>
+        <div class="mzr-sheet">
+            <div class="mzr-grab"></div>
+            <div class="mzr-head">
+                <h2 id="finance-goal-title">Yeni Hedef</h2>
+                <button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button>
+            </div>
+            <div class="mzr-body mzr-stack">
+                <label class="mzr-field"><span class="mzr-label">Ne için</span><input id="goal-name" class="mzr-input" maxlength="60" placeholder="Örn. Tatil" autocomplete="off"></label>
+                <div class="mzr-group">
+                    <label class="mzr-row"><span class="mzr-row-label">Hedef tutar</span><input id="goal-target" type="number" inputmode="decimal" min="1" placeholder="0" class="body-num" autocomplete="off"></label>
+                    <label class="mzr-row"><span class="mzr-row-label">Biriken</span><input id="goal-saved" type="number" inputmode="decimal" min="0" placeholder="0" class="body-num" autocomplete="off"></label>
+                    <label id="goal-add-row" class="mzr-row hidden"><span class="mzr-row-label">Şimdi ekle<small>Birikene eklenir</small></span><input id="goal-add" type="number" inputmode="decimal" placeholder="0" class="body-num" autocomplete="off"></label>
+                    <label class="mzr-row"><span class="mzr-row-label">Ne zamana<small>İstersen boş bırak</small></span><input id="goal-date" type="date"></label>
+                </div>
+                <p class="mzr-note">Buraya yazdıkların harcama sayılmaz, bakiyeni değiştirmez.</p>
+            </div>
+            <div class="mzr-foot">
+                <button type="button" id="goal-delete" class="mzr-btn mzr-danger-soft">Sil</button>
+                <button type="button" id="goal-save" class="mzr-btn mzr-primary">Kaydet</button>
             </div>
         </div>
     </div>
@@ -199,6 +234,10 @@ mountScreen(/* html */`
                     <div id="tx-subscription-day-row" class="mzr-row hidden">
                         <label class="mzr-row-label" for="tx-subscription-day">Her ayın günü<small>31 gibi günler kısa aylarda ayın son gününe düşer.</small></label>
                         <select id="tx-subscription-day"></select>
+                    </div>
+                    <div id="tx-installment-row" class="mzr-row hidden">
+                        <label class="mzr-row-label" for="tx-installments">Kaç taksit<small id="tx-installment-hint">Boş bırakırsan her ay sürer</small></label>
+                        <input id="tx-installments" type="number" inputmode="numeric" min="2" max="120" placeholder="Sürekli" class="body-num" autocomplete="off">
                     </div>
                 </div>
             </div>
