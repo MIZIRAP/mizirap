@@ -193,6 +193,7 @@ onAuthStateChanged(auth, async (user) => {
             setTimeout(() => startPush(user.uid), 7000);
             setTimeout(() => startWeekly(user.uid), 900);
             setTimeout(() => startPriceWatch(user.uid), 4000);
+            setTimeout(() => startQuestStrip(user.uid), 1100);
             try {
                 const medsRaw = localStorage.getItem(`miz_meds_dash_${user.uid}`);
                 if (medsRaw) {
@@ -384,6 +385,9 @@ const VIEW_MODULES = {
     'view-body': 'body',
     'view-search': 'search',
     'view-tasks': 'tasks',
+    'view-quests': 'quests',
+    'view-focus': 'focus',
+    'view-report': 'report',
     'view-reading': 'reading',
     'view-reading-session': 'reading',
     'view-english': 'english',
@@ -412,6 +416,9 @@ const MODULE_LOADERS = {
     search: async (uid) => { const m = await import('./search.js'); _clearHooks.search = m.clearSearch; m.initSearch(uid); },
     body: async (uid) => { const m = await import('./body.js'); _clearHooks.body = m.clearBody; m.initBody(uid); },
     tasks: async (uid) => { const m = await import('./tasks.js'); _clearHooks.tasks = m.clearTasks; m.initTasks(uid); },
+    quests: async (uid) => { const m = await import('./quests.js'); _clearHooks.quests = m.clearQuests; await m.initQuests(uid); },
+    focus: async (uid) => { const m = await import('./focus.js'); _clearHooks.focus = m.clearFocus; m.initFocus(uid); },
+    report: async (uid) => { const m = await import('./report.js'); _clearHooks.report = m.clearReport; await m.initReport(uid); },
     reading: async (uid) => { const m = await import('./reading.js'); _clearHooks.reading = m.clearReading; m.initReading(uid); },
     english: async (uid) => { const m = await import('./english.js'); _clearHooks.english = m.clearEnglish; m.initEnglish(uid); },
     workout: async (uid) => {
@@ -553,6 +560,12 @@ document.addEventListener('mizirap:planChanged', (e) => {
 function startWeekly(uid) {
     if (localStorage.getItem('uid') !== uid || new Date().getDay() !== 0) return;
     import('./weekly.js').then(m => { _clearHooks.weekly = m.clearWeekly; m.initWeekly(uid); }).catch(err => console.warn('Haftalık özet başlatılamadı:', err));
+}
+
+// Günlük görevler ana sayfa açılınca kayıtlardan hesaplanır
+function startQuestStrip(uid) {
+    if (localStorage.getItem('uid') !== uid) return;
+    import('./quests.js').then(m => { _clearHooks.quests = m.clearQuests; m.startQuests(uid); }).catch(err => console.warn('Günlük görevler başlatılamadı:', err));
 }
 
 // Listedeki ürünlerin fiyatına günde bir kez bakılır; ucuzlayan sabah/akşam özetinde ve alışveriş listesinde yazar

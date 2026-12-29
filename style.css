@@ -1990,3 +1990,92 @@ body.st-playing #main-bottom-navbar { visibility: hidden; opacity: 0; pointer-ev
     #view-exercise-library .page-bar h1 { font-size: 21px; }
     #profile-streaks-card .grid > div { padding: 12px 4px; }
 }
+
+/* Günlük görevler, odak sayacı ve aylık karne (quests.js, focus.js, report.js) */
+.qs-strip { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 12px 16px 16px; border: 0; border-radius: 22px; background: var(--card) var(--sheen); box-shadow: var(--raised); color: var(--label); text-align: left; overflow: hidden; }
+.qs-strip.hidden { display: none; }
+.qs-strip > .material-symbols-rounded { flex: none; font-size: 24px; color: var(--amber); }
+.qs-strip > .material-symbols-rounded:last-of-type { font-size: 22px; color: var(--label-2); }
+.qs-text { flex: 1; min-width: 0; }
+.qs-text :is(b, small) { display: block; }
+.qs-text b { font-size: 16px; line-height: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.qs-text small { font-size: 13.5px; line-height: 18px; color: var(--label-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qs-run { flex: none; display: flex; align-items: center; gap: 2px; font-size: 16px; font-weight: 700; color: var(--red); font-variant-numeric: tabular-nums; }
+.qs-run .material-symbols-rounded { font-size: 20px; }
+.qs-strip > .lib-bar { position: absolute; left: 16px; right: 16px; bottom: 8px; height: 4px; margin: 0; }
+.qs-strip .lib-bar i { background: var(--amber); transition: width 0.4s ease; }
+.qs-strip.is-full .lib-bar i { background: var(--green); }
+.qs-top { display: flex; align-items: center; gap: 16px; padding: 18px; }
+.qs-top > div { flex: 1; min-width: 0; }
+.qs-top h2 { margin: 0; font-size: 20px; line-height: 25px; font-weight: 700; color: var(--label); }
+.qs-top p { margin: 3px 0 0; font-size: 15px; line-height: 20px; color: var(--label-2); }
+.qs-top .lib-ring circle:last-child { stroke: var(--amber); }
+.qs-row { width: 100%; }
+#quests-main .mzr-group + .mzr-note { margin: 12px 4px 0; }
+.qs-row.is-done .lib-text b { color: var(--label-2); }
+.qs-coin { display: flex; align-items: center; gap: 3px; }
+.qs-coin .material-symbols-rounded { font-size: 18px; color: var(--amber); }
+.qs-row.is-done .qs-coin { color: var(--green); }
+.qs-cal { display: flex; flex-direction: column; gap: 14px; padding: 16px; }
+.qs-cal .mzr-note { margin: 0; }
+.qs-cal-head, .rp-month { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.qs-cal-head h2, .rp-month h2 { flex: 1; margin: 0; text-align: center; font-size: 18px; line-height: 23px; font-weight: 700; color: var(--label); }
+.qs-cal-head .mzr-round:disabled, .rp-month .mzr-round:disabled { opacity: 0.35; }
+.qs-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; text-align: center; }
+.qs-grid > b { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--label-2); }
+.qs-day { display: grid; place-items: center; aspect-ratio: 1; border-radius: 11px; font-size: 14px; font-weight: 600; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.qs-day.is-some { background: var(--fill); box-shadow: var(--inset-sm); color: var(--label); }
+.qs-day.is-ok { background: color-mix(in srgb, var(--amber) 30%, var(--card)); color: var(--label); }
+.qs-day.is-all { background: var(--green-fill); color: #fff; }
+.qs-day.is-today { outline: 2px solid var(--blue); outline-offset: 1px; }
+.qs-day.is-next { opacity: 0.45; }
+.qs-num { min-width: 74px; padding: 0; text-align: center; color: var(--label); }
+.fo-open { width: 100%; max-width: 448px; margin: 0 auto; padding: 16px 24px 0; }
+.fo-open + .lib { padding-top: 24px; }
+:is(.fo-open, #view-history) > button.lib-row, #view-history main > button.lib-row { width: 100%; padding-right: 14px; border-radius: 22px; }
+.fo-card { display: flex; flex-direction: column; align-items: stretch; gap: 20px; padding: 22px 18px 18px; }
+.fo-card .mzr-field { margin: 0; }
+.fo-ring { position: relative; align-self: center; display: flex; flex-direction: column; align-items: center; justify-content: center; width: min(220px, 62vw); aspect-ratio: 1; border-radius: 50%; box-shadow: var(--inset); text-align: center; }
+.fo-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.fo-ring circle { fill: none; stroke-width: 10; stroke: var(--track); }
+.fo-ring .fo-arc { stroke: var(--blue); stroke-linecap: round; transition: stroke-dashoffset 0.5s linear; }
+.is-break .fo-ring .fo-arc { stroke: var(--green); }
+.fo-ring strong { font-size: 46px; line-height: 52px; font-weight: 700; letter-spacing: -0.03em; color: var(--label); font-variant-numeric: tabular-nums; }
+.fo-ring small { max-width: 74%; font-size: 14px; line-height: 18px; color: var(--label-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.fo-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fo-targets { max-height: 190px; overflow-y: auto; margin: -4px; padding: 4px; }
+.fo-targets .mzr-chip { max-width: 100%; min-width: 0; }
+.fo-targets .mzr-chip > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fo-targets .mzr-chip .material-symbols-rounded { flex: none; font-size: 18px; }
+.fo-done { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.fo-done b { font-size: 20px; line-height: 25px; color: var(--label); }
+.fo-done > span { font-size: 15px; line-height: 20px; color: var(--label-2); }
+.fo-done .mzr-btn { flex: none; width: 100%; margin-top: 10px; }
+.fo-groups { display: flex; flex-direction: column; gap: 14px; }
+.fo-groups span { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; line-height: 20px; color: var(--label); }
+.fo-groups b { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.fo-groups em { flex: none; font-style: normal; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.rp-month { width: 100%; max-width: 448px; margin: 0 auto; padding: 12px 24px 0; }
+.rp-main { gap: 18px; }
+.rp-main > .mzr-note { margin: 0; }
+.rp-main > .mzr-btn { flex: none; width: 100%; }
+.rp-card { display: flex; flex-direction: column; gap: 14px; padding: 14px 16px 16px; }
+.rp-card .mzr-note { margin: 0; }
+.rp-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; text-align: left; }
+.rp-head > span:nth-child(2) { flex: 1; min-width: 0; }
+.rp-head small { display: block; font-size: 14px; line-height: 18px; color: var(--label-2); }
+.rp-head strong { display: block; font-size: 21px; line-height: 27px; font-weight: 700; letter-spacing: -0.02em; color: var(--label); font-variant-numeric: tabular-nums; }
+.rp-change { flex: none; display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.rp-change .material-symbols-rounded { font-size: 20px; }
+.rp-bars { display: grid; gap: 8px; }
+.rp-bar { display: grid; grid-template-columns: 62px minmax(0, 1fr) 96px; align-items: center; gap: 10px; font-size: 14px; line-height: 18px; color: var(--label-2); }
+.rp-bar .lib-bar { height: 8px; margin: 0; border-radius: 4px; }
+.rp-bar .lib-bar i { border-radius: 4px; background: var(--label-3); }
+.rp-bar.is-on .lib-bar i { background: var(--blue); }
+.rp-bar.is-on :is(span, em) { color: var(--label); font-weight: 600; }
+.rp-bar em { text-align: right; font-style: normal; font-variant-numeric: tabular-nums; }
+.rp-lines { margin: 0; padding: 0; list-style: none; border-top: 0.5px solid var(--sep); }
+.rp-lines li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0 0; font-size: 15px; line-height: 20px; color: var(--label); }
+.rp-lines li > span { min-width: 0; overflow-wrap: anywhere; }
+.rp-lines small { display: block; font-size: 13px; line-height: 17px; color: var(--label-2); }
+.rp-lines b { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }

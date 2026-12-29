@@ -165,7 +165,7 @@ function openBankInfo() {
             <div><strong>${total}</strong><small>Yeni hesaplar ${START_COINS} altınla başlar</small></div>
         </div>
         <p class="mzr-text gm-help"><strong>İpucu fiyatları:</strong> Kolay ${HINT_COST.kolay}, Orta ve Günün kelimesi ${HINT_COST.orta}, Zor ${HINT_COST.zor}, Usta ve Uzman ${HINT_COST.usta} altın. Çözüm bulunamazsa veya aynı ipucunu tekrar istersen ücret düşmez; geri al, başa sar ve ek tüp ücretsizdir.</p>
-        <p class="mzr-text gm-help"><strong>Yıldız kazancı:</strong> Kazandığın her oyundan zorluğuna ve yıldızına göre altın alırsın — 1 yıldız yarım, 2 yıldız tam, 3 yıldız bir buçuk kat kazandırır. Kaybedilen oyun altın vermez.</p>
+        <p class="mzr-text gm-help"><strong>Yıldız kazancı:</strong> Kazandığın her oyundan zorluğuna ve yıldızına göre altın alırsın — 1 yıldız yarım, 2 yıldız tam, 3 yıldız bir buçuk kat kazandırır. Kaybedilen oyun altın vermez. Günlük Görevler de altın kazandırır.</p>
         <p class="mzr-text gm-help"><strong>Uzun oyunlar daha çok kazandırır:</strong> Sudoku, Batak ve 2048 en yüksek; Solitaire, Günün kelimesi ile Orta/Zor Nonogram ve Mayın Tarlası orta; kısa oyunlar daha az altın verir.</p>`;
     openSheet('game-level-modal');
 }

@@ -51,12 +51,19 @@ function taskRow(task) {
             <span class="lib-text"><b>${escapeHtml(task.title)}</b><small>${escapeHtml([task.course, task.done ? '' : dueText(task)].filter(Boolean).join(' · ') || dueText(task))}</small>
             <small class="${late ? 'text-red' : soon ? 'text-amber' : 'text-blue'}">${escapeHtml(task.done ? `${formatDate(task.doneAt || task.dueDate, { day: 'numeric', month: 'long' })} tarihinde bitti` : [leftText(task), total ? `${done} / ${total} adım` : ''].filter(Boolean).join(', '))}</small>
             ${total && !task.done ? `<i class="lib-bar"><i style="width:${done / total * 100}%"></i></i>` : ''}</span>
-        </button>`;
+        </button>${task.done ? '' : `<button type="button" class="task-drop" data-focus aria-label="${escapeHtml(task.title)}: odak sayacını aç"><span class="material-symbols-rounded" aria-hidden="true">timer</span></button>`}`;
+    el.querySelector('[data-focus]')?.addEventListener('click', () => openFocus(task));
     el.querySelector('.task-tick').onclick = () => toggleDone(task);
     el.querySelector('.lib-main').onclick = () => openForm(task);
     return swipeRow(el, { onEdit: () => openForm(task), onDelete: () => removeTask(task) });
 }
 
+async function openFocus(task) {
+    history.pushState({ view: 'view-focus' }, '', '?view=view-focus');
+    await window.showView('view-focus');
+    const { chooseFocus } = await import('./focus.js');
+    chooseFocus({ type: 'task', id: task.id, label: task.title, course: task.course || '' });
+}
 async function setDone(task, done) {
     const batch = writeBatch(db), next = { ...task, done };
     batch.update(taskRef(task.id), { done, doneAt: done ? formatLocalDateYMD() : null, updatedAt: serverTimestamp() });
@@ -118,7 +125,9 @@ async function saveForm() {
     try {
         const old = tasks.find(t => t.id === editId), ref = old ? taskRef(old.id) : doc(collection(db, 'users', currentUid, 'tasks')), batch = writeBatch(db);
         const task = { ...data, done: Boolean(old?.done), doneAt: old?.doneAt || null };
-        batch.set(ref, { ...task, ...(old ? {} : { createdAt: serverTimestamp() }), updatedAt: serverTimestamp() }, { merge: true });
+        // Bitirilen adım sayısı arttıysa bugün üzerinde çalışılmış demektir (günlük görev)
+        const ticked = (l) => (l || []).filter(s => s.done).length, worked = ticked(task.steps) > ticked(old?.steps);
+        batch.set(ref, { ...task, ...(worked && { workedAt: formatLocalDateYMD() }), ...(old ? {} : { createdAt: serverTimestamp() }), updatedAt: serverTimestamp() }, { merge: true });
         syncTaskReminders(batch, currentUid, ref.id, task);
         await settleSave(batch.commit());
         closeSheet('task-modal');

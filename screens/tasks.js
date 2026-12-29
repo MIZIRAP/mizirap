@@ -8,6 +8,7 @@ mountScreen(/* html */`
             <button type="button" class="page-btn is-wide" id="task-add"><span class="material-symbols-rounded">add</span><span>Ekle</span></button>
         </header>
         <div class="mzr-seg view-tabs"><button type="button" data-sibling="view-english" aria-pressed="false">İngilizce</button><button type="button" data-sibling="view-reading" aria-pressed="false">Hızlı Okuma</button><button type="button" data-sibling="view-tasks" class="is-on" aria-pressed="true">Ödevler</button></div>
+        <div class="fo-open"><button type="button" class="mzr-group lib-row lib-main is-hit nav-tab" data-target="view-focus"><span class="mzr-icon text-red"><span class="material-symbols-rounded">timer</span></span><span class="lib-text"><b>Odak Sayacı</b><small>Ders ya da kitap seç, süreyi tut</small></span><span class="material-symbols-rounded text-ink-2">chevron_right</span></button></div>
         <main class="lib" id="tasks-main"></main>
     </section>
 

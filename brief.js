@@ -107,6 +107,8 @@ export function composeBrief(data, now, money, buildDosesFn = null) {
         if (age.old && nudgeToday(today)) rows.push({ icon: 'save', view: 'view-profile', text: age.days === null ? 'Hiç yedek almadın: Profil, Veri Yedekleme' : `Son yedeğin ${age.days} günlük: Profil, Veri Yedekleme` });
     }
 
+    if (morning && now.getDate() <= 3) rows.push({ icon: 'monitoring', view: 'view-report', text: `${new Date(now.getFullYear(), now.getMonth() - 1, 1).toLocaleDateString('tr-TR', { month: 'long' })} karnen hazır` });
+
     const last = formatLocalDateYMD(dayStart(PAYMENT_DAYS, now));
     const tomorrow = formatLocalDateYMD(dayStart(1, now));
     const due = data.subs.filter(s => s.active !== false).map(s => ({ ...s, dateStr: getNextSubscriptionDateStr({ ...s, todayDate: now }) }))

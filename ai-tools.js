@@ -160,7 +160,7 @@ const SCREENS = {
     ilac: ['view-meds', 'İlaç ve takviye'], kitaplar: ['view-books', 'Kitaplar'], filmler: ['view-movies', 'Film ve dizi'],
     sinav: ['view-challenge', '100 Şınav', 'pushup'], mekik: ['view-challenge', '100 Mekik', 'situp'], barfiks: ['view-challenge', '50 Barfiks', 'pullup'],
     esneme: ['view-stretch', 'Esneme ve Fizyoterapi'], hatirlaticilar: ['view-reminders', 'Hatırlatıcılar'],
-    oyunlar: ['view-games', 'Oyunlar'], hizli_okuma: ['view-reading', 'Hızlı Okuma'], odevler: ['view-tasks', 'Ödevler'], vucut: ['view-body', 'Vücut ve Uyku'], arama: ['view-search', 'Ara'], ingilizce: ['view-english', 'İngilizce'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
+    oyunlar: ['view-games', 'Oyunlar'], hizli_okuma: ['view-reading', 'Hızlı Okuma'], odevler: ['view-tasks', 'Ödevler'], gunluk_gorevler: ['view-quests', 'Günlük Görevler'], odak: ['view-focus', 'Odak Sayacı'], karne: ['view-report', 'Aylık Karne'], vucut: ['view-body', 'Vücut ve Uyku'], arama: ['view-search', 'Ara'], ingilizce: ['view-english', 'İngilizce'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
 };
 const toMinutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
@@ -870,11 +870,12 @@ export const extraTools = {
         describe: a => `📝 Ödev Düzelt: ${a.title}${a.done ? ' → bitti' : a.dueDate ? ` → ${a.dueDate}` : ''}`,
         async run(a, ctx) {
             const old = ctx.findByName(await ctx.readAll("tasks"), a.title, 'ödev', 'title'), steps = (old.steps || []).map(s => ({ ...s }));
-            if (textOf(a.doneStep)) ctx.findByName(steps, a.doneStep, 'adım', 't').done = true;
+            const step = textOf(a.doneStep) ? ctx.findByName(steps, a.doneStep, 'adım', 't') : null, worked = Boolean(step && !step.done);
+            if (step) step.done = true;
             const task = { ...buildTask({ ...old, title: textOf(a.newTitle) || old.title, course: textOf(a.course) || old.course, dueDate: textOf(a.dueDate) || old.dueDate, dueTime: textOf(a.dueTime) || old.dueTime, steps: [...steps, ...(Array.isArray(a.addSteps) ? a.addSteps : [])] }), done: typeof a.done === 'boolean' ? a.done : Boolean(old.done) };
             task.doneAt = task.done ? old.doneAt || formatLocalDateYMD() : null;
             const batch = writeBatch(db);
-            batch.update(doc(ctx.userCol("tasks"), old.id), { ...task, updatedAt: serverTimestamp() });
+            batch.update(doc(ctx.userCol("tasks"), old.id), { ...task, ...(worked && { workedAt: formatLocalDateYMD() }), updatedAt: serverTimestamp() });
             syncTaskReminders(batch, ctx.uid, old.id, task);
             await batch.commit();
             remindersChanged();
@@ -890,6 +891,50 @@ export const extraTools = {
             await deleteWithUndo([doc(ctx.userCol("tasks"), task.id)], { label: 'Ödev silindi', extra: b => syncTaskReminders(b, ctx.uid, task.id, null), undoExtra: b => syncTaskReminders(b, ctx.uid, task.id, task), onUndo: remindersChanged });
             remindersChanged();
             return `'${task.title}' silindi.`;
+        }
+    },
+
+    // ---------- Günlük görevler, odak, karne ----------
+    get_daily_quests: {
+        description: "Bugünün günlük görevleri, hangilerinin bittiği ve seri. Görevler kayıtlardan kendiliğinden tamamlanır, elle işaretlenmez.",
+        async run(a, ctx) { return (await import("./quests.js")).questSummary(ctx.uid); }
+    },
+    start_focus: {
+        description: "Odak sayacını başlatır ('25 dakika makaleye çalışacağım'); sohbet kapanır. Ödev ya da kitap adı söylendiyse süre ona yazılır.",
+        props: { minutes: NUM("Dakika (söylenmediyse 25)"), target: STR("Ödevin ya da kitabın adı") },
+        instant: true,
+        describe: a => `⏱️ Odak: ${a.minutes || 25} dk${a.target ? `, ${a.target}` : ''}`,
+        async run(a, ctx) {
+            const length = Math.round(num(a.minutes)) || 25, name = textOf(a.target);
+            if (length < 1 || length > 180) throw new Error("Süre 1 ile 180 dakika arasında olmalı.");
+            let next = {};
+            if (name) {
+                const all = [...(await ctx.readAll("tasks")).filter(t => !t.done).map(t => ({ type: 'task', id: t.id, label: t.title, course: t.course || '' })), ...(await ctx.readAll("books")).filter(b => b.status === 'reading').map(b => ({ type: 'book', id: b.id, label: b.title, course: '' }))];
+                next = all.find(t => foldText(`${t.label} ${t.course}`).includes(foldText(name))) || { type: 'free', label: name };
+            }
+            await openView(ctx, 'view-focus');
+            const { chooseFocus } = await import("./focus.js");
+            if (!chooseFocus(next, { length, begin: true })) throw new Error("Zaten süren bir sayaç var.");
+            return `${length} dakikalık sayaç başladı${next.label ? `: ${next.label}` : ''}.`;
+        }
+    },
+    get_focus_stats: {
+        description: "Odak sayacıyla çalışılan süre: derslere ve kitaplara göre toplam.",
+        props: { days: NUM("Kaç gün geriye (varsayılan 7, en fazla 90)") },
+        async run(a, ctx) {
+            const { byLabel, minutesText } = await import("./focus-log.js"), days = Math.min(90, Math.max(1, Math.round(num(a.days)) || 7)), since = formatLocalDateYMD(shiftDate(formatLocalDateYMD(), 1 - days));
+            const list = (await getDocs(query(ctx.userCol("focus_sessions"), where("dateStr", ">=", since)))).docs.map(d => d.data());
+            return list.length ? `Son ${days} günde ${minutesText(list.reduce((n, s) => n + num(s.minutes), 0))}, ${list.length} çalışma. ${byLabel(list).map(g => `${g.label}: ${minutesText(g.minutes)}`).join(' ; ')}` : `Son ${days} günde odak kaydı yok.`;
+        }
+    },
+    get_monthly_report: {
+        description: "Bir ayın karnesi: harcama, uyku, okuma, spor, kilo, çalışma, İngilizce, su ve kalorinin önceki ayla karşılaştırması. 'Bu ayım nasıl geçti', 'karnemi değerlendir' gibi aylık sorularda kullan.",
+        props: { month: STR("Ay, YYYY-AA (söylenmediyse bu ay)") },
+        async run(a, ctx) {
+            const now = formatLocalDateYMD().slice(0, 7), month = textOf(a.month) || now;
+            if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month > now) throw new Error("Ay YYYY-AA biçiminde ve en geç bu ay olmalı.");
+            const [{ readReport }, { reportText }] = await Promise.all([import("./report.js"), import("./report-core.js")]), r = await readReport(ctx.uid, month);
+            return r.sections.length ? `${month}${r.running ? ` (ay sürüyor, ilk ${r.day} gün geçen ayın aynı günleriyle)` : ''}:\n${reportText(r)}` : "Bu ay için kayıt yok.";
         }
     },
 

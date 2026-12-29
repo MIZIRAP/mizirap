@@ -365,6 +365,10 @@ export function paintGamesBox(uid, { coins, won }) {
     paintRingBox('games', coins, ' altın', won / GAME_COUNT, `Oyunlar: ${coins} altın, ${GAME_COUNT} oyundan ${won} tanesini kazandın`);
     try { localStorage.setItem(gamesKey(uid), JSON.stringify({ coins, won })); } catch { /* yer yoksa yalnızca çizilir */ }
 }
+/** Oyun dışında kazanılan altın (günlük görevler) kutuya hemen yansır */
+export function addGamesBoxCoins(uid, coins) {
+    try { const old = JSON.parse(localStorage.getItem(gamesKey(uid))); if (old) paintGamesBox(uid, { ...old, coins: old.coins + coins }); } catch { /* oyunlar açılınca düzelir */ }
+}
 export const gamesWon = (wins) => Object.values(wins || {}).filter(n => Number(n) > 0).length;
 
 // Öğrenme kutusunun alt satırı: en yakın ödev

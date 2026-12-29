@@ -119,3 +119,36 @@ test('Sonsuz Koşu: devden sonra sürer ve bir yerde biter', async () => {
     const waves = Array.from({ length: 12 }, (_, i) => simulate(endlessLevel('orta', 1000 + i * 17), 0.9, i)).map(r => { assert.equal(r.over, 'lost'); return r.wave - 1; }).sort((a, b) => a - b);
     assert.ok(waves[6] >= 2 && waves[6] <= 25, `ortanca ${waves[6]} dalga`);
 });
+
+test('günlük görevler: seçim, altın, seri', async () => {
+    const Q = await import('../quest-core.js'), s = Q.cleanSettings({ off: ['sleep', 'yok'], pages: 900 });
+    assert.deepEqual([s.off, s.pages, s.focus], [['sleep'], 200, 25]);
+    const d = { water: 500, waterGoal: 2000, meals: 2, pages: 0, english: 0, moves: 0, taskWork: 0, focus: 0, slept: 0, hasBook: false, hasEnglish: false, hasTask: true, taskSoon: true };
+    const ids = Q.pickQuests('2026-12-29', d, s);
+    assert.deepEqual([...ids].sort(), ['focus', 'meals', 'move', 'task', 'water']);
+    assert.ok(Q.pickQuests('2026-12-30', { ...d, hasBook: true, hasEnglish: true }, s, ['read']).includes('read'));
+    assert.deepEqual([Q.questState('meals', d, s).done, Q.questState('water', d, s).part, Q.questState('water', d, s, ['water']).done], [true, 0.25, true]);
+    assert.equal(Q.questCoins(ids, [], ['meals', 'move']), 4);
+    assert.equal(Q.questCoins(ids, ids.slice(0, 4), ids), 7);
+    assert.equal(Q.questCoins(ids, ids, ids), 0);
+    const ok = { ids, done: ids.slice(0, 3) }, no = { ids, done: ids.slice(0, 2) }, now = at('2026-12-29');
+    assert.equal(Q.questStreak({ '2026-12': { 28: ok, 27: ok } }, now).count, 2);
+    assert.equal(Q.questStreak({ '2026-12': { 29: ok, 28: no, 27: ok, 26: ok, 25: no, 24: ok } }, now).count, 3);
+    assert.deepEqual(Q.monthGrid('2026-12').slice(0, 3), [null, '01', '02']);
+    assert.equal(Q.shiftMonth('2026-01', -1), '2025-12');
+});
+test('odak sayacı: duraklatma ve sayılan dakika', async () => {
+    const F = await import('../focus-log.js'), t = F.newTimer(25, { label: 'Yöntem' }, 'work', 0), min = 60_000;
+    assert.equal(F.spentMinutes(t, 10.5 * min), 10);
+    const paused = F.pauseTimer(t, 10 * min), on = F.resumeTimer(paused, 60 * min);
+    assert.deepEqual([F.leftMs(paused, 99 * min), F.leftMs(on, 65 * min), F.spentMinutes(on, 500 * min)], [15 * min, 10 * min, 25]);
+    assert.deepEqual(F.byLabel([{ label: 'a', course: 'X', minutes: 5 }, { label: 'b', course: 'X', minutes: 10 }, { label: 'c', minutes: 20 }]), [{ label: 'c', minutes: 20 }, { label: 'X', minutes: 15 }]);
+});
+test('aylık karne: süren ay geçen ayın aynı günleriyle karşılaştırılır', async () => {
+    const { composeReport } = await import('../report-core.js'), tx = (dateStr, amount) => ({ dateStr, amount, type: 'expense', categoryId: 'k' });
+    const r = composeReport({ txs: [tx('2026-12-05', 100.1), tx('2026-12-06', 50), tx('2026-11-05', 75), tx('2026-11-30', 999)], categories: [{ id: 'k', name: 'Market' }], body: [{ dateStr: '2026-12-01', sleepMin: 420, weight: 62 }, { dateStr: '2026-12-08', sleepMin: 480, weight: 61.5 }], pages: { '2026-12': { '02': 30, 25: 9 } } }, '2026-12', String, at('2026-12-10'));
+    const by = Object.fromEntries(r.sections.map(s => [s.id, s]));
+    assert.deepEqual([by.money.value, by.money.bText, by.money.lines[0].label], ['150.1', '75', 'Market']);
+    assert.deepEqual([by.sleep.a, by.read.a, by.weight.note], [450, 30, 'Ay başına göre 0,5 kg az']);
+    assert.equal(by.sport, undefined);
+});
