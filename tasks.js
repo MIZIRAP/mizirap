@@ -148,6 +148,11 @@ function bind() {
     $('task-modal').querySelector('.mzr-scrim').addEventListener('click', () => closeSheet('task-modal'));
     document.addEventListener('viewChanged', (e) => { if (e.detail?.viewId === 'view-tasks') render(); });
 }
+export function openItem(id) {
+    if (!loaded) return false;
+    const task = tasks.find(t => t.id === id);
+    if (task) openForm(task);
+}
 export function initTasks(uid) {
     currentUid = uid;
     bind();

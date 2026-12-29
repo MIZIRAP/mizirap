@@ -501,6 +501,12 @@ document.addEventListener('viewChanged', (e) => {
     }
 });
 
+/** Aramadan gelinen işlem; türler ve yöntemler gelmeden form eksik açılmasın diye beklenir */
+export function openItem(id, tx) {
+    if (!financeCategories.length || !financePaymentMethods.length || !financeRecentTxs.length) return false;
+    openTxModal({ tx: financeTransactions.find(t => t.id === id) || { ...tx, id } });
+}
+
 export function clearFinance() {
     stopFinanceListeners();
     financeLoaded = false;

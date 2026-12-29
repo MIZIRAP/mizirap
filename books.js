@@ -487,6 +487,13 @@ document.addEventListener('viewChanged', (e) => {
     else ['books', 'reading_days'].forEach(unregisterFirestoreListener);
 });
 
+/** Aramadan gelinen kitabı üstteki karta alır; kayıtlar henüz gelmediyse false */
+export function openItem(id) {
+    if (!books.length) return false;
+    const book = books.find(b => b.id === id);
+    if (book) selectBook(book);
+}
+
 export function initBooks(uid) {
     currentUid = uid;
     $('book-add-btn').onclick = $('book-empty-add').onclick = openAdd;

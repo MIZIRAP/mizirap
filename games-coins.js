@@ -46,6 +46,15 @@ export function winCoins(kind, level, stars) {
     return Math.round(hintCost(level) * share * lengthFactor(kind, level));
 }
 
+// Takım Koşusu'nun kalıcı geliştirmeleri: her düzey bir öncekinden pahalıdır (progress.squad = { men, power, guard })
+export const PERK_COST = [10, 20, 35, 55, 80];
+export const PERKS = {
+    men: { name: 'Kalabalık takım', icon: 'group', about: 'Başlangıçta %12 fazla asker' },
+    power: { name: 'Güçlü mermi', icon: 'bolt', about: 'Mermiler %4 daha etkili' },
+    guard: { name: 'Zırh', icon: 'security', about: 'Kayıplar %5 daha az' }
+};
+export const perkLevel = (perks, kind) => Math.min(PERK_COST.length, Math.max(0, Math.floor(Number(perks?.[kind]) || 0)));
+
 export const coinBalance = (delta) => Math.max(0, START_COINS + (Number(delta) || 0));
 
 export const insufficientCoinsText = (cost, have) =>

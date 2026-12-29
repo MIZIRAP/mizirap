@@ -225,6 +225,12 @@ document.addEventListener('viewChanged', (e) => {
 });
 
 let bound = false;
+export function openItem(id) {
+    if (!movies.length) return false;
+    const movie = movies.find(m => m.id === id);
+    if (movie) openEdit(movie);
+}
+
 export function initMovies(uid) {
     currentUid = uid;
     if (!bound) {

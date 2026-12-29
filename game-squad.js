@@ -1,6 +1,6 @@
 // Takım Koşusu: üç boyutlu sahne, dokunma ve ekrandaki göstergeler. Kurallar squad-core.js, ayarlanmış bölümler squad-levels.js dosyasındadır.
 import * as T from "./assets/vendor/three-lite.js";
-import { FOES, GUNS, NEWS, PER_TIER, RANGE, ROAD, Run, SPEED, STEP, TIERS, buildLevel, radiusOf, starsFor } from "./squad-core.js";
+import { FOES, GUNS, NEWS, PER_TIER, RANGE, ROAD, Run, SPEED, STEP, TIERS, buildLevel, endlessLevel, radiusOf, starsFor } from "./squad-core.js";
 import { LEVELS } from "./squad-levels.js";
 import { fx } from "./game-sound.js";
 
@@ -177,7 +177,7 @@ function createScene(stage, level) {
     const label = (w, h) => { const b = board(w, h); trash.push(b.map); return b; };
     const build = (run) => {
         for (const i of run.items) {
-            if (i.t === 'horde') continue;
+            if (i.t === 'horde' || things.has(i)) continue;
             const group = new T.Group(), thing = { item: i, group };
             group.position.z = -i.z;
             if (i.t === 'gate') {
@@ -222,10 +222,21 @@ function createScene(stage, level) {
             scene.add(group);
             things.set(i, thing);
         }
-        if (!level.boss) {
+        if (!level.boss && !level.endless) {
             const b = label(256, 64);
             for (let k = 0; k < 32; k++) { b.g.fillStyle = (k + Math.floor(k / 16)) % 2 ? '#fff' : '#22252D'; b.g.fillRect((k % 16) * 16, Math.floor(k / 16) * 32, 16, 32); }
             add(new T.PlaneGeometry(ROAD * 2 + 0.4, 1.5).rotateX(-Math.PI / 2), plain({ map: b.map }), 0, 0.02, -level.end);
+        }
+    };
+    // Sonsuz koşuda geride kalan parçalar sahneden çıkar, yazılı yüzeyleri bellekten silinir
+    const prune = (run) => {
+        for (const [i, th] of things) {
+            if (i.z > run.z - 8) continue;
+            scene.remove(th.group);
+            if (th.rail) scene.remove(th.rail);
+            th.boards?.forEach(({ b, m }) => { b.map.dispose(); m.material.dispose(); });
+            th.b?.map.dispose();
+            things.delete(i);
         }
     };
     let hubGeo = null;
@@ -263,6 +274,7 @@ function createScene(stage, level) {
     const api = {
         canvas: renderer.domElement,
         build,
+        extend(run) { prune(run); level.boss = run.level.boss; level.end = run.level.end; build(run); ensureBoss(); if (boss) boss.group.rotation.x = 0; },
         size() {
             const w = stage.clientWidth, h = stage.clientHeight;
             if (!w || !h) return;
@@ -373,7 +385,8 @@ function createScene(stage, level) {
                 if (on) { lanes[k].position.z = -z0 - 5; lanes[k].material.opacity = 0.28 + 0.24 * Math.sin(t * 16); }
             }
             if (boss) {
-                boss.group.visible = level.end - z0 < 50;
+                boss.group.visible = Boolean(level.boss) && level.end - z0 < 50;
+                if (level.endless && !e) boss.group.position.set(0, 0, -level.end);
                 boss.slam = Math.max(0, boss.slam - dt);
                 if (e) boss.group.position.set(e.x, 0, -e.z);
                 const flash = e ? e.hit * 7 : 0, breathe = 1 + Math.sin(t * 3) * 0.02;
@@ -398,8 +411,9 @@ function createScene(stage, level) {
 }
 
 // ---------- Oyun ekranı ----------
-export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
-    const tier = spec.tier, open = Math.min(section, PER_TIER), finished = section > PER_TIER;
+export function mount(root, { spec, section, best, hint: coins, shop, onChange, onEnd }) {
+    // Sonsuz koşunun dünyası her gün değişir
+    const endless = Boolean(spec.endless), tier = endless ? TIERS[Math.floor(Date.now() / 86_400_000) % TIERS.length] : spec.tier, open = Math.min(section, PER_TIER), finished = section > PER_TIER;
     let at = Math.min(open, wish[tier] || (finished ? 1 : open));
     let stopped = false, scene = null, run = null, level = null, raf = 0, last = 0, stock = 0, slow = 0, frames = 0, mode = 'ready', helps = 0, endTimer = 0, party = false;
     root.innerHTML = `
@@ -412,6 +426,7 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
                 <div class="sq-pick"><button type="button" data-step="-1" aria-label="Önceki bölüm">${icon('chevron_left')}</button><span><b></b><small></small></span><button type="button" data-step="1" aria-label="Sonraki bölüm">${icon('chevron_right')}</button></div>
                 <p class="sq-news" aria-live="polite"></p>
                 <p class="sq-go">${icon('play_arrow')}<span></span></p>
+                <button type="button" class="sq-up" data-key="shop">${icon('bolt')}<span>Geliştir</span></button>
             </div>
         </div>
         <div class="gm-tools sq-tools">
@@ -436,11 +451,13 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
         mode = kind;
         start.classList.remove('hidden');
         start.dataset.kind = kind;
-        $('.sq-pick b').textContent = `${at}. bölüm`;
-        $('.sq-pick small').textContent = `${WORLDS[tier].name}${level.boss ? ', dev bölümü' : ''}`;
+        $('.sq-pick').classList.toggle('is-endless', endless);
+        $('.sq-pick b').textContent = !endless ? `${at}. bölüm` : kind === 'paused' ? `${run.wave}. dalga` : 'Sonsuz Koşu';
+        $('.sq-pick small').textContent = endless ? `${WORLDS[tier].name}${best ? `, en iyi ${best} dalga` : ''}` : `${WORLDS[tier].name}${level.boss ? ', dev bölümü' : ''}`;
         $('[data-step="-1"]').disabled = at <= 1;
         $('[data-step="1"]').disabled = at >= open;
-        $('.sq-news').textContent = kind === 'paused' ? 'Oyun durdu.' : NEWS[level.global] || (level.boss ? 'Yolun sonunda dev bekliyor.' : finished && at === 1 ? 'Bu dünyayı bitirdin! Bölümleri yeniden oynayabilirsin.' : `3 yıldız için en az ${level.target} askerle bitir.`);
+        $('.sq-up').classList.toggle('hidden', kind !== 'ready');
+        $('.sq-news').textContent = kind === 'paused' ? 'Oyun durdu.' : endless ? 'Her dalga biraz daha zor. Dördüncü dalgalarda dev var.' : NEWS[level.global] || (level.boss ? 'Yolun sonunda dev bekliyor.' : finished && at === 1 ? 'Bu dünyayı bitirdin! Bölümleri yeniden oynayabilirsin.' : `3 yıldız için en az ${level.target} askerle bitir.`);
         $('.sq-go > span:last-child').textContent = kind === 'paused' ? 'Sürdürmek için dokun' : 'Başlamak için dokun';
         paintTools();
     };
@@ -453,7 +470,7 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
         badge.classList.toggle('hidden', mode === 'ready' || mode === 'paused' || run.men <= 0);
         const [x, y] = scene.toScreen(run.x, 1.35, run.z + run.r * 0.4);
         badge.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
-        bar.style.width = `${Math.min(100, run.z / level.end * 100)}%`;
+        bar.style.width = `${Math.max(0, Math.min(100, endless ? (run.z - run.from) / (run.goal - run.from) * 100 : run.z / level.end * 100))}%`;
         const gun = GUNS[run.gun].name;
         if ($('.sq-gun').textContent !== gun) $('.sq-gun').textContent = gun;
         if (run.boss) bossBar.style.width = `${Math.max(0, run.boss.hp / run.boss.max * 100)}%`;
@@ -461,15 +478,15 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
 
     const load = () => {
         scene?.dispose();
-        level = levelOf(tier, at);
-        run = new Run(level);
+        level = endless ? endlessLevel(tier, 1 + Math.floor(Math.random() * 1e6)) : levelOf(tier, at);
+        run = new Run(level, shop.perks());
         scene = createScene(stage, level);
         stage.prepend(scene.canvas);
         scene.build(run);
         scene.size();
         helps = 0; stock = 0; party = false;
         bossBox.classList.add('hidden');
-        onChange({ done: true, section: at }, `${at}. bölüm`);
+        onChange({ done: true, section: at }, endless ? '1. dalga' : `${at}. bölüm`);
         scene.draw(run, 0.016, 0, false);
         paintHud();
         showStart('ready');
@@ -488,13 +505,16 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
             else if (e.type === 'power') { float('Güç +%25', e.x, run.z + 1, 'gun'); fx('power'); }
             else if (e.type === 'boss' || e.type === 'call') { if (e.type === 'boss') bossBox.classList.remove('hidden'); scene.shake(1); fx('roar'); }
             else if (e.type === 'warn') fx('warn');
+            else if (e.type === 'extend') scene.extend(run);
+            else if (e.type === 'wave') { onChange({ done: true, section: at }, `${e.n}. dalga`); float(`${e.n}. dalga`, 0, run.z + 4, 'gun'); fx('good'); }
             else if (e.type === 'slam') { scene.slam(); scene.shake(1.2); fx('slam'); e.lanes.forEach(l => scene.spray(l * 2, 0.1, run.z + 1.5, 0xFFB52E, 14, 4)); }
-            else if (e.type === 'bossdown') { scene.spray(e.x, 2, e.z, WORLDS[tier].boss, 50, 6); scene.shake(1.6); fx('boom'); }
+            else if (e.type === 'bossdown') { scene.spray(e.x, 2, e.z, WORLDS[tier].boss, 50, 6); scene.shake(1.6); fx('boom'); if (endless) bossBox.classList.add('hidden'); }
             else if (e.type === 'over') finish(e.won);
         }
         run.events.length = 0;
     };
     const finish = (won) => {
+        if (endless) return finishEndless();
         mode = 'over';
         party = won;
         paintTools();
@@ -507,6 +527,15 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
             ? `${run.men} askerle bitirdin.${helps ? ' Destek çağırınca en çok 2 yıldız alınır.' : stars < 3 ? ` 3 yıldız için ${level.target} asker gerek.` : ''}${at === PER_TIER && next ? ` ${WORLDS[tier].name} tamam, sırada ${WORLDS[next].name} var.` : ''}`
             : run.boss ? `Devin canı %${Math.max(1, Math.round(run.boss.hp / run.boss.max * 100))} kalmıştı.` : `Yolun %${percent} kadarını geçtin.`;
         endTimer = setTimeout(() => { if (!stopped) onEnd({ won, record, stars, title: won ? `${at}. bölüm bitti` : 'Takım dağıldı', text }); }, won ? 1700 : 1000);
+    };
+
+    const finishEndless = () => {
+        mode = 'over';
+        paintTools();
+        const waves = run.wave - 1, won = waves >= 2, stars = !won ? 0 : Math.min(helps ? 2 : 3, waves >= 12 ? 3 : waves >= 6 ? 2 : 1), next = waves < 2 ? 2 : waves < 6 ? 6 : 12;
+        if (won) onChange({ done: true, section: at, pendingEnd: { won: true, record: waves, stars } }, `${run.wave}. dalga`);
+        const text = `${best && waves > best ? 'Yeni rekorun! ' : ''}En kalabalık anında ${run.best} askerin vardı.${waves < 12 ? ` ${waves < 2 ? 1 : waves < 6 ? 2 : 3} yıldız için ${next} dalga geç.` : ''}`;
+        endTimer = setTimeout(() => { if (!stopped) onEnd({ won, record: waves, stars, title: waves ? `${waves} dalga geçtin` : 'Takım dağıldı', text }); }, 1100);
     };
 
     const paused = () => document.hidden || document.body.classList.contains('mzr-sheet-open');
@@ -549,6 +578,7 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
     root.onclick = (e) => {
         const step = Number(e.target.closest('[data-step]')?.dataset.step), key = e.target.closest('[data-key]')?.dataset.key;
         if (step && (mode === 'ready' || mode === 'paused')) { at = Math.max(1, Math.min(open, at + step)); wish[tier] = at; load(); }
+        else if (key === 'shop' && mode === 'ready') shop.open(() => { if (!stopped && mode === 'ready') load(); });
         else if (key === 'pause' && mode === 'play') showStart('paused');
         else if (key === 'help' && mode === 'play' && helps < 2) {
             const ok = coins.check(), paid = ok.ok ? coins.charge() : ok;

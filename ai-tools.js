@@ -160,7 +160,7 @@ const SCREENS = {
     ilac: ['view-meds', 'İlaç ve takviye'], kitaplar: ['view-books', 'Kitaplar'], filmler: ['view-movies', 'Film ve dizi'],
     sinav: ['view-challenge', '100 Şınav', 'pushup'], mekik: ['view-challenge', '100 Mekik', 'situp'], barfiks: ['view-challenge', '50 Barfiks', 'pullup'],
     esneme: ['view-stretch', 'Esneme ve Fizyoterapi'], hatirlaticilar: ['view-reminders', 'Hatırlatıcılar'],
-    oyunlar: ['view-games', 'Oyunlar'], hizli_okuma: ['view-reading', 'Hızlı Okuma'], odevler: ['view-tasks', 'Ödevler'], vucut: ['view-body', 'Vücut ve Uyku'], ingilizce: ['view-english', 'İngilizce'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
+    oyunlar: ['view-games', 'Oyunlar'], hizli_okuma: ['view-reading', 'Hızlı Okuma'], odevler: ['view-tasks', 'Ödevler'], vucut: ['view-body', 'Vücut ve Uyku'], arama: ['view-search', 'Ara'], ingilizce: ['view-english', 'İngilizce'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
 };
 const toMinutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
@@ -1660,8 +1660,8 @@ export const extraTools = {
         description: "Oyunlardaki rekorları, kazanma sayılarını ve oynanabilecek oyunlarla zorluklarını okur.",
         async run(a, ctx) {
             const [{ GAMES }, p] = await Promise.all([import("./games-list.js"), learningDoc(ctx, 'games', 'progress')]);
-            const value = { time: v => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`, tries: v => `${v}. denemede`, score: v => `${v} puan`, section: (v, g) => `${v} ${g.unit}` };
-            return Object.entries(GAMES).map(([kind, g]) => `${g.name} [${kind}], ${p.wins?.[kind] || 0} kez kazandı: ${Object.entries(g.levels).map(([id, l]) => { const v = p.best?.[`${kind}-${id}`]; return `${l.group ? `${l.group} ` : ''}${l.name} [${id}]${v === undefined ? '' : ` rekor ${value[g.record](v, g)}`}`; }).join(', ')}`).join('\n');
+            const value = { time: v => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`, tries: v => `${v}. denemede`, score: v => `${v} puan`, section: (v, g, l) => `${v} ${l.unit || g.unit}` };
+            return Object.entries(GAMES).map(([kind, g]) => `${g.name} [${kind}], ${p.wins?.[kind] || 0} kez kazandı: ${Object.entries(g.levels).map(([id, l]) => { const v = p.best?.[`${kind}-${id}`]; return `${l.group ? `${l.group} ` : ''}${l.name} [${id}]${v === undefined ? '' : ` rekor ${value[g.record](v, g, l)}`}`; }).join(', ')}`).join('\n');
         }
     },
     start_game: {

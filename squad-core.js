@@ -67,19 +67,22 @@ export function through(n, side) {
     return n;
 }
 
-/** Bölümü kurar. ease: düşmanların kuvvet katsayısı (bölüm tablosundan) */
-export function buildLevel(tier, section, seed, ease = 1) {
-    const world = TIERS.indexOf(tier), rng = random(seed), global = world * PER_TIER + section;
-    const hard = world + (section - 1) / (PER_TIER - 1);
+// Altınla alınan kalıcı geliştirmeler: düzey başına etki (fiyatlar games-coins.js)
+export const PERK = { men: 0.12, power: 0.04, guard: 0.05 };
+
+/** Bölümü kurar. ease: düşmanların kuvvet katsayısı (bölüm tablosundan). wave: sonsuz koşunun sıradaki parçası { men, gun, power, z, hard, boss } */
+export function buildLevel(tier, section, seed, ease = 1, wave = null) {
+    const world = wave ? Math.min(3, Math.floor(wave.hard)) : TIERS.indexOf(tier), rng = random(seed), global = wave ? 1000 : world * PER_TIER + section;
+    const hard = wave ? wave.hard : world + (section - 1) / (PER_TIER - 1);
     const can = (what) => global >= FROM[what];
     const pick = (list) => list[Math.floor(rng() * list.length)];
-    const boss = section % 5 === 0, decade = Math.floor((section - 1) / 10);
-    const start = [3, 5, 8, 12][world] + decade * (world + 1);
-    let men = start, gun = [0, 0, 1, 1][world], power = 1, guns = world > 1 ? 2 : 1;
+    const boss = wave ? wave.boss : section % 5 === 0, decade = wave ? 0 : Math.floor((section - 1) / 10);
+    const start = wave ? wave.men : [3, 5, 8, 12][world] + decade * (world + 1);
+    let men = start, gun = wave ? wave.gun : [0, 0, 1, 1][world], power = wave ? wave.power : 1, guns = wave ? 1 : world > 1 ? 2 : 1;
     const firstGun = gun;
     const dps = () => men * GUNS[gun].rate * GUNS[gun].power * power;
-    const items = [], count = 8 + world + decade;
-    let z = 15, lastGrow = '', lastThreat = '';
+    const items = [], count = wave ? 6 : 8 + world + decade;
+    let z = wave ? wave.z + 8 : 15, lastGrow = '', lastThreat = '';
 
     const gate = () => {
         const grow = men < 30 ? 0.6 + rng() * 0.4 : men < 90 ? 0.38 + rng() * 0.25 : 0.2 + rng() * 0.15;
@@ -172,11 +175,24 @@ export function buildLevel(tier, section, seed, ease = 1) {
     return { tier, section, global, hard, start, gun: firstGun, items, end: z, boss: boss ? { hp: bossHp, max: bossHp, minions: Math.round(4 + hard * 2), lanes: hard > 2 ? 2 : 1 } : null, expect: men };
 }
 
+/** Sonsuz koşu: dalgalar koşarken kurulur, her dördüncüsünün sonunda dev vardır. Geçilen dalga sayısı rekordur. */
+export const WAVE_BOSS = 4;
+const waveHard = (n) => 0.3 + (n - 1) * 0.3;
+export function endlessLevel(tier, seed) {
+    const first = buildLevel(tier, 1, seed, 1, { men: 6, gun: 0, power: 1, z: 6, hard: waveHard(1), boss: false });
+    return { ...first, seed, endless: true };
+}
+
 /** Oyunun durumu. step() her çağrıda STEP kadar ilerletir; events çizim için biriken olaylardır. */
 export class Run {
-    constructor(level) {
+    constructor(level, perks = {}) {
+        if (level.endless) level = { ...level };       // parçalar eklendikçe değişir
         this.level = level;
-        Object.assign(this, { z: 0, x: 0, want: 0, men: level.start, gun: level.gun, power: 1, time: 0, over: null, best: level.start, cool: 0, shots: [], foes: [], events: [], lost: 0 });
+        this.boost = 1 + PERK.power * (perks.power || 0);
+        this.guard = PERK.guard * (perks.guard || 0);
+        this.saved = 0;
+        const men = level.start + (perks.men ? Math.max(perks.men, Math.round(level.start * PERK.men * perks.men)) : 0);
+        Object.assign(this, { z: 0, x: 0, want: 0, men, gun: level.gun, power: this.boost, time: 0, over: null, best: men, wave: 1, built: 1, from: 0, goal: level.end, cool: 0, shots: [], foes: [], events: [], lost: 0 });
         this.items = level.items.map(i => ({ ...i, ...(i.sides && { sides: i.sides.map(s => ({ ...s })) }), done: false }));
         this.boss = null;
         this.nextId = 1;
@@ -188,6 +204,8 @@ export class Run {
     say(type, data) { this.events.push({ type, ...data }); }
     lose(n, why, x = this.x) {
         n = Math.min(this.men, Math.ceil(n));
+        // Zırh: kaybın bir payı birikir, tama ulaşınca asker kurtulur. Kapıda yazan sayı değişmez.
+        if (this.guard && why !== 'gate' && n > 0) { this.saved += n * this.guard; const back = Math.min(n, Math.floor(this.saved)); this.saved -= back; n -= back; }
         if (n <= 0 || this.over) return;
         this.men -= n;
         this.lost += n;
@@ -215,13 +233,25 @@ export class Run {
             if (level.boss && this.z >= level.end - BOSS_GAP) {
                 this.boss = { ...level.boss, x: 0, z: level.end, clock: 2.2, warn: null, turn: 0, hit: 0 };
                 this.say('boss', {});
-            } else if (!level.boss && this.z >= level.end) { this.win(); return; }
+            } else if (!level.boss && this.z >= level.end && !level.endless) { this.win(); return; }
+            if (level.endless && !this.boss) this.travel();
         }
         this.shoot(dt);
         this.meet(dt);
         this.fight(dt);
         if (this.boss && !this.over) this.duel(dt);
     }
+    travel() {
+        const level = this.level;
+        if (!level.boss && level.end - this.z < 45) {
+            const n = ++this.built, next = buildLevel(level.tier, 1, level.seed + n * 101, 1, { men: Math.max(6, this.men), gun: this.gun, power: this.power / this.boost, z: level.end, hard: waveHard(n), boss: n % WAVE_BOSS === 0 });
+            this.items = this.items.filter(i => i.z > this.z - 8).concat(next.items.map(i => ({ ...i, done: false })));
+            Object.assign(level, { end: next.end, boss: next.boss, expect: next.expect });
+            this.say('extend', {});
+        }
+        if (this.z >= this.goal) this.nextWave();
+    }
+    nextWave() { this.wave++; this.from = this.goal; this.goal = this.level.end; this.say('wave', { n: this.wave }); }
     win() { this.over = 'won'; this.say('over', { won: true }); }
 
     shoot(dt) {
@@ -276,7 +306,7 @@ export class Run {
         if (b && b.hp > 0 && s.z > b.z - 0.9 && Math.abs(s.x - b.x) < 1.35) {
             b.hp -= s.hit; b.hit = 0.12;
             this.say('hit', { x: s.x, z: b.z - 0.9 });
-            if (b.hp < 0.5) { b.hp = 0; this.say('bossdown', { x: b.x, z: b.z }); this.win(); }
+            if (b.hp < 0.5) { b.hp = 0; this.say('bossdown', { x: b.x, z: b.z }); if (this.level.endless) { this.boss = null; this.level.boss = null; this.foes = []; this.travel(); this.nextWave(); } else this.win(); }
             return false;
         }
         return true;
@@ -406,8 +436,8 @@ export function autopilot(run, skill = 1, rng = random(5)) {
         }
     };
 }
-export function simulate(level, skill, seed = 5) {
-    const run = new Run(level), pilot = autopilot(run, skill, random(seed));
-    for (let i = 0; i < 60 * 150 && !run.over; i++) { if (i % 6 === 0) pilot(); run.step(); run.events.length = 0; }
+export function simulate(level, skill, seed = 5, perks = {}) {
+    const run = new Run(level, perks), pilot = autopilot(run, skill, random(seed));
+    for (let i = 0; i < 60 * (level.endless ? 900 : 150) && !run.over; i++) { if (i % 6 === 0) pilot(); run.step(); run.events.length = 0; }
     return run;
 }

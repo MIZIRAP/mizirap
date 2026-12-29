@@ -382,6 +382,7 @@ const VIEW_MODULES = {
     'view-games': 'games',
     'view-game': 'games',
     'view-body': 'body',
+    'view-search': 'search',
     'view-tasks': 'tasks',
     'view-reading': 'reading',
     'view-reading-session': 'reading',
@@ -408,6 +409,7 @@ const MODULE_LOADERS = {
         _clearHooks.games = m.clearGames;
         m.initGames(uid);
     },
+    search: async (uid) => { const m = await import('./search.js'); _clearHooks.search = m.clearSearch; m.initSearch(uid); },
     body: async (uid) => { const m = await import('./body.js'); _clearHooks.body = m.clearBody; m.initBody(uid); },
     tasks: async (uid) => { const m = await import('./tasks.js'); _clearHooks.tasks = m.clearTasks; m.initTasks(uid); },
     reading: async (uid) => { const m = await import('./reading.js'); _clearHooks.reading = m.clearReading; m.initReading(uid); },
@@ -422,7 +424,7 @@ const MODULE_LOADERS = {
 };
 const _modulePromises = {};
 let _viewRequest = 0;
-const GAMES_CSS_URL = 'games.css?v=20261229-3';
+const GAMES_CSS_URL = 'games.css?v=20261229-8';
 let _gamesCssPromise = null;
 
 function ensureGamesCss() {

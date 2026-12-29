@@ -862,6 +862,12 @@ body.rb-busy { cursor: progress; }
 
 @media (max-width: 374px) { :is(#newFoodModal, #calories-goal-modal) .mzr-row-label { font-size: 13px; } :is(#newFoodModal, #calories-goal-modal) .mzr-row-value input:not(#_) { width: 42px; } }
 
+/* Uygulama içi arama (search.js) */
+.lib-row.is-hit { width: 100%; padding-right: 14px; border: 0; text-align: left; }
+.lib-row.is-hit + .is-hit { position: relative; }
+.lib-row.is-hit + .is-hit::before { content: ''; position: absolute; top: 0; left: 66px; right: 0; height: 0.5px; background: var(--sep); }
+@media (max-width: 374px) { #view-dashboard .page-bar { gap: 8px; padding-inline: 18px; } }
+
 /* Ödevler (tasks.js) */
 .task-tick { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
 .task-tick::before { content: ''; position: absolute; width: 26px; height: 26px; border-radius: 9px; background: var(--card); box-shadow: var(--inset-sm); }

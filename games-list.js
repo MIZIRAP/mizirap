@@ -21,9 +21,10 @@ export const GAMES = {
             kolay: { name: 'Yeşil Vadi', about: 'Kolay, 30 bölüm', total: 30, spec: { tier: 'kolay' } },
             orta: { name: 'Kızıl Çöl', about: 'Orta, 30 bölüm', total: 30, spec: { tier: 'orta' } },
             zor: { name: 'Buz Geçidi', about: 'Zor, 30 bölüm', total: 30, spec: { tier: 'zor' } },
-            usta: { name: 'Ateş Dağı', about: 'Usta, 30 bölüm', total: 30, spec: { tier: 'usta' } }
+            usta: { name: 'Ateş Dağı', about: 'Usta, 30 bölüm', total: 30, spec: { tier: 'usta' } },
+            sonsuz: { name: 'Sonsuz Koşu', about: 'Dayandığın kadar', unit: 'dalga', spec: { endless: true } }
         },
-        help: 'Takımın kendi koşar ve ateş eder. Parmağını sağa sola sürükleyerek yönlendir.\n\nMavi kapılar asker kazandırır, kırmızılar azaltır, morlar silahını güçlendirir. Üstünde hedef işareti olan kapıya ateş ettikçe sayısı artar. ×2 ile +20 arasında seçerken asker sayına bak.\n\nSandığı kırarsan içindeki askerler sana katılır. Testereden ve dikenlerden kaç. Her beşinci bölümün sonunda dev var: yer kırmızı yanınca o şeritten çık.\n\nNe kadar çok askerle bitirirsen o kadar yıldız alırsın. Destek çağırmak altın ister ve en çok 2 yıldız verir.'
+        help: 'Takımın kendi koşar ve ateş eder. Parmağını sağa sola sürükleyerek yönlendir.\n\nMavi kapılar asker kazandırır, kırmızılar azaltır, morlar silahını güçlendirir. Üstünde hedef işareti olan kapıya ateş ettikçe sayısı artar. ×2 ile +20 arasında seçerken asker sayına bak.\n\nSandığı kırarsan içindeki askerler sana katılır. Testereden ve dikenlerden kaç. Her beşinci bölümün sonunda dev var: yer kırmızı yanınca o şeritten çık.\n\nNe kadar çok askerle bitirirsen o kadar yıldız alırsın. Destek çağırmak altın ister ve en çok 2 yıldız verir.\n\nSonsuz Koşu her dalgada zorlaşır, her dördüncü dalganın sonunda dev çıkar. 2 dalga 1, 6 dalga 2, 12 dalga 3 yıldızdır.\n\nBaşlamadan önce Geliştir düğmesiyle altınlarını kalıcı güce çevirebilirsin. Geliştirmeler bütün dünyalarda geçerlidir.'
     },
     batak: {
         name: 'Batak', record: 'score', load: () => import('./game-batak.js'),

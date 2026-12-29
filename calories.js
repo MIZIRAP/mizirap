@@ -707,6 +707,12 @@ function bindEvents() {
     setupPhotoCaloriesUI();
 }
 
+export function openItem(id) {
+    if (!libraryFoods.length) return false;
+    const food = libraryFoods.find(f => f.id === id);
+    if (food) openPortion(food);
+}
+
 export function initCalories(uid) {
     if (!uid) return;
     currentUid = uid;

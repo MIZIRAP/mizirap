@@ -5,13 +5,13 @@ import { doc, getDoc, getDocFromCache, increment, onSnapshot, serverTimestamp, s
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { closeSheet, openSheet, showConfirm } from "./sheet.js";
 import { GAMES } from "./games-list.js";
-import { HINT_COST, START_COINS, coinBalance, hintButtonHtml, hintCost, insufficientCoinsText, winCoins } from "./games-coins.js";
+import { HINT_COST, PERKS, PERK_COST, START_COINS, perkLevel, coinBalance, hintButtonHtml, hintCost, insufficientCoinsText, winCoins } from "./games-coins.js";
 import { TILES, confetti } from "./game-fx.js";
 import { formatLocalDateYMD } from "./utils.js";
 import { gamesWon, paintGamesBox } from "./dashboard.js";
 import { buzz, fx, fxPrefs, isIos, setFxPrefs, soundActive, wakeSound } from "./game-sound.js";
 
-const EMPTY = { best: {}, wins: {}, coins: 0 };
+const EMPTY = { best: {}, wins: {}, coins: 0, squad: {} };
 
 let currentUid = null;
 let progress = EMPTY;
@@ -34,7 +34,7 @@ const RECORDS = {
     time: { better: Math.min, text: (v) => `En iyi ${clock(v)}` },
     tries: { better: Math.min, text: (v) => `En iyi ${v}. denemede` },
     score: { better: Math.max, text: (v) => `En iyi ${v} puan` },
-    section: { better: Math.max, text: (v, g, l) => l.total ? `${Math.min(v, l.total)} / ${l.total} ${g.unit}` : `${v} ${g.unit} geçtin` }
+    section: { better: Math.max, text: (v, g, l) => l.total ? `${Math.min(v, l.total)} / ${l.total} ${g.unit}` : `${v} ${l.unit || g.unit} geçtin` }
 };
 const isShown = (id) => { const el = $(id); return Boolean(el) && !el.classList.contains('hidden'); };
 
@@ -64,6 +64,36 @@ function spendCoins(cost) {
         console.error('Altın harcaması kaydedilemedi:', err);
     });
     return { ok: true, balance: balance() };
+}
+
+// ---------- Takım Koşusu geliştirmeleri ----------
+const perks = () => Object.fromEntries(Object.keys(PERKS).map(k => [k, perkLevel(progress.squad, k)]));
+function buyPerk(kind) {
+    const have = perks()[kind], cost = PERK_COST[have];
+    if (!currentUid || !loaded || cost === undefined || balance() < cost) { fx('no'); return false; }
+    progress = { ...progress, coins: (Number(progress.coins) || 0) - cost, squad: { ...progress.squad, [kind]: have + 1 } };
+    renderCoins();
+    // Altın ve düzey aynı yazmada gider; biri olmadan öteki kaydedilmez
+    setDoc(progressDoc(), { coins: increment(-cost), squad: { [kind]: have + 1 }, updatedAt: serverTimestamp() }, { merge: true }).catch(err => {
+        console.error('Geliştirme kaydedilemedi:', err);
+        alert('Geliştirme kaydedilemedi. İnternet bağlantını kontrol et.');
+    });
+    fx('power');
+    return true;
+}
+function openPerks(onBuy) {
+    const list = $('game-level-list');
+    $('game-level-title').textContent = 'Takımı Geliştir';
+    const draw = () => {
+        const now = perks();
+        list.innerHTML = `<p class="mzr-text gm-help">Kumbaranda ${balance()} altın var. Her düzey etkiyi bir kat artırır ve kalıcıdır.</p>${Object.entries(PERKS).map(([kind, p]) => {
+            const cost = PERK_COST[now[kind]], full = cost === undefined;
+            return `<div class="mzr-row gm-perk"><span class="mzr-icon text-purple">${icon(p.icon)}</span><span class="mzr-row-label">${p.name}<small>${p.about}</small><span class="gm-perk-dots" role="img" aria-label="Düzey ${now[kind]} / ${PERK_COST.length}">${PERK_COST.map((_, i) => `<i class="${i < now[kind] ? 'is-on' : ''}"></i>`).join('')}</span></span>${full ? '<b class="gm-perk-full">Tamam</b>' : `<button type="button" class="mzr-btn mzr-secondary gm-perk-buy" data-perk="${kind}" ${balance() < cost ? 'disabled' : ''} aria-label="${p.name}, ${cost} altın">${coinIcon()}${cost}</button>`}</div>`;
+        }).join('')}`;
+    };
+    list.onclick = (e) => { const kind = e.target.closest('[data-perk]')?.dataset.perk; if (kind && buyPerk(kind)) { draw(); onBuy(); } };
+    draw();
+    openSheet('game-level-modal');
 }
 
 function createHintController(level) {
@@ -207,7 +237,7 @@ function listen() {
     listening = true;
     registerFirestoreListener('games', onSnapshot(progressDoc(), (snap) => {
         const d = snap.data() || {};
-        progress = { best: d.best || {}, wins: d.wins || {}, coins: Number(d.coins) || 0 };
+        progress = { best: d.best || {}, wins: d.wins || {}, coins: Number(d.coins) || 0, squad: d.squad || {} };
         if (snap.exists() || !snap.metadata.fromCache) loaded = true;
         flushPendingEnds();
         renderCoins();
@@ -307,7 +337,8 @@ function mountGame() {
             best: progress.best[g.id],
             section: (progress.best[g.id] || 0) + 1,
             hint: createHintController(g.level),
-            onChange: (state, info) => { g.state = state; $('game-info').textContent = `${level.group ? `${level.group}, ` : ''}${level.name} · ${info}`; if (!g.ended) saveGame(); },
+            shop: { perks, open: openPerks },
+            onChange: (state, info) => { g.state = state; $('game-info').textContent = `${level.group ? `${level.group}, ` : ''}${level.unit ? '' : `${level.name} · `}${info}`; if (!g.ended) saveGame(); },
             onEnd: (result) => endGame(g, result)
         });
         if (g.board.done) g.ended = true;
@@ -367,7 +398,7 @@ function endGame(g, result) {
     // Bitiş anında ekrandan çıkıldıysa sonuç kaydedilir, pencere açılmaz
     if (!isShown('view-game')) { dropGame(); renderHub(); return; }
     const next = $('game-end-next');
-    next.textContent = type.record === 'section' && !won ? 'Bir daha dene' : type.record === 'section' ? (type.unit === 'resim' ? 'Sıradaki resim' : 'Sıradaki bölüm') : won || type.record === 'score' ? 'Yeniden oyna' : 'Bir daha dene';
+    next.textContent = type.record === 'section' && !won ? 'Bir daha dene' : type.record === 'section' && !type.levels[g.level].unit ? (type.unit === 'resim' ? 'Sıradaki resim' : 'Sıradaki bölüm') : won || type.record === 'score' ? 'Yeniden oyna' : 'Bir daha dene';
     next.classList.toggle('hidden', Boolean(type.levels[g.level].daily));
     const close = () => { closeSheet('game-end-modal'); dropGame(); leaveGame(); };
     $('game-end-back').onclick = close;
