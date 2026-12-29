@@ -4,10 +4,10 @@
 // - Network-first (with cache fallback) for same-origin HTML & JS so updates appear immediately
 // - Never intercept Firestore / Auth / Gemini API calls
 
-const CACHE_NAME = 'mizirap-static-v87';
+const CACHE_NAME = 'mizirap-static-v88';
 // Yazı tipleri, Firebase ve jsDelivr dosyaları sürümlü adreslerden gelir; yeni yayında silinip yeniden indirilmez
 const VENDOR_CACHE = 'mizirap-vendor-v1';
-// İlk kullanımda inen ağır dosyalar (three-lite, english/*, games.css); uygulama güncellenince silinmez
+// İlk kullanımda inen ağır dosyalar (three-lite, assets/squad, english/*, games.css); uygulama güncellenince silinmez
 const LAZY_CACHE = 'mizirap-lazy-v1';
 // Bağlantı yavaşsa kayıtlı sayfa en geç bu süre sonunda açılır (yenisi arkada iner, sonraki açılışta görünür)
 const SLOW_NETWORK_MS = 1500;
@@ -25,11 +25,12 @@ const KEPT = 3;     // kaç sürümün dosyaları saklanır
 function isOnDemandAsset(url) {
     const p = url.pathname;
     return p.includes('/assets/vendor/')
+        || p.includes('/assets/squad/')
         || p.includes('/english/')
         || p.endsWith('/games.css');
 }
 
-// Her sürüm çekirdek dosyalarını saklar; ağır bölümler (three-lite, english/*, games.css) ilk kullanımda
+// Her sürüm çekirdek dosyalarını saklar; ağır bölümler (three-lite, assets/squad, english/*, games.css) ilk kullanımda
 // LAZY_CACHE'e iner ve güncellemelerde daha önce inmiş olanlar korunur / yenilenir.
 async function storeRelease() {
     const page = await fetch(PAGE_KEY, { cache: 'no-cache' });

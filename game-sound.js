@@ -129,7 +129,17 @@ const SOUNDS = {
     plug: [(t) => { noise(t, 700, 0.05, { g: 0.32 }); tone(t, 240, 0.09, { to: 130, g: 0.34 }); }, SOFT],
     free: [(t) => { noise(t, 600, 0.28, { to: 3000, q: 1.4, g: 0.2 }); run(t + 0.06, [2, 4, 5, 7], 0.05, 0.2, { type: 'triangle', g: 0.15 }); }, [18, 40, 18]],
     // Takım Koşusu
-    shot: [(t, gun = 0) => { if (gun > 2) tone(t, 1500 + gun * 160, 0.07, { to: 420, type: 'sawtooth', g: 0.035 }); else { noise(t, 1700 - gun * 250, 0.045, { g: 0.09 + gun * 0.02 }); tone(t, 260 - gun * 30, 0.04, { to: 120, type: 'square', g: 0.03 }); } }, null, 90],
+    shot: [(t, gun) => {
+        if (gun === 'axe') noise(t, 500, 0.12, { to: 1300, q: 1.2, g: 0.2 });
+        else if (gun === 'blade') noise(t, 2200, 0.12, { to: 5200, q: 2, g: 0.16 });
+        else if (gun === 'fire') { noise(t, 700, 0.16, { to: 260, g: 0.2 }); tone(t, 300, 0.12, { to: 130, g: 0.07 }); }
+        else if (gun === 'ice') tone(t, 1900, 0.09, { to: 2700, g: 0.045 });
+        else if (gun === 'storm') { noise(t, 3800, 0.05, { q: 3, g: 0.14 }); tone(t, 1300, 0.07, { to: 260, type: 'sawtooth', g: 0.03 }); }
+        else { noise(t, 1700, 0.045, { g: 0.09 }); tone(t, 420, 0.04, { to: 190, type: 'triangle', g: 0.06 }); }
+    }, null, 90],
+    blast: [(t) => { noise(t, 600, 0.22, { to: 90, type: 'lowpass', g: 0.32 }); tone(t, 150, 0.14, { to: 55, g: 0.2 }); }, null, 110],
+    crack: [(t) => { tone(t, 1250, 0.09, { to: 900, type: 'square', g: 0.035 }); noise(t, 3200, 0.06, { q: 2, g: 0.2 }); }, null, 90],
+    coin: [(t) => { tone(t, 1318, 0.05, { type: 'square', g: 0.03 }); tone(t + 0.04, 1976, 0.1, { type: 'square', g: 0.03 }); }, null, 50],
     kill: [(t) => { tone(t, 340 + Math.random() * 120, 0.07, { to: 120, type: 'triangle', g: 0.13 }); noise(t, 900, 0.04, { g: 0.09 }); }, null, 45],
     good: [(t) => run(t, [0, 3, 5], 0.045, 0.16, { type: 'triangle', g: 0.2 }), 18],
     bad: [(t) => tone(t, 330, 0.26, { to: 110, type: 'sawtooth', g: 0.1 }), FIRM],

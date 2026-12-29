@@ -16,15 +16,15 @@ const prefixed = (prefix, group, levels) => Object.fromEntries(Object.entries(le
 
 export const GAMES = {
     squad: {
-        name: 'Takım Koşusu', record: 'section', unit: 'bölüm', keys: /^(Arrow(Left|Right)|Enter| )$/, load: () => import('./game-squad.js'),
+        name: 'Takım Koşusu', record: 'section', unit: 'bölüm', keys: /^(Arrow(Left|Right)|Enter| |[123])$/, load: () => import('./game-squad.js'),
         levels: {
             kolay: { name: 'Yeşil Vadi', about: 'Kolay, 30 bölüm', total: 30, spec: { tier: 'kolay' } },
-            orta: { name: 'Kızıl Çöl', about: 'Orta, 30 bölüm', total: 30, spec: { tier: 'orta' } },
+            orta: { name: 'Lanetli Mezarlık', about: 'Orta, 30 bölüm', total: 30, spec: { tier: 'orta' } },
             zor: { name: 'Buz Geçidi', about: 'Zor, 30 bölüm', total: 30, spec: { tier: 'zor' } },
             usta: { name: 'Ateş Dağı', about: 'Usta, 30 bölüm', total: 30, spec: { tier: 'usta' } },
             sonsuz: { name: 'Sonsuz Koşu', about: 'Dayandığın kadar', unit: 'dalga', spec: { endless: true } }
         },
-        help: 'Takımın kendi koşar ve ateş eder. Parmağını sağa sola sürükleyerek yönlendir.\n\nMavi kapılar asker kazandırır, kırmızılar azaltır, morlar silahını güçlendirir. Üstünde hedef işareti olan kapıya ateş ettikçe sayısı artar. ×2 ile +20 arasında seçerken asker sayına bak.\n\nSandığı kırarsan içindeki askerler sana katılır. Testereden ve dikenlerden kaç. Her beşinci bölümün sonunda dev var: yer kırmızı yanınca o şeritten çık.\n\nNe kadar çok askerle bitirirsen o kadar yıldız alırsın. Destek çağırmak altın ister ve en çok 2 yıldız verir.\n\nSonsuz Koşu her dalgada zorlaşır, her dördüncü dalganın sonunda dev çıkar. 2 dalga 1, 6 dalga 2, 12 dalga 3 yıldızdır.\n\nBaşlamadan önce Geliştir düğmesiyle altınlarını kalıcı güce çevirebilirsin. Geliştirmeler bütün dünyalarda geçerlidir.'
+        help: 'Takımın kendi koşar ve ateş eder. Parmağını sağa sola sürükleyerek yönlendir. Mavi kapı asker kazandırır, kırmızı azaltır. Hedef işaretli kapıya ateş ettikçe sayısı artar.\n\nMor kemerden geçince üç karttan birini seçersin; kartlar o koşu boyunca geçerlidir. Fıçıyı kırınca içindeki askerler, sandığı kırınca yeni bir silah sana katılır.\n\nDüşmanların huyu farklıdır: hançerci hızlı koşar, kalkanlının önce kalkanı kırılır, fıçıcı patlar, büyücü küre atar, çağırıcı iskelet çıkarır. Yer kırmızı yanınca o şeritten çık.\n\nHer koşuda ganimet toplarsın, kaybetsen de sende kalır. Cephanelikte silahlarını ve takımını geliştir. Bölüm geçtikçe yeni silahlar açılır: 4, 9, 15, 24 ve 36. bölümde.\n\nNe kadar çok askerle bitirirsen o kadar yıldız ve altın alırsın. Destek çağırmak altın ister ve en çok 2 yıldız verir.\n\nSonsuz Koşu her dalgada zorlaşır, her dördüncü dalganın sonunda dev çıkar. 2 dalga 1, 6 dalga 2, 12 dalga 3 yıldızdır.'
     },
     batak: {
         name: 'Batak', record: 'score', load: () => import('./game-batak.js'),

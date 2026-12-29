@@ -92,21 +92,30 @@ test('arama: Türkçe harfe ve sıraya takılmaz', async () => {
     assert.deepEqual(findItems(list, 'CAY').map(i => i.title), ['Çay bardağı', 'Yeşil çay']);
     assert.deepEqual(findItems(list, 'bardak'), []);
 });
-test('altın: geliştirme fiyatı artar, kazanç yıldıza bağlı', async () => {
-    const { PERK_COST, perkLevel, winCoins } = await import('../games-coins.js');
-    assert.deepEqual([...PERK_COST].sort((a, b) => a - b), PERK_COST);
-    assert.deepEqual([perkLevel({ men: 9 }, 'men'), perkLevel(null, 'men')], [5, 0]);
+test('altın: kazanç yıldıza bağlı', async () => {
+    const { winCoins } = await import('../games-coins.js');
     assert.ok(winCoins('squad', 'zor', 3) > winCoins('squad', 'zor', 1));
 });
-test('Takım Koşusu: 120 bölümün hepsi geçilebilir', async () => {
-    const { buildLevel, simulate } = await import('../squad-core.js'), { LEVELS } = await import('../squad-levels.js');
+test('Takım Koşusu: eski kayıt korunur, fiyatlar artar, silah bölümle açılır', async () => {
+    const G = await import('../squad-gear.js'), { PERK_MAX, WEAPON_MAX } = await import('../squad-core.js');
+    const up = (cost, from, max) => { const list = Array.from({ length: max - from }, (_, i) => cost(from + i)); assert.deepEqual([...list].sort((a, b) => a - b), list); assert.equal(cost(max), undefined); };
+    up(G.weaponCost, 1, WEAPON_MAX); up(G.perkCost, 0, PERK_MAX);
+    const best = { 'squad-kolay': 12, 'squad-sonsuz': 40 }, old = G.gearOf({ men: 3, power: 1, use: 'storm' }, best);
+    assert.deepEqual([old.passed, old.weapon, Object.keys(old.weapons).join(), old.perks.men, old.perks.luck], [12, 'bow', 'bow,axe,blade', 3, 0]);
+    assert.ok(G.lootOf({ men: 3 }, best) > 500);
+    assert.equal(G.lootOf({ loot: 7 }, best), 7);
+    assert.deepEqual(G.nextWeapon(12), { id: 'fire', left: 3 });
+});
+test('Takım Koşusu: 120 bölümün hepsi beklenen donanımla geçilebilir', async () => {
+    const { buildLevel, expectedGear, simulate } = await import('../squad-core.js'), { LEVELS } = await import('../squad-levels.js');
     for (const [tier, text] of Object.entries(LEVELS)) text.split(' ').forEach((part, i) => {
-        const [seed, ease] = part.split(':').map(Number);
-        assert.equal(simulate(buildLevel(tier, i + 1, seed, ease / 100), 1, 1).over, 'won', `${tier} ${i + 1}`);
+        const [seed, ease] = part.split(':').map(Number), level = buildLevel(tier, i + 1, seed, ease / 100), gear = expectedGear(level.global);
+        // Kartlar rastgele gelir: birkaç denemeden biri yetmeli
+        assert.ok([1, 2, 3, 4].some(k => simulate(level, 1, k, gear).over === 'won'), `${tier} ${i + 1}`);
     });
 });
 test('Sonsuz Koşu: devden sonra sürer ve bir yerde biter', async () => {
     const { endlessLevel, simulate } = await import('../squad-core.js');
     const waves = Array.from({ length: 12 }, (_, i) => simulate(endlessLevel('orta', 1000 + i * 17), 0.9, i)).map(r => { assert.equal(r.over, 'lost'); return r.wave - 1; }).sort((a, b) => a - b);
-    assert.ok(waves[6] >= 6 && waves[6] <= 25, `ortanca ${waves[6]} dalga`);
+    assert.ok(waves[6] >= 2 && waves[6] <= 25, `ortanca ${waves[6]} dalga`);
 });

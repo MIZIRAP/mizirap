@@ -5,7 +5,8 @@ import { doc, getDoc, getDocFromCache, increment, onSnapshot, serverTimestamp, s
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { closeSheet, openSheet, showConfirm } from "./sheet.js";
 import { GAMES } from "./games-list.js";
-import { HINT_COST, PERKS, PERK_COST, START_COINS, perkLevel, coinBalance, hintButtonHtml, hintCost, insufficientCoinsText, winCoins } from "./games-coins.js";
+import { HINT_COST, START_COINS, coinBalance, hintButtonHtml, hintCost, insufficientCoinsText, winCoins } from "./games-coins.js";
+import { gearOf, lootOf, perkCost, weaponCost } from "./squad-gear.js";
 import { TILES, confetti } from "./game-fx.js";
 import { formatLocalDateYMD } from "./utils.js";
 import { gamesWon, paintGamesBox } from "./dashboard.js";
@@ -66,32 +67,45 @@ function spendCoins(cost) {
     return { ok: true, balance: balance() };
 }
 
-// ---------- Takım Koşusu geliştirmeleri ----------
-const perks = () => Object.fromEntries(Object.keys(PERKS).map(k => [k, perkLevel(progress.squad, k)]));
-function buyPerk(kind) {
-    const have = perks()[kind], cost = PERK_COST[have];
-    if (!currentUid || !loaded || cost === undefined || balance() < cost) { fx('no'); return false; }
-    progress = { ...progress, coins: (Number(progress.coins) || 0) - cost, squad: { ...progress.squad, [kind]: have + 1 } };
-    renderCoins();
-    // Altın ve düzey aynı yazmada gider; biri olmadan öteki kaydedilmez
-    setDoc(progressDoc(), { coins: increment(-cost), squad: { [kind]: have + 1 }, updatedAt: serverTimestamp() }, { merge: true }).catch(err => {
-        console.error('Geliştirme kaydedilemedi:', err);
-        alert('Geliştirme kaydedilemedi. İnternet bağlantını kontrol et.');
+// ---------- Takım Koşusu gelişimi (kurallar squad-gear.js) ----------
+let heldLoot = 0;           // kayıt okunmadan toplanan ganimet
+const squadGear = () => gearOf(progress.squad, progress.best);
+const squadLoot = () => lootOf(progress.squad, progress.best);
+/** Ganimet ilk yazmada toplam olarak, sonra artış olarak gider; geliştirme düzeyi aynı yazmadadır */
+function writeSquad(change, delta) {
+    const first = !Number.isFinite(progress.squad?.loot), total = squadLoot() + delta;
+    progress = { ...progress, squad: { ...progress.squad, ...change, ...(change.w && { w: { ...progress.squad?.w, ...change.w } }), loot: total } };
+    setDoc(progressDoc(), { squad: { ...change, loot: first ? total : increment(delta) }, updatedAt: serverTimestamp() }, { merge: true }).catch(err => {
+        console.error('Takım Koşusu kaydedilemedi:', err);
+        alert('Takımın gelişimi kaydedilemedi. İnternet bağlantını kontrol et.');
     });
+}
+function bankLoot(n) {
+    if (!currentUid) return;
+    if (!loaded) { heldLoot += n; return; }
+    writeSquad({}, n);
+}
+function upgradeSquad(kind, id) {
+    const gear = squadGear(), now = kind === 'weapon' ? gear.weapons[id] : gear.perks[id], cost = kind === 'weapon' ? weaponCost(now) : perkCost(now);
+    if (!currentUid || !loaded || now === undefined || cost === undefined || squadLoot() < cost) { fx('no'); return false; }
+    writeSquad(kind === 'weapon' ? { w: { [id]: now + 1 } } : { [id]: now + 1 }, -cost);
     fx('power');
     return true;
 }
-function openPerks(onBuy) {
-    const list = $('game-level-list');
-    $('game-level-title').textContent = 'Takımı Geliştir';
-    const draw = () => {
-        const now = perks();
-        list.innerHTML = `<p class="mzr-text gm-help">Kumbaranda ${balance()} altın var. Her düzey etkiyi bir kat artırır ve kalıcıdır.</p>${Object.entries(PERKS).map(([kind, p]) => {
-            const cost = PERK_COST[now[kind]], full = cost === undefined;
-            return `<div class="mzr-row gm-perk"><span class="mzr-icon text-purple">${icon(p.icon)}</span><span class="mzr-row-label">${p.name}<small>${p.about}</small><span class="gm-perk-dots" role="img" aria-label="Düzey ${now[kind]} / ${PERK_COST.length}">${PERK_COST.map((_, i) => `<i class="${i < now[kind] ? 'is-on' : ''}"></i>`).join('')}</span></span>${full ? '<b class="gm-perk-full">Tamam</b>' : `<button type="button" class="mzr-btn mzr-secondary gm-perk-buy" data-perk="${kind}" ${balance() < cost ? 'disabled' : ''} aria-label="${p.name}, ${cost} altın">${coinIcon()}${cost}</button>`}</div>`;
-        }).join('')}`;
+async function openArmory(onChange) {
+    const { armoryHtml } = await import('./squad-armory.js'), list = $('game-level-list');
+    $('game-level-title').textContent = 'Cephanelik';
+    const draw = () => { list.innerHTML = armoryHtml(squadGear(), squadLoot()); };
+    list.onclick = (e) => {
+        const b = e.target.closest('[data-weapon], [data-perk], [data-wear]');
+        if (!b) return;
+        const { weapon, perk, wear } = b.dataset;
+        if (wear) { if (!loaded || wear === squadGear().weapon) return; writeSquad({ use: wear }, 0); fx('select'); }
+        else if (!upgradeSquad(weapon ? 'weapon' : 'perk', weapon || perk)) return;
+        draw();
+        list.querySelector(wear ? `[data-wear="${wear}"]` : `[data-${weapon ? 'weapon' : 'perk'}="${weapon || perk}"]`)?.focus({ preventScroll: true });
+        onChange();
     };
-    list.onclick = (e) => { const kind = e.target.closest('[data-perk]')?.dataset.perk; if (kind && buyPerk(kind)) { draw(); onBuy(); } };
     draw();
     openSheet('game-level-modal');
 }
@@ -239,6 +253,7 @@ function listen() {
         const d = snap.data() || {};
         progress = { best: d.best || {}, wins: d.wins || {}, coins: Number(d.coins) || 0, squad: d.squad || {} };
         if (snap.exists() || !snap.metadata.fromCache) loaded = true;
+        if (loaded && heldLoot) { const n = heldLoot; heldLoot = 0; writeSquad({}, n); }
         flushPendingEnds();
         renderCoins();
         renderHub();
@@ -337,7 +352,7 @@ function mountGame() {
             best: progress.best[g.id],
             section: (progress.best[g.id] || 0) + 1,
             hint: createHintController(g.level),
-            shop: { perks, open: openPerks },
+            shop: { gear: squadGear, loot: squadLoot, bank: bankLoot, open: openArmory },
             onChange: (state, info) => { g.state = state; $('game-info').textContent = `${level.group ? `${level.group}, ` : ''}${level.unit ? '' : `${level.name} · `}${info}`; if (!g.ended) saveGame(); },
             onEnd: (result) => endGame(g, result)
         });
@@ -365,7 +380,7 @@ async function restart() {
     mountGame();
 }
 
-// result: { won, faults ya da stars, record, title, text, html, picture, keep }
+// result: { won, faults ya da stars, record, title, text, html, picture, keep, after }
 function endGame(g, result) {
     if (game !== g || g.ended) return;
     g.ended = true;
@@ -381,6 +396,7 @@ function endGame(g, result) {
     const newTotal = coinBalance((Number(progress.coins) || 0) + earnedCoins);
     // Puanlı oyunlarda kaybedilen oyun da rekor olabilir; kaybedilen oyun 0 altın verir
     if (won || type.record === 'score') saveResult(g, won, value, earnedCoins);
+    if (result.after) result.html = result.after();      // kayıttan sonra hesaplanan bölüm
     const note = type.record === 'time' ? (isBest ? ', yeni rekorun' : best !== undefined ? `, rekorun ${clock(best)}` : '') : isBest && type.record !== 'section' ? ', yeni rekorun' : '';
     const coinHtml = won && earned && earnedCoins > 0
         ? `<span class="gm-coin-gain" aria-label="${earnedCoins} altın kazandın">${coinIcon()}+${earnedCoins} altın</span>`
@@ -394,7 +410,7 @@ function endGame(g, result) {
             ? `<div class="gm-result"><span>${type.record === 'score' ? `${value} puan` : 'Süre'}</span><span>${clock(g.seconds)}${note}</span></div>`
             : '';
     $('game-end-title').textContent = result.title || (won ? 'Kazandın' : 'Bitti');
-    $('game-end-body').innerHTML = `${result.picture ? `<div class="gm-picture">${result.picture}</div>` : ''}${result.html || ''}${result.text ? `<p class="mzr-text">${result.text}</p>` : ''}${resultBlock}`;
+    $('game-end-body').innerHTML = `${result.picture ? `<div class="gm-picture">${result.picture}</div>` : ''}${result.after ? '' : result.html || ''}${result.text ? `<p class="mzr-text">${result.text}</p>` : ''}${resultBlock}${result.after ? result.html : ''}`;
     // Bitiş anında ekrandan çıkıldıysa sonuç kaydedilir, pencere açılmaz
     if (!isShown('view-game')) { dropGame(); renderHub(); return; }
     const next = $('game-end-next');
@@ -491,6 +507,7 @@ export function clearGames() {
     clearInterval(ticker);
     dropGame();
     progress = EMPTY;
+    heldLoot = 0;
     loaded = false;
     document.body.classList.remove('gm-playing');
     soundActive(false);
