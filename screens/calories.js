@@ -242,7 +242,7 @@ mountScreen(/* html */`
                     <p class="mzr-text">Tahmini değerlerdir, gerçek değerlerden sapabilir. Kaydetmeden önce düzenleyebilirsin.</p>
                     <div id="photo-cal-notes" class="hidden mzr-tip"></div>
                     <div id="photo-cal-items-list" class="mzr-stack"></div>
-                    <div class="mzr-group"><div class="mzr-row"><span class="mzr-row-label">Toplam<small id="photo-cal-total-macros">P: 0g • K: 0g • Y: 0g</small></span><span id="photo-cal-total-kcal" class="mzr-row-value">0 kcal</span></div></div>
+                    <div class="mzr-group"><div class="mzr-row"><span class="mzr-row-label">Toplam<small id="photo-cal-total-macros">P: 0g · K: 0g · Y: 0g</small></span><span id="photo-cal-total-kcal" class="mzr-row-value">0 kcal</span></div></div>
                     <p class="mzr-note">Fotoğraf yalnızca analiz için Google Gemini'ye gönderilir, saklanmaz.</p>
                     <div class="mzr-actions">
                         <button type="button" id="photo-cal-cancel-btn" class="mzr-btn mzr-secondary">Vazgeç</button>

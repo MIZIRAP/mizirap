@@ -432,7 +432,7 @@ function checkReminders() {
         const dose = `${d.med.doseAmount || ''} ${d.med.doseUnit || ''}`.trim();
         showReminder(
             medsPrefs.privacyMode ? 'Planlı Doz Hatırlatması' : `${d.med.name}${dose ? ` (${dose})` : ''}`,
-            medsPrefs.privacyMode ? `${target} zamanlı kaydın bekliyor.` : `${target} • ${d.med.timing || 'Planlı doz'}`,
+            medsPrefs.privacyMode ? `${target} zamanlı kaydın bekliyor.` : `${target} · ${d.med.timing || 'Planlı doz'}`,
             key
         );
     });
@@ -537,7 +537,7 @@ function renderPlanTab() {
 
     if (rateEl) rateEl.textContent = planned.length > 0 ? `%${rate}` : '—';
     if (subCountEl) subCountEl.textContent = `${taken} / ${planned.length} doz alındı`;
-    if (metaEl) metaEl.textContent = `Ertelenen: ${snoozed} • Atlanan: ${skipped}`;
+    if (metaEl) metaEl.textContent = `Ertelenen: ${snoozed} · Atlanan: ${skipped}`;
     if (ringEl) {
         const circumference = 314.159;
         const ratio = planned.length > 0 ? Math.min(1, Math.max(0, taken / planned.length)) : 0;
@@ -605,25 +605,25 @@ function renderPlanTab() {
                         ${statusBadge}
                         ${stockBadge}
                     </div>
-                    <h4 class="text-sm font-bold text-ink truncate">${escapeHtml(maskName(m.name))}</h4>
-                    <p class="text-xs font-medium text-ink-2 truncate">${escapeHtml([doseStr, m.form, m.timing].filter(Boolean).join(' • '))}</p>
+                    <h4 class="text-sm font-bold text-ink mzr-two">${escapeHtml(maskName(m.name))}</h4>
+                    <p class="text-xs font-medium text-ink-2 truncate">${escapeHtml([doseStr, m.form, m.timing].filter(Boolean).join(' · '))}</p>
                 </div>
                 <button type="button" class="meds-edit-inline w-8 h-8 rounded-full flex items-center justify-center text-ink-2 shrink-0 active:scale-95" style="background-color:var(--bg); box-shadow: var(--raised-sm);" aria-label="Düzenle" title="Düzenle">
                     <span class="material-symbols-rounded text-[18px]">edit</span>
                 </button>
             </div>
             <div class="grid grid-cols-3 gap-2">
-                <button type="button" data-action-status="taken" class="meds-dose-action py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform ${d.status === 'taken' ? 'text-green' : 'text-ink'}"
+                <button type="button" data-action-status="taken" class="meds-dose-action py-2 min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform ${d.status === 'taken' ? 'text-green' : 'text-ink'}"
                     style="background-color:var(--bg); box-shadow:${d.status === 'taken' ? 'var(--inset)' : 'var(--raised-sm)'};"
                     aria-label="Alındı olarak işaretle">
                     <span class="material-symbols-rounded text-[16px]">check_circle</span>Alındı
                 </button>
-                <button type="button" data-action-status="snoozed" class="meds-dose-action py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform ${d.status === 'snoozed' ? 'text-amber' : 'text-ink-2'}"
+                <button type="button" data-action-status="snoozed" class="meds-dose-action py-2 min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform ${d.status === 'snoozed' ? 'text-amber' : 'text-ink-2'}"
                     style="background-color:var(--bg); box-shadow:${d.status === 'snoozed' ? 'var(--inset)' : 'var(--raised-sm)'};"
                     aria-label="15 dakika ertele">
                     <span class="material-symbols-rounded text-[16px]">snooze</span>+15 dk
                 </button>
-                <button type="button" data-action-status="skipped" class="meds-dose-action py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform ${d.status === 'skipped' ? 'text-red' : 'text-ink-2'}"
+                <button type="button" data-action-status="skipped" class="meds-dose-action py-2 min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-1 active:scale-95 transition-transform ${d.status === 'skipped' ? 'text-red' : 'text-ink-2'}"
                     style="background-color:var(--bg); box-shadow:${d.status === 'skipped' ? 'var(--inset)' : 'var(--raised-sm)'};"
                     aria-label="Dozu atla">
                     <span class="material-symbols-rounded text-[16px]">cancel</span>Atla
@@ -738,7 +738,7 @@ function renderItemsTab() {
                 : 'Her gün';
         const timesText = Array.isArray(m.times) && m.times.length ? m.times.join(', ') : '';
 
-        const subDetails = [`${m.doseAmount || ''} ${m.doseUnit || ''}`.trim(), m.form, m.timing].filter(Boolean).join(' • ');
+        const subDetails = [`${m.doseAmount || ''} ${m.doseUnit || ''}`.trim(), m.form, m.timing].filter(Boolean).join(' · ');
         const card = document.createElement('div');
         card.className = 'p-4 rounded-2xl bg-page flex flex-col gap-2.5 cursor-pointer';
         card.style.boxShadow = 'var(--raised)';
@@ -749,9 +749,9 @@ function renderItemsTab() {
                         ${badge(catLabel, categoryColor(m))}
                         ${hasStock(m) ? badge(`Stok: ${Number(m.stockCount)}`, isLowStock(m) && 'red') : ''}
                     </div>
-                    <h4 class="text-sm font-bold text-ink truncate">${escapeHtml(maskName(m.name))}</h4>
+                    <h4 class="text-sm font-bold text-ink mzr-two">${escapeHtml(maskName(m.name))}</h4>
                     ${subDetails ? `<p class="text-xs font-medium text-ink-2">${escapeHtml(subDetails)}</p>` : ''}
-                    <p class="text-[11px] text-ink-2">${escapeHtml(freqText)}${timesText ? ' • ' + escapeHtml(timesText) : ''}</p>
+                    <p class="text-[11px] text-ink-2">${escapeHtml(freqText)}${timesText ? ' · ' + escapeHtml(timesText) : ''}</p>
                     ${m.note ? `<p class="text-[11px] text-ink-2 truncate">${escapeHtml(m.note)}</p>` : ''}
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
@@ -847,7 +847,7 @@ function renderSymptomsAndReports() {
                     <span class="text-xs font-bold text-ink truncate">${escapeHtml(s.name || 'Belirti')}</span>
                     <span class="shrink-0">${badge(`Şiddet ${sev}/5`, sevColor)}</span>
                 </div>
-                <span class="text-[11px] text-ink-2">${escapeHtml(s.dateStr || '')} • ${escapeHtml(s.timeStr || '')}</span>
+                <span class="text-[11px] text-ink-2">${escapeHtml(s.dateStr || '')} · ${escapeHtml(s.timeStr || '')}</span>
                 ${s.note ? `<p class="text-xs text-ink mt-0.5">${escapeHtml(s.note)}</p>` : ''}
             </div>
         `;

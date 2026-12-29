@@ -4,7 +4,7 @@ import { mountScreen } from "../screen.js";
 mountScreen(/* html */`
     <section id="view-meds" class="view hidden bg-page text-ink min-h-[100dvh]">
         <header class="page-bar">
-            <h1>İlaç &amp; Takviye</h1>
+            <h1>İlaç ve Takviye</h1>
             <button type="button" class="page-btn" id="meds-privacy-btn" aria-label="Gizlilik modu" title="Gizlilik modu"><span class="material-symbols-rounded">visibility</span></button>
             <button type="button" class="page-btn" id="meds-settings-btn" aria-label="Ayarlar ve yedekleme" title="Ayarlar, erişilebilirlik ve yedekleme"><span class="material-symbols-rounded">tune</span></button>
         </header>
@@ -43,7 +43,7 @@ mountScreen(/* html */`
                             <h2 id="meds-day-rate" class="text-4xl font-bold text-ink">—</h2>
                             <p id="meds-day-sub-count" class="text-xs font-semibold text-ink-2 mt-1">0 / 0 doz alındı</p>
                             <div class="mt-2 px-2.5 py-0.5 rounded-full bg-blue-soft">
-                                <span id="meds-day-meta" class="text-[10px] font-bold text-blue">Ertelenen: 0 • Atlanan: 0</span>
+                                <span id="meds-day-meta" class="text-[10px] font-bold text-blue">Ertelenen: 0 · Atlanan: 0</span>
                             </div>
                         </div>
                     </div>
@@ -86,7 +86,7 @@ mountScreen(/* html */`
                 <!-- Son 7 Gün Kullanım Raporu -->
                 <div class="p-4 rounded-2xl bg-page flex flex-col gap-3" style="box-shadow: var(--raised);">
                     <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-bold text-ink">Son 7 Gün Raporu</h3>
+                        <h3 class="text-h2 font-bold text-ink">Son 7 Gün Raporu</h3>
                         <span id="meds-rep-adherence" class="text-sm font-extrabold text-blue">—</span>
                     </div>
                     <div class="grid grid-cols-3 gap-2 text-center py-2 rounded-xl bg-page" style="box-shadow: var(--inset);">
@@ -99,7 +99,7 @@ mountScreen(/* html */`
 
                 <!-- Belirti Günlüğü -->
                 <div class="p-4 rounded-2xl bg-page flex flex-col gap-3" style="box-shadow: var(--raised);">
-                    <h3 class="text-sm font-bold text-ink">Belirti Günlüğü</h3>
+                    <h3 class="text-h2 font-bold text-ink">Belirti Günlüğü</h3>
                     <div class="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-1">
                         <button type="button" data-name="Baş ağrısı" class="med-symp-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-ink-2 bg-page" style="box-shadow: var(--raised-sm);">Baş ağrısı</button>
                         <button type="button" data-name="Yorgunluk" class="med-symp-chip shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold text-ink-2 bg-page" style="box-shadow: var(--raised-sm);">Yorgunluk</button>

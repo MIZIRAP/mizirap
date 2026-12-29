@@ -120,7 +120,7 @@ async function render(uid) {
             <h3><span>${ds === today ? 'Bugün' : escapeHtml(dayLabel(ds))}</span><small>${dayKcal(d).toLocaleString('tr-TR')} kcal</small></h3>
             <div class="mzr-group">${meals.map((m, i) => `
                 <div class="mzr-row">
-                    <span class="mzr-row-label">${escapeHtml(m?.name || '')}<small>${MEALS[m?.meal]?.[0] || 'Öğün'} • ${num(m?.kcal)} kcal • ${num(m?.protein)} g protein</small></span>
+                    <span class="mzr-row-label">${escapeHtml(m?.name || '')}<small>${MEALS[m?.meal]?.[0] || 'Öğün'} · ${num(m?.kcal)} kcal · ${num(m?.protein)} g protein</small></span>
                     ${m?.logged ? '<span class="plan-done"><span class="material-symbols-rounded" aria-hidden="true">check</span>Yendi</span>'
         : validDate && ds <= today ? `<button type="button" class="plan-eat" data-day="${escapeHtml(ds)}" data-i="${i}" aria-label="${escapeHtml(m?.name || '')} yedim">Yedim</button>` : ''}
                 </div>`).join('')}</div>

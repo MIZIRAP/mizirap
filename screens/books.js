@@ -38,7 +38,7 @@ mountScreen(/* html */`
 
             <!-- Okuyucuda altı çizilenler (karttaki kitap) -->
             <section id="book-marks" class="hidden">
-                <h2>Altını çizdiklerim</h2>
+                <h2>Altını Çizdiklerim</h2>
                 <div id="book-marks-list" class="mzr-group"></div>
                 <button type="button" id="book-marks-more" class="mzr-link hidden"></button>
             </section>

@@ -169,7 +169,7 @@ export const CalculatorEngine = {
         const p = Math.min(Math.max(0, Math.round(Number(pGrams) || 0)), maxProtein);
         const remainingKcal = Math.max(0, safeCal - fGrams * 9 - p * 4);
         const cGrams = Math.max(0, Math.round(remainingKcal / 4));
-        const note = floorNote ? ` • ${floorNote}` : '';
+        const note = floorNote ? ` · ${floorNote}` : '';
 
         return { 
             value: safeCal, 

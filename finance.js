@@ -849,7 +849,7 @@ function renderTransactions(isFromScroll = false) {
 
         const cat = financeCategories.find(c => c.id === tx.categoryId) || { name: 'Genel', icon: 'payments', type: tx.type };
         const pm = tx.paymentMethodId ? financePaymentMethods.find(p => p.id === tx.paymentMethodId) : null;
-        const pmBadgeHtml = pm ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-track text-ink-2 font-medium truncate max-w-[80px]">${escapeHtml(pm.name)}</span>` : '';
+        const pmBadgeHtml = pm ? `<p class="text-[11px] text-ink-2 truncate">· ${escapeHtml(pm.name)}</p>` : '';
 
         const isIncome = tx.type === 'income';
         const sign = isIncome ? "+" : "-";
@@ -858,7 +858,7 @@ function renderTransactions(isFromScroll = false) {
         const dateFormatted = formatDate(tx.dateStr, { day: 'numeric', month: 'long' }) || tx.dateStr || '';
 
         const iconColor = isIncome ? 'text-green' : 'text-blue';
-        const valColor = isIncome ? 'text-green' : 'text-blue';
+        const valColor = isIncome ? 'text-green' : 'text-ink';
 
         const item = document.createElement('div');
         item.className = "flex items-center justify-between p-4 rounded-2xl bg-page cursor-pointer";
@@ -869,9 +869,9 @@ function renderTransactions(isFromScroll = false) {
                     <span class="material-symbols-rounded ${iconColor}">${escapeHtml(safeIcon(cat.icon))}</span>
                 </div>
                 <div class="flex flex-col min-w-0">
-                    <p class="text-sm font-bold text-ink truncate">${escapeHtml(tx.title)}</p>
+                    <p class="text-sm font-bold text-ink mzr-two">${escapeHtml(tx.title)}</p>
                     ${tx.note ? `<p class="text-[11px] text-ink-2 truncate">${escapeHtml(tx.note)}</p>` : ''}
-                    <div class="flex items-center gap-1.5 mt-0.5">
+                    <div class="flex items-center gap-1 mt-0.5 min-w-0">
                         <p class="text-[11px] text-ink-2 whitespace-nowrap">${escapeHtml(dateFormatted)}</p>
                         ${pmBadgeHtml}
                         ${tx.subscriptionId ? '<span class="text-[10px] font-semibold rounded px-1.5 bg-blue-soft text-blue">Sabit Gider</span>' : ''}
@@ -1234,7 +1234,7 @@ export function renderFinanceDetail() {
     const top3 = [...expenses].sort((a, b) => parseFloat(b.amount || 0) - parseFloat(a.amount || 0)).slice(0, 3);
     setHtml(document.getElementById('fd-top-expenses'), top3.length ? top3.map(tx => {
         const cat = catOf(tx);
-        return rowHtml({ iconName: cat.icon || 'payments', title: tx.title, sub: `${cat.name} • ${safeDayLabel(tx.dateStr)}`, amount: formatTL(tx.amount || 0) });
+        return rowHtml({ iconName: cat.icon || 'payments', title: tx.title, sub: `${cat.name} · ${safeDayLabel(tx.dateStr)}`, amount: formatTL(tx.amount || 0) });
     }).join('') : emptyNote('Harcama bulunmuyor.'));
 
     // 6. İşlemler: arama ve filtre (yalnızca işlem listesi yenilenir)
@@ -1271,7 +1271,7 @@ function renderFinanceDetailTxList(monthTxs = txsInMonth(currentDetailDate)) {
     const signed = (val) => `${val > 0 ? '+' : ''}${formatFinMoney(val)}`;
     const summaryEl = document.getElementById('finance-tx-filter-summary');
     if (summaryEl) {
-        summaryEl.textContent = filtered.length === 0 ? '0 işlem' : `${filtered.length} işlem • ${signed(calcBalance(filtered))}`;
+        summaryEl.textContent = filtered.length === 0 ? '0 işlem' : `${filtered.length} işlem · ${signed(calcBalance(filtered))}`;
     }
 
     const byDay = new Map();
@@ -1299,7 +1299,7 @@ function renderFinanceDetailTxList(monthTxs = txsInMonth(currentDetailDate)) {
                     return rowHtml({
                         iconName: isIncome ? 'trending_up' : (cat.icon || 'payments'),
                         title: tx.title,
-                        sub: [isIncome ? 'Gelir' : cat.name, pm?.name, tx.note].filter(Boolean).join(' • '),
+                        sub: [isIncome ? 'Gelir' : cat.name, pm?.name, tx.note].filter(Boolean).join(' · '),
                         amount: `${isIncome ? '+' : '-'}${formatFinMoney(tx.amount)}`,
                         income: isIncome
                     });
@@ -1504,7 +1504,7 @@ function renderSubscriptions() {
         card.className = `fin-row ${isActive ? '' : 'is-off'}`;
         card.innerHTML = `
             <span class="fin-badge is-purple"><span class="material-symbols-rounded">${escapeHtml(safeIcon(cat.icon, 'receipt_long'))}</span></span>
-            <span class="fin-row-text"><b>${escapeHtml(sub.title || 'Sabit Gider')}</b><small>${escapeHtml(subMetaParts.join(' • '))}</small></span>
+            <span class="fin-row-text"><b>${escapeHtml(sub.title || 'Sabit Gider')}</b><small>${escapeHtml(subMetaParts.join(' · '))}</small></span>
             <strong>${formatFinMoney(Number(sub.amount) || 0, false)}</strong>
         `;
         card.addEventListener('click', () => openTxModal({ sub }));

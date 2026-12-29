@@ -59,7 +59,7 @@ export function buildPlan({ reminders = [], meds = [], logs = [], privacy = fals
                 return;
             }
             if (when <= since.getTime() || when > end) return;
-            plan.push({ at: when, title: privacy ? 'Planlı Doz Hatırlatması' : d.med.name, body: privacy ? `${time} zamanlı kaydın bekliyor.` : `${time} • ${d.med.timing || 'Planlı doz'}`, tag: `${d.logId}_${when}`, view: 'view-meds' });
+            plan.push({ at: when, title: privacy ? 'Planlı Doz Hatırlatması' : d.med.name, body: privacy ? `${time} zamanlı kaydın bekliyor.` : `${time} · ${d.med.timing || 'Planlı doz'}`, tag: `${d.logId}_${when}`, view: 'view-meds' });
         });
     }
     return plan.sort((a, b) => a.at - b.at).slice(0, MAX_ITEMS);

@@ -57,7 +57,7 @@ export function swipeLogRow({ icon, color, title, sub, value, onDelete, onClick 
                     <span class="material-symbols-rounded text-${color}">${escapeHtml(safeIcon(icon))}</span>
                 </div>
                 <div class="min-w-0 pr-2">
-                    <p class="text-sm font-bold text-ink truncate">${escapeHtml(title)}</p>
+                    <p class="text-sm font-bold text-ink mzr-two">${escapeHtml(title)}</p>
                     <p class="text-xs text-ink-2 truncate">${escapeHtml(sub)}</p>
                 </div>
             </div>

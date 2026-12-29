@@ -274,7 +274,7 @@ function renderDashboard(container, cfg, data) {
                         <span class="material-symbols-rounded text-[18px] text-green">check_circle</span>
                     </div>
                     <div class="flex flex-col min-w-0">
-                        <span class="text-xs font-bold text-ink">Gün ${dayNum} • ${escapeHtml(h?.dateStr || '')}</span>
+                        <span class="text-xs font-bold text-ink">Gün ${dayNum} · ${escapeHtml(h?.dateStr || '')}</span>
                         <span class="text-[10px] text-ink-2 truncate">Setler: ${setText}</span>
                     </div>
                 </div>
@@ -466,7 +466,7 @@ function renderActiveSession(container, cfg, data) {
                     <span class="text-xs font-extrabold tracking-wide text-ink">${cfg.title}</span>
                     <div class="w-full flex items-center gap-2">${stepDots}</div>
                     <div class="pt-1">
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-ink-2">Set ${s.currentSetIdx + 1} / 5 • Hedef ${targetReps} ${cfg.unit}</span>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-ink-2">Set ${s.currentSetIdx + 1} / 5 · Hedef ${targetReps} ${cfg.unit}</span>
                         <h2 class="text-base font-bold text-ink mt-0.5">Kalan Tekrar Sayacı</h2>
                     </div>
                 </div>
@@ -770,7 +770,7 @@ export async function refreshChallengeCardSubtitles(uid) {
                 challengeDataMap[cfg.id] = d;
                 const day = Math.min(cfg.totalDays, Math.max(1, Number(d.currentDay) || 1));
                 const reps = Number(d.totalReps) || 0;
-                el.textContent = `${isChallengeFinished(cfg, d) ? 'Tamamlandı' : `Gün ${day}/${cfg.totalDays}`} • ${reps} ${cfg.unit}`;
+                el.textContent = `${isChallengeFinished(cfg, d) ? 'Tamamlandı' : `Gün ${day}/${cfg.totalDays}`} · ${reps} ${cfg.unit}`;
             } else {
                 el.textContent = `5 setlik kişisel ${cfg.unit} programı`;
             }

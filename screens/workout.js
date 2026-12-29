@@ -28,9 +28,9 @@ mountScreen(/* html */`
                 </div>
             </div>
 
-            <button data-action="startActiveSession" class="w-full py-4 mt-2 rounded-2xl bg-page flex items-center justify-center gap-2 active:scale-[0.98] transition-transform" style="background-color: var(--bg); box-shadow: var(--inset);">
-                <span class="material-symbols-rounded text-blue">play_arrow</span>
-                <span class="font-bold text-ink">Antrenmanı Başlat</span>
+            <button type="button" data-action="startActiveSession" class="mzr-btn mzr-primary w-full mt-2">
+                <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>
+                <span>Antrenmanı Başlat</span>
             </button>
 
             <div class="text-center mt-2">
@@ -56,7 +56,7 @@ mountScreen(/* html */`
                 <span class="material-symbols-rounded text-ink">chevron_right</span>
             </a>
             
-            <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform mt-3" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="history.pushState({view: 'view-progress'}, '', '?view=view-progress'); window.showView('view-progress'); return false;">
+            <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="history.pushState({view: 'view-progress'}, '', '?view=view-progress'); window.showView('view-progress'); return false;">
                 <div class="flex items-center gap-4">
                     <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
                         <span class="material-symbols-rounded text-blue">show_chart</span>
@@ -69,7 +69,7 @@ mountScreen(/* html */`
                 <span class="material-symbols-rounded text-ink">chevron_right</span>
             </a>
             
-            <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform mt-3" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="history.pushState({view: 'view-my-splits'}, '', '?view=view-my-splits'); window.showView('view-my-splits'); return false;">
+            <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="history.pushState({view: 'view-my-splits'}, '', '?view=view-my-splits'); window.showView('view-my-splits'); return false;">
                 <div class="flex items-center gap-4">
                     <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
                         <span class="material-symbols-rounded text-blue">fitness_center</span>
@@ -82,7 +82,7 @@ mountScreen(/* html */`
                 <span class="material-symbols-rounded text-ink">chevron_right</span>
             </a>
 
-            <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform mt-3" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="history.pushState({view: 'view-stretch'}, '', '?view=view-stretch'); window.showView('view-stretch'); return false;">
+            <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="history.pushState({view: 'view-stretch'}, '', '?view=view-stretch'); window.showView('view-stretch'); return false;">
                 <div class="flex items-center gap-4">
                     <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
                         <span class="material-symbols-rounded text-blue">accessibility_new</span>
@@ -95,7 +95,7 @@ mountScreen(/* html */`
                 <span class="material-symbols-rounded text-ink">chevron_right</span>
             </a>
 
-            <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform mt-3" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="window.openChallenge('pushup'); return false;">
+            <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="window.openChallenge('pushup'); return false;">
                 <div class="flex items-center gap-4">
                     <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
                         <span class="material-symbols-rounded text-blue">sports_gymnastics</span>
@@ -108,7 +108,7 @@ mountScreen(/* html */`
                 <span class="material-symbols-rounded text-ink">chevron_right</span>
             </a>
 
-            <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform mt-3" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="window.openChallenge('situp'); return false;">
+            <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="window.openChallenge('situp'); return false;">
                 <div class="flex items-center gap-4">
                     <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
                         <span class="material-symbols-rounded text-blue">self_improvement</span>
@@ -121,7 +121,7 @@ mountScreen(/* html */`
                 <span class="material-symbols-rounded text-ink">chevron_right</span>
             </a>
 
-            <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform mt-3" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="window.openChallenge('pullup'); return false;">
+            <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="window.openChallenge('pullup'); return false;">
                 <div class="flex items-center gap-4">
                     <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
                         <span class="material-symbols-rounded text-blue">bolt</span>
@@ -211,8 +211,8 @@ mountScreen(/* html */`
 
                 <!-- Diğer Programlar (Other Splits) -->
                 <section class="flex flex-col gap-4 mt-8" id="other-splits-section">
-                    <div class="flex items-center justify-between px-2">
-                        <h3 class="text-lg font-bold text-ink">Diğer Programlar</h3>
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-h2 font-bold text-ink">Diğer Programlar</h3>
                     </div>
                     <div class="flex flex-col gap-4" id="other-splits-list">
                         <!-- JS will populate other splits here -->
@@ -220,9 +220,9 @@ mountScreen(/* html */`
                 </section>
 
                 <!-- Yeni Program Oluştur Butonu -->
-                <div class="px-2 mt-8 mb-6">
-                    <button class="w-full py-4 rounded-[24px] bg-page flex items-center justify-center gap-3 active:scale-[0.98] transition-transform text-purple font-bold text-lg" style="box-shadow: var(--raised);" onclick="if(window.openNewSplitModal) window.openNewSplitModal()">
-                        <span class="material-symbols-rounded text-2xl">add_box</span>
+                <div class="mt-8 mb-6">
+                    <button type="button" class="mzr-btn mzr-secondary w-full" onclick="if(window.openNewSplitModal) window.openNewSplitModal()">
+                        <span class="material-symbols-rounded" aria-hidden="true">add</span>
                         <span>Yeni Program Oluştur</span>
                     </button>
                 </div>
@@ -323,7 +323,7 @@ mountScreen(/* html */`
                 <!-- Chart Container -->
                 <div class="bg-page p-4 rounded-[24px]" style="box-shadow: var(--raised);">
                     <div class="flex justify-between items-center mb-4">
-                        <h3 class="text-sm font-bold text-ink">Hacim Trendi</h3>
+                        <h3 class="text-h2 font-bold text-ink">Hacim Trendi</h3>
                         <div class="flex bg-page p-1 rounded-xl" style="box-shadow: var(--inset);">
                             <button id="ex-chart-filter-10" onclick="updateExChartFilter(10)" class="px-3 py-1 rounded-lg text-xs font-semibold text-ink bg-page transition" style="box-shadow: var(--raised-sm);">Son 10</button>
                             <button id="ex-chart-filter-20" onclick="updateExChartFilter(20)" class="px-3 py-1 rounded-lg text-xs font-semibold text-ink-2 transition">Son 20</button>
@@ -337,7 +337,7 @@ mountScreen(/* html */`
 
                 <!-- Session History List -->
                 <div>
-                    <h3 class="text-sm font-bold text-ink mb-3 px-1">Seans Geçmişi</h3>
+                    <h3 class="text-h2 font-bold text-ink mb-3">Seans Geçmişi</h3>
                     <div id="ex-detail-history-list" class="flex flex-col gap-4">
                         <!-- Items will be injected here -->
                     </div>

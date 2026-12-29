@@ -122,7 +122,7 @@ const decimal = (n) => String(num(n)).replace('.', ',');
 const round1 = (n) => Math.round(n * 10) / 10;
 export const calcPortionMacros = (food, grams) => Object.fromEntries(MACROS.map(m => [m, round1(num(food?.[m]) * grams / 100)]));
 export const formatMacroTotal = (values) => decimal(round1((values || []).reduce((total, v) => total + num(v), 0)));
-const macroLine = (food) => `P: ${decimal(food.protein)} g • K: ${decimal(food.karb)} g • Y: ${decimal(food.yag)} g`;
+const macroLine = (food) => `P: ${decimal(food.protein)} g · K: ${decimal(food.karb)} g · Y: ${decimal(food.yag)} g`;
 
 function libraryRow(food) {
     return swipeLogRow({
@@ -379,7 +379,7 @@ function updatePhotoCalTotalsUI() {
     const macroEl = document.getElementById('photo-cal-total-macros');
     const saveBtn = document.getElementById('photo-cal-save-btn');
     if (kcalEl) kcalEl.textContent = `${totals.kcal} kcal`;
-    if (macroEl) macroEl.textContent = `P: ${totals.protein}g • K: ${totals.karb}g • Y: ${totals.yag}g`;
+    if (macroEl) macroEl.textContent = `P: ${totals.protein}g · K: ${totals.karb}g · Y: ${totals.yag}g`;
     if (saveBtn) saveBtn.disabled = photoCalItems.length === 0;
 }
 

@@ -34,7 +34,7 @@ mountScreen(/* html */`
 
     <!-- History Log -->
     <section class="flex flex-col gap-4">
-        <h3 class="font-[700] text-[20px] leading-[28px] text-ink">Alınacaklar</h3>
+        <h3 class="text-h2 font-bold text-ink">Alınacaklar</h3>
         <div class="flex flex-col gap-4 w-full" id="active-shopping-list">
             <!-- Dynamic -->
             <div class="flex justify-center items-center py-8"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue"></div></div>
@@ -43,7 +43,7 @@ mountScreen(/* html */`
 
     <!-- Tamamlananlar -->
     <section class="flex flex-col gap-4 mt-4">
-        <h3 class="font-[700] text-[20px] leading-[28px] text-ink">Tamamlananlar</h3>
+        <h3 class="text-h2 font-bold text-ink">Tamamlananlar</h3>
         <div class="flex flex-col gap-4 w-full" id="completed-shopping-list">
             <!-- Dynamic -->
         </div>

@@ -351,7 +351,7 @@ function renderDayExercises(split, day) {
                     <span class="material-symbols-rounded text-blue text-[20px]">fitness_center</span>
                 </div>
                 <div class="flex-1 min-w-0 flex flex-col justify-center">
-                    <h4 class="text-[15px] font-bold text-ink truncate">${escapeHtml(ex.name)}</h4>
+                    <h4 class="text-[15px] font-bold text-ink mzr-two">${escapeHtml(ex.name)}</h4>
                     <p class="text-xs text-ink-2">${Number(ex.defaultSets || ex.sets) || 3} set</p>
                 </div>
                 <div class="shrink-0 rounded-full px-3 py-1.5 flex items-center justify-center" style="box-shadow: var(--inset);">

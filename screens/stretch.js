@@ -19,7 +19,7 @@ mountScreen(/* html */`
                 <div id="stretch-week" class="st-week" aria-label="Son 7 gün"></div>
                 <h2 class="st-title">Seanslarım</h2>
                 <div id="stretch-own" class="st-list"></div>
-                <h2 class="st-title">Hazır seanslar</h2>
+                <h2 class="st-title">Hazır Seanslar</h2>
                 <div id="stretch-presets" class="st-list"></div>
             </div>
             <div id="stretch-panel-moves" class="st-panel hidden">

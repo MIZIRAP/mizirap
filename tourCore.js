@@ -68,7 +68,7 @@ export const TOUR_STEPS = [
     {
         id: 'header-tools',
         selector: '#view-dashboard header [data-target="view-tools"]',
-        title: 'Araçlar & Geçmiş',
+        title: 'Araçlar ve Geçmiş',
         text: 'Sağlık hesaplayıcıları (VKİ, kalori, yağ oranı) burada. Tüm geçmiş kayıtların yandaki saat simgesinde.',
         placement: 'bottom',
         requireView: 'view-dashboard'
@@ -76,7 +76,7 @@ export const TOUR_STEPS = [
     {
         id: 'header-profile',
         selector: '#view-dashboard header [data-target="view-profile"]',
-        title: 'Profil & Ayarlar',
+        title: 'Profil ve Ayarlar',
         text: "Vücut bilgilerini, Gemini API anahtarını, veri yedeklemeyi ve bu turu / Başlangıç rehberini buradan yönetebilirsin.",
         placement: 'bottom',
         requireView: 'view-dashboard'

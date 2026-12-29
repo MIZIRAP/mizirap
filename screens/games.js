@@ -52,7 +52,7 @@ mountScreen(/* html */`
         <div class="mzr-scrim"></div>
         <div class="mzr-sheet">
             <div class="mzr-grab"></div>
-            <div class="mzr-head"><h2 id="game-fx-title">Ses ve titreşim</h2><button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button></div>
+            <div class="mzr-head"><h2 id="game-fx-title">Ses ve Titreşim</h2><button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button></div>
             <div class="mzr-body">
                 <div class="mzr-group">
                     <label class="mzr-row"><span class="mzr-row-label">Oyun sesleri</span><input type="checkbox" role="switch" id="fx-sound" class="mzr-switch"></label>

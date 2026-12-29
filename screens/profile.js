@@ -17,7 +17,7 @@ mountScreen(/* html */`
                  ========================================== -->
             <div id="profile-home-screen" class="w-full flex flex-col gap-5">
                 <!-- Kompakt Profil Başlığı (Fotoğraf + Ad + E-posta) -->
-                <div class="w-full bg-page shadow-neo rounded-[32px] p-4 flex items-center gap-4">
+                <div class="w-full bg-page shadow-neo rounded-[28px] p-4 flex items-center gap-4">
                     <div class="relative w-16 h-16 shrink-0 group cursor-pointer" onclick="document.getElementById('profile-photo-input').click()">
                         <img id="profile-edit-photo" class="user-profile-img w-full h-full object-cover rounded-full shadow-sm ring-2 ring-page" width="64" height="64" alt="Profil Fotoğrafı" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="/>
                         <div class="absolute inset-0 mzr-photo-hover rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
@@ -36,8 +36,8 @@ mountScreen(/* html */`
                 </div>
 
                 <!-- Seri (Streak) Rozetleri Card -->
-                <div id="profile-streaks-card" class="w-full bg-page shadow-neo rounded-[32px] p-container-padding flex flex-col gap-3">
-                    <h3 class="font-label-md text-label-md text-ink-2 uppercase tracking-wider block ml-1">Günlük Seriler</h3>
+                <div id="profile-streaks-card" class="w-full bg-page shadow-neo rounded-[28px] p-container-padding flex flex-col gap-3">
+                    <h3 class="text-h2 font-bold text-ink">Günlük Seriler</h3>
                     <div class="grid grid-cols-3 gap-3">
                         <div class="flex flex-col items-center justify-center gap-1 p-3 rounded-2xl bg-page" style="box-shadow: var(--inset);">
                             <span class="material-symbols-rounded text-[20px] text-amber" style="font-variation-settings: 'FILL' 1;">local_fire_department</span>
@@ -58,7 +58,7 @@ mountScreen(/* html */`
                 </div>
 
                 <!-- Kategori Listesi -->
-                <div class="w-full bg-page shadow-neo rounded-[32px] p-2.5 flex flex-col gap-1.5">
+                <div class="w-full bg-page shadow-neo rounded-[28px] p-2.5 flex flex-col gap-1.5">
                     <button type="button" data-profile-cat="personal" class="profile-cat-row w-full min-h-[56px] px-3.5 py-3 rounded-[22px] flex items-center gap-3.5 text-left active:scale-[0.99] transition-transform">
                         <span class="mzr-icon text-blue">
                             <span class="material-symbols-rounded text-[22px]">person</span>
@@ -128,7 +128,7 @@ mountScreen(/* html */`
 
                 <!-- Riskli ve Hesap İşlemleri (Ayrı Bölüm) -->
                 <div class="w-full flex flex-col gap-3 pt-2">
-                    <span class="font-label-md text-label-md text-ink-2 uppercase tracking-wider block ml-2">Hesap İşlemleri</span>
+                    <h3 class="text-h2 font-bold text-ink mt-2">Hesap İşlemleri</h3>
                     <button type="button" data-profile-cat="danger" class="profile-cat-row w-full min-h-[56px] bg-page shadow-neo rounded-[28px] px-4 py-3.5 flex items-center gap-3.5 text-left active:scale-[0.99] transition-transform">
                         <span class="mzr-icon text-red">
                             <span class="material-symbols-rounded text-[22px]">delete_forever</span>
@@ -155,16 +155,16 @@ mountScreen(/* html */`
                     <button type="button" data-profile-save-status="personal" class="hidden text-xs font-semibold text-ink-2 items-center gap-1"></button>
                 </div>
 
-                <div class="w-full bg-page shadow-neo rounded-[32px] p-container-padding space-y-5">
+                <div class="w-full bg-page shadow-neo rounded-[28px] p-container-padding space-y-5">
                     <!-- Full Name -->
                     <div class="space-y-2">
-                        <label for="profile-name" class="font-label-md text-label-md text-ink-2 uppercase tracking-wider block ml-1">Ad Soyad</label>
+                        <label for="profile-name" class="text-h2 font-bold text-ink">Ad Soyad</label>
                         <input id="profile-name" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none rounded-xl" placeholder="Adını gir" type="text" value=""/>
                     </div>
 
                     <!-- Email (Non-editable style) -->
                     <div class="space-y-2">
-                        <label class="font-label-md text-label-md text-ink-2 uppercase tracking-wider block ml-1">E-posta</label>
+                        <label class="text-h2 font-bold text-ink">E-posta</label>
                         <div class="w-full bg-fill text-ink-2 font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 flex items-center justify-between gap-2">
                             <span id="profile-email" class="truncate"></span>
                             <span class="material-symbols-rounded text-ink-3 text-sm shrink-0" style="font-variation-settings: 'FILL' 0;">lock</span>
@@ -174,7 +174,7 @@ mountScreen(/* html */`
 
                     <!-- Date of Birth -->
                     <div class="space-y-2">
-                        <label for="profile-dob" class="font-label-md text-label-md text-ink-2 uppercase tracking-wider block ml-1">Doğum Tarihi</label>
+                        <label for="profile-dob" class="text-h2 font-bold text-ink">Doğum Tarihi</label>
                         <div class="relative">
                             <input id="profile-dob" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] pl-4 pr-10 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none rounded-xl" placeholder="GG.AA.YYYY" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" value=""/>
                             <span class="material-symbols-rounded absolute right-3 top-1/2 -translate-y-1/2 text-ink-2" style="font-variation-settings: 'FILL' 0;">calendar_today</span>
@@ -184,7 +184,7 @@ mountScreen(/* html */`
 
                     <!-- Gender -->
                     <div class="space-y-2">
-                        <label for="profile-gender" class="font-label-md text-label-md text-ink-2 uppercase tracking-wider block ml-1">Cinsiyet</label>
+                        <label for="profile-gender" class="text-h2 font-bold text-ink">Cinsiyet</label>
                         <select id="profile-gender" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none appearance-none">
                             <option value="" disabled selected>Cinsiyetini Seç</option>
                             <option value="m">Erkek</option>
@@ -203,8 +203,8 @@ mountScreen(/* html */`
                 </div>
 
                 <!-- Sağlık Özeti Card -->
-                <div id="profile-health-summary" class="w-full bg-page shadow-neo rounded-[32px] p-container-padding flex flex-col gap-4">
-                    <h3 class="font-label-md text-label-md text-ink-2 uppercase tracking-wider block ml-1">Sağlık Özeti</h3>
+                <div id="profile-health-summary" class="w-full bg-page shadow-neo rounded-[28px] p-container-padding flex flex-col gap-4">
+                    <h3 class="text-h2 font-bold text-ink">Sağlık Özeti</h3>
                     <div id="profile-health-summary-grid" class="flex flex-col gap-4">
                         <div class="grid grid-cols-2 gap-4">
                             <div class="flex flex-col gap-1 p-3 rounded-2xl bg-fill shadow-neo-inset">
@@ -249,22 +249,22 @@ mountScreen(/* html */`
                 </div>
 
                 <!-- Ölçüler ve Hedefler Form Card -->
-                <div class="w-full bg-page shadow-neo rounded-[32px] p-container-padding space-y-5">
+                <div class="w-full bg-page shadow-neo rounded-[28px] p-container-padding space-y-5">
                     <div class="flex gap-4">
                         <div class="space-y-2 flex-1">
-                            <label for="profile-height" class="font-label-md text-label-md text-ink-2 uppercase tracking-wider block ml-1">Boy (cm)</label>
+                            <label for="profile-height" class="text-h2 font-bold text-ink">Boy (cm)</label>
                             <input id="profile-height" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="170" />
                             <p id="profile-height-error" class="hidden text-[11px] text-red mt-1 ml-2 font-medium">Boy 100-250 cm olmalı</p>
                         </div>
                         <div class="space-y-2 flex-1">
-                            <label for="profile-weight" class="font-label-md text-label-md text-ink-2 uppercase tracking-wider block ml-1">Kilo (kg)</label>
+                            <label for="profile-weight" class="text-h2 font-bold text-ink">Kilo (kg)</label>
                             <input id="profile-weight" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="70" />
                             <p id="profile-weight-error" class="hidden text-[11px] text-red mt-1 ml-2 font-medium">Kilo 30-300 kg olmalı</p>
                         </div>
                     </div>
 
                     <div class="space-y-2">
-                        <label for="profile-activity" class="font-label-md text-label-md text-ink-2 uppercase tracking-wider block ml-1">Aktivite Seviyesi</label>
+                        <label for="profile-activity" class="text-h2 font-bold text-ink">Aktivite Seviyesi</label>
                         <select id="profile-activity" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none appearance-none">
                             <option value="1.2">Masa Başı (Egzersiz Yok)</option>
                             <option value="1.375">Hafif Aktif (Haftada 1-3 Gün)</option>
@@ -275,7 +275,7 @@ mountScreen(/* html */`
                     </div>
 
                     <div class="space-y-2">
-                        <label for="profile-goal" class="font-label-md text-label-md text-ink-2 uppercase tracking-wider block ml-1">Hedefin Ne?</label>
+                        <label for="profile-goal" class="text-h2 font-bold text-ink">Hedefin Ne?</label>
                         <select id="profile-goal" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none appearance-none">
                             <option value="" disabled selected>Hedefini Seç</option>
                             <option value="kilo_verme">Kilo Vermek</option>
@@ -294,30 +294,30 @@ mountScreen(/* html */`
                         <div id="profile-detailed-content" class="hidden space-y-4 pt-1">
                             <div class="flex gap-4">
                                 <div class="space-y-2 flex-1">
-                                    <label for="profile-neck" class="font-label-md text-label-md text-ink-2 uppercase tracking-wider block ml-1">Boyun (cm)</label>
+                                    <label for="profile-neck" class="text-h2 font-bold text-ink">Boyun (cm)</label>
                                     <input id="profile-neck" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Örn: 38" />
                                     <p id="profile-neck-error" class="hidden text-[11px] text-red mt-1 ml-2 font-medium">20-60 cm arası olmalı</p>
                                 </div>
                                 <div class="space-y-2 flex-1">
-                                    <label for="profile-waist" class="font-label-md text-label-md text-ink-2 uppercase tracking-wider block ml-1">Bel (cm)</label>
+                                    <label for="profile-waist" class="text-h2 font-bold text-ink">Bel (cm)</label>
                                     <input id="profile-waist" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Örn: 80" />
                                     <p id="profile-waist-error" class="hidden text-[11px] text-red mt-1 ml-2 font-medium">40-200 cm arası olmalı</p>
                                 </div>
                             </div>
                             <div class="flex gap-4">
                                 <div class="space-y-2 flex-1">
-                                    <label for="profile-hip" class="font-label-md text-label-md text-ink-2 uppercase tracking-wider block ml-1">Kalça (cm)</label>
+                                    <label for="profile-hip" class="text-h2 font-bold text-ink">Kalça (cm)</label>
                                     <input id="profile-hip" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Örn: 100" />
                                     <p id="profile-hip-error" class="hidden text-[11px] text-red mt-1 ml-2 font-medium">40-200 cm arası olmalı</p>
                                 </div>
                                 <div class="space-y-2 flex-1">
-                                    <label for="profile-wrist" class="font-label-md text-label-md text-ink-2 uppercase tracking-wider block ml-1">Bilek (cm)</label>
+                                    <label for="profile-wrist" class="text-h2 font-bold text-ink">Bilek (cm)</label>
                                     <input id="profile-wrist" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Örn: 17" />
                                     <p id="profile-wrist-error" class="hidden text-[11px] text-red mt-1 ml-2 font-medium">10-25 cm arası olmalı</p>
                                 </div>
                             </div>
                             <div class="space-y-2">
-                                <label for="profile-resting-hr" class="font-label-md text-label-md text-ink-2 uppercase tracking-wider block ml-1">Dinlenik Nabız</label>
+                                <label for="profile-resting-hr" class="text-h2 font-bold text-ink">Dinlenik Nabız</label>
                                 <input id="profile-resting-hr" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Örn: 60" />
                                 <p id="profile-resting-hr-error" class="hidden text-[11px] text-red mt-1 ml-2 font-medium">30-200 bpm olmalı</p>
                             </div>
@@ -330,7 +330,7 @@ mountScreen(/* html */`
                  4. ALT EKRAN: AI ASİSTAN (GEMINI)
                  ========================================== -->
             <div id="profile-section-ai" class="profile-sub-section hidden w-full flex flex-col gap-5">
-                <div class="w-full bg-page shadow-neo rounded-[32px] p-container-padding flex flex-col gap-4">
+                <div class="w-full bg-page shadow-neo rounded-[28px] p-container-padding flex flex-col gap-4">
                     <div class="flex items-center gap-3">
                         <span class="mzr-icon text-purple">
                             <span class="material-symbols-rounded text-[22px]">smart_toy</span>
@@ -382,7 +382,7 @@ mountScreen(/* html */`
                  ========================================== -->
             <div id="profile-section-appearance" class="profile-sub-section hidden w-full flex flex-col gap-4">
                 <!-- Renk teması -->
-                <div class="w-full bg-page shadow-neo rounded-[32px] p-container-padding flex flex-col gap-4">
+                <div class="w-full bg-page shadow-neo rounded-[28px] p-container-padding flex flex-col gap-4">
                     <div class="flex items-center gap-3 min-w-0">
                         <span class="mzr-icon text-blue">
                             <span class="material-symbols-rounded text-[22px]">tune</span>
@@ -403,7 +403,7 @@ mountScreen(/* html */`
                 </div>
 
                 <!-- Appearance / Dark Mode Toggle -->
-                <div class="w-full bg-page shadow-neo rounded-[32px] p-container-padding flex items-center justify-between gap-3">
+                <div class="w-full bg-page shadow-neo rounded-[28px] p-container-padding flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3 min-w-0">
                         <span class="mzr-icon text-blue">
                             <span class="material-symbols-rounded text-[22px]">dark_mode</span>
@@ -422,7 +422,7 @@ mountScreen(/* html */`
                 </div>
 
                 <!-- Onboarding Guide Restore Row -->
-                <button type="button" id="profile-reset-onboarding-btn" onclick="window.resetOnboardingGuide()" class="w-full min-h-[56px] bg-page shadow-neo rounded-[32px] p-container-padding flex items-center justify-between gap-3 active:scale-[0.99] transition-transform text-left">
+                <button type="button" id="profile-reset-onboarding-btn" onclick="window.resetOnboardingGuide()" class="w-full min-h-[56px] bg-page shadow-neo rounded-[28px] p-container-padding flex items-center justify-between gap-3 active:scale-[0.99] transition-transform text-left">
                     <span class="flex items-center gap-3 min-w-0">
                         <span class="mzr-icon text-green">
                             <span class="material-symbols-rounded text-[22px]">checklist</span>
@@ -436,7 +436,7 @@ mountScreen(/* html */`
                 </button>
 
                 <!-- Guided Tour Manual Start Row -->
-                <button type="button" id="profile-start-tour-btn" onclick="window.startAppTour()" class="w-full min-h-[56px] bg-page shadow-neo rounded-[32px] p-container-padding flex items-center justify-between gap-3 active:scale-[0.99] transition-transform text-left">
+                <button type="button" id="profile-start-tour-btn" onclick="window.startAppTour()" class="w-full min-h-[56px] bg-page shadow-neo rounded-[28px] p-container-padding flex items-center justify-between gap-3 active:scale-[0.99] transition-transform text-left">
                     <span class="flex items-center gap-3 min-w-0">
                         <span class="mzr-icon text-purple">
                             <span class="material-symbols-rounded text-[22px]">tour</span>
@@ -454,7 +454,7 @@ mountScreen(/* html */`
                  6. ALT EKRAN: VERİ YEDEKLEME
                  ========================================== -->
             <div id="profile-section-backup" class="profile-sub-section hidden w-full flex flex-col gap-5">
-                <div class="w-full bg-page shadow-neo rounded-[32px] p-container-padding flex flex-col gap-4">
+                <div class="w-full bg-page shadow-neo rounded-[28px] p-container-padding flex flex-col gap-4">
                     <div class="flex items-center gap-3">
                         <span class="mzr-icon text-blue">
                             <span class="material-symbols-rounded text-[22px]">save</span>
@@ -483,7 +483,7 @@ mountScreen(/* html */`
                  7. ALT EKRAN: GÜVENLİK (ŞİFRE DEĞİŞTİR)
                  ========================================== -->
             <div id="profile-section-security" class="profile-sub-section hidden w-full flex flex-col gap-5">
-                <div class="w-full bg-page shadow-neo rounded-[32px] p-container-padding flex flex-col gap-4">
+                <div class="w-full bg-page shadow-neo rounded-[28px] p-container-padding flex flex-col gap-4">
                     <div class="flex items-center gap-3">
                         <span class="mzr-icon text-amber">
                             <span class="material-symbols-rounded text-[22px]">lock</span>
@@ -525,7 +525,7 @@ mountScreen(/* html */`
                  8. ALT EKRAN: HESAP VE GİZLİLİK (RİSKLİ İŞLEMLER)
                  ========================================== -->
             <div id="profile-section-danger" class="profile-sub-section hidden w-full flex flex-col gap-5">
-                <div class="w-full bg-page shadow-neo rounded-[32px] p-container-padding flex flex-col gap-4">
+                <div class="w-full bg-page shadow-neo rounded-[28px] p-container-padding flex flex-col gap-4">
                     <div class="flex items-center gap-3">
                         <span class="mzr-icon text-red">
                             <span class="material-symbols-rounded text-[22px]">delete_forever</span>
