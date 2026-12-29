@@ -2079,3 +2079,6 @@ body.st-playing #main-bottom-navbar { visibility: hidden; opacity: 0; pointer-ev
 .rp-lines li > span { min-width: 0; overflow-wrap: anywhere; }
 .rp-lines small { display: block; font-size: 13px; line-height: 17px; color: var(--label-2); }
 .rp-lines b { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.ai-habit { display: flex; gap: 10px; margin-top: 12px; }
+.ai-habit .mzr-btn { flex: 1; min-height: 44px; padding: 0 12px; font-size: 15px; }

@@ -152,3 +152,51 @@ test('aylık karne: süren ay geçen ayın aynı günleriyle karşılaştırıl�
     assert.deepEqual([by.sleep.a, by.read.a, by.weight.note], [450, 30, 'Ay başına göre 0,5 kg az']);
     assert.equal(by.sport, undefined);
 });
+test('asistan: her araç bir grupta, gereken araç ve kural her cümlede gönderiliyor', async () => {
+    const [R, { aiTools }, { systemInstruction }, C, { SCREENS }] = await Promise.all([import('../ai-router.js'), import('../ai-declarations.js'), import('../ai-prompt.js'), import('./ai-cases.mjs'), import('../ai-tools.js')]);
+    const all = aiTools[0].function_declarations, names = new Set(all.map(d => d.name));
+    assert.deepEqual([...names].filter(n => !R.CORE_TOOLS.includes(n) && !R.groupOfTool(n)), [], 'grubu olmayan araç');
+    assert.deepEqual([...R.CORE_TOOLS, ...Object.values(R.GROUPS).flatMap(g => g.tools)].filter(n => !names.has(n)), [], 'olmayan araç');
+    const missing = [];
+    let size = 0;
+    for (const [text, ...need] of C.CASES) {
+        const tools = R.pickTools(all, R.pickGroups([{ role: 'user', parts: [{ text }] }])), have = new Set(tools.map(t => t.name));
+        size += JSON.stringify(tools).length;
+        need.filter(n => !have.has(n)).forEach(n => missing.push(`${text} → ${n}`));
+    }
+    assert.deepEqual(missing, []);
+    assert.ok(size / C.CASES.length < JSON.stringify(all).length * 0.5, 'araçlar yeterince elenmiyor');
+    for (const g of Object.values(R.GROUPS)) for (const r of g.rules) assert.match(systemInstruction, new RegExp(`^${r}(?: \\([^)]*\\))? KURALI:`, 'm'), r);
+    const few = R.pickRules(systemInstruction, []);
+    assert.ok(few.includes('HAFIZA KURALI') && few.includes('EKSİK ARAÇ KURALI') && !few.includes('MARKET KURALI') && !few.includes('AKILLI ALIM'));
+    assert.ok(R.pickRules(systemInstruction, ['meds']).includes('AKILLI ALIM'));
+    assert.equal(R.pickRules(systemInstruction, Object.keys(R.GROUPS)), systemInstruction);
+    const screens = Object.fromEntries(Object.entries(SCREENS).map(([k, s]) => [k, s[1]]));
+    for (const [text, name, args] of C.QUICK) { const c = R.quickCall(text, screens); assert.deepEqual(c && [c.name, c.args], name && [name, args], text); }
+    C.HARD.forEach(t => assert.ok(R.isHard(t), t));
+    C.EASY.forEach(t => assert.ok(!R.isHard(t), t));
+    // Kısa yanıt önceki konuyu, istenen grup da sonraki adımı taşır
+    const talk = [{ role: 'user', parts: [{ text: 'netflix ne kadar' }] }, { role: 'model', parts: [{ text: 'Ayda 200 TL sabit gider.' }] }, { role: 'user', parts: [{ text: 'onu sil' }] }];
+    assert.ok(R.pickGroups(talk).includes('finance'));
+    assert.ok(R.pickGroups([{ role: 'user', parts: [{ text: 'hmm' }] }, { role: 'model', parts: [{ functionCall: { name: 'get_more_tools', args: { groups: ['meds'] } } }] }]).includes('meds'));
+});
+test('asistan: parça parça gelen yanıt birleşir, araç çağrısının imzası korunur', async () => {
+    const { mergeChunk, readStream, splitEvents } = await import('../ai-stream.js');
+    assert.deepEqual(splitEvents('data: {"a":1}\r\n\r\ndata: {"b"'), { events: ['{"a":1}'], rest: 'data: {"b"' });
+    const enc = new TextEncoder(), bytes = enc.encode(['Mer', 'haba ş'].map(text => `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] })}\n\n`).join('') + 'data: {"candidates":[{"finishReason":"STOP"}]}\n\n');
+    // Türkçe harfin ortasından bölünen parçalar
+    const seen = [], body = new ReadableStream({ start(c) { for (let i = 0; i < bytes.length; i += 7) c.enqueue(bytes.slice(i, i + 7)); c.close(); } });
+    const r = await readStream({ body }, t => seen.push(t));
+    assert.deepEqual([r.candidates[0].content.parts, r.candidates[0].finishReason, seen], [[{ text: 'Merhaba ş' }], 'STOP', ['Mer', 'Merhaba ş', 'Merhaba ş']]);
+    const whole = { candidates: [{ content: { role: 'model', parts: [] } }] }, call = { functionCall: { name: 'x', args: {}, id: '1' }, thoughtSignature: 'imza' };
+    mergeChunk(whole, { candidates: [{ content: { parts: [{ text: 'a' }, call] } }] }); mergeChunk(whole, { candidates: [{ content: { parts: [{ text: '', thoughtSignature: 's' }] } }] });
+    assert.deepEqual(whole.candidates[0].content.parts, [{ text: 'a' }, call, { text: '', thoughtSignature: 's' }]);
+});
+test('asistan: alışkanlık yalnızca yeterince tekrarlanınca önerilir', async () => {
+    const { findHabits } = await import('../ai-habits.js'), now = at('2026-12-29'), day = (n, h) => new Date(2026, 11, 29 - n, h);
+    const foods = Array.from({ length: 7 }, (_, i) => ({ name: 'Yulaf', amount: 60, createdAt: day(i, 8) })), txs = Array.from({ length: 10 }, (_, i) => ({ type: 'expense', paymentMethodId: i < 9 ? 'a' : 'b' }));
+    const workouts = [1, 8, 15].map(n => ({ status: 'completed', dateStr: U.formatLocalDateYMD(day(n, 12)) }));
+    const found = findHabits({ foods, txs, workouts, methods: [{ id: 'a', name: 'Banka kartı' }, { id: 'b', name: 'Nakit' }] }, now);
+    assert.deepEqual(found.map(h => h.note), ['Her zamanki kahvaltısı: Yulaf 60 g', 'Ödeme yöntemi söylemezse Banka kartı seçilsin', 'Antrenman günleri: pazartesi']);
+    assert.deepEqual(findHabits({ foods: foods.slice(0, 4), txs: txs.slice(0, 5) }, now), []);
+});

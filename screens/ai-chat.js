@@ -7,7 +7,7 @@ mountScreen(/* html */`
         <div id="ai-chat-content" class="mzr-sheet" style="height: 600px;">
             <div class="mzr-grab"></div>
             <div class="mzr-head">
-                <div class="mzr-titles"><h2 id="ai-chat-title">MIZIRAP Asistan</h2><p>Gemini 3.5 Flash-Lite</p></div>
+                <div class="mzr-titles"><h2 id="ai-chat-title">MIZIRAP Asistan</h2><p>Gemini 3.5 Flash-Lite ve 3.6 Flash</p></div>
                 <button type="button" id="ai-chat-clear-btn" class="mzr-x" onclick="window.clearAiChat()" aria-label="Sohbeti temizle"><span class="material-symbols-rounded">delete_sweep</span></button>
                 <button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button>
             </div>

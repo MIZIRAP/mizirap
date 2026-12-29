@@ -13,6 +13,7 @@ import { deleteWithUndo, offerUndo } from "./undo.js";
 import { buildReminder, isPast, nextTime, repeatText, REMINDER_KINDS } from "./reminders.js";
 import { BUDGETS, TOTAL_BUDGET, budgetStatus, budgetText } from "./budget.js";
 import { GOALS, buildGoal, goalStatus } from "./goals.js";
+import { GROUPS } from "./ai-router.js";
 import { MEASURES, logMeasures, sleepFields, sleepText } from "./body-log.js";
 import { finishEstimate, finishMark, readingStats } from "./read-log.js";
 import { buildTask, byDue, dueText, leftText, remindersChanged, syncTaskReminders } from "./task-log.js";
@@ -153,7 +154,7 @@ export async function libraryName(name) {
     return exerciseNames().find(n => foldText(n) === q) || name;
 }
 
-const SCREENS = {
+export const SCREENS = {
     ana_ekran: ['view-dashboard', 'Ana ekran'], kalori: ['view-calories', 'Kalori'], besinler: ['view-foods', 'Öğün Ekle'], su: ['view-water', 'Su'],
     spor: ['view-workout', 'Spor'], programlar: ['view-my-splits', 'Programlarım'], ilerleme: ['view-progress', 'İlerleme'], hareketler: ['view-exercise-library', 'Hareket kütüphanesi'],
     finans: ['view-finance', 'Finans'], finans_analiz: ['view-finance-detail', 'Finans analizi'], alisveris: ['view-shopping', 'Alışveriş listesi'], market: ['view-market', 'Market fiyatları'],
@@ -1729,6 +1730,16 @@ export const extraTools = {
     },
 
     // ---------- Uygulama ----------
+    get_more_tools: {
+        description: `Listende olmayan araçları açar. Gruplar: ${Object.entries(GROUPS).map(([id, g]) => `${id} (${g.about})`).join('; ')}.`,
+        props: { groups: { type: "ARRAY", items: { type: "STRING", enum: Object.keys(GROUPS) }, description: "Gereken gruplar" } },
+        required: ["groups"],
+        async run(a) {
+            const open = [].concat(a.groups || []).filter(g => GROUPS[g]);
+            if (!open.length) throw new Error(`Gruplar: ${Object.keys(GROUPS).join(', ')}.`);
+            return `Açıldı: ${open.flatMap(g => GROUPS[g].tools).join(', ')}. Şimdi isteği yerine getir.`;
+        }
+    },
     open_screen: {
         description: "Uygulamada bir ekranı açar ve sohbeti kapatır. Yalnızca kullanıcı bir ekrana gitmek istediğinde kullan.",
         props: { screen: ONE_OF(Object.keys(SCREENS), "Açılacak ekran") },
