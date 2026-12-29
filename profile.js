@@ -1533,7 +1533,7 @@ async function exportUserDataJson() {
         if (msgEl) msgEl.textContent = 'Yedek dosyası indirildi (API anahtarları güvenlik için hariç tutuldu).';
         _lastBackup = formatLocalDateYMD();
         paintBackupAge();
-        setDoc(doc(db, 'users', currentUid, 'settings', 'backup'), { lastDate: _lastBackup, updatedAt: serverTimestamp() }, { merge: true }).catch(err => console.warn('Yedek tarihi yazılamadı:', err));
+        setDoc(doc(db, 'users', currentUid, 'settings', 'backup'), { lastDate: _lastBackup, updatedAt: new Date() }, { merge: true }).catch(err => console.warn('Yedek tarihi yazılamadı:', err));
     } catch (err) {
         console.error('JSON export error:', err);
         if (msgEl) msgEl.textContent = 'Yedek oluşturulamadı. İnternet bağlantını kontrol edip tekrar dene.';

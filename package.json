@@ -3,7 +3,15 @@
   "version": "1.0.0",
   "description": "My Life app",
   "scripts": {
-    "build-css": "npx -y tailwindcss -i ./input.css -o ./tailwind-build.css --minify"
+    "build-css": "npx -y tailwindcss -i ./input.css -o ./tailwind-build.css --minify",
+    "lint": "eslint .",
+    "test": "node scripts/check-icons.mjs && node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs"
   },
-  "dependencies": {}
+  "dependencies": {},
+  "devDependencies": {
+    "eslint": "9.39.5",
+    "globals": "17.15.1",
+    "playwright": "1.63.0"
+  }
 }

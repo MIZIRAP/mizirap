@@ -195,7 +195,7 @@ html, body, button, input, select, textarea,
 .text-2xl, .text-3xl, .text-4xl, .text-5xl { font-variant-numeric: tabular-nums; }
 
 /* Küçük bölüm etiketleri: bağıran büyük harf yerine sakin ve okunur */
-.uppercase.tracking-wider, .uppercase.tracking-wide, .uppercase.tracking-widest { letter-spacing: 0.03em; }
+.uppercase.tracking-wider, .uppercase.tracking-wide { letter-spacing: 0.03em; }
 
 .text-h2 { font-size: 20px; line-height: 25px; font-weight: 700; letter-spacing: -0.016em; }
 button { letter-spacing: -0.005em; }
@@ -243,9 +243,8 @@ input::placeholder, textarea::placeholder { color: var(--label-3) !important; op
 .mzr-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background-color: color-mix(in srgb, currentColor 9%, transparent); box-shadow: var(--inset-sm); }
 .break-words { overflow-wrap: anywhere; }
 
-.shadow-neo, .shadow-neumorphic, .neo-surface, .neo-surface-small, .neo-button { box-shadow: var(--raised); }
-.shadow-neo-inset, .shadow-neumorphic-inset, .neo-inset, .neo-inset-small, .neo-inset-pill, .neo-inset-circle,
-.peer:checked ~ :is(.peer-checked\:shadow-neo-inset, .peer-checked\:shadow-neumorphic-inset) { box-shadow: var(--inset); }
+.shadow-neo, .neo-surface, .neo-surface-small, .neo-button { box-shadow: var(--raised); }
+.shadow-neo-inset, .neo-inset, .neo-inset-pill, .neo-inset-circle { box-shadow: var(--inset); }
 .shadow-sm, .shadow-md { box-shadow: var(--raised-sm); }
 
 .neo-surface, .neo-surface-small, .neo-button { background-color: var(--card); }
@@ -256,23 +255,23 @@ input::placeholder, textarea::placeholder { color: var(--label-3) !important; op
 .neo-inset-circle { border-radius: 50%; }
 
 /* Kart: yükseltilmiş ve zemini sayfa rengi olan her şey */
-:is([style*="--raised"], .shadow-neo, .shadow-neumorphic):is(.bg-page, [style*="var(--bg)"]),
+:is([style*="--raised"], .shadow-neo):is(.bg-page, [style*="var(--bg)"]),
 :is(.neo-surface, .neo-surface-small) { background-color: var(--card) !important; }
-:is([style*="--raised)"], .shadow-neo, .shadow-neumorphic):not(button):is(.bg-page, [style*="var(--bg)"]),
+:is([style*="--raised)"], .shadow-neo):not(button):is(.bg-page, [style*="var(--bg)"]),
 .neo-surface:not(button) { background-image: var(--sheen); }
 
 /* Kart içindeki düz zeminler karta karışır */
 :is([style*="--raised"], .shadow-neo, .neon-box, .mzr-card, .tool-card-item, .neo-surface) .bg-page:not([style*="--raised"]):not(.shadow-neo):not(.shadow-neumorphic) { background-color: transparent; }
 
 /* Kart içindeki kart/düğme: küçük kabartma */
-:is([style*="--raised"], .shadow-neo, .shadow-neumorphic, .neon-box, .mzr-card, .tool-card-item, .neo-surface) :is([style*="--raised"], .shadow-neo, .shadow-neumorphic, .neo-surface, .neo-surface-small, .neo-button):is(.bg-page, [style*="var(--bg)"], .neo-surface, .neo-surface-small, .neo-button) {
+:is([style*="--raised"], .shadow-neo, .neon-box, .mzr-card, .tool-card-item, .neo-surface) :is([style*="--raised"], .shadow-neo, .neo-surface, .neo-surface-small, .neo-button):is(.bg-page, [style*="var(--bg)"], .neo-surface, .neo-surface-small, .neo-button) {
     background-color: var(--card) !important;
     background-image: none;
     box-shadow: var(--raised-sm) !important;
 }
 
 /* Yuva: giriş alanı, ikon zemini, seçili bölüm */
-:is([style*="--inset"], .shadow-neo-inset, .shadow-neumorphic-inset, .neo-inset, .neo-inset-small, .neo-inset-pill, .neo-inset-circle, .neo-surface-inset) {
+:is([style*="--inset"], .shadow-neo-inset, .neo-inset, .neo-inset-pill, .neo-inset-circle) {
     background-color: var(--fill) !important;
 }
 /* Simge yuvası, içindeki simgenin renginden ton alır */
@@ -284,17 +283,13 @@ input::placeholder, textarea::placeholder { color: var(--label-3) !important; op
 /* Simge ve baş harf yuvaları her ekranda aynı yuvarlak kare */
 :is(div, span)[style*="--inset"]:is(.w-10, .w-12).rounded-full { border-radius: 13px; }
 /* Yuvanın içindeki düğme (ör. − / +) yeniden yükselir */
-:is([style*="--inset"], .shadow-neo-inset, .shadow-neumorphic-inset) :is([style*="--raised"], .shadow-neo, .shadow-neumorphic) {
+:is([style*="--inset"], .shadow-neo-inset) :is([style*="--raised"], .shadow-neo) {
     background-color: var(--card) !important;
     box-shadow: var(--raised-sm) !important;
 }
 
 /* Seçili düğme/sekme: kendi yazı renginin açık tonu */
 :is(button, a)[style*="--inset"],
-.peer:checked ~ :is(.peer-checked\:shadow-neo-inset, .peer-checked\:shadow-neumorphic-inset) {
-    background-color: color-mix(in srgb, currentColor 13%, transparent) !important;
-}
-
 html.dark-theme :is(button, a)[style*="--inset"] {
     background-color: color-mix(in srgb, currentColor 13%, transparent) !important;
 }
@@ -346,7 +341,7 @@ button:not(._), .nav-tab, .interactive-card, .tool-card-item, .profile-cat-row, 
 }
 .is-pressed.w-full.w-full { scale: 0.98; }
 /* Basılan kabartma içeri göçer */
-.is-pressed:not(#_):is([style*="--raised"], .shadow-neo, .shadow-neumorphic, .neo-surface, .neo-surface-small, .neo-button, .mzr-secondary, .mzr-chip, .mzr-round, .page-btn, .mzr-x, .episode-next, .mzr-tiles button) { box-shadow: var(--inset) !important; }
+.is-pressed:not(#_):is([style*="--raised"], .shadow-neo, .neo-surface, .neo-surface-small, .neo-button, .mzr-secondary, .mzr-chip, .mzr-round, .page-btn, .mzr-x, .episode-next, .mzr-tiles button) { box-shadow: var(--inset) !important; }
 [class*="active:scale"]:active { --tw-scale-x: 1 !important; --tw-scale-y: 1 !important; }
 [class*="hover:scale"]:hover { --tw-scale-x: 1; --tw-scale-y: 1; }
 
@@ -736,7 +731,6 @@ main .mzr-chips.is-scroll { margin-inline: -24px; padding-inline: 24px; }
     transform-origin: 50% 50%;
 }
 .chevron { transition: transform 0.3s var(--spring); }
-.expanded > .accordion-header .chevron { transform: rotate(180deg); }
 .expandable-content { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.36s var(--spring); }
 .expandable-content.expanded { grid-template-rows: 1fr; visibility: visible; }
 .expandable-inner { overflow: hidden; }

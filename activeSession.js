@@ -18,7 +18,6 @@ import {
     query, where,
     serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { getDailySummaryRef } from './dashboard.js';
 import { escapeHtml, formatLocalDateYMD, foldText, playBeep, unlockAudio } from './utils.js';
 import { ensureMuscleMap, exerciseCategory } from './exercises.js';
 

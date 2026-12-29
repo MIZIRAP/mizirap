@@ -41,6 +41,7 @@ HTML veya JS dosyalarına yeni Tailwind utility sınıfları eklendiğinde ya da
 5. Yeni bir Material simgesi kullanıldıysa adını [index.html](./index.html) içindeki `#icon-font` bağlantısının `icon_names` listesine alfabetik sırayla ekle; listede olmayan simge ekranda yazı olarak görünür. Push öncesinde `node scripts/check-icons.mjs` ile denetle.
 6. Ekran HTML'i `screens/<modül>.js` dosyalarındadır; değişince diğer modüller gibi sürümünü artır. Yeni bir pencere ya da ekran eklerken `index.html`'de yerini tutan `<template data-part="öğe-kimliği"></template>` satırını da ekle.
 7. `assets/exercises/muscle-map.js` değiştiyse [exercises.js](./exercises.js) içindeki `MUSCLE_MAP_URL` sürümünü artır.
+8. Push öncesinde `npm install` (bir kez), `npm run lint` ve `npm test` çalıştır; ekran değiştiyse `npm run test:browser` de çalıştır. Aynı denetimler GitHub Actions `test.yml` ile her push'ta yapılır. Yeni hesap ekleyince `tests/units.test.mjs` dosyasına örneğini yaz.
 
 ## 5. Dosya Düzenleme ve Kodlama Kısıtlamaları
 - **PowerShell ile dosya içeriği düzenleme yapma** (`Set-Content`, `Out-File`, `-replace` vb. yasak — UTF-8 ve Türkçe karakterleri bozar). Dosya düzenlemelerini her zaman UTF-8 güvenli editör/dosya araçlarıyla yap.

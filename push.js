@@ -398,18 +398,15 @@ const tell = (state) => document.dispatchEvent(new CustomEvent('mizirap:pushStat
 let timer = null;
 let running = false;
 let rerun = false;
-let activeUid = '';
 let pendingScopes = new Set();
 
 function runQueue(uid) {
     if (!uid || flag('uid') !== uid) return;
     if (running) {
         rerun = true;
-        activeUid = uid;
         return;
     }
     running = true;
-    activeUid = uid;
     (async () => {
         try {
             do {

@@ -37,7 +37,7 @@ export function composeWeek(data, now, money) {
     const start = daysBack(now, 6, 1)[0];
     const split = (list, dayOf) => [list.filter(x => dayOf(x) >= start), list.filter(x => dayOf(x) < start)];
     const byDate = (x) => x.dateStr || '';
-    const [week, before] = split(data.days, d => d.day);
+    const [week] = split(data.days, d => d.day);
     const logged = (list, field) => list.map(d => num(d[field])).filter(v => v > 0);
     const goal = { kcal: num(data.cal.dailyCalorieGoal) || 2000, water: num(data.water.dailyGoal) || 2000 };
     const rows = [];

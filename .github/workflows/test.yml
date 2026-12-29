@@ -1,0 +1,30 @@
+# Her gönderimde hesapları, dosya düzenini ve bütün ekranları dener. Yayını durdurmaz; bozulma olursa GitHub e-posta gönderir.
+name: Testler
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Europe/Istanbul
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Kod denetimi
+        run: npm run lint
+      - name: Hesaplar ve dosya düzeni
+        run: npm test
+      - name: Tarayıcı
+        run: npx playwright install --with-deps chromium && npm run test:browser

@@ -14,7 +14,7 @@ import { buildReminder, isPast, nextTime, repeatText, REMINDER_KINDS } from "./r
 import { BUDGETS, TOTAL_BUDGET, budgetStatus, budgetText } from "./budget.js";
 import { GOALS, buildGoal, goalStatus } from "./goals.js";
 import { MEASURES, logMeasures, sleepFields, sleepText } from "./body-log.js";
-import { finishEstimate, finishMark, readingRef, readingStats } from "./read-log.js";
+import { finishEstimate, finishMark, readingStats } from "./read-log.js";
 import { buildTask, byDue, dueText, leftText, remindersChanged, syncTaskReminders } from "./task-log.js";
 import { MEALS, dayKcal, dayLabel, readPlan, savePlanDays } from "./meal-plan.js";
 import { AREAS, KINDS, MOVES, PRESETS, PROGRAMS, moveList, defaultItem, cleanItems, totalSeconds, minutesText, amountText, physioAdvice, scaleItems } from "./stretch-data.js";
