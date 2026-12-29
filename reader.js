@@ -8,6 +8,7 @@ import { bookSummary, escapeHtml } from "./utils.js";
 import { getDailySummaryRef } from "./dashboard.js";
 import { closeSheet, openSheet, showConfirm } from "./sheet.js";
 import { open, readFile } from "./reader-files.js";
+import { finishMark, logPages } from "./read-log.js";
 import { addWord, askMeaning, findWord } from "./reader-words.js";
 import { canSpeak, hush, say } from "./english-speech.js";
 
@@ -269,6 +270,8 @@ function savePlace() {
     if (run.dirty) {
         change.readPages = read;
         change.status = read >= total ? 'finished' : 'reading';
+        Object.assign(change, finishMark(book.status, change.status));
+        logPages(batch, currentUid, book.readPages, read);
         batch.set(getDailySummaryRef(currentUid), bookSummary({ ...book, ...change }), { merge: true });
     }
     Object.assign(book, change);

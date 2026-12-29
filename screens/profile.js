@@ -81,6 +81,17 @@ mountScreen(/* html */`
                         <span class="material-symbols-rounded text-ink-2 shrink-0 text-[20px]">chevron_right</span>
                     </button>
 
+                    <button type="button" class="nav-tab profile-cat-row w-full min-h-[56px] px-3.5 py-3 rounded-[22px] flex items-center gap-3.5 text-left active:scale-[0.99] transition-transform" data-target="view-body">
+                        <span class="mzr-icon text-blue">
+                            <span class="material-symbols-rounded text-[22px]">show_chart</span>
+                        </span>
+                        <span class="flex-1 min-w-0 flex flex-col">
+                            <span class="text-sm font-bold text-ink truncate">Vücut ve Uyku Geçmişi</span>
+                            <span class="text-xs text-ink-2 truncate">Kilo, bel, boyun ve uyku grafikleri</span>
+                        </span>
+                        <span class="material-symbols-rounded text-ink-2 shrink-0 text-[20px]">chevron_right</span>
+                    </button>
+
                     <button type="button" data-profile-cat="ai" class="profile-cat-row w-full min-h-[56px] px-3.5 py-3 rounded-[22px] flex items-center gap-3.5 text-left active:scale-[0.99] transition-transform">
                         <span class="mzr-icon text-purple">
                             <span class="material-symbols-rounded text-[22px]">smart_toy</span>

@@ -12,6 +12,9 @@ import { normalizeTimes, refreshDashboardMedsWidget } from "./meds.js";
 import { deleteWithUndo, offerUndo } from "./undo.js";
 import { buildReminder, isPast, nextTime, repeatText, REMINDER_KINDS } from "./reminders.js";
 import { BUDGETS, TOTAL_BUDGET, budgetStatus, budgetText } from "./budget.js";
+import { MEASURES, logMeasures, sleepFields, sleepText } from "./body-log.js";
+import { finishEstimate, finishMark, readingRef, readingStats } from "./read-log.js";
+import { buildTask, byDue, dueText, leftText, remindersChanged, syncTaskReminders } from "./task-log.js";
 import { MEALS, dayKcal, dayLabel, readPlan, savePlanDays } from "./meal-plan.js";
 import { AREAS, KINDS, MOVES, PRESETS, PROGRAMS, moveList, defaultItem, cleanItems, totalSeconds, minutesText, amountText, physioAdvice, scaleItems } from "./stretch-data.js";
 
@@ -156,7 +159,7 @@ const SCREENS = {
     ilac: ['view-meds', 'İlaç ve takviye'], kitaplar: ['view-books', 'Kitaplar'], filmler: ['view-movies', 'Film ve dizi'],
     sinav: ['view-challenge', '100 Şınav', 'pushup'], mekik: ['view-challenge', '100 Mekik', 'situp'], barfiks: ['view-challenge', '50 Barfiks', 'pullup'],
     esneme: ['view-stretch', 'Esneme ve Fizyoterapi'], hatirlaticilar: ['view-reminders', 'Hatırlatıcılar'],
-    oyunlar: ['view-games', 'Oyunlar'], hizli_okuma: ['view-reading', 'Hızlı Okuma'], ingilizce: ['view-english', 'İngilizce'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
+    oyunlar: ['view-games', 'Oyunlar'], hizli_okuma: ['view-reading', 'Hızlı Okuma'], odevler: ['view-tasks', 'Ödevler'], vucut: ['view-body', 'Vücut ve Uyku'], ingilizce: ['view-english', 'İngilizce'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
 };
 const toMinutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
@@ -781,10 +784,112 @@ export const extraTools = {
             const total = next.totalPages || num(book.totalPages);
             if (total > 0) next.readPages = (next.status || book.status) === 'finished' ? total : Math.min(num(book.readPages), total);
             const batch = writeBatch(db);
+            if (next.status) Object.assign(next, finishMark(book.status, next.status));
             batch.update(doc(ctx.userCol("books"), book.id), { ...next, updatedAt: serverTimestamp() });
             batch.set(summaryOf(ctx, formatLocalDateYMD()), summarizeBooks(ctx)(books.map(b => b.id === book.id ? { ...b, ...next, updatedAt: new Date() } : b)), { merge: true });
             await batch.commit();
             return `'${next.title || book.title}' güncellendi.`;
+        }
+    },
+    get_reading_stats: {
+        description: "Son 7 günde okunan sayfa, okuma hızı, okunan kitabın tahmini bitişi ve yıllık kitap hedefi.",
+        async run(a, ctx) {
+            const now = new Date(), books = await ctx.readAll("books"), docs = Object.fromEntries((await ctx.readAll("reading_days")).map(d => [d.id, d]));
+            const s = readingStats(Object.fromEntries(Object.entries(docs).map(([k, d]) => [k, d.days || {}])), now), year = String(now.getFullYear());
+            const book = pickActiveBook(books, getLastActiveBookId(ctx.uid)), end = book && finishEstimate(book, s.perDay, now), done = books.filter(b => b.status === 'finished' && String(b.finishedAt || '').startsWith(year)).length;
+            return [`Son 7 günde ${s.weekPages} sayfa`, `günde ortalama ${round1(s.perDay)} sayfa`, end && `'${book.title}' bu hızla ${formatLocalDateYMD(end.date)} civarı biter`, `${year} yılında biten kitap: ${done}${docs.goal?.books ? ` (hedef ${docs.goal.books})` : ''}`].filter(Boolean).join('; ');
+        }
+    },
+
+    // ---------- Ödevler ----------
+    add_task: {
+        description: "Ödev ya da teslim tarihi ekler (örn. 'cumaya makale özeti var'). Bir hafta ve bir gün kala hatırlatma kendiliğinden kurulur; ayrıca add_reminder çağırma.",
+        props: { title: STR("Ödevin adı"), course: STR("Ders adı"), dueDate: STR("Teslim tarihi, YYYY-MM-DD"), dueTime: STR("Teslim saati, SS:DD (söylendiyse)"), steps: LIST("Küçük adımlar (kullanıcı söylediyse ya da istediyse)"), note: STR("Not") },
+        required: ["title", "dueDate"], instant: true,
+        describe: a => `📝 Ödev: ${a.title} (${a.dueDate})`,
+        async run(a, ctx) {
+            const task = { ...buildTask(a), done: false, doneAt: null }, ref = doc(ctx.userCol("tasks")), batch = writeBatch(db);
+            batch.set(ref, { ...task, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+            const set = syncTaskReminders(batch, ctx.uid, ref.id, task);
+            await batch.commit();
+            remindersChanged();
+            offerUndo('Ödev eklendi', () => {
+                const back = writeBatch(db);
+                back.delete(ref);
+                syncTaskReminders(back, ctx.uid, ref.id, null);
+                ctx.quietly(back.commit().then(remindersChanged));
+            });
+            return `Eklendi: ${task.title}, ${dueText(task)} (${leftText(task)}). ${set ? `${set} hatırlatma kuruldu.` : 'Teslime az kaldığı için hatırlatma kurulmadı.'}${set && !pushOn(ctx.uid) ? ' Uygulama kapalıyken bildirim için Hatırlatıcılar ekranındaki ayar açılmalı.' : ''}`;
+        }
+    },
+    list_tasks: {
+        description: "Ödevleri teslim tarihine göre, adımlarıyla listeler.",
+        props: { includeDone: { type: "BOOLEAN", description: "Bitenler de gelsin mi" } },
+        async run(a, ctx) {
+            const list = (await ctx.readAll("tasks")).filter(t => t.dueDate && (a.includeDone || !t.done)).sort(byDue).slice(0, 40);
+            return list.length ? list.map(t => `${t.title}${t.course ? ` (${t.course})` : ''}: ${dueText(t)}, ${t.done ? 'bitti' : leftText(t)}${t.steps?.length ? `, adımlar: ${t.steps.map(s => `${s.t}${s.done ? ' ✓' : ''}`).join(', ')}` : ''}`).join(' ; ') : "Kayıtlı ödev yok.";
+        }
+    },
+    update_task: {
+        description: "Ödevi değiştirir, bir adımını işaretler ya da ödevi bitti olarak işaretler.",
+        props: { title: STR("Ödevin şu anki adı"), newTitle: STR("Yeni ad"), course: STR("Ders"), dueDate: STR("Yeni teslim tarihi, YYYY-MM-DD"), dueTime: STR("Yeni teslim saati, SS:DD"), addSteps: LIST("Eklenecek adımlar"), doneStep: STR("Tamamlanan adımın adı"), done: { type: "BOOLEAN", description: "Ödev bitti mi" } },
+        required: ["title"],
+        describe: a => `📝 Ödev Düzelt: ${a.title}${a.done ? ' → bitti' : a.dueDate ? ` → ${a.dueDate}` : ''}`,
+        async run(a, ctx) {
+            const old = ctx.findByName(await ctx.readAll("tasks"), a.title, 'ödev', 'title'), steps = (old.steps || []).map(s => ({ ...s }));
+            if (textOf(a.doneStep)) ctx.findByName(steps, a.doneStep, 'adım', 't').done = true;
+            const task = { ...buildTask({ ...old, title: textOf(a.newTitle) || old.title, course: textOf(a.course) || old.course, dueDate: textOf(a.dueDate) || old.dueDate, dueTime: textOf(a.dueTime) || old.dueTime, steps: [...steps, ...(Array.isArray(a.addSteps) ? a.addSteps : [])] }), done: typeof a.done === 'boolean' ? a.done : Boolean(old.done) };
+            task.doneAt = task.done ? old.doneAt || formatLocalDateYMD() : null;
+            const batch = writeBatch(db);
+            batch.update(doc(ctx.userCol("tasks"), old.id), { ...task, updatedAt: serverTimestamp() });
+            syncTaskReminders(batch, ctx.uid, old.id, task);
+            await batch.commit();
+            remindersChanged();
+            return `'${task.title}' ${task.done ? 'bitti olarak işaretlendi' : `güncellendi: ${dueText(task)}, ${leftText(task)}`}.`;
+        }
+    },
+    delete_task: {
+        description: "Ödevi ve hatırlatmalarını siler.",
+        props: { title: STR("Ödevin adı") }, required: ["title"],
+        describe: a => `🗑️ Ödev Sil: ${a.title}`,
+        async run(a, ctx) {
+            const task = ctx.findByName(await ctx.readAll("tasks"), a.title, 'ödev', 'title');
+            await deleteWithUndo([doc(ctx.userCol("tasks"), task.id)], { label: 'Ödev silindi', extra: b => syncTaskReminders(b, ctx.uid, task.id, null), undoExtra: b => syncTaskReminders(b, ctx.uid, task.id, task), onUndo: remindersChanged });
+            remindersChanged();
+            return `'${task.title}' silindi.`;
+        }
+    },
+
+    // ---------- Vücut ve uyku ----------
+    log_body_measure: {
+        description: "Kilo ya da ölçüyü geçmiş bir güne yazar. Bugünkü değer için update_profile_data yeterlidir, o da geçmişe eklenir.",
+        props: { dateStr: DATE, weight: NUM("Kilo (kg)"), waist: NUM("Bel (cm)"), neck: NUM("Boyun (cm)"), hip: NUM("Kalça (cm)") },
+        describe: a => `⚖️ Ölçü: ${Object.entries(MEASURES).filter(([k]) => given(a[k])).map(([k, m]) => `${m.label} ${a[k]} ${m.unit}`).join(', ')}${datePart(a)}`,
+        async run(a, ctx) {
+            const date = dayOf(a, ctx);
+            if (!await logMeasures(ctx.uid, a, date)) throw new Error("Geçerli bir ölçü verilmedi.");
+            return `${date} günü için ölçü kaydedildi.`;
+        }
+    },
+    log_sleep: {
+        description: "Uyku kaydeder. Tarih, uyanılan gündür.",
+        props: { from: STR("Yatış saati, SS:DD"), to: STR("Kalkış saati, SS:DD"), dateStr: DATE, quality: NUM("1 kötü, 2 orta, 3 iyi (söylendiyse)") },
+        required: ["from", "to"], instant: true,
+        describe: a => `😴 Uyku: ${a.from} ile ${a.to} arası${datePart(a)}`,
+        async run(a, ctx) {
+            const date = dayOf(a, ctx), data = sleepFields(a.from, a.to, a.quality), ref = doc(ctx.userCol("body_logs"), date), old = (await getDoc(ref)).data();
+            await setDoc(ref, { dateStr: date, ...data, updatedAt: serverTimestamp() }, { merge: true });
+            offerUndo('Uyku kaydedildi', () => ctx.quietly(old ? setDoc(ref, old) : deleteDoc(ref)));
+            return `Kaydedildi: ${date}, ${sleepText(data.sleepMin)} uyku.`;
+        }
+    },
+    get_body_history: {
+        description: "Kilo, bel, boyun, kalça ve uyku kayıtlarının geçmişi.",
+        props: { days: NUM("Kaç gün geriye (varsayılan 60, en fazla 365)") },
+        async run(a, ctx) {
+            const since = formatLocalDateYMD(shiftDate(formatLocalDateYMD(), -Math.min(365, Math.max(1, Math.round(num(a.days)) || 60))));
+            const logs = (await getDocs(query(ctx.userCol("body_logs"), where("dateStr", ">=", since), orderBy("dateStr")))).docs.map(d => d.data());
+            return logs.length ? logs.map(l => `${l.dateStr}: ${[...Object.entries(MEASURES).filter(([k]) => l[k]).map(([k, m]) => `${m.label} ${l[k]} ${m.unit}`), l.sleepMin && `uyku ${sleepText(l.sleepMin)}`].filter(Boolean).join(', ')}`).join(' ; ') : "Bu aralıkta kilo, ölçü ya da uyku kaydı yok.";
         }
     },
     delete_book: {

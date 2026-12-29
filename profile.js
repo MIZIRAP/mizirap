@@ -8,6 +8,8 @@ import { formatLocalDateYMD, calculateAgeFromDob, settleSave, toMillisSafe } fro
 import { rebuildTodaySummary } from './dashboard.js';
 import { backupExercises, restoreExercises } from './exercises.js';
 import { openSheet, closeSheet, showConfirm, showPrompt } from "./sheet.js";
+import { logMeasures } from "./body-log.js";
+import { backupAge } from "./backup-age.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
 
@@ -165,6 +167,7 @@ export function refreshProfileCategorySummaries() {
 
 async function loadGeminiApiKeySetting(uid) {
     if (!uid) return;
+    loadBackupAge(uid);
     if (_activeProfileSection === 'ai') watchAiNotes(true);   // ekran oturumdan önce açılmış olabilir
     try {
         const snap = await getDoc(doc(db, 'users', uid, 'settings', 'aiAssistant'));
@@ -176,6 +179,27 @@ async function loadGeminiApiKeySetting(uid) {
         console.warn('Gemini key load skipped:', err);
     } finally {
         refreshProfileCategorySummaries();
+    }
+}
+
+// Son yedeğin yaşı; ana sayfadaki özet de aynı kaydı okur (brief.js)
+let _lastBackup = null;
+function paintBackupAge() {
+    const el = document.getElementById('profile-summary-backup');
+    if (!el) return;
+    const { text, old } = backupAge(_lastBackup);
+    el.textContent = text;
+    el.classList.toggle('text-amber', old);
+    el.classList.toggle('text-ink-2', !old);
+}
+async function loadBackupAge(uid) {
+    try {
+        const snap = await getDoc(doc(db, 'users', uid, 'settings', 'backup'));
+        if (uid !== currentUid) return;
+        _lastBackup = snap.data()?.lastDate || null;
+        paintBackupAge();
+    } catch (err) {
+        console.warn('Yedek tarihi okunamadı:', err);
     }
 }
 
@@ -705,6 +729,8 @@ async function autoSaveProfile({ section = null } = {}) {
             updateSharedProfile(updates);
             _lastSavedProfile = { ..._lastSavedProfile, ...updates };
             if (updates.gender) _profileHasSavedGender = true;
+            // Kilo ve ölçüler geçmişe de yazılır (Vücut ve Uyku ekranı)
+            logMeasures(uid, updates).catch(err => console.error('Ölçü geçmişi yazılamadı:', err));
 
             generateHealthSummary({
                 ...cur,
@@ -773,6 +799,13 @@ function setupProfileEvents() {
             const cat = row.dataset.profileCat;
             if (cat) openProfileSection(cat, { pushHistory: true });
         });
+    });
+
+    // Vücut ekranında girilen ölçü, açık formda eski hâliyle kalmasın
+    document.addEventListener('mizirap:profileFields', (e) => {
+        Object.entries(e.detail || {}).forEach(([k, v]) => { const el = document.getElementById(`profile-${k}`); if (el) el.value = v; });
+        if (_lastSavedProfile) _lastSavedProfile = { ..._lastSavedProfile, ...e.detail };
+        refreshProfileCategorySummaries();
     });
 
     // Kaydedilmemiş değişiklikler modal butonları
@@ -1407,7 +1440,8 @@ const BACKUP_COLLECTIONS = [
     'splits', 'challenges', 'books', 'movies', 'shoppingList',
     'finance_categories', 'finance_payment_methods', 'finance_subscriptions', 'finance_transactions', 'finance_budgets',
     'calorieLogs', 'foodLibrary', 'waterLogs', 'workout_logs', 'exerciseProgress', 'summary',
-    'meds_items', 'meds_logs', 'meds_symptoms', 'ai_notes', 'reminders', 'stretch_routines', 'stretch_sessions', 'games', 'reading', 'english'
+    'meds_items', 'meds_logs', 'meds_symptoms', 'ai_notes', 'reminders', 'stretch_routines', 'stretch_sessions', 'games', 'reading', 'english',
+    'body_logs', 'tasks', 'reading_days', 'finance_goals'
 ];
 const BACKUP_MAX_FILE_BYTES = 100 * 1024 * 1024;
 
@@ -1497,6 +1531,9 @@ async function exportUserDataJson() {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
 
         if (msgEl) msgEl.textContent = 'Yedek dosyası indirildi (API anahtarları güvenlik için hariç tutuldu).';
+        _lastBackup = formatLocalDateYMD();
+        paintBackupAge();
+        setDoc(doc(db, 'users', currentUid, 'settings', 'backup'), { lastDate: _lastBackup, updatedAt: serverTimestamp() }, { merge: true }).catch(err => console.warn('Yedek tarihi yazılamadı:', err));
     } catch (err) {
         console.error('JSON export error:', err);
         if (msgEl) msgEl.textContent = 'Yedek oluşturulamadı. İnternet bağlantını kontrol edip tekrar dene.';
@@ -1640,7 +1677,8 @@ async function deleteAccountAndAllData() {
             'finance_categories', 'finance_payment_methods', 'finance_transactions', 'finance_subscriptions', 'finance_budgets',
             'books', 'movies', 'shoppingList', 'splits', 'workout_logs',
             'stretch_sessions', 'exercise_progress', 'exerciseProgress', 'challenges',
-            'meds_items', 'meds_logs', 'meds_symptoms', 'ai_notes', 'reminders', 'stretch_routines', 'games', 'reading', 'english'
+            'meds_items', 'meds_logs', 'meds_symptoms', 'ai_notes', 'reminders', 'stretch_routines', 'games', 'reading', 'english',
+            'body_logs', 'tasks', 'reading_days', 'finance_goals'
         ];
 
         const refsToDelete = [];

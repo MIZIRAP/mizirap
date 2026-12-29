@@ -72,6 +72,7 @@ export async function initDashboard(uid) {
     startDashboardListener(uid);
     initWidgetSorting(uid);
     startGamesBox(uid);
+    startLearnBox(uid);
 
     // Bugünün özeti yoksa ya da eksikse kayıtlardan hazırlanır; dinleyici sonucu kendiliğinden çizer
     const openedDay = formatLocalDateYMD();
@@ -366,6 +367,28 @@ export function paintGamesBox(uid, { coins, won }) {
 }
 export const gamesWon = (wins) => Object.values(wins || {}).filter(n => Number(n) > 0).length;
 
+// Öğrenme kutusunun alt satırı: en yakın ödev
+const LEARN_TEXT = 'Dersler, okuma programı, teslim tarihleri';
+let openTasks = [];
+async function paintLearnBox() {
+    const el = document.getElementById('dashboard-learn-text');
+    if (!el) return;
+    if (!openTasks.length) { el.textContent = LEARN_TEXT; el.classList.remove('text-amber', 'text-red'); return; }
+    const { byDue, daysLeft, leftText } = await import('./task-log.js');
+    const next = [...openTasks].sort(byDue)[0];
+    if (!next) return;
+    const left = daysLeft(next);
+    el.textContent = `${next.title}: ${leftText(next).toLocaleLowerCase('tr')}`;
+    el.classList.toggle('text-red', left < 0);
+    el.classList.toggle('text-amber', left >= 0 && left <= 1);
+}
+function startLearnBox(uid) {
+    registerFirestoreListener('dashboard-tasks', onSnapshot(query(collection(db, 'users', uid, 'tasks'), where('done', '==', false)), snap => {
+        openTasks = snap.docs.map(d => d.data()).filter(t => t.dueDate);
+        paintLearnBox();
+    }, err => console.warn('Ödevler okunamadı:', err)));
+}
+
 async function startGamesBox(uid) {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(gamesKey(uid))); } catch { /* bozuk kayıt */ }
@@ -617,6 +640,7 @@ window.resetOnboardingGuide = async function() {
 };
 
 document.addEventListener('viewChanged', (e) => {
+    if (e.detail?.viewId === 'view-dashboard' && openTasks.length) paintLearnBox();
     if (e.detail?.viewId === 'view-dashboard' && currentUid && !_onboardingDismissedOrDone) {
         refreshOnboardingChecklist(currentUid);
     }

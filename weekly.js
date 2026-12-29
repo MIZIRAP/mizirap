@@ -3,6 +3,8 @@ import { db } from "./firebase-config.js";
 import { collection, doc, getDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { formatLocalDateYMD, formatMoney, getFinanceCurrency } from "./utils.js";
 import { fillCard } from "./brief.js";
+import { sleepText } from "./body-log.js";
+import { readingStats } from "./read-log.js";
 
 const num = (v) => Number(v) || 0;
 const whole = (n) => Math.round(n).toLocaleString('tr-TR');
@@ -21,11 +23,13 @@ async function readWeek(uid, now) {
     const since = daysBack(now, 13, 1)[0], today = formatLocalDateYMD(now);
     const rows = (name) => getDocs(query(col(name), where("dateStr", ">=", since), where("dateStr", "<=", today))).then(s => s.docs.map(d => d.data()));
     const one = (name, id) => getDoc(doc(col(name), id)).then(s => s.data() || {});
-    const [days, cal, water, workouts, stretches, txs, english, reading] = await Promise.all([
+    const months = [...new Set(daysBack(now, 6, 7).map(d => d.slice(0, 7)))];
+    const [days, cal, water, workouts, stretches, txs, english, reading, body, pages] = await Promise.all([
         Promise.all(daysBack(now, 13, 14).map(d => one("summary", `daily-${d}`).then(v => ({ ...v, day: d })))),
-        one("settings", "calories"), one("settings", "water"), rows("workout_logs"), rows("stretch_sessions"), rows("finance_transactions"), one("english", "progress"), one("reading", "progress")
+        one("settings", "calories"), one("settings", "water"), rows("workout_logs"), rows("stretch_sessions"), rows("finance_transactions"), one("english", "progress"), one("reading", "progress"),
+        rows("body_logs"), Promise.all(months.map(m => one("reading_days", m).then(d => [m, d.days || {}]))).then(Object.fromEntries)
     ]);
-    return { days, cal, water, workouts, stretches, txs, english, reading };
+    return { days, cal, water, workouts, stretches, txs, english, reading, body, pages };
 }
 
 /** Okunan iki haftalık kayıttan kart: { title, rows, tip, ask } ya da kayıt yoksa null */
@@ -57,6 +61,12 @@ export function composeWeek(data, now, money) {
     const minutes = Math.round(en.reduce((n, [, m]) => n + num(m), 0));
     const reads = split(Object.values(data.reading.sessions || {}), byDate)[0].length;
     if (minutes) rows.push({ icon: 'translate', view: 'view-english', text: `${en.length} gün İngilizce, toplam ${minutes} dakika` });
+    const [body] = split(data.body || [], byDate), slept = body.map(b => num(b.sleepMin)).filter(v => v > 0);
+    if (slept.length) rows.push({ icon: 'bedtime', view: 'view-body', text: `Günde ortalama ${sleepText(Math.round(mean(slept)))} uyku (${slept.length} gece)` });
+    const kilos = body.filter(b => num(b.weight) > 0).sort((a, b) => a.dateStr.localeCompare(b.dateStr)), shift = kilos.length > 1 ? num(kilos.at(-1).weight) - num(kilos[0].weight) : 0;
+    if (Math.abs(shift) >= 0.1) rows.push({ icon: 'monitor_weight', view: 'view-body', text: `Kilon bu hafta ${Math.abs(shift).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} kg ${shift > 0 ? 'arttı' : 'azaldı'}` });
+    const pages = readingStats(data.pages || {}, now).weekPages;
+    if (pages) rows.push({ icon: 'menu_book', view: 'view-books', text: `${whole(pages)} sayfa kitap okudun` });
     if (reads) rows.push({ icon: 'auto_stories', view: 'view-reading', text: `${reads} hızlı okuma egzersizi` });
     if (!rows.length) return null;
 

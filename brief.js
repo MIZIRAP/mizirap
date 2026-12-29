@@ -1,7 +1,9 @@
 // Ana ekrandaki sabah ve akşam özeti. Yalnızca kayıtlardan hesaplanır; Gemini'ye istek göndermez.
 import { db } from "./firebase-config.js";
 import { collection, doc, getDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml, formatLocalDateYMD, formatMoney, getFinanceCurrency, getNextSubscriptionDateStr, toMillisSafe } from "./utils.js";
+import { escapeHtml, formatLocalDateYMD, formatMoney, getFinanceCurrency, getNextSubscriptionDateStr, parseLocalDate, toMillisSafe } from "./utils.js";
+import { byDue, daysLeft, leftText } from "./task-log.js";
+import { backupAge } from "./backup-age.js";
 import { activeDrops, dropText } from "./price-watch.js";
 import { BUDGETS, budgetStatus, budgetText } from "./budget.js";
 
@@ -27,6 +29,18 @@ const keyOf = (now) => `${formatLocalDateYMD(now)}_${briefPeriod(now)}`;
 const closedKey = () => `miz_brief_closed_${currentUid}`;
 const isClosed = (now) => { try { return localStorage.getItem(closedKey()) === keyOf(now); } catch { return false; } };
 
+// Yedek uyarısı haftada bir gün çıkar, her sabah tekrarlanmaz
+function nudgeToday(today) {
+    const key = `miz_backup_nudge_${currentUid}`;
+    try {
+        const seen = localStorage.getItem(key);
+        if (seen === today) return true;
+        if (seen && (parseLocalDate(today) - parseLocalDate(seen)) / 86_400_000 < 7) return false;
+        localStorage.setItem(key, today);
+        return true;
+    } catch { return false; }
+}
+
 async function readData(uid, now) {
     const col = (name) => collection(db, "users", uid, name);
     const rows = (q) => getDocs(q).then(s => s.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })));
@@ -34,11 +48,12 @@ async function readData(uid, now) {
     const today = formatLocalDateYMD(now);
     const month = today.slice(0, 7);
     const since = dayStart(-1, now);
-    const [foods, water, cal, wat, meds, medLogs, subs, budgets, watch] = await Promise.all([
+    const [foods, water, cal, wat, meds, medLogs, subs, budgets, watch, tasks, backup] = await Promise.all([
         rows(query(col("calorieLogs"), where("createdAt", ">=", since))), rows(query(col("waterLogs"), where("createdAt", ">=", since))),
         settings("calories"), settings("water"),
         rows(col("meds_items")), rows(query(col("meds_logs"), where("dateStr", "==", today))),
-        rows(col("finance_subscriptions")), rows(col(BUDGETS)), settings("priceWatch")
+        rows(col("finance_subscriptions")), rows(col(BUDGETS)), settings("priceWatch"),
+        rows(query(col("tasks"), where("done", "==", false))), settings("backup")
     ]);
     // Bütçe yoksa ayın işlemleri boşuna okunmaz
     const [txs, categories] = budgets.length ? await Promise.all([
@@ -46,7 +61,7 @@ async function readData(uid, now) {
     ]) : [[], []];
     // Ucuzlama kaydı varsa listede hâlâ durduğuna bakılır
     const names = watch.drops?.length ? (await rows(col("shoppingList"))).filter(i => !i.done).map(i => String(i.title || i.name || '')) : [];
-    return { foods, water, cal, wat, meds, medLogs, subs, budgets, txs, categories, watch, names };
+    return { foods, water, cal, wat, meds, medLogs, subs, budgets, txs, categories, watch, names, tasks, backup };
 }
 
 /** Okunan kayıtlardan özet satırları: { title, rows: [{ icon, text, view }], tip, ask } ya da null */
@@ -84,6 +99,13 @@ export function composeBrief(data, now, money, buildDosesFn = null) {
         ? buildDosesFn(data.meds, data.medLogs, today).filter(d => d.med.frequency !== 'as_needed' && (d.status === 'pending' || d.status === 'snoozed'))
         : [];
     if (waiting.length) rows.push({ icon: 'medication', view: 'view-meds', text: `${waiting.length} ilaç/takviye dozu bekliyor, ilki ${waiting[0].time}` });
+
+    const work = (data.tasks || []).filter(t => t.dueDate && daysLeft(t, now) <= 7).sort(byDue);
+    if (work.length) rows.push({ icon: 'assignment', view: 'view-tasks', text: `${work[0].title}: ${leftText(work[0], now).toLocaleLowerCase('tr')}${work.length > 1 ? ` (+${work.length - 1} ödev)` : ''}` });
+    if (data.backup && morning) {
+        const age = backupAge(data.backup.lastDate, now);
+        if (age.old && nudgeToday(today)) rows.push({ icon: 'save', view: 'view-profile', text: age.days === null ? 'Hiç yedek almadın: Profil, Veri Yedekleme' : `Son yedeğin ${age.days} günlük: Profil, Veri Yedekleme` });
+    }
 
     const last = formatLocalDateYMD(dayStart(PAYMENT_DAYS, now));
     const tomorrow = formatLocalDateYMD(dayStart(1, now));

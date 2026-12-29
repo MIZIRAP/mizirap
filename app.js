@@ -381,6 +381,8 @@ const VIEW_MODULES = {
     'view-reminders': 'reminders',
     'view-games': 'games',
     'view-game': 'games',
+    'view-body': 'body',
+    'view-tasks': 'tasks',
     'view-reading': 'reading',
     'view-reading-session': 'reading',
     'view-english': 'english',
@@ -406,6 +408,8 @@ const MODULE_LOADERS = {
         _clearHooks.games = m.clearGames;
         m.initGames(uid);
     },
+    body: async (uid) => { const m = await import('./body.js'); _clearHooks.body = m.clearBody; m.initBody(uid); },
+    tasks: async (uid) => { const m = await import('./tasks.js'); _clearHooks.tasks = m.clearTasks; m.initTasks(uid); },
     reading: async (uid) => { const m = await import('./reading.js'); _clearHooks.reading = m.clearReading; m.initReading(uid); },
     english: async (uid) => { const m = await import('./english.js'); _clearHooks.english = m.clearEnglish; m.initEnglish(uid); },
     workout: async (uid) => {

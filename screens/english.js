@@ -18,7 +18,7 @@ mountScreen(/* html */`
             <h1 id="english-title">Öğrenme</h1>
             <button type="button" class="page-btn" id="english-settings" aria-label="Hedef ve düzey" title="Hedef ve düzey"><span class="material-symbols-rounded">tune</span></button>
         </header>
-        <div class="mzr-seg view-tabs" id="english-tabs"><button type="button" data-sibling="view-english" class="is-on" aria-pressed="true">İngilizce</button><button type="button" data-sibling="view-reading" class="" aria-pressed="false">Hızlı Okuma</button></div>
+        <div class="mzr-seg view-tabs" id="english-tabs"><button type="button" data-sibling="view-english" class="is-on" aria-pressed="true">İngilizce</button><button type="button" data-sibling="view-reading" class="" aria-pressed="false">Hızlı Okuma</button><button type="button" data-sibling="view-tasks" aria-pressed="false">Ödevler</button></div>
         <main id="english-home" class="w-full max-w-md mx-auto px-6 pt-2 pb-32"></main>
     </section>
 

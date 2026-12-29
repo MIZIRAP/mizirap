@@ -820,6 +820,55 @@ main .mzr-chips.is-scroll { margin-inline: -24px; padding-inline: 24px; }
 .swipe-row + .swipe-row > .lib-row::before { content: ''; position: absolute; top: 0; left: 66px; right: 0; height: 0.5px; background: var(--sep); }
 body.rb-busy { cursor: progress; }
 
+/* Zaman grafikleri (trend.js): Vücut ve Uyku, Okuma Düzeni */
+.tr-card { display: flex; flex-direction: column; gap: 16px; padding: 18px; }
+.tr-card .mzr-chips.is-scroll { margin-inline: -18px; padding-inline: 18px; }
+.tr-now { display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 19px; color: var(--label-2); }
+.tr-now small { font-size: 13px; line-height: 17px; }
+.tr-now strong { font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.022em; color: var(--label); font-variant-numeric: tabular-nums; }
+.tr-box { position: relative; height: 140px; }
+.tr-box svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.tr-path { fill: none; stroke: var(--blue); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.tr-area { fill: var(--blue); opacity: 0.1; }
+.tr-dot { position: absolute; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 2px var(--card); }
+.tr-line { position: absolute; left: 0; right: 0; border-top: 0.5px solid var(--sep); }
+.tr-line em { position: absolute; right: 0; bottom: 1px; font-size: 11px; line-height: 14px; font-style: normal; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.tr-line + .tr-line em { top: 2px; bottom: auto; }
+.tr-axis { display: flex; justify-content: space-between; margin-top: -8px; font-size: 12px; line-height: 16px; color: var(--label-2); }
+.tr-bars { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.tr-bars > div { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tr-bars small { height: 15px; font-size: 11px; line-height: 15px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.tr-bars > div > span { display: flex; align-items: flex-end; width: 100%; max-width: 28px; height: 96px; border-radius: 9px; background: var(--card); box-shadow: var(--inset-sm); overflow: hidden; }
+.tr-bars i { display: block; width: 100%; border-radius: 9px; background: color-mix(in srgb, var(--blue) 55%, var(--card)); }
+.tr-bars .is-on i { background: var(--blue); }
+.tr-bars b { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--label-2); }
+.tr-bars .is-on b { color: var(--blue); }
+.tr-goal { position: absolute; left: 0; right: 0; bottom: calc(20px + 96px * var(--at)); border-top: 1.5px dashed var(--label-2); opacity: 0.6; pointer-events: none; }
+.tr-goal-row { display: flex; align-items: center; gap: 10px; min-height: 48px; margin: -4px 0 -8px; padding: 10px 0 0; border: 0; border-top: 0.5px solid var(--sep); background: none; text-align: left; }
+.tr-goal-row .lib-bar { margin-bottom: 6px; }
+.tr-goal-row .material-symbols-rounded { flex: none; font-size: 20px; color: var(--label-2); }
+.mzr-row > .body-num:not(#_) { flex: 1; text-align: right; }
+
+/* Ödevler (tasks.js) */
+.task-tick { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
+.task-tick::before { content: ''; position: absolute; width: 26px; height: 26px; border-radius: 9px; background: var(--card); box-shadow: var(--inset-sm); }
+.task-tick .material-symbols-rounded { position: relative; font-size: 18px; color: transparent; }
+.task-tick[aria-checked="true"]::before { background: var(--green-fill); box-shadow: none; }
+.task-tick[aria-checked="true"] .material-symbols-rounded { color: #fff; }
+.task-row { padding-left: 6px; gap: 2px; }
+.task-row .lib-main { padding-left: 4px; }
+.task-row .lib-text small.text-red { color: var(--red); }
+.task-row .lib-text small.text-amber { color: var(--amber); }
+.task-row .lib-text small.text-blue { color: var(--blue); }
+.task-row.is-done .lib-text b, .task-step.is-done > span { color: var(--label-2); text-decoration: line-through; }
+.task-row.is-done .lib-text small.text-blue { color: var(--label-2); }
+.task-steps { display: flex; flex-direction: column; }
+.task-steps:empty { display: none; }
+.task-step { display: flex; align-items: center; min-height: 44px; }
+.task-step > span { flex: 1; min-width: 0; padding: 6px 4px; font-size: 15px; line-height: 20px; overflow-wrap: anywhere; color: var(--label); }
+.task-drop { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--label-2); }
+.task-drop .material-symbols-rounded { font-size: 20px; }
+
 /* Aktif antrenman: ağırlık ve tekrar düğmeleri karta sığar */
 #session-exercises-container .expandable-inner { padding: 0 12px 16px; }
 #session-exercises-container .expandable-inner .gap-4 { gap: 8px; }

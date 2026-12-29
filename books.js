@@ -1,10 +1,12 @@
 import "./screens/books.js";
 import { db } from "./firebase-config.js";
-import { collection, onSnapshot, serverTimestamp, doc, writeBatch, query, orderBy, limit, deleteField } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, onSnapshot, serverTimestamp, doc, writeBatch, query, orderBy, limit, deleteField, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, toMillisSafe, pickActiveBook, bookSummary, getLastActiveBookId, pendingEdit } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
-import { openSheet, closeSheet, showConfirm } from "./sheet.js";
+import { openSheet, closeSheet, showConfirm, showPrompt } from "./sheet.js";
+import { barsHtml } from "./trend.js";
+import { finishEstimate, finishMark, logPages, readingRef, readingStats } from "./read-log.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
 import { describe, fileIds, open, readFile, removeFile, saveFile, takeFile } from "./reader-files.js";
@@ -26,6 +28,7 @@ let newFile = null;             // eklenmekte olan kitabın dosyası
 let picking = { mode: 'add' };  // dosya seçici nereden açıldı: add (yeni kitap), edit (düzenleme) ya da card (karttan okuma)
 let allDone = false;
 let allMarks = false;
+let months = {}, goal = 0;      // okuma günlüğü (read-log.js) ve yıllık hedef
 
 const $ = (id) => document.getElementById(id);
 const activeBook = () => books.find(b => b.id === activeId) || null;
@@ -125,7 +128,7 @@ function saveEdit() {
     if (!book || !form) return;
     return withBusy($('book-edit-save'), "Kitap güncellenirken bir hata oluştu.", async () => {
         const read = Math.min(Number(book.readPages) || 0, form.totalPages);
-        const data = { ...form, readPages: form.status === 'finished' ? form.totalPages : read };
+        const data = { ...form, readPages: form.status === 'finished' ? form.totalPages : read, ...finishMark(book.status, form.status) };
         closeSheet('book-edit-modal');
         await commit(
             batch => batch.update(bookRef(book.id), { ...data, updatedAt: serverTimestamp() }),
@@ -343,13 +346,20 @@ function setPages(value) {
     if (readPages === now) return;
     const status = total && readPages >= total ? 'finished'
         : (readPages > 0 || book.status === 'finished') ? 'reading' : book.status;
+    if (!pageStart.has(book.id)) pageStart.set(book.id, { pages: now, status: book.status });
     pendingPages.set(book.id, { readPages, status });
     books = replaceBook(book.id, { readPages, status });
     renderActive();
 }
 
+const pageStart = new Map();     // yazılmayı bekleyen sayfa değişikliğinden önceki hâl
 const pendingPages = pendingEdit((id, data) => {
-    commit(batch => batch.update(bookRef(id), { ...data, updatedAt: serverTimestamp() }), books).catch(e => {
+    const from = pageStart.get(id) || { pages: data.readPages, status: data.status };
+    pageStart.delete(id);
+    commit(batch => {
+        batch.update(bookRef(id), { ...data, ...finishMark(from.status, data.status), updatedAt: serverTimestamp() });
+        logPages(batch, currentUid, from.pages, data.readPages);
+    }, books).catch(e => {
         console.error(e);
         alert("Sayfa kaydedilemedi.");
     });
@@ -369,8 +379,33 @@ function selectBook(book) {
 function render() {
     if (!activeBook()) setActive(pickActiveBook(books, getLastActiveBookId(currentUid))?.id || null);
     renderActive();
+    renderStats();
     renderList();
     renderMarks();
+}
+
+// ---------- Okuma düzeni ----------
+function renderStats() {
+    const box = $('book-stats'), now = new Date(), s = readingStats(months, now), year = String(now.getFullYear());
+    box.classList.toggle('hidden', !books.length);
+    if (!books.length) return;
+    const book = activeBook(), end = book && statusOf(book) === 'reading' ? finishEstimate(book, s.perDay, now) : null;
+    const done = books.filter(b => b.status === 'finished' && String(b.finishedAt || '').startsWith(year)).length;
+    const when = end && (end.days <= 1 ? 'yarın' : `${end.date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', ...(end.date.getFullYear() !== now.getFullYear() && { year: 'numeric' }) })} civarında`);
+    box.innerHTML = `<h2>Okuma Düzeni</h2>
+        <div class="mzr-card tr-card">
+            <div class="tr-now"><small>Son 7 gün</small><strong>${s.weekPages.toLocaleString('tr-TR')} sayfa</strong><span>${escapeHtml(end ? `Bu hızla ${when} bitirirsin` : s.weekPages ? `Günde ortalama ${Math.max(1, Math.round(s.perDay))} sayfa` : 'Sayfanı güncelledikçe burada birikir')}</span></div>
+            ${barsHtml(s.week.map((d, i) => ({ label: d.label, v: d.n, text: String(d.n), on: i === 6 })), 'Son 7 gün, sayfa')}
+            <button type="button" class="tr-goal-row" id="book-goal"><span class="lib-text"><b>${goal ? `${year} hedefi: ${done} / ${goal} kitap` : `${year} kitap hedefi koy`}</b>${goal ? `<i class="lib-bar"><i style="width:${Math.min(100, done / goal * 100)}%"></i></i>` : `<small>Bu yıl biten kitapların burada sayılır</small>`}</span><span class="material-symbols-rounded" aria-hidden="true">chevron_right</span></button>
+        </div>`;
+    $('book-goal').onclick = askGoal;
+}
+async function askGoal() {
+    const raw = await showPrompt(goal ? `Şu anki hedefin ${goal} kitap. Hedefi kaldırmak için 0 yaz.` : 'Bu yıl kaç kitap bitirmek istiyorsun?', { title: 'Yıllık kitap hedefi', type: 'number', ok: 'Kaydet' });
+    if (raw === null || !currentUid || String(raw).trim() === '') return;
+    const n = Math.round(Number(raw));
+    if (!(n >= 0 && n <= 500)) return alert('0 ile 500 arasında bir sayı yaz.');
+    setDoc(readingRef(currentUid, 'goal'), { books: n, updatedAt: serverTimestamp() }, { merge: true }).catch(e => { console.error(e); alert('Hedef kaydedilemedi.'); });
 }
 
 function renderActive() {
@@ -439,12 +474,17 @@ function startListener() {
         render();
         if (!snap.metadata.hasPendingWrites) loadFiles(!snap.metadata.fromCache);
     }, (error) => console.error("Kitaplar alınamadı:", error)));
+    registerFirestoreListener('reading_days', onSnapshot(collection(db, "users", currentUid, "reading_days"), (snap) => {
+        months = {}; goal = 0;
+        snap.docs.forEach(d => { if (d.id === 'goal') goal = Number(d.data().books) || 0; else months[d.id] = d.data().days || {}; });
+        renderStats();
+    }, (error) => console.error("Okuma günlüğü alınamadı:", error)));
 }
 
 document.addEventListener('viewChanged', (e) => {
     pendingPages.flush();
     if (e.detail.viewId === 'view-books') startListener();
-    else unregisterFirestoreListener('books');
+    else ['books', 'reading_days'].forEach(unregisterFirestoreListener);
 });
 
 export function initBooks(uid) {
@@ -481,7 +521,9 @@ export function initBooks(uid) {
 
 export function clearBooks() {
     pendingPages.cancel();
-    unregisterFirestoreListener('books');
+    pageStart.clear();
+    months = {}; goal = 0;
+    ['books', 'reading_days'].forEach(unregisterFirestoreListener);
     currentUid = null;
     books = [];
     activeId = null;

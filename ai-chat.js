@@ -16,6 +16,8 @@ import { openSheet, closeSheet, isSheetOpen, showConfirm } from "./sheet.js";
 import { deleteWithUndo, placeUndo } from "./undo.js";
 import { extraTools, extraDeclarations, AI_NOTES, bodyCareContext, learningContext, learningWeek, monthBudgets, libraryName } from "./ai-tools.js";
 import { budgetText } from "./budget.js";
+import { logMeasures } from "./body-log.js";
+import { finishMark, logPages } from "./read-log.js";
 import { canRecord, startRecording, MAX_SECONDS } from "./voice.js";
 
 // State
@@ -56,6 +58,7 @@ FİNANS KURALI:
 - Ödeme yöntemi listeleme/ekleme/silme için: list_payment_methods, add_payment_method, delete_payment_method.
 - Aylık sabit gider (kira, Netflix, Spotify, fatura vb.) yönetimi için: list_subscriptions, add_subscription, update_subscription (tutar, gün, ad değişikliği), toggle_subscription (durdur/devam ettir), delete_subscription. ÖNEMLİ: Kullanıcı yeni sabit gider eklemek istediğinde mesajında ödeme yöntemini belirtmediyse add_subscription aracını HEMEN ÇAĞIRMA; önce bağlamdaki FinPM listesindeki ödeme yöntemlerini (örn. Nakit, Banka Kartı, Kredi Kartı) belirterek hangi ödeme yöntemi ile ödeneceğini sor. Ödeme yöntemi netleşince add_subscription aracını ilgili paymentMethodId ile çağır.
 - Para birimi değişikliği için (TRY/USD/EUR/GBP) set_finance_currency kullan. Finans yanıtlarında kullanıcının aktif para birimini kullan.
+ÖDEV KURALI: 'Cumaya makale özeti var' gibi teslim tarihi olan işlerde add_task kullan, hatırlatma onunla birlikte kurulur. Uyku saatlerinde ('gece 1'de yattım, 8'de kalktım') log_sleep, kilo ve ölçü geçmişi sorusunda get_body_history, okuma hızı ve kitap hedefinde get_reading_stats kullan.
 PROGRAM OLUŞTURMA KURALI: Kullanıcı program veya hareket oluşturmanı istediğinde (örn. 'PPL oluştur'), önce get_user_workout_context aracını çağırarak kullanıcının geçmiş antrenman verilerini ve mevcut programlarını incele. Kullanıcının daha önce yaptığı hareketleri dikkate alarak makul, kişiselleştirilmiş bir program/hareket seti oluştur. 'PPL oluştur' gibi kısa bir istekte detay sorma: list_exercises ile ilgili kas gruplarının hareket adlarını al, sonra create_full_program ile bütün günleri ve hareketleri TEK çağrıda oluştur. Var olan programa ekleme için add_day_to_program ve add_exercise_to_day kullan. Kullanıcının özel isteğine (örn. 'sadece dambıl', bel ağrısı) uy. İlerleme ve kilo önerisi sorularında get_workout_history çağır. Yaptığı antrenmanı anlatırsa log_workout ile kaydet, 'antrenmanı başlat' dendiğinde start_workout kullan.
 HEDEF PROGRAMLAR (100 ŞINAV / 100 MEKİK / 50 BARFİKS) KURALI: Uygulamada pushup (100 Şınav), situp (100 Mekik) ve pullup (50 Barfiks) olmak üzere 3 adet 18 günlük 5 setlik hedef modülü vardır. Kullanıcı bunların durumunu/gününü/setlerini sorduğunda get_challenge_status, başlatmak/seviye belirlemek istediğinde start_challenge, bugünkü günü tamamladığını söylediğinde log_challenge_day aracını kullan.
 BÜTÇE KURALI: 'Market için ayda 8000 TL sınır' gibi isteklerde set_budget, durum sorusunda get_budgets, kaldırmada delete_budget kullan. Harcama ekleme sonucunda BÜTÇE uyarısı dönerse yanıtında kısaca söyle.
@@ -2461,6 +2464,7 @@ export async function executeAiTool(funcCall) {
                     updatedAt: serverTimestamp()
                 }, { merge: true });
                 updateSharedProfile(updates);
+                logMeasures(currentUid, updates).catch(err => console.error('Ölçü geçmişi yazılamadı:', err));
                 message = `Profil bilgileri güncellendi: ${Object.entries(updates).map(([k, v]) => `${k}=${v}`).join(', ')}.${ageNote}`;
 
             } else if (funcCall.name === "get_calorie_goal") {
@@ -2544,10 +2548,12 @@ export async function executeAiTool(funcCall) {
                 const total = Number(book.totalPages) || 0;
                 const readPages = total > 0 ? Math.min(newPage, total) : newPage;
                 const status = total > 0 && readPages >= total ? "finished" : "reading";
-                const next = { ...book, readPages, status, updatedAt: new Date() };
+                const done = finishMark(book.status, status);
+                const next = { ...book, readPages, status, ...done, updatedAt: new Date() };
                 try { localStorage.setItem('lastActiveBookId_' + currentUid, book.id); } catch {}
                 const batch = writeBatch(db);
-                batch.update(doc(userCol("books"), book.id), { readPages, status, updatedAt: serverTimestamp() });
+                batch.update(doc(userCol("books"), book.id), { readPages, status, ...done, updatedAt: serverTimestamp() });
+                logPages(batch, currentUid, book.readPages, readPages);
                 batch.set(getDailySummaryRef(currentUid), bookSummary(pickActiveBook(books.map(b => b.id === book.id ? next : b), book.id)), { merge: true });
                 await batch.commit();
                 message = `'${book.title}' ${status === 'finished' ? 'bitti olarak işaretlendi' : `${readPages}. sayfaya güncellendi`}.`;

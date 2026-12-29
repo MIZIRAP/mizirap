@@ -19,7 +19,8 @@ export const REMINDER_KINDS = {
     ogun: { label: 'Öğün', icon: 'restaurant', color: 'amber', view: 'view-calories' },
     ilac: { label: 'İlaç ve takviye', icon: 'medication', color: 'green', view: 'view-meds' },
     kitap: { label: 'Kitap', icon: 'menu_book', color: 'purple', view: 'view-books' },
-    uyku: { label: 'Uyku', icon: 'bedtime', color: 'purple', view: null }
+    odev: { label: 'Ödev', icon: 'assignment', color: 'blue', view: 'view-tasks' },
+    uyku: { label: 'Uyku', icon: 'bedtime', color: 'purple', view: 'view-body' }
 };
 const DAY_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 const LISTENER = 'reminders_all';

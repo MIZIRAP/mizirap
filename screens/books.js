@@ -36,6 +36,8 @@ mountScreen(/* html */`
                 <button type="button" id="book-empty-add" class="mzr-btn mzr-primary">İlk kitabını ekle</button>
             </section>
 
+            <section id="book-stats" class="hidden"></section>
+
             <!-- Okuyucuda altı çizilenler (karttaki kitap) -->
             <section id="book-marks" class="hidden">
                 <h2>Altını Çizdiklerim</h2>

@@ -95,6 +95,19 @@ mountScreen(/* html */`
                 <span class="material-symbols-rounded text-ink">chevron_right</span>
             </a>
 
+            <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="history.pushState({view: 'view-body'}, '', '?view=view-body'); window.showView('view-body'); return false;">
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
+                        <span class="material-symbols-rounded text-blue">monitor_weight</span>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm text-ink">Vücut ve Uyku</h4>
+                        <p class="text-xs font-medium text-ink-2 mt-0.5">Kilo, ölçü ve uyku geçmişin</p>
+                    </div>
+                </div>
+                <span class="material-symbols-rounded text-ink">chevron_right</span>
+            </a>
+
             <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="window.openChallenge('pushup'); return false;">
                 <div class="flex items-center gap-4">
                     <div class="w-10 h-10 rounded-full bg-page flex items-center justify-center" style="background-color: var(--bg); box-shadow: var(--inset);">
