@@ -6,13 +6,14 @@ import { registerFirestoreListener, unregisterFirestoreListener } from "./listen
 import { closeSheet, openSheet, showConfirm } from "./sheet.js";
 import { GAMES } from "./games-list.js";
 import { HINT_COST, START_COINS, coinBalance, hintButtonHtml, hintCost, insufficientCoinsText, winCoins } from "./games-coins.js";
+import { levelLock, levelScore } from "./games-locks.js";
 import { gearOf, lootOf, perkCost, weaponCost } from "./squad-gear.js";
 import { TILES, confetti } from "./game-fx.js";
 import { formatLocalDateYMD } from "./utils.js";
 import { gamesWon, paintGamesBox } from "./dashboard.js";
 import { buzz, fx, fxPrefs, isIos, setFxPrefs, soundActive, wakeSound } from "./game-sound.js";
 
-const EMPTY = { best: {}, wins: {}, coins: 0, squad: {} };
+const EMPTY = { best: {}, wins: {}, levelWins: {}, coins: 0, squad: {} };
 
 let currentUid = null;
 let progress = EMPTY;
@@ -94,6 +95,7 @@ function upgradeSquad(kind, id) {
 }
 async function openArmory(onChange) {
     const { armoryHtml } = await import('./squad-armory.js'), list = $('game-level-list');
+    listKind = null;
     $('game-level-title').textContent = 'Cephanelik';
     const draw = () => { list.innerHTML = armoryHtml(squadGear(), squadLoot()); };
     list.onclick = (e) => {
@@ -156,6 +158,7 @@ function bindFx() {
 }
 
 function openBankInfo() {
+    listKind = null;
     $('game-level-title').textContent = 'Altın Kumbarası';
     $('game-level-list').onclick = null;
     const total = loaded ? `${balance()} altın` : 'Yükleniyor…';
@@ -201,6 +204,12 @@ export async function saveResult({ id, kind }, won, value, earnedCoins = 0) {
         progress = { ...progress, best: { ...progress.best, [id]: best } };
     }
     if (won) {
+        // Zorluk kilidi için: hangi zorlukta kaç kez kazanıldı
+        const level = id.slice(kind.length + 1), count = levelScore(kind, level, { ...progress, best: old === undefined ? {} : { [id]: old } }) + 1;
+        if (GAMES[kind].record !== 'section') {
+            change.levelWins = { [id]: loaded ? count : increment(1) };
+            progress = { ...progress, levelWins: { ...progress.levelWins, [id]: count } };
+        }
         change.wins = { [kind]: increment(1) };
         progress = { ...progress, wins: { ...progress.wins, [kind]: (Number(progress.wins[kind]) || 0) + 1 } };
     }
@@ -251,12 +260,13 @@ function listen() {
     listening = true;
     registerFirestoreListener('games', onSnapshot(progressDoc(), (snap) => {
         const d = snap.data() || {};
-        progress = { best: d.best || {}, wins: d.wins || {}, coins: Number(d.coins) || 0, squad: d.squad || {} };
+        progress = { best: d.best || {}, wins: d.wins || {}, levelWins: d.levelWins || {}, coins: Number(d.coins) || 0, squad: d.squad || {} };
         if (snap.exists() || !snap.metadata.fromCache) loaded = true;
         if (loaded && heldLoot) { const n = heldLoot; heldLoot = 0; writeSquad({}, n); }
         flushPendingEnds();
         renderCoins();
         renderHub();
+        if (listKind && document.getElementById('game-level-list').dataset.kind === listKind) drawLevels(listKind);
     }, (err) => console.error('Oyun rekorları okunamadı:', err)));
 }
 
@@ -283,10 +293,29 @@ function renderHub() {
 // Bitmiş günün kelimesi de saklanır ama yarım kalan sayılmaz
 const isHalf = (save) => Boolean(save) && !save.state?.done && !save.state?.pendingEnd && (!save.state?.day || save.state.day === formatLocalDateYMD() || !save.daily);
 
+let listKind = null;        // zorluk listesi açık olan oyun
+/** Yarım kalan oyun, kilit sonradan gelmiş olsa da sürdürülebilir */
+const lockOf = (kind, level, saves = readSaves()) => {
+    const lock = levelLock(kind, level, progress);
+    return !lock || isHalf(saves[`${kind}-${level}`]) ? null : loaded ? lock : { text: 'Kayıtların okunuyor' };
+};
 function openLevels(kind) {
+    listKind = kind;
+    $('game-level-title').textContent = GAMES[kind].name;
+    drawLevels(kind);
+    $('game-level-list').onclick = (e) => {
+        const level = e.target.closest('[data-level]')?.dataset.level;
+        if (!level) return;
+        if (lockOf(kind, level)) { fx('no'); return; }
+        closeSheet('game-level-modal');
+        fx('start');
+        startLevel(kind, level);
+    };
+    openSheet('game-level-modal');
+}
+function drawLevels(kind) {
     const g = GAMES[kind];
     const saves = readSaves();
-    $('game-level-title').textContent = g.name;
     let group = null;
     $('game-level-list').innerHTML = Object.entries(g.levels).map(([level, l]) => {
         const id = `${kind}-${level}`;
@@ -296,16 +325,11 @@ function openLevels(kind) {
         const sub = [solved ? 'Bugünkü bitti' : isHalf(saves[id]) ? 'Yarım kaldı' : about, best !== undefined ? RECORDS[g.record].text(best, g, l) : ''].filter(Boolean).join(' · ');
         const maxCoins = winCoins(kind, level, 3);
         const head = l.group && l.group !== group ? `<p class="gm-group">${group = l.group}</p>` : '';
+        const lock = lockOf(kind, level, saves);
+        if (lock) return `${head}<button type="button" class="mzr-row mzr-row-btn gm-locked" data-level="${level}" aria-disabled="true"><span class="mzr-row-label">${l.name}<small>${lock.text}</small>${lock.need ? `<i class="gm-lock-bar"><i style="width:${Math.min(100, lock.have / lock.need * 100)}%"></i></i>` : ''}</span>${icon('lock')}</button>`;
         return `${head}<button type="button" class="mzr-row mzr-row-btn" data-level="${level}"><span class="mzr-row-label">${l.name}<small>${sub}</small></span><span class="gm-level-coin" aria-label="3 yıldızda ${maxCoins} altın">${coinIcon()}+${maxCoins}</span>${icon('chevron_right')}</button>`;
     }).join('');
-    $('game-level-list').onclick = (e) => {
-        const level = e.target.closest('[data-level]')?.dataset.level;
-        if (!level) return;
-        closeSheet('game-level-modal');
-        fx('start');
-        startLevel(kind, level);
-    };
-    openSheet('game-level-modal');
+    $('game-level-list').dataset.kind = kind;
 }
 
 const startLevel = (kind, level) => startGame({ id: `${kind}-${level}`, kind, level });
@@ -313,6 +337,7 @@ const startLevel = (kind, level) => startGame({ id: `${kind}-${level}`, kind, le
 /** Asistanın açtığı oyun. Oyunlar ekranı açıkken çağrılır; rekorlar gelince başlar ki bölümler baştan başlamasın. */
 export async function startFromAssistant(kind, level) {
     for (let i = 0; i < 60 && !loaded; i++) await new Promise(r => setTimeout(r, 50));
+    if (lockOf(kind, level)) return openLevels(kind);
     startLevel(kind, level);
 }
 
@@ -394,8 +419,10 @@ function endGame(g, result) {
     const earned = won ? starsOf(type, result) : 0;
     const earnedCoins = won && earned ? winCoins(g.kind, g.level, earned) : 0;
     const newTotal = coinBalance((Number(progress.coins) || 0) + earnedCoins);
+    const wasLocked = Object.keys(type.levels).filter(l => levelLock(g.kind, l, progress));
     // Puanlı oyunlarda kaybedilen oyun da rekor olabilir; kaybedilen oyun 0 altın verir
     if (won || type.record === 'score') saveResult(g, won, value, earnedCoins);
+    const opened = wasLocked.filter(l => !levelLock(g.kind, l, progress));
     if (result.after) result.html = result.after();      // kayıttan sonra hesaplanan bölüm
     const note = type.record === 'time' ? (isBest ? ', yeni rekorun' : best !== undefined ? `, rekorun ${clock(best)}` : '') : isBest && type.record !== 'section' ? ', yeni rekorun' : '';
     const coinHtml = won && earned && earnedCoins > 0
@@ -410,7 +437,7 @@ function endGame(g, result) {
             ? `<div class="gm-result"><span>${type.record === 'score' ? `${value} puan` : 'Süre'}</span><span>${clock(g.seconds)}${note}</span></div>`
             : '';
     $('game-end-title').textContent = result.title || (won ? 'Kazandın' : 'Bitti');
-    $('game-end-body').innerHTML = `${result.picture ? `<div class="gm-picture">${result.picture}</div>` : ''}${result.after ? '' : result.html || ''}${result.text ? `<p class="mzr-text">${result.text}</p>` : ''}${resultBlock}${result.after ? result.html : ''}`;
+    $('game-end-body').innerHTML = `${result.picture ? `<div class="gm-picture">${result.picture}</div>` : ''}${result.after ? '' : result.html || ''}${result.text ? `<p class="mzr-text">${result.text}</p>` : ''}${resultBlock}${opened.map(l => `<p class="gm-opened">${icon('lock_open')}<span><b>${type.levels[l].group ? `${type.levels[l].group}, ` : ''}${type.levels[l].name}</b> açıldı</span></p>`).join('')}${result.after ? result.html : ''}`;
     // Bitiş anında ekrandan çıkıldıysa sonuç kaydedilir, pencere açılmaz
     if (!isShown('view-game')) { dropGame(); renderHub(); return; }
     const next = $('game-end-next');
@@ -494,6 +521,7 @@ export function initGames(uid) {
     $('game-restart').addEventListener('click', restart);
     $('game-help').addEventListener('click', () => {
         if (!game) return;
+        listKind = null;
         $('game-level-title').textContent = 'Nasıl oynanır?';
         $('game-level-list').onclick = null;
         $('game-level-list').innerHTML = GAMES[game.kind].help.split('\n\n').map(t => `<p class="mzr-text gm-help">${t}</p>`).join('');

@@ -1711,7 +1711,7 @@ export const extraTools = {
         }
     },
     start_game: {
-        description: "Bir oyunu açar; sohbet kapanır. Zorluk söylenmediyse orta açılır.",
+        description: "Bir oyunu açar; sohbet kapanır. Zorluklar sırayla açılır; söylenmediyse uygun olan seçilir.",
         props: { game: ONE_OF(["squad", "batak", "sudoku", "mines", "nonogram", "n2048", "kelime", "tubes", "rope", "solitaire", "memory"], "squad: Takım Koşusu, mines: mayın tarlası, n2048: 2048, kelime: kelime tahmini, tubes: renk sıralama, memory: hafıza kartları, rope: ip çözme (3B)"), level: STR("kolay, orta, zor, usta; sudokuda uzman, kelimede gunluk; batakta tek-kolay ya da esli-orta gibi") },
         required: ["game"], instant: true,
         describe: a => `🎮 Oyunu Aç: ${a.game}${a.level ? ` (${a.level})` : ''}`,
@@ -1719,9 +1719,12 @@ export const extraTools = {
             const { GAMES } = await import("./games-list.js");
             const g = GAMES[a.game];
             if (!g) throw new Error("Böyle bir oyun yok.");
+            const [{ defaultLevel, levelLock }, saved] = await Promise.all([import("./games-locks.js"), learningDoc(ctx, 'games', 'progress')]);
             const ids = Object.keys(g.levels), asked = foldText(textOf(a.level)).replace(/\s+/g, '-');
-            const level = ids.find(id => id === asked) || (asked && ids.find(id => id.endsWith(`-${asked}`))) || (asked ? null : ids.find(id => /(^|-)orta$/.test(id)) || ids[0]);
+            const level = ids.find(id => id === asked) || (asked && ids.find(id => id.endsWith(`-${asked}`))) || (asked ? null : defaultLevel(a.game, saved));
             if (!level) throw new Error(`Bu oyunun zorlukları: ${ids.join(', ')}.`);
+            const lock = levelLock(a.game, level, saved);
+            if (lock) throw new Error(`${g.name} ${g.levels[level].name} henüz kilitli. ${lock.text}.`);
             await openView(ctx, 'view-games');
             const { startFromAssistant } = await import("./games.js");
             await startFromAssistant(a.game, level);

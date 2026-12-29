@@ -200,3 +200,15 @@ test('asistan: alışkanlık yalnızca yeterince tekrarlanınca önerilir', asyn
     assert.deepEqual(found.map(h => h.note), ['Her zamanki kahvaltısı: Yulaf 60 g', 'Ödeme yöntemi söylemezse Banka kartı seçilsin', 'Antrenman günleri: pazartesi']);
     assert.deepEqual(findHabits({ foods: foods.slice(0, 4), txs: txs.slice(0, 5) }, now), []);
 });
+test('oyun kilitleri: zorluklar sırayla açılır, oynanmış olan kapanmaz', async () => {
+    const { defaultLevel, levelLock, openLevelIds } = await import('../games-locks.js'), { GAMES } = await import('../games-list.js');
+    for (const [kind, g] of Object.entries(GAMES)) assert.deepEqual(openLevelIds(kind, {}), Object.keys(g.levels).filter(l => g.levels[l].daily || /(^|-)kolay$/.test(l)), kind);
+    assert.equal(levelLock('rope', 'orta', { best: { 'rope-kolay': 9 } }).have, 9);
+    assert.equal(levelLock('rope', 'orta', { best: { 'rope-kolay': 10 } }), null);
+    assert.ok(levelLock('rope', 'zor', { best: { 'rope-kolay': 60 } }));
+    assert.equal(levelLock('rope', 'usta', { best: { 'rope-usta': 2 } }), null);
+    assert.ok(levelLock('sudoku', 'orta', { best: { 'sudoku-kolay': 300 }, wins: { sudoku: 9 }, levelWins: { 'sudoku-kolay': 2 } }));
+    assert.equal(levelLock('sudoku', 'orta', { best: { 'sudoku-kolay': 300 }, wins: { sudoku: 9 } }), null);
+    assert.ok(levelLock('batak', 'tek-orta', { best: { 'batak-tek-kolay': 12 }, wins: {} }));
+    assert.deepEqual([defaultLevel('memory', {}), defaultLevel('kelime', {}), defaultLevel('tubes', { best: { 'tubes-kolay': 10 } })], ['kolay', 'kolay', 'orta']);
+});
