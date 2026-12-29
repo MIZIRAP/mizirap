@@ -558,8 +558,9 @@ async function initToolsSorting(uid) {
 
     try {
         const data = await fetchSharedProfile(uid);
-        if (data && data.toolsOrder) {
+        if (data && Array.isArray(data.toolsOrder)) {
             data.toolsOrder.forEach(id => {
+                if (typeof id !== 'string' || !/^[a-z0-9_-]+$/i.test(id)) return;
                 const el = grid.querySelector(`[data-tool-id="${id}"]`);
                 if (el) grid.appendChild(el);
             });

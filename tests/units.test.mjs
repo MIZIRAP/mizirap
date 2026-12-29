@@ -212,3 +212,17 @@ test('oyun kilitleri: zorluklar sırayla açılır, oynanmış olan kapanmaz', a
     assert.ok(levelLock('batak', 'tek-orta', { best: { 'batak-tek-kolay': 12 }, wins: {} }));
     assert.deepEqual([defaultLevel('memory', {}), defaultLevel('kelime', {}), defaultLevel('tubes', { best: { 'tubes-kolay': 10 } })], ['kolay', 'kolay', 'orta']);
 });
+test('güvenlik: görsel ve market bağlantıları doğrulanır', async () => {
+    const { storeUrl } = await import('../market-data.js');
+    assert.equal(U.isSafeImageUrl('https://example.com/a.jpg'), true);
+    assert.equal(U.isSafeImageUrl('data:image/jpeg;base64,AA=='), true);
+    assert.equal(U.isSafeImageUrl('blob:https://mizirap.github.io/1', { allowBlob: true }), true);
+    assert.equal(U.isSafeImageUrl('blob:https://mizirap.github.io/1'), false);
+    assert.equal(U.isSafeImageUrl('data:image/svg+xml;base64,PHN2Zz4='), false);
+    assert.equal(U.isSafeImageUrl('javascript:alert(1)'), false);
+    assert.equal(U.isSafeImageUrl('http://example.com/a.jpg'), false);
+    assert.equal(storeUrl('migros', { t: 'Süt', u: { migros: 1000 } }), 'https://www.migros.com.tr/urun-p-3e8');
+    assert.equal(storeUrl('migros', { t: 'Süt', u: { migros: 'bad' } }), 'https://www.migros.com.tr/arama?q=S%C3%BCt');
+    assert.equal(storeUrl('sok', { t: 'Süt', u: { sok: '/urun-123' } }), 'https://www.sokmarket.com.tr/urun-123');
+    assert.equal(storeUrl('bim', { t: 'Süt', u: { bim: 'aktuel-urunler/a' } }), 'https://www.bim.com.tr/aktuel-urunler/a');
+});

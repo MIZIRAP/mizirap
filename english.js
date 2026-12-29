@@ -425,7 +425,7 @@ const STARTERS = {
             // Sözlük bütün düzeylerin kelimelerinden kurulur; ilk dokunuşta bir kez iner
             books.dictionary ||= Promise.all([import('./english/sozluk.js'), ...LEVELS.map(l => units(l.id))]).then(([small, ...all]) => buildDictionary(all.flat(), small.default)).catch(err => { delete books.dictionary; throw err; });
             const found = lookup(await books.dictionary.catch(() => new Map()), token);
-            const link = `<a class="mzr-link en-dict" target="_blank" rel="noopener" href="https://dictionary.cambridge.org/dictionary/english-turkish/${encodeURIComponent((found?.w || token).toLowerCase())}">Cambridge sözlüğünde aç</a>`;
+            const link = `<a class="mzr-link en-dict" target="_blank" rel="noopener noreferrer" href="https://dictionary.cambridge.org/dictionary/english-turkish/${encodeURIComponent((found?.w || token).toLowerCase())}">Cambridge sözlüğünde aç</a>`;
             if (found?.ex) { wordCard(found, link); return; }
             $('english-word-modal-title').textContent = token;
             $('english-word-modal-body').innerHTML = `<p class="mzr-text ${found ? 'en-meaning' : ''}">${found ? esc(found.t) : /^[A-Z]/.test(token) ? 'Bu bir özel ad olabilir, program sözlüğünde yok.' : 'Bu kelime program sözlüğünde yok.'}</p><div class="en-says">${speakButton('Dinle')}</div>${link}`;

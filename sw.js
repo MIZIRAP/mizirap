@@ -4,7 +4,7 @@
 // - Network-first (with cache fallback) for same-origin HTML & JS so updates appear immediately
 // - Never intercept Firestore / Auth / Gemini API calls
 
-const CACHE_NAME = 'mizirap-static-v91';
+const CACHE_NAME = 'mizirap-static-v92';
 // Yazı tipleri, Firebase ve jsDelivr dosyaları sürümlü adreslerden gelir; yeni yayında silinip yeniden indirilmez
 const VENDOR_CACHE = 'mizirap-vendor-v1';
 // İlk kullanımda inen ağır dosyalar (three-lite, assets/squad, english/*, games.css); uygulama güncellenince silinmez
@@ -227,9 +227,11 @@ self.addEventListener('push', (event) => {
 // Bildirime dokununca açık uygulama öne gelir, yoksa ilgili ekranla açılır
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
+    const rawView = event.notification.data?.view;
+    const safeView = typeof rawView === 'string' && /^view-[a-z0-9-]+$/i.test(rawView) ? `./?view=${encodeURIComponent(rawView)}` : './';
     event.waitUntil(
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) =>
-            list.length ? list[0].focus() : self.clients.openWindow(event.notification.data?.view ? `./?view=${event.notification.data.view}` : './')
+            list.length ? list[0].focus() : self.clients.openWindow(safeView)
         )
     );
 });

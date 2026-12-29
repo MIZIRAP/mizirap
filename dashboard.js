@@ -246,6 +246,7 @@ async function initWidgetSorting(uid) {
         }
         const merged = { books: 'library', movies: 'library', english: 'learn', reading: 'learn' };
         new Set(order.map(id => merged[id] || id)).forEach(id => {
+            if (typeof id !== 'string' || !/^[a-z0-9_-]+$/i.test(id)) return;
             const el = grid.querySelector(`[data-widget-id="${id}"]`);
             if (el) frag.appendChild(el);
         });

@@ -4,6 +4,9 @@
 import { DurableObject } from "cloudflare:workers";
 
 const MAX_TIMES = 1000;
+const MAX_DEVICES = 20;
+const CERT_TTL_MS = 3_600_000;
+const CERT_MISS_COOLDOWN_MS = 60_000;
 const HOSTS = [/^fcm\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)push\.apple\.com$/, /(^|\.)notify\.windows\.com$/];
 const enc = new TextEncoder();
 const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -40,6 +43,8 @@ export default {
 
             const uid = await userOf(request, env);
             if (!uid) return reply({ error: "Giriş gerekli" }, 401);
+            const declaredLen = Number(request.headers.get("content-length"));
+            if (Number.isFinite(declaredLen) && declaredLen > 60_000) return reply({ error: "Çok büyük" }, 413);
             const text = await request.text();
             if (text.length > 60_000) return reply({ error: "Çok büyük" }, 413);
             const payload = JSON.parse(text || "{}");
@@ -95,6 +100,7 @@ export default {
                 baseRev: typeof payload.baseRev === "number" ? payload.baseRev : undefined
             });
             if (res?.stale) return reply({ ok: false, stale: true, rev: res.rev }, 409);
+            if (res?.limitReached) return reply({ error: "Çok fazla cihaz kayıtlı" }, 429);
             return reply(res);
         } catch (err) {
             console.error(err);
@@ -107,14 +113,17 @@ const keys = (env) => env.KEYS.get(env.KEYS.idFromName("vapid"));
 function allowed(endpoint, env) {
     try {
         const url = new URL(endpoint);
-        return (url.protocol === "https:" && HOSTS.some(h => h.test(url.hostname))) || Boolean(env.TEST_PUSH && url.origin === env.TEST_PUSH);
+        if (env.TEST_PUSH && url.origin === env.TEST_PUSH) return true;
+        return url.protocol === "https:" && !url.username && !url.password && !url.port && HOSTS.some(h => h.test(url.hostname));
     } catch { return false; }
 }
 
 // ---------- Firebase oturumu ----------
 let certs = null;       // { at, keys }
 async function userOf(request, env) {
-    const token = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
+    const authHeader = request.headers.get("authorization") || "";
+    if (!authHeader.startsWith("Bearer ")) return null;
+    const token = authHeader.slice(7).trim();
     if (env.TEST_TOKEN && token === env.TEST_TOKEN) return "test";
     const [head, body, sign] = token.split(".");
     if (!sign) return null;
@@ -124,10 +133,17 @@ async function userOf(request, env) {
         const now = Date.now() / 1000;
         if (alg !== "RS256" || claims.aud !== env.PROJECT_ID || claims.iss !== `https://securetoken.google.com/${env.PROJECT_ID}` || !(claims.exp > now) || !(claims.iat <= now + 60) || !claims.sub) return null;
         if (claims.email_verified !== true && claims.firebase?.sign_in_provider !== "anonymous") return null;
-        if (!certs || Date.now() - certs.at > 3_600_000 || !certs.keys.some(k => k.kid === kid)) {
-            certs = { at: Date.now(), keys: (await (await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com")).json()).keys };
+        const nowMs = Date.now();
+        const expired = !certs || nowMs - certs.at > CERT_TTL_MS;
+        const kidMissing = !certs?.keys?.some(k => k.kid === kid);
+        if (expired || (kidMissing && nowMs - certs.at > CERT_MISS_COOLDOWN_MS)) {
+            const res = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
+            if (res.ok) {
+                const jwks = await res.json();
+                if (Array.isArray(jwks?.keys)) certs = { at: nowMs, keys: jwks.keys };
+            }
         }
-        const jwk = certs.keys.find(k => k.kid === kid);
+        const jwk = certs?.keys?.find(k => k.kid === kid);
         if (!jwk) return null;
         const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
         return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, fromB64url(sign), enc.encode(`${head}.${body}`)) ? claims.sub : null;
@@ -213,6 +229,9 @@ export class Device extends DurableObject {
     async userPutDevice({ userKey, deviceId, endpoint, wantReminders, wantMeds, reminderTimes, medTimes, baseRev }) {
         const stored = Object.fromEntries(await this.ctx.storage.get(["devices", "reminderTimes", "medTimes", "rev"]));
         const devices = { ...(stored.devices || {}) };
+        if (!(deviceId in devices) && Object.keys(devices).length >= MAX_DEVICES) {
+            return { ok: false, limitReached: true };
+        }
         const rev = Number(stored.rev) || 0;
         const hasRem = Array.isArray(reminderTimes);
         const hasMed = Array.isArray(medTimes);

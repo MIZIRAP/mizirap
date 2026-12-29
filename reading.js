@@ -158,7 +158,7 @@ function weekRow(week, step) {
 }
 
 function openInfo() {
-    const source = (key) => `<a href="${SOURCES[key][1]}" target="_blank" rel="noopener">${SOURCES[key][0]}</a>`;
+    const source = (key) => `<a href="${SOURCES[key][1]}" target="_blank" rel="noopener noreferrer">${SOURCES[key][0]}</a>`;
     const block = ([title, text, key]) => `<div class="rd-find"><h3>${title}</h3><p class="mzr-text">${text}</p>${source(key)}</div>`;
     $('reading-info-body').innerHTML = `
         <p class="mzr-text">Yetişkinler ana dilinde sessiz okurken dakikada ortalama 238 kelime okuyor. Bu, 190 çalışmanın ortalaması ve ağırlıkla İngilizce metinlerden geliyor. Türkçede ekler yüzünden kelimeler uzundur, sayın daha düşük çıkabilir. Kendini başlangıcınla karşılaştır. ${source('brysbaert')}</p>

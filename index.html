@@ -4,6 +4,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' data: blob:; worker-src 'self' blob:; frame-src 'self' https://mylife-bfacc.firebaseapp.com https://accounts.google.com; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com wss://*.firebaseio.com https://apis.google.com https://mizirap.sboratektas.workers.dev https://api.marketfiyati.org.tr https://harita.marketfiyati.org.tr https://raw.githubusercontent.com https://world.openfoodfacts.org https://cdn.jsdelivr.net https://www.gstatic.com https://fonts.googleapis.com https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'">
     <meta name="description" content="MIZIRAP: Kişisel antrenman, kalori, su ve yaşam takip asistanı.">
     <title>My Life Dashboard</title>
     <link href="tailwind-build.css?v=20261228-3" rel="stylesheet" />
@@ -17,8 +19,8 @@
         <script type="importmap">
     {
       "imports": {
-        "./app.js": "./app.js?v=20261229-11",
-        "./dashboard.js": "./dashboard.js?v=20261229-11",
+        "./app.js": "./app.js?v=20261229-12",
+        "./dashboard.js": "./dashboard.js?v=20261229-12",
         "./calories.js": "./calories.js?v=20261229-8",
         "./water.js": "./water.js?v=20261227-13",
         "./workout.js": "./workout.js?v=20261229-5",
@@ -26,24 +28,24 @@
         "./listenerManager.js": "./listenerManager.js?v=20261208-1",
         "./firebase-config.js": "./firebase-config.js?v=20261208-1",
         "./auth.js": "./auth.js?v=20261228-1",
-        "./profile.js": "./profile.js?v=20261229-11",
+        "./profile.js": "./profile.js?v=20261229-12",
         "./finance.js": "./finance.js?v=20261229-8",
-        "./tools.js": "./tools.js?v=20261229-5",
-        "./ai-chat.js": "./ai-chat.js?v=20261229-12",
+        "./tools.js": "./tools.js?v=20261229-6",
+        "./ai-chat.js": "./ai-chat.js?v=20261229-13",
         "./activeSession.js": "./activeSession.js?v=20261229-9",
-        "./reader.js": "./reader.js?v=20261229-6",
+        "./reader.js": "./reader.js?v=20261229-7",
         "./reader-files.js": "./reader-files.js?v=20261229-1",
         "./reader-words.js": "./reader-words.js?v=20261228-10",
         "./screens/reader.js": "./screens/reader.js?v=20261228-10",
-        "./books.js": "./books.js?v=20261229-8",
+        "./books.js": "./books.js?v=20261229-9",
         "./movies.js": "./movies.js?v=20261229-8",
         "./shopping.js": "./shopping.js?v=20261228-9",
         "./market.js": "./market.js?v=20261228-9",
-        "./market-data.js": "./market-data.js?v=20261228-9",
+        "./market-data.js": "./market-data.js?v=20261229-1",
         "./market-match.js": "./market-match.js?v=20261227-4",
         "./history.js": "./history.js?v=20261228-1",
         "./exerciseDetail.js": "./exerciseDetail.js?v=20261227-14",
-        "./utils.js": "./utils.js?v=20261229-7",
+        "./utils.js": "./utils.js?v=20261229-8",
         "./challenges.js": "./challenges.js?v=20261229-5",
         "./meds.js": "./meds.js?v=20261229-5",
         "./photoCaloriesCore.js": "./photoCaloriesCore.js?v=20261216-1",
@@ -52,7 +54,7 @@
         "./fluid.js": "./fluid.js?v=20261229-6",
         "./sheet.js": "./sheet.js?v=20261226-1",
         "./finance-charts.js": "./finance-charts.js?v=20261227-12",
-        "./stretch.js": "./stretch.js?v=20261228-2",
+        "./stretch.js": "./stretch.js?v=20261229-1",
         "./stretch-data.js": "./stretch-data.js?v=20261225-19",
         "./stretch-moves.js": "./stretch-moves.js?v=20261225-20",
         "./stretch-figure.js": "./stretch-figure.js?v=20261227-13",
@@ -82,11 +84,11 @@
         "./sudoku.js": "./sudoku.js?v=20261226-2",
         "./mines.js": "./mines.js?v=20261226-1",
         "./screens/games.js": "./screens/games.js?v=20261229-5",
-        "./reading.js": "./reading.js?v=20261227-13",
+        "./reading.js": "./reading.js?v=20261229-1",
         "./reading-plan.js": "./reading-plan.js?v=20261227-13",
         "./reading-data.js": "./reading-data.js?v=20261227-1",
         "./screens/reading.js": "./screens/reading.js?v=20261229-6",
-        "./english.js": "./english.js?v=20261228-10",
+        "./english.js": "./english.js?v=20261229-1",
         "./english-core.js": "./english-core.js?v=20261227-3",
         "./english-play.js": "./english-play.js?v=20261227-3",
         "./english-puzzle.js": "./english-puzzle.js?v=20261226-1",
@@ -139,7 +141,7 @@
         "./brief.js": "./brief.js?v=20261229-11",
         "./backup-age.js": "./backup-age.js?v=20261229-6",
         "./body-log.js": "./body-log.js?v=20261229-6",
-        "./body.js": "./body.js?v=20261229-6",
+        "./body.js": "./body.js?v=20261229-7",
         "./read-log.js": "./read-log.js?v=20261229-6",
         "./screens/body.js": "./screens/body.js?v=20261229-6",
         "./screens/tasks.js": "./screens/tasks.js?v=20261229-11",
@@ -178,11 +180,11 @@
       }
     }
     </script>
-    <link rel="modulepreload" href="app.js?v=20261229-11">
-    <link rel="modulepreload" href="dashboard.js?v=20261229-11">
+    <link rel="modulepreload" href="app.js?v=20261229-12">
+    <link rel="modulepreload" href="dashboard.js?v=20261229-12">
     <link rel="modulepreload" href="firebase-config.js?v=20261208-1">
     <link rel="modulepreload" href="auth.js?v=20261228-1">
-    <link rel="modulepreload" href="utils.js?v=20261229-7">
+    <link rel="modulepreload" href="utils.js?v=20261229-8">
     <link rel="modulepreload" href="sheet.js?v=20261226-1">
     <link rel="modulepreload" href="fluid.js?v=20261229-6">
     <link rel="modulepreload" href="undo.js?v=20261227-11">
@@ -311,7 +313,7 @@
     <!-- Sortable, Muscle Map, Panzoom & Chart.js are lazy-loaded on demand via window.__loadScript -->
 
 
-    <script type="module" src="app.js?v=20261229-11"></script>
+    <script type="module" src="app.js?v=20261229-12"></script>
 
 
 </head>

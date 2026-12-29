@@ -59,6 +59,16 @@ export function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+// Görsel adresleri yalnızca güvenli protokol veya bitmap veri biçimi olabilir (SVG/script şemalarını engeller)
+export function isSafeImageUrl(url, { allowBlob = false } = {}) {
+    if (typeof url !== 'string') return false;
+    const trimmed = url.trim();
+    if (/^https:\/\//i.test(trimmed)) return true;
+    if (/^data:image\/(?:png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i.test(trimmed)) return true;
+    if (allowBlob && /^blob:/i.test(trimmed)) return true;
+    return false;
+}
+
 export function validatePositiveNumber(value) {
     const num = parseFloat(value);
     if (isNaN(num)) return false;

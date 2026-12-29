@@ -69,7 +69,7 @@ function sleepHtml() {
     const kept = week.filter(d => d.v), mean = kept.length ? kept.reduce((n, d) => n + d.v, 0) / kept.length : 0, last = list[0];
     return `
         <section class="mzr-card tr-card">
-            <div class="tr-now"><small>${escapeHtml(dayText(last.dateStr))}, ${last.sleepFrom} ile ${last.sleepTo} arası</small><strong>${sleepText(last.sleepMin)}</strong><span>${kept.length ? `Son 7 günde ortalama ${sleepText(Math.round(mean))}` : 'Son 7 günde kayıt yok'}</span></div>
+            <div class="tr-now"><small>${escapeHtml(dayText(last.dateStr))}, ${escapeHtml(last.sleepFrom)} ile ${escapeHtml(last.sleepTo)} arası</small><strong>${sleepText(last.sleepMin)}</strong><span>${kept.length ? `Son 7 günde ortalama ${sleepText(Math.round(mean))}` : 'Son 7 günde kayıt yok'}</span></div>
             ${barsHtml(week, 'Son 7 gün, saat', SLEEP_GOAL)}
             <p class="mzr-note">Kesik çizgi 8 saati gösterir. Yetişkinlere genel olarak en az 7 saat önerilir.</p>
         </section>
@@ -83,7 +83,7 @@ function logRow(log) {
     el.className = 'lib-row';
     el.innerHTML = `<button type="button" class="lib-main">
             <span class="mzr-icon text-${sleep ? 'purple' : 'blue'}"><span class="material-symbols-rounded">${sleep ? 'bedtime' : 'monitor_weight'}</span></span>
-            <span class="lib-text"><b>${escapeHtml(dayText(log.dateStr))}</b>${sleep ? `<small>${log.sleepFrom} ile ${log.sleepTo} arası${log.sleepQ ? `, ${QUALITY[log.sleepQ].toLocaleLowerCase('tr')}` : ''}</small>` : extra.length ? `<small>${escapeHtml(extra.join(', '))}</small>` : ''}</span>
+            <span class="lib-text"><b>${escapeHtml(dayText(log.dateStr))}</b>${sleep ? `<small>${escapeHtml(log.sleepFrom)} ile ${escapeHtml(log.sleepTo)} arası${QUALITY[log.sleepQ] ? `, ${QUALITY[log.sleepQ].toLocaleLowerCase('tr')}` : ''}</small>` : extra.length ? `<small>${escapeHtml(extra.join(', '))}</small>` : ''}</span>
             <span class="lib-side">${sleep ? sleepText(log.sleepMin) : log.weight ? fmt(log.weight, 'kg') : ''}</span></button>`;
     const edit = () => openForm(log);
     el.querySelector('button').onclick = edit;

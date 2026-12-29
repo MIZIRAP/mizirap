@@ -7,6 +7,7 @@ import { clearSharedState, fetchSharedProfile } from "./sharedState.js";
 import { initFluid } from "./fluid.js";
 import { initSheets } from "./sheet.js";
 import { clearUndo } from "./undo.js";
+import { isSafeImageUrl } from "./utils.js";
 // ---------- DOM referansları ----------
 const authScreen = document.getElementById("auth-screen");
 const appScreen = document.getElementById("app-screen");
@@ -203,8 +204,9 @@ onAuthStateChanged(auth, async (user) => {
                 }
             } catch {}
             fetchSharedProfile(user.uid).then(profileData => {
-                if (profileData && profileData.photoUrl) {
-                    document.querySelectorAll('.user-profile-img').forEach(img => { img.src = profileData.photoUrl; });
+                if (profileData && isSafeImageUrl(profileData.photoUrl)) {
+                    const safeUrl = profileData.photoUrl.trim();
+                    document.querySelectorAll('.user-profile-img').forEach(img => { img.src = safeUrl; });
                 }
             }).catch(() => {});
 

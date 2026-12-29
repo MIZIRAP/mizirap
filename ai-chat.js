@@ -1,7 +1,7 @@
 import "./screens/ai-chat.js";
 import { db } from "./firebase-config.js";
 import { deleteField, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml, formatLocalDateYMD } from "./utils.js";
+import { escapeHtml, formatLocalDateYMD, isSafeImageUrl } from "./utils.js";
 import { bodyRef } from "./body-log.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { executeAiTool, isReadOnlyAiToolCall, readAll, setAiUser } from "./ai-actions.js";
@@ -665,8 +665,8 @@ function appendMessage(role, text, isWarning = false, imageUrl = null) {
             </div>
         `;
     } else {
-        const safeImageUrl = (typeof imageUrl === 'string' && /^(data:image\/|blob:|https?:\/\/)/i.test(imageUrl))
-            ? escapeHtml(imageUrl)
+        const safeImageUrl = isSafeImageUrl(imageUrl, { allowBlob: true })
+            ? escapeHtml(imageUrl.trim())
             : '';
         const imgHtml = safeImageUrl
             ? `<img src="${safeImageUrl}" alt="Yüklenen fotoğraf" class="rounded-xl mb-2 max-h-40 w-full object-cover">`

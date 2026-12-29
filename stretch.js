@@ -258,7 +258,7 @@ function renderProgram() {
         }).join('')}</div></div>` : ''}
         ${list('Kaçın', p.avoid, '')}
         ${list('Ağrı kuralı', ['0-3 arası rahat, 4-5 kabul edilebilir, 6 ve üstü fazladır.', 'Seansta artan ağrı ertesi sabaha kadar eski hâline dönmeli.', 'Uyuşma, yayılan ağrı ya da güçsüzlük artıyorsa bırak.'], '')}
-        <details class="st-more"><summary>Kaynaklar${icon('expand_more')}</summary><ul>${p.sources.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${t}</a></li>`).join('')}</ul></details>`,
+        <details class="st-more"><summary>Kaynaklar${icon('expand_more')}</summary><ul>${p.sources.map(([t, u]) => `<li><a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a></li>`).join('')}</ul></details>`,
     [['Seansı başlat', 'mzr-primary', () => startSession(items, { kind: 'program', refId: p.id, name: p.name, phase: program.phase, painBefore: program.pain })]]);
     document.querySelectorAll('#stretch-detail-body details').forEach((d, i) => { if (open[i]) d.open = true; });
     $('stretch-detail-body').scrollTop = keep;

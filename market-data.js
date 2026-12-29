@@ -119,20 +119,43 @@ function loadDepots() {
 }
 
 // Migros ürün sayfasının adresi ürün numarasının onaltılık yazımıdır; ad kısmı ne olursa olsun açılır
+const STORE_HOSTS = {
+    migros: 'www.migros.com.tr',
+    sok: 'www.sokmarket.com.tr',
+    bim: 'www.bim.com.tr',
+    a101: 'www.a101.com.tr'
+};
+const safePath = (path) => String(path || '').replace(/^\/+/, '');
 const PAGES_OF = {
-    migros: (id) => `https://www.migros.com.tr/urun-p-${Number(id).toString(16)}`,
-    sok: (path) => `https://www.sokmarket.com.tr/${path}`,
-    bim: (path) => `https://www.bim.com.tr/${path}`
+    migros: (id) => {
+        const num = Number(id);
+        return Number.isSafeInteger(num) && num > 0 ? `https://www.migros.com.tr/urun-p-${num.toString(16)}` : null;
+    },
+    sok: (path) => `https://www.sokmarket.com.tr/${safePath(path)}`,
+    bim: (path) => `https://www.bim.com.tr/${safePath(path)}`
 };
 const SEARCH_OF = {
     migros: 'https://www.migros.com.tr/arama?q=',
     sok: 'https://www.sokmarket.com.tr/arama?q=',
     a101: 'https://www.a101.com.tr/arama?kurumsal=1&k='
 };
+function verifiedStoreUrl(store, candidate) {
+    if (!candidate) return null;
+    try {
+        const parsed = new URL(candidate);
+        if (parsed.protocol !== 'https:' || parsed.hostname !== STORE_HOSTS[store]) return null;
+        return parsed.href;
+    } catch {
+        return null;
+    }
+}
 /** Ürünün marketteki sayfası; bilinmiyorsa marketin araması (tam adla aranınca ürün ilk sırada çıkar). BİM'in raf ürünleri sitesinde yoktur: null */
 export function storeUrl(store, item) {
     const page = item.u?.[store];
-    if (page) return PAGES_OF[store](page);
+    if (page && PAGES_OF[store]) {
+        const safe = verifiedStoreUrl(store, PAGES_OF[store](page));
+        if (safe) return safe;
+    }
     return SEARCH_OF[store] ? SEARCH_OF[store] + encodeURIComponent(item.t) : null;
 }
 

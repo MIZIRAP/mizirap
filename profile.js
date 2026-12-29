@@ -4,7 +4,7 @@ import { doc, setDoc, getDoc, getDocs, getDocFromServer, getDocsFromServer, coll
 import { updatePassword, EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, deleteUser } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { CalculatorEngine } from './tools.js';
 import { fetchSharedProfile, updateSharedProfile } from './sharedState.js';
-import { formatLocalDateYMD, calculateAgeFromDob, settleSave, toMillisSafe } from './utils.js';
+import { formatLocalDateYMD, calculateAgeFromDob, settleSave, toMillisSafe, isSafeImageUrl } from './utils.js';
 import { rebuildTodaySummary } from './dashboard.js';
 import { backupExercises, restoreExercises } from './exercises.js';
 import { openSheet, closeSheet, showConfirm, showPrompt } from "./sheet.js";
@@ -576,7 +576,7 @@ async function loadProfile() {
 
 function updateAllProfileImages(url) {
     const defaultUrl = "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
-    const safeUrl = (typeof url === 'string' && (/^https?:\/\//i.test(url) || /^data:image\/(?:png|jpe?g|gif|webp);base64,/i.test(url))) ? url : defaultUrl;
+    const safeUrl = isSafeImageUrl(url) ? url.trim() : defaultUrl;
     document.querySelectorAll('.user-profile-img').forEach(img => {
         img.src = safeUrl;
     });
@@ -1447,13 +1447,21 @@ const BACKUP_MAX_FILE_BYTES = 100 * 1024 * 1024;
 
 // Yedekteki createdAt/updatedAt gibi "...At" alanlarını ISO metninden Firestore zamanına geri çevirir
 const ISO_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+const FORBIDDEN_RESTORE_KEYS = new Set(['__proto__', 'constructor', 'prototype', 'geminiApiKey', 'collectApiKey']);
+const isSafeDocId = (id) => typeof id === 'string' && id.length > 0 && id.length <= 200 && id !== '.' && id !== '..' && !/[/\\]/.test(id);
+const isPlainObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 function restoreDocData(value, key = '') {
     if (typeof value === 'string') {
         return /At$/.test(key) && ISO_TIMESTAMP_RE.test(value) ? Timestamp.fromDate(new Date(value)) : value;
     }
     if (Array.isArray(value)) return value.map(v => restoreDocData(v));
     if (value && typeof value === 'object') {
-        return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, restoreDocData(v, k)]));
+        const out = {};
+        for (const [k, v] of Object.entries(value)) {
+            if (FORBIDDEN_RESTORE_KEYS.has(k)) continue;
+            out[k] = restoreDocData(v, k);
+        }
+        return out;
     }
     return value;
 }
@@ -1572,23 +1580,21 @@ async function importUserDataJson(file) {
     const todaySummaryId = `daily-${formatLocalDateYMD()}`;
 
     const ops = [];
-    if (parsed.docs && typeof parsed.docs === 'object') {
+    if (isPlainObject(parsed.docs)) {
         ['profile/data', 'settings/water', 'settings/calories', 'settings/mealPlan', 'settings/exercises', 'settings/market'].forEach(pathKey => {
             const val = parsed.docs[pathKey];
-            if (val && typeof val === 'object') {
+            if (isPlainObject(val)) {
                 const [colName, docId] = pathKey.split('/');
                 const clean = restoreDocData(val);
-                delete clean.geminiApiKey;
-                delete clean.collectApiKey;
                 ops.push({ ref: doc(db, 'users', currentUid, colName, docId), data: clean });
             }
         });
     }
 
     for (const [colName, docsObj] of Object.entries(parsed.collections)) {
-        if (!allowedCols.has(colName) || !docsObj || typeof docsObj !== 'object') continue;
+        if (!allowedCols.has(colName) || !isPlainObject(docsObj)) continue;
         for (const [docId, docData] of Object.entries(docsObj)) {
-            if (!docId || !docData || typeof docData !== 'object') continue;
+            if (!isSafeDocId(docId) || !isPlainObject(docData)) continue;
             // Bugünün özeti aşağıda kayıtlardan yeniden hesaplanır
             if (colName === 'summary' && docId === todaySummaryId) continue;
             ops.push({ ref: doc(db, 'users', currentUid, colName, docId), data: restoreDocData(docData) });
