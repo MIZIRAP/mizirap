@@ -101,6 +101,16 @@ export const GAMES = {
         },
         help: 'İpler üstte çubuğa bağlı, alt uçları raya takılı ve yalnızca bir yer boş. Bir ucu tutup boş yere sürükle ya da önce uca, sonra boş yere dokun. Taşınan uç aradaki iplerin hep önünden geçer.\n\nHiçbir ipe dolanmayan ip kendiliğinden toplanır ve yeri boşalır. Bütün ipler toplanınca bölüm biter. İplerin hangisinin önde, hangisinin arkada olduğuna bak: öndeki ipi geldiği yöne geri götürmek dolanmayı açar.\n\nHer bölümün en az kaç hamlede bittiği yazar. İpucu kullanmadan, en çok 2 fazla hamleyle bitirirsen 3 yıldız alırsın.'
     },
+    bus: {
+        name: 'Otobüs Durağı', record: 'section', unit: 'bölüm', keys: /^(Enter|z|Z)$/, load: () => import('./game-bus.js'),
+        levels: {
+            kolay: { name: 'Kolay', about: '4 renk, 5 durak', spec: { tier: 'kolay' } },
+            orta: { name: 'Orta', about: '5 renk, 5 durak', spec: { tier: 'orta' } },
+            zor: { name: 'Zor', about: '6 renk, 4 durak', spec: { tier: 'zor' } },
+            usta: { name: 'Usta', about: '7 renk, gizli otobüsler', spec: { tier: 'usta' } }
+        },
+        help: 'Otoparktaki sıkışık otobüsleri ok yönünde çıkarıp duraklara yanaştır. Önü boş olan otobüs çevre yolundan dolaşıp soldan ilk boş durağa geçer; önü kapalıysa öndeki araca hafifçe dokunup yerine döner.\n\nÜstte bekleyen sıranın yalnızca en önündeki yolcu binebilir. Rengi duraktaki bir otobüsle aynıysa yürüyüp biner; aynı renkten iki otobüs varsa önce gelene biner. Koltuklar dolunca otobüs kalkar ve durak boşalır. Her rengin tavanda ve yolcu üstünde kendine özgü işareti vardır.\n\n2 karelik otobüs 4, 3 karelik 6, 4 karelik 8 yolcu alır. Bütün duraklar dolup öndeki yolcu hiçbirine binemediğinde oyun sıkışır; geri al ya da bölüm başına bir kez ücretsiz ek durak kullanabilirsin.\n\nUsta zorluğunda bazı otobüsler gri ve "?" işaretlidir; önleri ilk kez açılınca renkleri görünür ve geri alsan da açık kalır.\n\nYardımsız bitirirsen 3 yıldız, 1-2 yardımla 2 yıldız, daha fazlasında 1 yıldız alırsın.'
+    },
     solitaire: {
         name: 'Solitaire', record: 'time', load: () => import('./game-solitaire.js'),
         levels: {

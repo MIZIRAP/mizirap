@@ -26,6 +26,7 @@
 #view-game[data-kind="rope"] { --sky: #D9744C; --ground: #47162A; --btn: #E88752; --btn-d: #98432A; }
 #view-game:is([data-kind="batak"], [data-kind="solitaire"]) { --sky: #1F8455; --ground: #06331F; --btn: #2FA36D; --btn-d: #146341; }
 #view-game[data-kind="chess"] { --sky: #22635A; --ground: #0B2522; --btn: #2E8377; --btn-d: #164C45; }
+#view-game[data-kind="bus"] { --sky: #467048; --ground: #132617; --btn: #477B4A; --btn-d: #274B2A; }
 
 #view-game .page-bar { position: relative; background: none; }
 #view-game .page-bar::after { display: none; }
@@ -268,6 +269,14 @@
 .rp-stage ~ .gm-tools { grid-template-columns: repeat(3, 1fr); }
 .rp-stage ~ .gm-tip { min-height: 54px; }
 
+/* ---------- Otobüs Durağı: 3B sahne ---------- */
+.bs-stage { position: relative; width: 100%; max-width: 420px; height: clamp(276px, calc(var(--app-vh, 100dvh) - 270px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 590px); }
+.bs-stage canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+.bs-stage .gm-wait { height: 100%; }
+.bs-queue-badge { position: absolute; top: 8px; right: 10px; z-index: 2; padding: 4px 10px; border-radius: 999px; background: rgba(12, 26, 16, 0.72); color: #FFF8D6; font-size: 12.5px; line-height: 16px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28); }
+.bs-queue-badge.hidden { display: none; }
+#view-game[data-kind="bus"] .gm-tip { min-height: 40px; }
+
 /* ---------- Kısa ekran (320×568 gibi): tahta ve düğmeler kaydırmadan sığar ---------- */
 @media (max-height: 600px) {
     #view-game .gm-info { padding-bottom: 6px; }
@@ -281,6 +290,8 @@
     #view-game .ch-bar { min-height: 30px; padding: 4px 10px; }
     #view-game .ch-wrap { padding: 5px; width: min(100%, 372px, calc(var(--app-vh, 100dvh) - 274px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); min-width: 244px; }
     #view-game[data-kind="chess"] .gm-tip { min-height: 28px; }
+    #view-game .bs-stage { height: clamp(232px, calc(var(--app-vh, 100dvh) - 232px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 360px); }
+    #view-game[data-kind="bus"] .gm-tip { min-height: 32px; }
 }
 
 /* Kilitli zorluklar */

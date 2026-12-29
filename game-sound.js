@@ -128,6 +128,11 @@ const SOUNDS = {
     ball: [(t, n = 0) => { tone(t, 1150 + n * 130, 0.12, { type: 'sine', g: 0.17 }); tone(t, 2650 + n * 260, 0.05, { g: 0.06 }); }, SOFT, 0],
     plug: [(t) => { noise(t, 700, 0.05, { g: 0.32 }); tone(t, 240, 0.09, { to: 130, g: 0.34 }); }, SOFT],
     free: [(t) => { noise(t, 600, 0.28, { to: 3000, q: 1.4, g: 0.2 }); run(t + 0.06, [2, 4, 5, 7], 0.05, 0.2, { type: 'triangle', g: 0.15 }); }, [18, 40, 18]],
+    // Otobüs Durağı
+    engine: [(t) => { tone(t, 92, 0.18, { to: 148, type: 'triangle', g: 0.22, attack: 0.015 }); noise(t, 420, 0.16, { to: 760, q: 1.2, g: 0.12 }); }, SOFT, 60],
+    horn: [(t) => { [0, 0.11].forEach(d => { tone(t + d, 440, 0.08, { type: 'triangle', g: 0.14 }); tone(t + d, 554.4, 0.08, { type: 'triangle', g: 0.11 }); }); }, [14, 30, 14], 90],
+    door: [(t) => { noise(t, 1900, 0.11, { to: 900, q: 1.8, g: 0.22 }); tone(t + 0.07, 320, 0.05, { to: 220, type: 'triangle', g: 0.14 }); }, TICK, 60],
+    board: [(t, n = 1) => tone(t, note((n - 1) % 10, 523.25), 0.11, { type: 'triangle', g: 0.16 }), TICK, 30],
     // Takım Koşusu
     shot: [(t, gun) => {
         if (gun === 'axe') noise(t, 500, 0.12, { to: 1300, q: 1.2, g: 0.2 });

@@ -290,3 +290,76 @@ test('satranç: kurallar, yasaklı hamle engeli, beraberlik ve bilgisayar', asyn
     const aiMove = C.chooseMove(mateIn1, 'orta');
     assert.equal(C.sqName(aiMove.to), 'e8');
 });
+test('otobüs durağı: 160 bölüm çözülür, kurallar, sıkışma ve geri al doğru çalışır', async () => {
+    const B = await import('../bus-core.js');
+    const { BUS_LEVELS } = await import('../bus-levels.js');
+
+    let totalLevels = 0;
+    for (const [tier, codes] of Object.entries(BUS_LEVELS)) {
+        assert.equal(codes.length, 40, `${tier} 40 bölüm olmalı`);
+        for (let i = 0; i < codes.length; i++) {
+            const level = B.decodeLevel(codes[i]);
+            assert.equal(B.validateParity(level), true, `${tier}#${i + 1} koltuk-yolcu eşitliği`);
+            const st = B.createBusState(level, i + 1);
+            const path = B.solveBus(st, { limit: 22000 });
+            assert.ok(path && path.length === level.buses.length, `${tier}#${i + 1} çözülemedi`);
+            // Çözüm yolunu birebir oynayarak doğrula
+            let cur = st;
+            for (const id of path) {
+                const step = B.tapBus(cur, id);
+                assert.equal(step.ok, true, `${tier}#${i + 1} adım ${id}`);
+                cur = step.state;
+            }
+            assert.equal(B.gameStatus(cur).won, true, `${tier}#${i + 1} kazanma`);
+            totalLevels++;
+        }
+    }
+    assert.equal(totalLevels, 160);
+
+    // Önü kapalı otobüs çıkamaz
+    const blockedLevel = B.decodeLevel('5,5,4|002R0,202D1|00001111');
+    const blockedState = B.createBusState(blockedLevel, 1);
+    const blockedTry = B.tapBus(blockedState, 0);
+    assert.equal(blockedTry.ok, false);
+    assert.equal(blockedTry.reason, 'blocked');
+
+    // Yolcu yalnızca kendi rengine biner; aynı renkten iki otobüste önce gelene biner
+    const colorLevel = B.decodeLevel('6,5,4|002U0,102U1,202U0|111100000000');
+    let cs = B.createBusState(colorLevel, 1);
+    cs = B.tapBus(cs, 0).state; // mavi (0) ilk geldi ama öndeki yolcu turuncu (1) -> binemez
+    assert.equal(cs.queueIdx, 0);
+    assert.equal(cs.stops[0].filled, 0);
+    cs = B.tapBus(cs, 2).state; // ikinci mavi (0) geldi
+    cs = B.tapBus(cs, 1).state; // turuncu (1) geldi -> 4 turuncu biner ve kalkar, ardından 4 mavi ilk maviye, 4 mavi ikinci maviye biner
+    assert.equal(B.gameStatus(cs).won, true);
+
+    // Sıkışma algılama: bütün duraklar dolu ve öndeki yolcu binemiyor
+    const jamLevel = B.decodeLevel('6,5,2|002U1,102U2,202U0|000011112222');
+    let js = B.createBusState(jamLevel, 1);
+    js = B.tapBus(js, 0).state;
+    js = B.tapBus(js, 1).state;
+    const jamStatus = B.gameStatus(js);
+    assert.equal(jamStatus.stuck, true);
+    assert.equal(jamStatus.canRescue, true);
+    assert.equal(jamStatus.over, false);
+    // Ek durak ve geri alma hakkı yokken oyun kaybedilir
+    const noRescue = B.cloneBusState(js);
+    noRescue.extra = true;
+    noRescue.undo = [];
+    assert.equal(B.gameStatus(noRescue).over, true);
+
+    // Geri al durumu tam geri getirir (binen yolcular ve otobüsler dahil), açılan gizli renkler ve yardımlar kalır
+    const undoLevel = B.decodeLevel('6,5,4|002U0,022U1h|00001111');
+    const u0 = B.createBusState(undoLevel, 1);
+    assert.equal(B.isBusHidden(u0, u0.buses[1]), true);
+    const u1 = B.tapBus(u0, 0).state;
+    assert.equal(u1.queueIdx, 4);
+    assert.equal(B.isBusHidden(u1, u1.buses[1]), false);
+    const uBack = B.undoBus(u1).state;
+    assert.equal(uBack.queueIdx, u0.queueIdx);
+    assert.equal(uBack.moves, u0.moves);
+    assert.deepEqual(uBack.buses.map(b => b.out), u0.buses.map(b => b.out));
+    assert.deepEqual(uBack.stops, u0.stops);
+    assert.equal(B.isBusHidden(uBack, uBack.buses[1]), false);
+    assert.equal(uBack.helps, 1);
+});
