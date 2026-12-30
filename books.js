@@ -7,7 +7,8 @@ import { getDailySummaryRef } from "./dashboard.js";
 import { openSheet, closeSheet, showConfirm, showPrompt } from "./sheet.js";
 import { barsHtml } from "./trend.js";
 import { finishEstimate, finishMark, logPages, readingRef, readingStats } from "./read-log.js";
-import { swipeRow } from "./swipe.js";
+import { swipeRow, swipeTabs } from "./swipe.js";
+import { slideTab } from "./motion.js";
 import { deleteWithUndo } from "./undo.js";
 import { describe, fileIds, open, readFile, removeFile, saveFile, takeFile } from "./reader-files.js";
 
@@ -524,6 +525,19 @@ export function initBooks(uid) {
     pages.onfocus = () => pages.select();
     pages.onblur = savePageInput;
     pages.onkeydown = (e) => { if (e.key === 'Enter') pages.blur(); };
+    swipeTabs($('view-books'), {
+        canStep: (dir) => dir === 1,
+        content: () => $('view-books')?.querySelector('main'),
+        onStep: (dir) => {
+            if (dir !== 1) return false;
+            const seg = $('view-books')?.querySelector('.view-tabs');
+            slideTab(seg, 1, () => {
+                history.replaceState({ view: 'view-movies' }, '', '?view=view-movies');
+                return window.showView('view-movies');
+            });
+            return true;
+        }
+    });
 }
 
 export function clearBooks() {

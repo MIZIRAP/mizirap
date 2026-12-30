@@ -118,6 +118,27 @@ function bindSegments() {
     }, true);
 }
 
+/** Programatik ya da kaydırmayla sekme değişirken seçiciyi ve içeriği yönüne göre kaydırır */
+export function slideTab(seg, step, change) {
+    const from = !calm.matches && seg ? boxOf(seg) : null;
+    const root = seg?.closest('.view, .mzr-modal') || null;
+    const was = from && root ? { seg, from, root, order: [...root.querySelectorAll('.mzr-seg')].indexOf(seg), tabs: seg.classList.contains('view-tabs') } : null;
+    const res = change();
+    if (!was) return res;
+    const finish = () => requestAnimationFrame(() => {
+        const next = successor(was);
+        if (!next) return;
+        slide(next, was.from);
+        if (next.matches(TABS)) {
+            const to = next.querySelector(ON)?.getBoundingClientRect().left - next.getBoundingClientRect().left;
+            pan(next, Math.sign(Math.round(to - was.from.x)) || Math.sign(step) || 0);
+        }
+    });
+    if (res && typeof res.then === 'function') res.then(finish, () => {});
+    else finish();
+    return res;
+}
+
 export function initMotion() {
     bindSegments();
     document.addEventListener('change', (e) => {

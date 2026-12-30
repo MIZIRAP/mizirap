@@ -376,3 +376,13 @@ test('renk sıralama: bütün zorluklarda tüp boyu ve top sayısı uyumlu', asy
         }
     }
 });
+test('sekme kaydırma: yön, hız, dikey kaydırma ve vazgeçme', async () => {
+    const { tabSwipeDir } = await import('../swipe.js');
+    assert.equal(tabSwipeDir(-60, 4, 0), 1);
+    assert.equal(tabSwipeDir(60, -4, 0), -1);
+    assert.equal(tabSwipeDir(-30, 2, -0.5), 1);
+    assert.equal(tabSwipeDir(30, 2, 0.5), -1);
+    assert.equal(tabSwipeDir(-30, 2, -0.1), 0);
+    assert.equal(tabSwipeDir(-60, 60, -0.5), 0);
+    assert.equal(tabSwipeDir(-60, 4, 0.5), 0);
+});

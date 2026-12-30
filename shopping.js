@@ -3,7 +3,8 @@ import { db } from "./firebase-config.js";
 import { collection, onSnapshot, serverTimestamp, addDoc, updateDoc, doc, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, formatMoney } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
-import { swipeRow } from "./swipe.js";
+import { swipeRow, swipeTabs } from "./swipe.js";
+import { slideTab } from "./motion.js";
 import { deleteWithUndo } from "./undo.js";
 import { STORES, fetchOffers, isOnSale, loadDeals, offersFor, titleOf } from "./market-data.js";
 import { checkPrices } from "./price-watch.js";
@@ -14,6 +15,7 @@ let deals = [];             // yüklenemezse liste önerisiz çalışır
 let loadError = false;
 let loaded = false;
 let drops = [];             // listede ucuzlayanlar
+const SHOP_TABS = ['list', 'prices', 'deals'];
 let tab = 'list';           // list | prices | deals
 let market = null;          // market.js, ilk kez gerekince iner
 
@@ -33,6 +35,20 @@ export function initShopping(uid) {
         const next = e.target.closest('[data-tab]')?.dataset.tab;
         if (next && next !== tab) openTab(next);
     };
+
+    swipeTabs($("view-shopping"), {
+        canStep: (dir) => {
+            const i = SHOP_TABS.indexOf(tab) + dir;
+            return i >= 0 && i < SHOP_TABS.length;
+        },
+        content: () => $(tab === 'list' ? 'shop-list' : 'shop-market'),
+        onStep: (dir) => {
+            const next = SHOP_TABS[SHOP_TABS.indexOf(tab) + dir];
+            if (!next) return false;
+            slideTab($("shop-tabs"), dir, () => { openTab(next); });
+            return true;
+        }
+    });
 
     $("shopping-form").onsubmit = (e) => {
         e.preventDefault();

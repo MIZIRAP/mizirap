@@ -5,7 +5,8 @@ import { escapeHtml, foldText, toMillisSafe, pickActiveMovie, movieSummary, pend
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
 import { openSheet, closeSheet, isSheetOpen } from "./sheet.js";
-import { swipeRow } from "./swipe.js";
+import { swipeRow, swipeTabs } from "./swipe.js";
+import { slideTab } from "./motion.js";
 import { deleteWithUndo } from "./undo.js";
 
 const GROUPS = { watching: 'İzliyorum', watchlist: 'İzlenecek', completed: 'Bitti' };
@@ -252,6 +253,19 @@ export function initMovies(uid) {
     $('movie-add-save').onclick = saveNew;
     $('movie-edit-save').onclick = saveEdit;
     $('movie-edit-delete').onclick = () => { closeSheet('movie-edit-modal'); removeMovie(editId); };
+    swipeTabs($('view-movies'), {
+        canStep: (dir) => dir === -1,
+        content: () => $('view-movies')?.querySelector('main'),
+        onStep: (dir) => {
+            if (dir !== -1) return false;
+            const seg = $('view-movies')?.querySelector('.view-tabs');
+            slideTab(seg, -1, () => {
+                history.replaceState({ view: 'view-books' }, '', '?view=view-books');
+                return window.showView('view-books');
+            });
+            return true;
+        }
+    });
 }
 
 export function clearMovies() {
