@@ -4,6 +4,8 @@ import { db } from "./firebase-config.js";
 import { doc, onSnapshot, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { closeSheet, openSheet } from "./sheet.js";
+import { swipeTabs } from "./swipe.js";
+import { slideTab } from "./motion.js";
 import { formatLocalDateYMD } from "./utils.js";
 import { ARTICLES, FINDINGS, MYTHS, SOURCES, STORIES } from "./reading-data.js";
 import { KINDS, MAX_WPM, WEEKS, comprehension, countWords, currentSpeed, keyOf, measures, nextStep, paceFor, passed, skimSeconds, wpmOf } from "./reading-plan.js";
@@ -470,6 +472,20 @@ export function initReading(uid) {
     $('reading-info').addEventListener('click', openInfo);
     $('reading-exit').addEventListener('click', leave);
     document.querySelector('#reading-info-modal .mzr-scrim').addEventListener('click', () => closeSheet('reading-info-modal'));
+    swipeTabs($('view-reading'), {
+        canStep: (dir) => dir === -1 || dir === 1,
+        content: () => $('reading-home'),
+        onStep: (dir) => {
+            const next = dir === -1 ? 'view-english' : dir === 1 ? 'view-tasks' : null;
+            if (!next) return false;
+            const seg = $('view-reading')?.querySelector('.view-tabs');
+            slideTab(seg, dir, () => {
+                history.replaceState({ view: next }, '', '?view=' + next);
+                return window.showView(next);
+            });
+            return true;
+        }
+    });
 }
 
 export function clearReading() {

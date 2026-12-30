@@ -5,6 +5,8 @@ import { db } from "./firebase-config.js";
 import { deleteDoc, doc, getDoc, increment, onSnapshot, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { closeSheet, openSheet, showConfirm } from "./sheet.js";
+import { swipeTabs } from "./swipe.js";
+import { slideTab } from "./motion.js";
 import { escapeHtml as esc, foldText, formatLocalDateYMD } from "./utils.js";
 import {
     readMarks, INTERVALS, LEVELS, PASS, STEPS, UNITS, buildDictionary, dayNumber, dueWords, graded, grammarLesson, ieltsBand, levelDone, levelUnits, listeningLesson, lookup,
@@ -713,6 +715,18 @@ export function initEnglish(uid) {
     $('english-settings').addEventListener('click', openSettings);
     $('english-exit').addEventListener('click', leave);
     ['english-settings-modal', 'english-word-modal'].forEach(id => $(id).querySelector('.mzr-scrim').addEventListener('click', () => closeSheet(id)));
+    swipeTabs($('view-english'), {
+        canStep: (dir) => dir === 1 && !page(),
+        content: () => $('english-home'),
+        onStep: (dir) => {
+            if (dir !== 1 || page()) return false;
+            slideTab($('english-tabs'), 1, () => {
+                history.replaceState({ view: 'view-reading' }, '', '?view=view-reading');
+                return window.showView('view-reading');
+            });
+            return true;
+        }
+    });
 }
 
 export function clearEnglish() {

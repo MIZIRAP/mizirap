@@ -5,7 +5,8 @@ import { collection, doc, onSnapshot, serverTimestamp, writeBatch } from "https:
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { escapeHtml, formatDate, formatLocalDateYMD, settleSave } from "./utils.js";
 import { closeSheet, openSheet } from "./sheet.js";
-import { swipeRow } from "./swipe.js";
+import { swipeRow, swipeTabs } from "./swipe.js";
+import { slideTab } from "./motion.js";
 import { deleteWithUndo, offerUndo } from "./undo.js";
 import { buildTask, byDue, daysLeft, dueText, leftText, remindersChanged, syncTaskReminders } from "./task-log.js";
 
@@ -156,6 +157,19 @@ function bind() {
     };
     $('task-modal').querySelector('.mzr-scrim').addEventListener('click', () => closeSheet('task-modal'));
     document.addEventListener('viewChanged', (e) => { if (e.detail?.viewId === 'view-tasks') render(); });
+    swipeTabs($('view-tasks'), {
+        canStep: (dir) => dir === -1,
+        content: () => $('tasks-main'),
+        onStep: (dir) => {
+            if (dir !== -1) return false;
+            const seg = $('view-tasks')?.querySelector('.view-tabs');
+            slideTab(seg, -1, () => {
+                history.replaceState({ view: 'view-reading' }, '', '?view=view-reading');
+                return window.showView('view-reading');
+            });
+            return true;
+        }
+    });
 }
 export function openItem(id) {
     if (!loaded) return false;

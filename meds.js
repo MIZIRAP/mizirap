@@ -7,7 +7,8 @@ import {
 import { firestoreListeners, registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { escapeHtml, formatLocalDateYMD, settleSave, toMillisSafe } from "./utils.js";
 import { openSheet, closeSheet } from "./sheet.js";
-import { swipeRow } from "./swipe.js";
+import { swipeRow, swipeTabs } from "./swipe.js";
+import { slideTab } from "./motion.js";
 import { deleteWithUndo } from "./undo.js";
 import { paintRingBox } from "./dashboard.js";
 
@@ -1080,8 +1081,23 @@ function setupMedsEvents() {
     if (_eventsBound) return;
     _eventsBound = true;
 
+    const MEDS_TABS = ['plan', 'items', 'reports'];
+    const activeTab = () => document.querySelector('#meds-subtabs .meds-subtab-btn.is-on')?.dataset.tab || 'plan';
     document.querySelectorAll('#meds-subtabs .meds-subtab-btn').forEach(btn => {
         btn.addEventListener('click', () => setSubTab(btn.dataset.tab));
+    });
+    swipeTabs(document.getElementById('view-meds'), {
+        canStep: (dir) => {
+            const i = MEDS_TABS.indexOf(activeTab()) + dir;
+            return i >= 0 && i < MEDS_TABS.length;
+        },
+        content: () => document.getElementById(`meds-panel-${activeTab()}`),
+        onStep: (dir) => {
+            const next = MEDS_TABS[MEDS_TABS.indexOf(activeTab()) + dir];
+            if (!next) return false;
+            slideTab(document.getElementById('meds-subtabs'), dir, () => { setSubTab(next); });
+            return true;
+        }
     });
 
     document.getElementById('meds-add-btn')?.addEventListener('click', () => openMedItemModal(null));
