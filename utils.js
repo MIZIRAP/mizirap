@@ -529,6 +529,8 @@ export function oncePerFrame(draw) {
 // Kayıttan gelen simge adı yazı tipinde yoksa (index.html #icon-font listesi) yedeği kullanılır
 let _icons = null;
 export function safeIcon(name, fallback = 'category') {
-    _icons ||= new Set((new URL(document.getElementById('icon-font').href).searchParams.get('icon_names') || '').split(','));
+    const link = _icons ? null : document.getElementById('icon-font');
+    if (!_icons && !link) return name || fallback;      // sayfa dışı (birim testi)
+    _icons ||= new Set((new URL(link.href).searchParams.get('icon_names') || '').split(','));
     return _icons.has(name) ? name : fallback;
 }

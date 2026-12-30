@@ -52,14 +52,14 @@ export const moreBtnHtml = (key, total) => `<button type="button" class="mzr-btn
 export function heroHtml({ net, income, expense, deltaText = '', deltaTone = '', fmt }) {
     return `
         <div class="fin-hero-top">
-            <span class="fin-caption">Kalan (Net)</span>
-            ${deltaText ? `<span class="fin-chip${deltaTone ? ` is-${deltaTone}` : ''}">${escapeHtml(deltaText)}</span>` : ''}
+            <span class="fin-caption">Kalan</span>
         </div>
         <strong class="fin-net ${net < 0 ? 'is-neg' : ''}">${escapeHtml(fmt(net))}</strong>
         <div class="fin-split">
             <div><span class="fin-badge is-green">${icon('south_west')}</span><span><small>Gelir</small><b>${escapeHtml(fmt(income))}</b></span></div>
             <div><span class="fin-badge is-red">${icon('north_east')}</span><span><small>Gider</small><b>${escapeHtml(fmt(expense))}</b></span></div>
-        </div>`;
+        </div>
+        ${deltaText ? `<p class="fin-delta${deltaTone ? ` is-${deltaTone}` : ''}">${escapeHtml(deltaText)}</p>` : ''}`;
 }
 
 /** Harcama akışı özet kartı için mini eğri */
@@ -284,6 +284,22 @@ export function renderDonut(el, { items, order, total, fmt }) {
 }
 
 // ---------- Listeler ----------
+/** Önceki aya göre en çok değişen türler: [{ id, name, icon, now, before, diff }] farkı büyükten küçüğe */
+export function categoryChanges(cur, prev, limit = 3) {
+    const all = new Map(prev.map(c => [c.id, { ...c, now: 0, before: c.amount }]));
+    cur.forEach(c => all.set(c.id, { ...c, now: c.amount, before: all.get(c.id)?.before || 0 }));
+    return [...all.values()].map(c => ({ id: c.id, name: c.name, icon: c.icon, now: c.now, before: c.before, diff: fromCents(toCents(c.now) - toCents(c.before)) }))
+        .filter(c => Math.abs(c.diff) >= 1).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).slice(0, limit);
+}
+
+export const changesHtml = (items, fmt) => items.map(c => `
+    <button type="button" class="fin-row" data-cat-txs="${escapeHtml(c.id ?? '')}">
+        <span class="fin-badge is-blue">${icon(c.icon)}</span>
+        <span class="fin-row-text"><b>${escapeHtml(c.name)}</b><small>${c.before ? `${escapeHtml(fmt(c.before))} iken ${escapeHtml(fmt(c.now))}` : 'Önceki ay yoktu'}</small></span>
+        <strong class="is-${c.diff > 0 ? 'bad' : 'good'}">${c.diff > 0 ? '+' : '−'}${escapeHtml(fmt(Math.abs(c.diff)))}</strong>
+        <span class="material-symbols-rounded fin-scard-go" aria-hidden="true">chevron_right</span>
+    </button>`).join('');
+
 /** Tek renk, uzunluk = tutar */
 export const barsHtml = (items, total, fmt) => items.map(it => `
     <div class="fin-bar">

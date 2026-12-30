@@ -1021,17 +1021,20 @@ body.rb-busy { cursor: progress; }
 .fin-net.is-neg { color: var(--red); }
 
 /* Özet kartları ve gruplar */
-.fin-groups { display: flex; flex-direction: column; gap: 18px; }
+.fin-groups { display: flex; flex-direction: column; gap: 26px; margin-top: 6px; }
+.fin-delta { margin: 14px 0 0; padding-top: 12px; border-top: 0.5px solid var(--sep); font-size: 14px; line-height: 19px; color: var(--label-2); }
+.fin-delta.is-good { color: var(--green); }
+.fin-delta.is-bad { color: var(--red); }
 .fin-group { display: flex; flex-direction: column; gap: 10px; }
-.fin-group-title { margin: 0 0 0 4px; font-size: 13px; line-height: 18px; font-weight: 700; letter-spacing: 0.01em; color: var(--label-2); text-transform: uppercase; }
+.fin-group-title { margin: 0 0 0 4px; font-size: 17px; line-height: 22px; font-weight: 700; letter-spacing: -0.015em; color: var(--label); }
 .fin-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .fin-scard {
     display: flex; flex-direction: column; gap: 6px; min-width: 0; width: 100%;
-    padding: 12px 13px; border: 0; border-radius: 22px; text-align: left;
+    padding: 14px; border: 0; border-radius: 22px; text-align: left;
     background: var(--card) var(--sheen); box-shadow: var(--raised); color: var(--label);
     cursor: pointer; transition: transform 0.16s var(--ease-out);
 }
-.fin-scard.is-wide { grid-column: 1 / -1; padding: 13px 14px; }
+.fin-scard.is-wide { grid-column: 1 / -1; }
 .fin-scard-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .fin-scard-title { flex: 1; min-width: 0; font-size: 13px; line-height: 17px; font-weight: 600; color: var(--label-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fin-scard-go { flex: none; font-size: 16px !important; margin-right: -3px; color: var(--label-3); }
@@ -1039,7 +1042,10 @@ body.rb-busy { cursor: progress; }
 .fin-scard-val.is-good { color: var(--green); }
 .fin-scard-val.is-bad, .fin-scard-val.is-over { color: var(--red); }
 .fin-scard-val.is-near { color: var(--amber); }
-.fin-scard-sub { font-size: 12px; line-height: 16px; color: var(--label-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fin-scard-val.is-link { color: var(--blue); }
+.fin-scard > .fin-scard-sub { margin-top: auto; }
+.fin-scard-sub { font-size: 13px; line-height: 17px; color: var(--label-2); overflow-wrap: anywhere; }
+@media (max-width: 350px) { .fin-scard:not(.is-wide) .fin-scard-go { display: none; } }
 .fin-scard-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .fin-scard-row > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .fin-spark { flex: none; width: 112px; height: 34px; overflow: visible; }
@@ -1071,6 +1077,16 @@ body.rb-busy { cursor: progress; }
 .fin-drawer-modal.is-open > .mzr-sheet {
     transition: transform 0.28s var(--ease-out), scale 0.28s var(--ease-out), filter 0.22s ease;
 }
+/* Telefonda panel içeriği kadar açılır, az içerikte ekranın yarısı boş kalmaz. Uzun liste tam boy */
+@media (max-width: 767px) {
+    .fin-drawer-modal > .mzr-sheet { height: auto; min-height: 46%; }
+    .fin-drawer-modal[data-shown="txs"] > .mzr-sheet { height: calc(var(--app-vh, 100dvh) - env(safe-area-inset-top, 0px) - 16px); }
+}
+#fd-sheet-month.hidden + .fin-drawer-body { border-top: 0.5px solid var(--sep); }
+#fd-category-changes:empty { display: none; }
+#fd-category-changes .fin-group-title { margin-top: 10px; }
+button.fin-row { width: 100%; border: 0; background: none; text-align: left; color: var(--label); }
+.fin-row .is-bad { color: var(--red); }
 .fin-drawer-body { flex: 1 1 auto; }
 .fin-drawer-month {
     flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -1097,7 +1113,7 @@ body.rb-busy { cursor: progress; }
 .fin-split small { display: block; font-size: 13px; line-height: 16px; color: var(--label-2); }
 .fin-split b { font-size: 17px; line-height: 21px; letter-spacing: -0.02em; color: var(--label); }
 
-.fin-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.fin-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .fin-kpi { display: flex; flex-direction: column; min-width: 0; padding: 14px; border-radius: 22px; background: var(--card) var(--sheen); box-shadow: var(--raised); }
 .fin-kpi small { font-size: 13px; line-height: 17px; color: var(--label-2); }
 .fin-kpi .fin-badge { margin-bottom: 10px; }
@@ -2095,7 +2111,7 @@ body.st-playing #main-bottom-navbar { visibility: hidden; opacity: 0; pointer-ev
 .fx-layer i { position: absolute; left: 0; top: 0; }
 
 /* Tema değişimi: yalnızca renkler, yalnızca değiştiği an (index.html fadeTheme) */
-html.is-theming :is(*, *::before, *::after) { transition: background-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease, fill 0.3s ease, stroke 0.3s ease !important; }
+html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transition: background-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease, fill 0.3s ease, stroke 0.3s ease !important; }
 
 /* Tanıtım turu (tour.js) */
 #miz-tour-root { position: fixed; inset: 0; z-index: 300; touch-action: none; animation: tr-show 0.25s ease-out; }

@@ -14,7 +14,7 @@ import { GOALS, buildGoal, goalStatus } from "./goals.js";
 import { cleanInstallments, comingMonths, installmentInfo } from "./installments.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
-import { setHtml, emptyNote, heroHtml, kpiHtml, cumulative, renderFlow, renderDonut, categoryParts, barsHtml, rowHtml, previewSlice, monthDelta, moreBtnHtml, miniFlowHtml, miniSegBarHtml, miniProgressHtml, summaryCardHtml } from "./finance-charts.js";
+import { setHtml, emptyNote, heroHtml, kpiHtml, cumulative, renderFlow, renderDonut, categoryParts, barsHtml, rowHtml, previewSlice, monthDelta, moreBtnHtml, miniFlowHtml, miniSegBarHtml, miniProgressHtml, summaryCardHtml, categoryChanges, changesHtml } from "./finance-charts.js";
 
 let currentUid = null;
 
@@ -288,7 +288,7 @@ function startFinanceListeners(uid) {
 }
 
 // ---------- Aylık bütçe ----------
-function renderBudgets(monthTxs, fmt) {
+function renderBudgets(monthTxs, fmt, daysLeft = 0) {
     const el = document.getElementById('fd-budgets');
     const list = budgetStatus(financeBudgets, monthTxs, financeCategories);
     const { shown, total, more } = previewSlice(list, expandedLists.budgets);
@@ -296,7 +296,7 @@ function renderBudgets(monthTxs, fmt) {
         <button type="button" class="fin-bar is-${b.state}" data-budget="${escapeHtml(b.id)}" aria-label="${escapeHtml(b.name)} bütçesini düzenle">
             <span>${escapeHtml(b.name)}</span><small>%${b.pct}</small><b>${escapeHtml(fmt(b.spent))}</b>
             <div><i style="width:${Math.min(100, Math.max(b.pct, 1.5))}%"></i></div>
-            <em>${b.state === 'over' ? `Sınır ${escapeHtml(fmt(b.limit))}, ${escapeHtml(fmt(b.spent - b.limit))} aşıldı` : `Sınır ${escapeHtml(fmt(b.limit))}, ${escapeHtml(fmt(b.limit - b.spent))} kaldı`}</em>
+            <em>${b.state === 'over' ? `Sınır ${escapeHtml(fmt(b.limit))}, ${escapeHtml(fmt(b.spent - b.limit))} aşıldı` : `Sınır ${escapeHtml(fmt(b.limit))}, ${escapeHtml(fmt(b.limit - b.spent))} kaldı${daysLeft > 1 && b.limit > b.spent ? `, günde ${escapeHtml(fmt((b.limit - b.spent) / daysLeft))}` : ''}`}</em>
         </button>`).join('') + (more ? moreBtnHtml('budgets', total) : '') : emptyNote('Bütçe yok. Artı düğmesiyle ya da asistana yazarak ekleyebilirsin.'));
     return list;
 }
@@ -323,7 +323,7 @@ function renderComing(fmt) {
         setHtml(box, emptyNote('Önümüzdeki 6 ayda planlı sabit gider veya taksit yok.'));
         return months;
     }
-    const { shown, total, more } = previewSlice(months, expandedLists.coming);
+    const { shown, total, more } = previewSlice(months, expandedLists.coming, 6);
     setHtml(box, shown.map(m => `
         <div class="fin-bar"><span>${MONTH_NAMES[Number(m.key.slice(5)) - 1]}</span><small>${[m.installment && `${m.installment} taksit`, m.fixed && `${m.fixed} sabit`].filter(Boolean).join(', ')}</small><b>${escapeHtml(fmt(m.total))}</b><div><i style="width:${Math.max(m.total ? 1.5 : 0, m.total / top * 100)}%"></i></div></div>`).join('')
         + (more ? moreBtnHtml('coming', total) : ''));
@@ -1223,7 +1223,7 @@ async function saveTransaction() {
 let currentDetailDate = new Date();
 const DETAIL_PANELS = {
     flow: 'Harcama Akışı',
-    kpis: 'Göstergeler',
+    kpis: 'Tasarruf ve Tahmin',
     categories: 'Harcama Dağılımı',
     methods: 'Ödeme Yöntemleri',
     top: 'En Yüksek Harcamalar',
@@ -1233,6 +1233,8 @@ const DETAIL_PANELS = {
     subs: 'Aylık Sabit Giderler',
     txs: 'İşlemler'
 };
+// Aydan bağımsız paneller: ay seçici gösterilmez
+const MONTHLESS = new Set(['goals', 'coming', 'subs']);
 let openPanelKey = null;
 let savedDetailScroll = 0;
 let expandedLists = {};
@@ -1246,6 +1248,10 @@ function openDetailPanel(key, { pushHistory = true } = {}) {
     openPanelKey = key;
     const titleEl = document.getElementById('fd-sheet-title');
     if (titleEl) titleEl.textContent = DETAIL_PANELS[key];
+    sheet.dataset.shown = key;
+    document.getElementById('fd-sheet-month')?.classList.toggle('hidden', MONTHLESS.has(key));
+    const body = sheet.querySelector('.fin-drawer-body');
+    if (body) body.scrollTop = 0;
     sheet.querySelectorAll('.fin-panel').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== key));
     if (pushHistory && history.state?.financePanel !== key) {
         history.pushState({ view: 'view-finance-detail', financePanel: key }, '', `?view=view-finance-detail&panel=${encodeURIComponent(key)}`);
@@ -1271,6 +1277,22 @@ function closeDetailPanel({ fromPopstate = false } = {}) {
     if (!fromPopstate && history.state?.view === 'view-finance-detail' && history.state?.financePanel) {
         history.back();
     }
+}
+
+// İşlemler panelini tek türe süzülmüş ya da süzgeçsiz açar
+function openTxPanel(categoryId = 'all') {
+    txFilterCategory = financeCategories.some(c => c.id === categoryId) ? categoryId : 'all';
+    txFilterType = 'all';
+    txFilterSearch = '';
+    const search = document.getElementById('finance-tx-search'), cat = document.getElementById('finance-tx-cat-filter');
+    if (search) search.value = '';
+    if (cat) cat.value = txFilterCategory;
+    document.querySelectorAll('#finance-tx-type-filters button').forEach(b => {
+        const on = b.dataset.txFilter === 'all';
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', String(on));
+    });
+    openDetailPanel('txs');
 }
 
 window.syncFinanceDetailPanel = function(key) {
@@ -1337,7 +1359,9 @@ export function renderFinanceDetail() {
     const heroDelta = monthDelta(totalExpense, samePeriodPrev);
     setHtml(document.getElementById('fd-monthly-status'), heroHtml({
         net: netTotal, income: totalIncome, expense: totalExpense,
-        deltaText: heroDelta.text, deltaTone: heroDelta.tone, fmt: formatTL
+        deltaText: heroDelta.diff > -100 && heroDelta.diff && totalExpense > 0
+            ? `Gider, ${isCurrentMonth ? 'geçen ayın aynı günlerinden' : 'önceki aydan'} %${Math.abs(heroDelta.diff)} ${heroDelta.diff > 0 ? 'fazla' : 'az'}` : '',
+        deltaTone: heroDelta.tone, fmt: formatTL
     }));
 
     // 2. Harcama akışı: bu ay ile önceki ay gün gün
@@ -1398,7 +1422,7 @@ export function renderFinanceDetail() {
         { ...fourth, tone: 'amber' }
     ]));
 
-    const budgets = renderBudgets(monthTxs, formatTL);
+    const budgets = renderBudgets(monthTxs, formatTL, isCurrentMonth ? daysInTargetMonth - now.getDate() + 1 : 0);
     const goals = renderGoals(formatTL);
     const coming = renderComing(formatTL);
 
@@ -1408,6 +1432,11 @@ export function renderFinanceDetail() {
     renderDonut(document.getElementById('fd-category-distribution'), {
         items: catItems, order: catOrder, total: totalExpense, fmt: formatTL
     });
+    // Ay sürüyorsa önceki ayın yalnızca aynı günleri karşılaştırılır
+    const prevSame = isCurrentMonth ? prevExpenses.filter(tx => Number(String(tx.dateStr || '').slice(8, 10)) <= elapsedDays) : prevExpenses;
+    const changes = prevSame.length && expenses.length ? categoryChanges(catItems, groupExpenses(prevSame, 'categoryId', financeCategories)) : [];
+    setHtml(document.getElementById('fd-category-changes'), changes.length
+        ? `<h3 class="fin-group-title">${MONTH_NAMES[prevD.getMonth()]} ayına göre en çok değişen</h3><div class="mzr-group">${changesHtml(changes, formatTL)}</div>` : '');
     const methods = groupExpenses(expenses, 'paymentMethodId', financePaymentMethods);
     const methodSlice = previewSlice(methods, expandedLists.methods);
     setHtml(document.getElementById('fd-payment-methods'), methodSlice.shown.length
@@ -1421,13 +1450,14 @@ export function renderFinanceDetail() {
     setHtml(document.getElementById('fd-top-expenses'), topSlice.shown.length
         ? `<div class="mzr-group">${topSlice.shown.map(tx => {
             const cat = catOf(tx);
-            return rowHtml({ iconName: cat.icon || 'payments', title: tx.title, sub: `${cat.name} · ${safeDayLabel(tx.dateStr)}`, amount: formatTL(tx.amount || 0) });
+            return rowHtml({ iconName: cat.icon || 'payments', title: tx.title, sub: `${cat.name}, ${safeDayLabel(tx.dateStr)}`, amount: formatTL(tx.amount || 0) });
         }).join('')}</div>${topSlice.more ? moreBtnHtml('top', topSlice.total) : ''}`
         : `<div class="mzr-group">${emptyNote('Bu ay harcama bulunmuyor.')}</div>`);
 
     // 6. Özet kartları (2'li kompakt grid + uzunlar tam genişlik)
     const topCat = catItems[0];
     const topCatPct = topCat && totalExpense > 0 ? Math.round((topCat.amount / totalExpense) * 100) : 0;
+    const shareText = (p) => p >= 100 ? 'Giderin tamamı' : `Giderin %${p} kadarı`;
     const topMethod = methods[0];
     const topMethodPct = topMethod && totalExpense > 0 ? Math.round((topMethod.amount / totalExpense) * 100) : 0;
     const topExp = sortedExp[0];
@@ -1436,7 +1466,7 @@ export function renderFinanceDetail() {
     const nearBudgets = budgets.filter(b => b.state === 'near').length;
     const totalBudgetObj = budgets.find(b => b.id === TOTAL_BUDGET) || budgets[0];
     const budgetState = overBudgets ? 'over' : nearBudgets ? 'near' : budgets.length ? 'good' : '';
-    const budgetSub = !budgets.length ? 'Bütçe yok' : overBudgets ? `${overBudgets} sınır aşıldı` : nearBudgets ? `${nearBudgets} sınıra yakın` : `${budgets.length} bütçe takipte`;
+    const budgetSub = !budgets.length ? 'Aylık sınır koy' : overBudgets ? `${overBudgets} sınır aşıldı` : nearBudgets ? `${nearBudgets} sınıra yakın` : `${budgets.length} bütçe takipte`;
 
     const totalGoalSaved = sumMoney(goals.map(x => x.g.saved));
     const totalGoalTarget = sumMoney(goals.map(x => x.g.target));
@@ -1457,31 +1487,31 @@ export function renderFinanceDetail() {
             <h3 class="fin-group-title">Harcama Analizi</h3>
             <div class="fin-cards">
                 ${summaryCardHtml({
-                    panel: 'flow', iconName: 'show_chart', tone: 'blue', title: 'Harcama Akışı', wide: true,
+                    panel: 'flow', iconName: 'show_chart', tone: 'blue', title: 'Harcama akışı', wide: true,
                     value: formatTL(totalExpense),
-                    sub: totalExpense > 0 ? (flowDiff === null ? `${elapsedDays} günlük birikimli gider` : flowDiff === 0 ? 'Geçen ayla aynı tempo' : `Geçen aydan %${Math.abs(flowDiff)} daha ${flowDiff > 0 ? 'fazla' : 'az'}`) : 'Bu ay harcama yok',
+                    sub: totalExpense > 0 ? `Günde ortalama ${formatTL(totalExpense / elapsedDays)}` : 'Bu ay harcama yok',
                     sideVisual: miniFlowHtml(curCum, prevCum, flowDays)
                 })}
                 ${summaryCardHtml({
-                    panel: 'kpis', iconName: 'analytics', tone: 'green', title: 'Göstergeler',
-                    value: savingsRate !== null ? `${savingsRate < 0 ? '-' : ''}%${Math.abs(savingsRate)}` : (totalExpense > 0 ? formatTL(totalExpense / elapsedDays) : '—'),
+                    panel: 'kpis', iconName: 'savings', tone: 'green', title: 'Tasarruf',
+                    value: savingsRate !== null ? `${savingsRate < 0 ? '-' : ''}%${Math.abs(savingsRate)}` : '—',
                     state: savingsRate === null ? '' : savingsRate >= 0 ? 'good' : 'bad',
-                    sub: totalExpense > 0 || totalIncome > 0 ? `Günlük ort. ${formatTL(totalExpense / elapsedDays)}` : 'Henüz veri yok'
+                    sub: isCurrentMonth ? `Ay sonu ${fourth.value}` : savingsRate === null ? 'Gelir kaydı yok' : 'Gelirden kalan'
                 })}
                 ${summaryCardHtml({
                     panel: 'categories', iconName: 'pie_chart', tone: 'purple', title: 'Dağılım',
-                    value: topCat ? `%${topCatPct}` : '—',
+                    value: topCat ? topCat.name : '—',
                     visual: topCat ? miniSegBarHtml(categoryParts(catItems, catOrder), totalExpense) : '',
-                    sub: topCat ? `${topCat.name} · ${catItems.length} tür` : 'Harcama yok'
+                    sub: topCat ? shareText(topCatPct) : 'Harcama yok'
                 })}
                 ${summaryCardHtml({
                     panel: 'methods', iconName: 'credit_card', tone: 'blue', title: 'Ödeme',
-                    value: topMethod ? `%${topMethodPct}` : '—',
+                    value: topMethod ? topMethod.name : '—',
                     visual: topMethod ? miniProgressHtml(topMethodPct) : '',
-                    sub: topMethod ? `${topMethod.name} · ${methods.length} yöntem` : 'Harcama yok'
+                    sub: topMethod ? shareText(topMethodPct) : 'Harcama yok'
                 })}
                 ${summaryCardHtml({
-                    panel: 'top', iconName: 'arrow_upward', tone: 'red', title: 'En Yüksek',
+                    panel: 'top', iconName: 'arrow_upward', tone: 'red', title: 'En yüksek',
                     value: topExp ? formatTL(topExp.amount || 0) : '—',
                     sub: topExp ? (topExp.title || 'Harcama') : 'Harcama yok'
                 })}
@@ -1492,24 +1522,25 @@ export function renderFinanceDetail() {
             <div class="fin-cards">
                 ${summaryCardHtml({
                     panel: 'budgets', iconName: 'account_balance_wallet', tone: 'amber', title: 'Bütçe',
-                    value: totalBudgetObj ? `%${totalBudgetObj.pct}` : '—',
-                    state: budgetState,
+                    value: totalBudgetObj ? `%${totalBudgetObj.pct}` : 'Ekle',
+                    state: totalBudgetObj ? budgetState : 'link',
                     visual: totalBudgetObj ? miniProgressHtml(totalBudgetObj.pct, budgetState) : '',
                     sub: budgetSub
                 })}
                 ${summaryCardHtml({
-                    panel: 'goals', iconName: 'savings', tone: 'green', title: 'Birikim',
-                    value: goals.length ? formatTL(totalGoalSaved) : '—',
+                    panel: 'goals', iconName: 'flag', tone: 'green', title: 'Birikim',
+                    value: goals.length ? formatTL(totalGoalSaved) : 'Ekle',
+                    state: goals.length ? '' : 'link',
                     visual: goals.length ? miniProgressHtml(goalPct, 'good') : '',
-                    sub: goals.length ? `${goals.length} hedef · %${goalPct}` : 'Henüz hedef yok'
+                    sub: goals.length ? `${goals.length} hedef, %${goalPct} tamam` : 'Birikim hedefi koy'
                 })}
                 ${summaryCardHtml({
-                    panel: 'coming', iconName: 'event_upcoming', tone: 'blue', title: 'Gelecek Ay',
+                    panel: 'coming', iconName: 'event_upcoming', tone: 'blue', title: 'Gelecek ay',
                     value: comingSum > 0 ? formatTL(nextComing) : '—',
                     sub: comingSum > 0 ? `6 ay toplam ${formatTL(comingSum)}` : 'Planlı gider yok'
                 })}
                 ${summaryCardHtml({
-                    panel: 'subs', iconName: 'event_repeat', tone: 'purple', title: 'Sabit Gider',
+                    panel: 'subs', iconName: 'event_repeat', tone: 'purple', title: 'Sabit gider',
                     value: activeSubs.length ? formatTL(activeSubsSum) : '—',
                     sub: activeSubs.length ? `${activeSubs.length} aktif gider` : 'Sabit gider yok'
                 })}
@@ -1560,7 +1591,7 @@ function renderFinanceDetailTxList(monthTxs = txsInMonth(currentDetailDate)) {
     const signed = (val) => `${val > 0 ? '+' : ''}${formatFinMoney(val)}`;
     const summaryEl = document.getElementById('finance-tx-filter-summary');
     if (summaryEl) {
-        summaryEl.textContent = filtered.length === 0 ? '0 işlem' : `${filtered.length} işlem · ${signed(calcBalance(filtered))}`;
+        summaryEl.textContent = filtered.length === 0 ? '0 işlem' : `${filtered.length} işlem, ${signed(calcBalance(filtered))}`;
     }
 
     const sortedFiltered = [...filtered].sort((a, b) => String(b.dateStr || '').localeCompare(String(a.dateStr || '')));
@@ -1590,7 +1621,7 @@ function renderFinanceDetailTxList(monthTxs = txsInMonth(currentDetailDate)) {
                     return rowHtml({
                         iconName: isIncome ? 'trending_up' : (cat.icon || 'payments'),
                         title: tx.title,
-                        sub: [isIncome ? 'Gelir' : cat.name, pm?.name, tx.note].filter(Boolean).join(' · '),
+                        sub: [isIncome ? 'Gelir' : cat.name, pm?.name, tx.note].filter(Boolean).join(', '),
                         amount: `${isIncome ? '+' : '-'}${formatFinMoney(tx.amount)}`,
                         income: isIncome
                     });
@@ -1792,7 +1823,7 @@ function renderSubscriptions() {
         }) : '';
         const parts = installmentInfo(sub), finished = parts?.left === 0;
         const nextLabel = finished ? 'Taksitler bitti' : isActive
-            ? (nextDateStr ? `Sonraki: ${formatDate(nextDateStr, { day: 'numeric', month: 'short' })}` : '')
+            ? (nextDateStr ? `sonraki ${formatDate(nextDateStr, { day: 'numeric', month: 'short' }).replace(' ', '\u00A0')}` : '')
             : 'Pasif';
         const subMetaParts = [parts ? `Taksit ${parts.paid} / ${parts.total}` : `Her ayın ${Number(sub.dayOfMonth || 1)}. günü`];
         if (parts && !finished) subMetaParts.push(`${formatFinMoney(parts.leftAmount, false)} kaldı`);
@@ -1803,7 +1834,7 @@ function renderSubscriptions() {
         card.className = `fin-row ${isActive && !finished ? '' : 'is-off'}`;
         card.innerHTML = `
             <span class="fin-badge is-purple"><span class="material-symbols-rounded">${escapeHtml(safeIcon(cat.icon, 'receipt_long'))}</span></span>
-            <span class="fin-row-text"><b>${escapeHtml(sub.title || 'Sabit Gider')}</b><small>${escapeHtml(subMetaParts.join(' · '))}</small></span>
+            <span class="fin-row-text"><b>${escapeHtml(sub.title || 'Sabit Gider')}</b><small>${escapeHtml(subMetaParts.join(', '))}</small></span>
             <strong>${formatFinMoney(Number(sub.amount) || 0, false)}</strong>
         `;
         card.addEventListener('click', () => openTxModal({ sub }));
@@ -1960,10 +1991,13 @@ function setupFinanceUpgradeEvents() {
     // 0. Özet kartlarına dokununca detay panelini aç; panel içinden kapatma ve "Tümünü gör"
     document.getElementById('fd-summary-cards')?.addEventListener('click', (e) => {
         const key = e.target.closest('[data-open-panel]')?.dataset.openPanel;
-        if (key) openDetailPanel(key);
+        if (key === 'txs') openTxPanel();
+        else if (key) openDetailPanel(key);
     });
     document.getElementById('finance-detail-backdrop')?.addEventListener('click', () => closeDetailPanel());
     document.getElementById('finance-detail-sheet')?.addEventListener('click', (e) => {
+        const catRow = e.target.closest('[data-cat-txs]');
+        if (catRow) return openTxPanel(catRow.dataset.catTxs);
         const expandKey = e.target.closest('[data-expand-list]')?.dataset.expandList;
         if (!expandKey) return;
         expandedLists[expandKey] = true;

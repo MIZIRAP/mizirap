@@ -78,7 +78,7 @@ mountScreen(/* html */`
             <div id="fd-sheet-month" class="fin-drawer-month"></div>
             <div class="mzr-body fin-drawer-body">
                 <div class="fin-panel hidden" data-panel="flow">
-                    <div class="fin-panel-bar"><span class="fin-caption">Günlük birikimli harcama</span><span id="fd-flow-delta" class="fin-chip hidden"></span></div>
+                    <div class="fin-panel-bar"><span class="fin-caption">Gün gün toplanan gider</span><span id="fd-flow-delta" class="fin-chip hidden"></span></div>
                     <div class="fin-card"><div id="fd-flow"></div></div>
                 </div>
                 <div class="fin-panel hidden" data-panel="kpis">
@@ -86,6 +86,7 @@ mountScreen(/* html */`
                 </div>
                 <div class="fin-panel hidden" data-panel="categories">
                     <div class="fin-card"><div id="fd-category-distribution" class="fin-dist"></div></div>
+                    <div id="fd-category-changes" class="fin-stack"></div>
                 </div>
                 <div class="fin-panel hidden" data-panel="methods">
                     <div class="fin-card"><div id="fd-payment-methods" class="fin-bars"></div></div>
@@ -114,7 +115,7 @@ mountScreen(/* html */`
                 </div>
                 <div class="fin-panel hidden" data-panel="txs">
                     <div class="fin-stack">
-                        <div class="fin-panel-bar"><span class="fin-caption">Bu ayın hareketleri</span><span id="finance-tx-filter-summary" class="fin-caption"></span></div>
+                        <div class="fin-panel-bar"><span class="fin-caption">Ayın hareketleri</span><span id="finance-tx-filter-summary" class="fin-caption"></span></div>
                         <div class="mzr-search">
                             <span class="material-symbols-rounded">search</span>
                             <input id="finance-tx-search" type="search" placeholder="İşlem veya not ara" aria-label="İşlem veya not ara" autocomplete="off">

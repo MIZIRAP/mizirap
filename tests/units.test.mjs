@@ -431,6 +431,7 @@ test('finans analizi: ay değişimi, 5 satır önizleme ve özet kart parçalar�
     assert.deepEqual(FC.monthDelta(800, 1000), { diff: -20, text: 'Geçen aydan %20 az', tone: 'good' });
     assert.deepEqual(FC.monthDelta(1250, 1000), { diff: 25, text: 'Geçen aydan %25 fazla', tone: 'bad' });
     assert.equal(FC.monthDelta(0, 0).text, 'Geçen ay verisi yok');
+    assert.deepEqual(FC.categoryChanges([{ id: 'a', name: 'Market', icon: 'x', amount: 300 }], [{ id: 'a', name: 'Market', icon: 'x', amount: 100 }, { id: 'b', name: 'Kira', icon: 'y', amount: 900 }]).map(c => [c.id, c.diff]), [['b', -900], ['a', 200]]);
     assert.deepEqual(FC.previewSlice([1, 2, 3, 4, 5, 6, 7], false), { shown: [1, 2, 3, 4, 5], total: 7, more: 2 });
     assert.deepEqual(FC.previewSlice([1, 2, 3, 4, 5, 6, 7], true), { shown: [1, 2, 3, 4, 5, 6, 7], total: 7, more: 0 });
     assert.match(FC.heroHtml({ net: 5000, income: 20000, expense: 15000, deltaText: 'Geçen aydan %10 az', deltaTone: 'good', fmt: v => `₺${v}` }), /Geçen aydan %10 az/);
