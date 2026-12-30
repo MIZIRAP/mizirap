@@ -363,3 +363,16 @@ test('otobüs durağı: 160 bölüm çözülür, kurallar, sıkışma ve geri al
     assert.equal(B.isBusHidden(uBack, uBack.buses[1]), false);
     assert.equal(uBack.helps, 1);
 });
+test('renk sıralama: bütün zorluklarda tüp boyu ve top sayısı uyumlu', async () => {
+    const { GAMES } = await import('../games-list.js');
+    const { capOf, createTubes } = await import('../game-tubes.js');
+    for (const [tier, level] of Object.entries(GAMES.tubes.levels)) {
+        const expected = level.spec.cap || 4;
+        for (const section of [1, 6, 7, 20, 60]) {
+            const tubes = await createTubes(level.spec, section, { rest: null });
+            assert.ok(tubes && tubes.length > 0, `${tier}#${section} kurulamadı`);
+            assert.equal(capOf(tubes), expected, `${tier}#${section} capOf`);
+            assert.ok(tubes.every(t => t.length <= expected), `${tier}#${section} tüp taştı`);
+        }
+    }
+});

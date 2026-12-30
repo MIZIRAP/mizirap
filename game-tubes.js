@@ -14,6 +14,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const MARKS = ['●', '▲', '■', '◆', '✚', '▼', '◐', '✖', '○', '★', '♥'];
 
 const breathe = () => new Promise(r => setTimeout(r));
+export const capOf = (tubes) => { const balls = tubes.flat(); return balls.filter(c => c === balls[0]).length; };
 const topRun = (tube) => { let k = 0; while (k < tube.length && tube[tube.length - 1 - k] === tube.at(-1)) k++; return k; };
 const isDone = (tube, cap = CAP) => !tube.length || (tube.length === cap && topRun(tube) === cap);
 const isWon = (tubes, cap = CAP) => tubes.every(t => isDone(t, cap));
@@ -78,7 +79,11 @@ export async function createTubes(spec, section, opts = {}) {
 }
 
 export function mount(root, { spec, state: saved, section, hint: hintCtl, onChange, onEnd }) {
-    const cap = saved ? saved.cap || 4 : spec.cap || 4;
+    const cap = saved ? capOf(saved.tubes) : spec.cap || 4;
+    if (saved) {
+        saved.cap = cap;
+        if (saved.initial && capOf(saved.initial) !== cap) delete saved.initial;
+    }
     CAP = cap;
     let state = null;
     const history = [];
@@ -218,7 +223,7 @@ export function mount(root, { spec, state: saved, section, hint: hintCtl, onChan
                 busy = true;
                 message = 'Başa sarılıyor…';
                 paint();
-                const base = await createTubes(spec, state.section, { cancel: () => stopped || over || mine !== token });
+                const base = await createTubes({ ...spec, cap }, state.section, { cancel: () => stopped || over || mine !== token });
                 if (stopped || over || mine !== token || !base) return;
                 busy = false;
                 message = '';
