@@ -278,7 +278,7 @@ function render() {
         })));
     }
 
-    renderWeekBars($('calories-chart-wrapper'), $('calories-avg-text'), { logs: weekLogs, field: 'kcal', goal: goals.kcal, unit: 'kcal' });
+    renderWeekBars($('calories-chart-wrapper'), $('calories-avg-text'), { logs: weekLogs, field: 'kcal', goal: goals.kcal, unit: 'kcal', color: '--ring-food' });
 }
 
 // =========================================================

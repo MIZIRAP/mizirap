@@ -2,6 +2,7 @@
 import { db } from "./firebase-config.js";
 import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml } from "./utils.js";
+import { grow, settle } from "./motion.js";
 import { TOUR_STEPS, filterVisibleTourSteps, computeTooltipPosition, createTourState } from "./tourCore.js";
 
 let _activeCleanup = null;
@@ -14,10 +15,18 @@ function isElementVisible(el) {
     return rect.width > 0 && rect.height > 0;
 }
 
+// Seçicinin tuttuğu bütün görünür öğeleri saran kutu
 function measureSelector(selector) {
-    const el = document.querySelector(selector);
-    if (!el || !isElementVisible(el)) return { visible: false, rect: null };
-    return { visible: true, rect: el.getBoundingClientRect() };
+    const rects = [...document.querySelectorAll(selector)].filter(isElementVisible).map(el => el.getBoundingClientRect());
+    if (!rects.length) return { visible: false, rect: null };
+    const top = Math.min(...rects.map(r => r.top)), left = Math.min(...rects.map(r => r.left));
+    const bottom = Math.max(...rects.map(r => r.bottom)), right = Math.max(...rects.map(r => r.right));
+    return { visible: true, rect: { top, left, bottom, right, width: right - left, height: bottom - top } };
+}
+
+// Görev satırı yeni hesapta biraz sonra gelir; en çok 1,2 sn beklenir
+async function waitForQuests() {
+    for (let i = 0; i < 12 && !measureSelector('#dashboard-quests').visible; i++) await new Promise(done => setTimeout(done, 100));
 }
 
 function readSafeAreaInsets() {
@@ -76,6 +85,11 @@ export async function startGuidedTour(uid) {
         }
     }
 
+    await waitForQuests();
+    if (document.querySelector('#miz-tour-root:not(.is-leaving)') || dashView?.classList.contains('hidden')) return false;
+    const scroller = document.getElementById('app-container');
+    if (scroller) scroller.scrollTop = 0;
+
     const activeSteps = filterVisibleTourSteps(TOUR_STEPS, measureSelector);
     if (activeSteps.length === 0) return false;
 
@@ -87,23 +101,20 @@ export async function startGuidedTour(uid) {
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-label', 'Uygulama Rehberi');
-    root.style.cssText = 'position:fixed;inset:0;z-index:300;pointer-events:auto;touch-action:none;';
 
     const backdrop = document.createElement('div');
     backdrop.id = 'miz-tour-backdrop';
-    backdrop.style.cssText = 'position:fixed;inset:0;background:var(--scrim);transition:opacity 0.2s ease;';
 
     const spotlight = document.createElement('div');
     spotlight.id = 'miz-tour-spotlight';
-    spotlight.style.cssText = 'position:fixed;pointer-events:none;border-radius:18px;box-shadow:0 0 0 9999px var(--scrim), 0 0 0 2px var(--blue);transition:top 0.22s ease,left 0.22s ease,width 0.22s ease,height 0.22s ease;display:none;';
 
     const card = document.createElement('div');
     card.id = 'miz-tour-card';
-    card.style.cssText = 'position:fixed;z-index:302;border-radius:24px;padding:18px;background:var(--card);color:var(--label);box-shadow:var(--float);transition:top 0.22s ease,left 0.22s ease;';
 
     root.appendChild(backdrop);
     root.appendChild(spotlight);
     root.appendChild(card);
+    let lastPart = 0;
     document.body.appendChild(root);
 
     // Block clicks/touch on background
@@ -126,7 +137,10 @@ export async function startGuidedTour(uid) {
         if (window.visualViewport) {
             window.visualViewport.removeEventListener('resize', repositionCurrent);
         }
-        root.remove();
+        root.classList.add('is-leaving');
+        root.style.pointerEvents = 'none';
+        setTimeout(() => root.remove(), 200);
+        if (scroller) scroller.scrollTo({ top: 0, behavior: 'smooth' });
         _activeCleanup = null;
     };
     _activeCleanup = cleanup;
@@ -163,9 +177,8 @@ export async function startGuidedTour(uid) {
         let targetRect = null;
 
         if (step.selector) {
-            const el = document.querySelector(step.selector);
-            if (el && isElementVisible(el)) {
-                const r = el.getBoundingClientRect();
+            const r = measureSelector(step.selector).rect;
+            if (r) {
                 const pad = 6;
                 targetRect = {
                     top: Math.max(0, r.top - pad),
@@ -176,11 +189,16 @@ export async function startGuidedTour(uid) {
                     right: r.right + pad
                 };
                 backdrop.style.display = 'none';
+                // İlk belirişte köşeden uçmasın: yerine geçişsiz konur
+                const first = spotlight.style.display !== 'block';
+                if (first) spotlight.style.transition = 'none';
                 spotlight.style.display = 'block';
+                spotlight.style.borderRadius = `${Math.min(30, targetRect.height / 2)}px`;
                 spotlight.style.top = `${Math.round(targetRect.top)}px`;
                 spotlight.style.left = `${Math.round(targetRect.left)}px`;
                 spotlight.style.width = `${Math.round(targetRect.width)}px`;
                 spotlight.style.height = `${Math.round(targetRect.height)}px`;
+                if (first) { void spotlight.offsetWidth; spotlight.style.transition = ''; }
             } else {
                 backdrop.style.display = 'block';
                 spotlight.style.display = 'none';
@@ -208,20 +226,24 @@ export async function startGuidedTour(uid) {
         const step = state.getCurrent();
         if (!step) return;
 
+        const part = (state.getIndex() + 1) / state.getTotal();
         card.innerHTML = `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-                <span style="font-size:15px;font-weight:700;">${escapeHtml(step.title)}</span>
-                <span style="font-size:11px;font-weight:700;color:var(--blue);background:color-mix(in srgb, var(--blue) 12%, transparent);padding:3px 9px;border-radius:9999px;">${escapeHtml(state.getProgressText())}</span>
+            <span class="tour-bar"><i style="width:${part * 100}%"></i></span>
+            <div class="tour-head">
+                <span class="mzr-icon text-blue"><span class="material-symbols-rounded" aria-hidden="true">${escapeHtml(step.icon)}</span></span>
+                <h2>${escapeHtml(step.title)}</h2>
+                <span>${escapeHtml(state.getProgressText())}</span>
             </div>
-            <p style="font-size:13px;line-height:1.45;color:var(--label-2);margin:0 0 14px 0;">${escapeHtml(step.text)}</p>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <button type="button" id="miz-tour-skip" style="min-height:44px;padding:0 14px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--label-2);background:var(--card);box-shadow:var(--raised-sm);">Atla</button>
-                <div style="display:flex;align-items:center;gap:8px;">
-                    ${!state.isFirst() ? `<button type="button" id="miz-tour-prev" style="min-height:44px;padding:0 16px;border-radius:9999px;font-size:12px;font-weight:700;color:var(--label);background:var(--card);box-shadow:var(--raised-sm);">Geri</button>` : ''}
-                    <button type="button" id="miz-tour-next" style="min-height:44px;padding:0 18px;border-radius:9999px;font-size:12px;font-weight:700;color:#fff;background:var(--blue-fill);">${state.isLast() ? 'Bitir' : 'İleri'}</button>
-                </div>
+            <p aria-live="polite">${escapeHtml(step.text)}</p>
+            <div class="tour-acts">
+                ${state.isLast() ? '<span class="mzr-link"></span>' : '<button type="button" id="miz-tour-skip" class="mzr-link">Atla</button>'}
+                ${!state.isFirst() ? '<button type="button" id="miz-tour-prev" class="mzr-btn mzr-secondary">Geri</button>' : ''}
+                <button type="button" id="miz-tour-next" class="mzr-btn mzr-primary">${state.isLast() ? 'Bitir' : 'İleri'}</button>
             </div>
         `;
+        grow(card.querySelector('.tour-bar i'), { from: lastPart, to: part, axis: 'x' });
+        lastPart = part;
+        [card.querySelector('.tour-head'), card.querySelector('p')].forEach(settle);
 
         card.querySelector('#miz-tour-skip')?.addEventListener('click', () => finishWith('skipped'));
         card.querySelector('#miz-tour-prev')?.addEventListener('click', () => {
@@ -239,14 +261,12 @@ export async function startGuidedTour(uid) {
 
         // Scroll target into view if outside viewport (inside #app-container)
         if (step.selector) {
-            const el = document.querySelector(step.selector);
-            if (el) {
-                const r = el.getBoundingClientRect();
+            const r = measureSelector(step.selector).rect;
+            if (r) {
                 const vpH = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-                if (r.top < 60 || r.bottom > vpH - 90) {
-                    try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {}
-                    setTimeout(repositionCurrent, 260);
-                }
+                // Alt çubuktaki ve üstteki sabit düğmeler kaydırmayla oynamaz. Kaydırma anında, ışık yumuşak kayar
+                const fixed = document.querySelector(step.selector).closest('#main-bottom-navbar, header');
+                if (scroller && !fixed && (r.top < 70 || r.bottom > vpH - 90)) scroller.scrollTop += r.top - Math.max(80, (vpH - r.height) / 3);
             }
         }
         requestAnimationFrame(repositionCurrent);

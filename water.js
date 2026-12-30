@@ -120,7 +120,7 @@ function render() {
 
     renderWeekBars($("water-chart-wrapper"), $("water-avg-text"), {
         logs: pending ? [...waterLogs, { amount: pending.amount, createdAt: { toDate: () => new Date() } }] : waterLogs,
-        field: 'amount', goal: dailyGoal, unit: 'ml'
+        field: 'amount', goal: dailyGoal, unit: 'ml', color: '--ring-water'
     });
 }
 

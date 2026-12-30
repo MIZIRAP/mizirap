@@ -845,18 +845,40 @@ body.rb-busy { cursor: progress; }
 .tr-path { fill: none; stroke: var(--blue); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .tr-area { fill: var(--blue); opacity: 0.1; }
 .tr-dot { position: absolute; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 2px var(--card); }
+.tr-dot.is-star { width: 12px; height: 12px; margin: -6px; background: var(--amber); }
+.tr-dot.is-key { position: static; display: inline-block; margin: 0 8px 0 2px; vertical-align: -1px; }
+.tr-box { touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; border-radius: 6px; }
+.tr-cross { position: absolute; z-index: 1; top: 0; bottom: 0; width: 1px; margin-left: -0.5px; background: var(--label-3); pointer-events: none; }
+.tr-cross::after { content: ''; position: absolute; left: -5.5px; top: var(--y); width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 3px var(--card); }
+.tr-tip { position: absolute; z-index: 2; bottom: calc(100% + 4px); padding: 5px 10px; border-radius: 10px; background: var(--label); color: var(--bg); font-size: 13px; line-height: 18px; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.tr-box [hidden] { display: none; }
+/* Yeni veri soldan sağa çizilir; aynı veri yeniden basılınca durağan kalır (trend.js, finance-charts.js) */
+.tr-box.is-new svg, .fin-plot svg { animation: tr-draw 0.5s var(--ease-out) backwards; }
+.tr-box.is-new .tr-dot { animation: tr-show 0.25s ease-out 0.25s backwards; }
+.fin-bar i, .rp-bar .lib-bar i { transform-origin: 0 50%; animation: tr-fill 0.42s var(--ease-out) backwards; }
+.fin-donut svg { animation: tr-turn 0.5s var(--ease-out) backwards; }
+@keyframes tr-draw { from { clip-path: inset(-12px 100% -12px -12px); } to { clip-path: inset(-12px); } }
+@keyframes tr-show { from { opacity: 0; } }
+@keyframes tr-fill { from { scale: 0 1; } }
+@keyframes tr-turn { from { opacity: 0; transform: rotate(-40deg); } }
 .tr-line { position: absolute; left: 0; right: 0; border-top: 0.5px solid var(--sep); }
 .tr-line em { position: absolute; right: 0; bottom: 1px; font-size: 11px; line-height: 14px; font-style: normal; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.tr-line.is-left em { right: auto; left: 0; }
 .tr-line + .tr-line em { top: 2px; bottom: auto; }
 .tr-axis { display: flex; justify-content: space-between; margin-top: -8px; font-size: 12px; line-height: 16px; color: var(--label-2); }
 .tr-bars { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 .tr-bars > div { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .tr-bars small { height: 15px; font-size: 11px; line-height: 15px; color: var(--label-2); font-variant-numeric: tabular-nums; }
-.tr-bars > div > span { display: flex; align-items: flex-end; width: 100%; max-width: 28px; height: 96px; border-radius: 9px; background: var(--card); box-shadow: var(--inset-sm); overflow: hidden; }
-.tr-bars i { display: block; width: 100%; border-radius: 9px; background: color-mix(in srgb, var(--blue) 55%, var(--card)); }
-.tr-bars .is-on i { background: var(--blue); }
+.tr-bars > div > span { display: flex; align-items: flex-end; width: 100%; max-width: 28px; height: 96px; border-radius: 9px; background: var(--fill); box-shadow: var(--inset-sm); overflow: hidden; }
+.tr-bars i { display: block; width: 100%; border-radius: 9px; background: color-mix(in srgb, var(--bar, var(--blue)) 55%, var(--card)); transform-origin: 50% 100%; }
+.tr-bars i[style*="--from"] { animation: tr-grow 0.42s var(--ease-out) var(--wait, 0ms) backwards; }
+@keyframes tr-grow { from { scale: 1 var(--from); } }
+.tr-bars .is-on i { background: var(--bar, var(--blue)); }
 .tr-bars b { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--label-2); }
-.tr-bars .is-on b { color: var(--blue); }
+.tr-bars .is-on :is(b, small) { color: var(--label); font-weight: 700; }
+.tr-week { display: flex; flex-direction: column; gap: 14px; }
+.ex-chart { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
+.ex-chart:empty { min-height: 230px; }
 .tr-goal { position: absolute; left: 0; right: 0; bottom: calc(20px + 96px * var(--at)); border-top: 1.5px dashed var(--label-2); opacity: 0.6; pointer-events: none; }
 .tr-goal-row { display: flex; align-items: center; gap: 10px; min-height: 48px; margin: -4px 0 -8px; padding: 10px 0 0; border: 0; border-top: 0.5px solid var(--sep); background: none; text-align: left; }
 .tr-goal-row .lib-bar { margin-bottom: 6px; }
@@ -884,7 +906,7 @@ body.rb-busy { cursor: progress; }
 
 /* Ödevler (tasks.js) */
 .task-tick { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
-.task-tick::before { content: ''; position: absolute; width: 26px; height: 26px; border-radius: 9px; background: var(--card); box-shadow: var(--inset-sm); }
+.task-tick::before { content: ''; position: absolute; width: 26px; height: 26px; border-radius: 9px; background: var(--fill); box-shadow: var(--inset-sm); }
 .task-tick .material-symbols-rounded { position: relative; font-size: 18px; color: transparent; }
 .task-tick[aria-checked="true"]::before { background: var(--green-fill); box-shadow: none; }
 .task-tick[aria-checked="true"] .material-symbols-rounded { color: #fff; }
@@ -908,7 +930,7 @@ body.rb-busy { cursor: progress; }
 #session-exercises-container .expandable-inner .flex-1 > .gap-2 { gap: 2px; }
 .session-num {
     flex: 0 1 62px; width: 62px; min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 12px; text-align: center;
-    background: var(--card); box-shadow: var(--inset-sm);
+    background: var(--fill); box-shadow: var(--inset-sm);
     font-size: 18px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
 }
 .session-num:focus { outline: none; box-shadow: var(--inset-sm), 0 0 0 2px var(--blue); }
@@ -929,7 +951,7 @@ body.rb-busy { cursor: progress; }
 /* Kitap: kaldığın sayfa */
 #book-active-pages {
     width: 92px; height: 46px; padding: 0; border: 0; border-radius: 15px; text-align: center; color: var(--label);
-    background: var(--card); box-shadow: var(--inset-sm);
+    background: var(--fill); box-shadow: var(--inset-sm);
     font-size: 24px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
 }
 #book-active-pages:focus { outline: none; box-shadow: var(--inset-sm), 0 0 0 2px var(--blue); }
@@ -951,7 +973,7 @@ body.rb-busy { cursor: progress; }
 .session-rest-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; }
 #session-rest-label { font-size: 12px; color: var(--label-2); }
 #session-rest-time { font-size: 20px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; color: var(--label); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.session-rest-track { width: 100%; height: 5px; margin-top: 3px; border-radius: 3px; background: var(--card); box-shadow: var(--inset-sm); overflow: hidden; }
+.session-rest-track { width: 100%; height: 5px; margin-top: 3px; border-radius: 3px; background: var(--fill); box-shadow: var(--inset-sm); overflow: hidden; }
 #session-rest-fill { display: block; height: 100%; border-radius: 3px; background: var(--blue-fill); transform-origin: left; transition: transform 0.25s linear; }
 #session-rest [data-action="restSkip"] { color: var(--blue); }
 #session-rest.is-done [data-action="restAdjust"] { display: none; }
@@ -1548,7 +1570,7 @@ body.gm-playing #app-container { padding-bottom: 0; }
 /* Kelime tahmini */
 .wd-board { --s: max(34px, min(calc((min(100vw, 420px) - 56px) / var(--n)), calc((var(--app-vh, 100dvh) - 388px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / 6), 58px)); display: grid; gap: 6px; perspective: 600px; }
 .wd-board > div { display: flex; gap: 6px; }
-.wd-board i { display: grid; place-items: center; width: var(--s); height: var(--s); border-radius: 13px; background: var(--card); box-shadow: var(--inset-sm); color: var(--label); font-size: calc(var(--s) * 0.5); line-height: 1; font-style: normal; font-weight: 700; }
+.wd-board i { display: grid; place-items: center; width: var(--s); height: var(--s); border-radius: 13px; background: var(--fill); box-shadow: var(--inset-sm); color: var(--label); font-size: calc(var(--s) * 0.5); line-height: 1; font-style: normal; font-weight: 700; }
 .wd-board .is-typed { box-shadow: var(--raised-sm); }
 .wd-board .is-hit, .wd-keys .is-hit.is-hit { background: #1B7A36; color: #fff; box-shadow: none; }
 .wd-board .is-near, .wd-keys .is-near.is-near { background: #96600A; color: #fff; box-shadow: none; }
@@ -1868,7 +1890,7 @@ details[open] > summary .material-symbols-rounded { rotate: 180deg; }
 .st-card-text small.text-blue { color: var(--blue); }
 .st-card-text small.text-amber { color: var(--amber); }
 .remind-row.is-off :is(strong, .mzr-icon) { opacity: 0.6; }
-.st-week { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 14px 8px; border-radius: 22px; background: var(--card); box-shadow: var(--inset); text-align: center; }
+.st-week { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 14px 8px; border-radius: 22px; background: var(--card); box-shadow: var(--raised); text-align: center; }
 .st-week strong { display: block; font-size: 24px; line-height: 28px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .st-week small { font-size: 12.5px; color: var(--label-2); }
 .st-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 16px; text-align: center; }
@@ -1996,6 +2018,25 @@ body.st-playing #main-bottom-navbar { visibility: hidden; opacity: 0; pointer-ev
 .fx-layer { position: fixed; inset: 0; z-index: 9999; overflow: hidden; pointer-events: none; }
 .fx-layer i { position: absolute; left: 0; top: 0; }
 
+/* Tema değişimi: yalnızca renkler, yalnızca değiştiği an (index.html fadeTheme) */
+html.is-theming :is(*, *::before, *::after) { transition: background-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease, fill 0.3s ease, stroke 0.3s ease !important; }
+
+/* Tanıtım turu (tour.js) */
+#miz-tour-root { position: fixed; inset: 0; z-index: 300; touch-action: none; animation: tr-show 0.25s ease-out; }
+#miz-tour-root.is-leaving { opacity: 0; transition: opacity 0.18s ease-out; }
+#miz-tour-backdrop { position: fixed; inset: 0; background: var(--scrim); }
+#miz-tour-spotlight { position: fixed; display: none; pointer-events: none; border-radius: 28px; box-shadow: 0 0 0 9999px var(--scrim), 0 0 0 2px var(--blue); transition: top 0.34s var(--ease-out), left 0.34s var(--ease-out), width 0.34s var(--ease-out), height 0.34s var(--ease-out), border-radius 0.34s var(--ease-out); }
+#miz-tour-card { position: fixed; z-index: 302; padding: 18px; border-radius: 26px; background: var(--card); color: var(--label); box-shadow: var(--float); transition: top 0.34s var(--ease-out), left 0.34s var(--ease-out); }
+.tour-head { display: flex; align-items: center; gap: 12px; }
+.tour-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 19px; line-height: 24px; font-weight: 700; letter-spacing: -0.02em; }
+.tour-head > span:last-child { flex: none; font-size: 13px; font-weight: 600; color: var(--label-2); font-variant-numeric: tabular-nums; }
+#miz-tour-card p { margin: 10px 0 14px; font-size: 15px; line-height: 21px; color: var(--label-2); }
+.tour-bar { display: block; height: 4px; margin-bottom: 14px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.tour-bar i { display: block; height: 100%; border-radius: 2px; background: var(--blue-fill); transform-origin: 0 50%; }
+.tour-acts { display: flex; align-items: center; gap: 8px; }
+.tour-acts .mzr-link { min-height: 44px; margin-right: auto; padding: 0 8px; color: var(--label-2); }
+.tour-acts .mzr-btn { flex: none; min-height: 44px; padding: 0 20px; font-size: 15px; }
+
 /* ---------- 10. Erişilebilirlik ---------- */
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
@@ -2005,6 +2046,7 @@ body.st-playing #main-bottom-navbar { visibility: hidden; opacity: 0; pointer-ev
     .mzr-modal.is-behind > .mzr-sheet { scale: 1; }
     .mzr-spinner { animation-duration: 0.8s !important; animation-iteration-count: infinite !important; }
     .seg-thumb { display: none; }
+    #miz-tour-spotlight, #miz-tour-card { transition: none; }
     .mzr-switch::before, .fin-donut circle { transition: none; }
     #main-bottom-navbar .nav-indicator, .page-bar h1, .progress-ring__circle { transition: none; }
 }

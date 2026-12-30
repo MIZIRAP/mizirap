@@ -1,94 +1,33 @@
 // Pure, DOM-free & Firebase-free core for Guided Tour (Spotlight / Coach Marks)
 
+// selector birden çok öğeyi tutarsa hepsi birlikte aydınlatılır. Ekranda olmayan adım atlanır.
 export const TOUR_STEPS = [
-    {
-        id: 'welcome',
-        selector: null,
-        title: 'Hoş geldin!',
-        text: "1 dakikada MIZIRAP'ta neyin nerede olduğunu gösterelim. İstediğin zaman Atla diyebilirsin.",
-        placement: 'center',
-        requireView: 'view-dashboard'
-    },
-    {
-        id: 'dashboard-widgets',
-        selector: '#dashboard-widgets-grid',
-        title: 'Günlük Özet Kartların',
-        text: 'Su, kalori, ilaç, oyun, kitap ve film özetlerini tek bakışta gör. Kartlara basılı tutup sürükleyerek yerini değiştirebilirsin.',
-        placement: 'auto',
-        requireView: 'view-dashboard'
-    },
-    {
-        id: 'nav-workout',
-        selector: '#main-bottom-navbar [data-target="view-workout"]',
-        title: 'Antrenman',
-        text: 'Programlarını (split) oluştur, aktif antrenman başlat ve hareket bazlı ilerlemeni takip et.',
-        placement: 'top',
-        requireView: 'view-dashboard'
-    },
-    {
-        id: 'widget-calories',
-        selector: '#dashboard-widgets-grid [data-widget-id="calories"]',
-        title: 'Kalori Takibi',
-        text: 'Öğünlerini besin kütüphanesinden ekle veya yemeğinin fotoğrafını çekerek AI ile kalori tahmini al.',
-        placement: 'auto',
-        requireView: 'view-dashboard'
-    },
-    {
-        id: 'widget-water',
-        selector: '#dashboard-widgets-grid [data-widget-id="water"]',
-        title: 'Su Takibi',
-        text: 'Tek dokunuşla içtiğin suyu ekle ve günlük hedefine ne kadar kaldığını halkadan izle.',
-        placement: 'auto',
-        requireView: 'view-dashboard'
-    },
-    {
-        id: 'nav-finance',
-        selector: '#main-bottom-navbar [data-target="view-finance"]',
-        title: 'Finans',
-        text: 'Gelir-giderlerini, aylık sabit giderlerini ve aylık analiz özetlerini buradan yönet.',
-        placement: 'top',
-        requireView: 'view-dashboard'
-    },
-    {
-        id: 'nav-shopping',
-        selector: '#main-bottom-navbar [data-target="view-shopping"]',
-        title: 'Alışveriş ve Market',
-        text: 'Alınacakları listene ekle, market fiyatlarını karşılaştır, kampanyalara bak.',
-        placement: 'top',
-        requireView: 'view-dashboard'
-    },
-    {
-        id: 'ai-fab',
-        selector: '#ai-chat-fab',
-        title: 'AI Asistan',
-        text: "Doğal dille kayıt yapabilirsin (örn. 'öğlen 2 yumurta yedim'). Kullanmak için önce Profil'den Gemini anahtarı eklemelisin.",
-        placement: 'top',
-        requireView: 'view-dashboard'
-    },
-    {
-        id: 'header-tools',
-        selector: '#view-dashboard header [data-target="view-tools"]',
-        title: 'Araçlar ve Geçmiş',
-        text: 'Sağlık hesaplayıcıları (VKİ, kalori, yağ oranı) burada. Tüm geçmiş kayıtların yandaki saat simgesinde.',
-        placement: 'bottom',
-        requireView: 'view-dashboard'
-    },
-    {
-        id: 'header-profile',
-        selector: '#view-dashboard header [data-target="view-profile"]',
-        title: 'Profil ve Ayarlar',
-        text: "Vücut bilgilerini, Gemini API anahtarını, veri yedeklemeyi ve bu turu / Başlangıç rehberini buradan yönetebilirsin.",
-        placement: 'bottom',
-        requireView: 'view-dashboard'
-    },
-    {
-        id: 'onboarding-slot',
-        selector: '#dashboard-onboarding-slot',
-        title: 'Başlangıç Listesi',
-        text: 'Hazırsın! İlk adımlarını bu Başlangıç listesinden sırayla tamamlayabilirsin.',
-        placement: 'bottom',
-        requireView: 'view-dashboard'
-    }
+    { id: 'welcome', icon: 'waving_hand', selector: null, placement: 'center',
+        title: 'Hoş geldin!', text: "MIZIRAP'ta neyin nerede olduğunu kısaca gösterelim. İstediğin an Atla'ya dokunabilirsin." },
+    { id: 'quests', icon: 'flag', selector: '#dashboard-quests', placement: 'auto',
+        title: 'Günlük Görevler', text: 'Her gün en çok 5 küçük görev seçilir. Kaydını girince görev kendiliğinden tamamlanır, altın kazanırsın ve serin uzar.' },
+    { id: 'workout', icon: 'fitness_center', selector: '#view-dashboard .dash-lead', placement: 'auto',
+        title: 'Spor', text: 'Programını kur, antrenmanı başlat. Hareket ilerlemen, esneme ve fizyoterapi, vücut ve uyku kayıtların da burada.' },
+    { id: 'rings', icon: 'water_drop', selector: '#dashboard-widgets-grid :is([data-widget-id="water"], [data-widget-id="calories"])', placement: 'auto',
+        title: 'Su ve Kalori', text: 'Halka doldukça hedefine yaklaşırsın, ilaç kutusu da böyle çalışır. Öğünü listeden, barkoddan ya da fotoğraftan ekle. Kutuları basılı tutup sürükleyerek taşı.' },
+    { id: 'games', icon: 'sports_esports', selector: '#dashboard-widgets-grid [data-widget-id="games"]', placement: 'auto',
+        title: 'Oyunlar', text: 'Satranç, sudoku, batak ve daha fazlası. Kazandığın altınla oyunlarda ipucu alırsın.' },
+    { id: 'library', icon: 'menu_book', selector: '#dashboard-widgets-grid [data-widget-id="library"]', placement: 'auto',
+        title: 'Kitap ve Dizi', text: 'PDF ya da EPUB kitabını yükle, burada oku ve altını çiz. Dizi ve filmlerde kaldığın yeri de tutar.' },
+    { id: 'learn', icon: 'school', selector: '#dashboard-widgets-grid [data-widget-id="learn"]', placement: 'auto',
+        title: 'Öğrenme', text: "A1'den C2'ye İngilizce, hızlı okuma programı, ödevlerin ve odak sayacın bir arada." },
+    { id: 'nav-finance', icon: 'account_balance_wallet', selector: '#main-bottom-navbar [data-target="view-finance"]', placement: 'top',
+        title: 'Finans', text: 'Gelir ve giderini yaz. Bütçe ve birikim hedefi koy, taksitlerini ve gelecek ayların giderini gör.' },
+    { id: 'nav-shopping', icon: 'shopping_cart', selector: '#main-bottom-navbar [data-target="view-shopping"]', placement: 'top',
+        title: 'Alışveriş', text: 'Listeni tut, market fiyatlarını karşılaştır, kampanyalara bak. Listendeki ürün ucuzlarsa haber verir.' },
+    { id: 'ai-fab', icon: 'smart_toy', selector: '#ai-chat-fab', placement: 'top',
+        title: 'AI Asistan', text: "Yazarak ya da sesle kayıt ekle: \"Öğlen 2 yumurta yedim\". Önce Profil'den Gemini anahtarını eklemen gerekir." },
+    { id: 'header', icon: 'search', selector: '#view-dashboard header .page-btn:not(#dashboard-photo)', placement: 'bottom',
+        title: 'Arama ve kısayollar', text: 'Büyüteç bütün kayıtlarında arar. Saat geçmişini ve aylık karneni, zil hatırlatıcılarını, anahtar hesaplayıcıları açar.' },
+    { id: 'header-profile', icon: 'tune', selector: '#dashboard-photo', placement: 'bottom',
+        title: 'Profil ve Ayarlar', text: 'Tema, koyu mod, hedefler, yedekleme ve asistan anahtarı burada. Bu tanıtımı da istediğinde yeniden açabilirsin.' },
+    { id: 'onboarding-slot', icon: 'checklist', selector: '#dashboard-onboarding-slot', placement: 'bottom',
+        title: 'Hazırsın!', text: 'İlk adımlarını bu Başlangıç listesinden sırayla tamamla.' }
 ];
 
 export function shouldAutoStartTour({ onboardingDoc = null, isExistingUser = false, loadFailed = false } = {}) {

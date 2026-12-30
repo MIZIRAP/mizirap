@@ -320,11 +320,11 @@ mountScreen(/* html */`
                 <!-- Summary 3-Grid -->
                 <div class="grid grid-cols-3 gap-3">
                     <div class="bg-page p-3 rounded-2xl flex flex-col items-center justify-center text-center" style="box-shadow: var(--inset);">
-                        <span class="text-[10px] font-bold text-ink-2 uppercase tracking-wider">PR</span>
+                        <span class="text-[10px] font-bold text-ink-2 uppercase tracking-wider">Rekor</span>
                         <div id="ex-detail-pr" class="text-lg font-bold text-ink mt-1 leading-tight">-</div>
                     </div>
                     <div class="bg-page p-3 rounded-2xl flex flex-col items-center justify-center text-center" style="box-shadow: var(--inset);">
-                        <span class="text-[10px] font-bold text-ink-2 uppercase tracking-wider">Max Hacim</span>
+                        <span class="text-[10px] font-bold text-ink-2 uppercase tracking-wider">En çok hacim</span>
                         <div id="ex-detail-max-vol" class="text-lg font-bold text-ink mt-1 leading-tight">-</div>
                     </div>
                     <div class="bg-page p-3 rounded-2xl flex flex-col items-center justify-center text-center" style="box-shadow: var(--inset);">
@@ -335,16 +335,12 @@ mountScreen(/* html */`
 
                 <!-- Chart Container -->
                 <div class="bg-page p-4 rounded-[24px]" style="box-shadow: var(--raised);">
-                    <div class="flex justify-between items-center mb-4">
-                        <h3 class="text-h2 font-bold text-ink">Hacim Trendi</h3>
-                        <div class="flex bg-page p-1 rounded-xl" style="box-shadow: var(--inset);">
-                            <button id="ex-chart-filter-10" onclick="updateExChartFilter(10)" class="px-3 py-1 rounded-lg text-xs font-semibold text-ink bg-page transition" style="box-shadow: var(--raised-sm);">Son 10</button>
-                            <button id="ex-chart-filter-20" onclick="updateExChartFilter(20)" class="px-3 py-1 rounded-lg text-xs font-semibold text-ink-2 transition">Son 20</button>
-                            <button id="ex-chart-filter-all" onclick="updateExChartFilter('all')" class="px-3 py-1 rounded-lg text-xs font-semibold text-ink-2 transition">Tümü</button>
-                        </div>
-                    </div>
-                    <div class="h-40 w-full relative">
-                        <canvas id="ex-detail-chart"></canvas>
+                    <h3 class="text-h2 font-bold text-ink mb-3">Hacim Trendi</h3>
+                    <div id="ex-detail-chart" class="ex-chart"></div>
+                    <div id="ex-chart-range" class="mzr-seg" role="group" aria-label="Seans sayısı">
+                        <button type="button" data-count="10" onclick="updateExChartFilter(10)">Son 10</button>
+                        <button type="button" data-count="20" onclick="updateExChartFilter(20)">Son 20</button>
+                        <button type="button" data-count="all" onclick="updateExChartFilter('all')">Tümü</button>
                     </div>
                 </div>
 

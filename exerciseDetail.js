@@ -3,20 +3,15 @@ import { db } from "./firebase-config.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, formatDate } from "./utils.js";
 import { ensureMuscleMap, exerciseRegion } from "./exercises.js";
+import { trendHtml } from "./trend.js";
 
 let currentExerciseDetail = null;
-let currentChart = null;
 let visibleCount = 10;
 let currentFilter = 10;
 let openRequest = 0;
 
-const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const kg = (v) => `${Math.round(v).toLocaleString('tr-TR')} kg`;
 const byDate = (a, b) => String(a.date).localeCompare(String(b.date));
-
-function destroyChart() {
-    currentChart?.destroy();
-    currentChart = null;
-}
 
 export async function openProgressDetail(exerciseId, exerciseName, category) {
     const uid = localStorage.getItem('uid');
@@ -24,7 +19,7 @@ export async function openProgressDetail(exerciseId, exerciseName, category) {
 
     // Önceki hareketin grafiği ve kayıtları ekranda kalmasın
     const request = ++openRequest;
-    destroyChart();
+    document.getElementById('ex-detail-chart').innerHTML = '';
     document.getElementById('ex-detail-load-more').classList.add('hidden');
     currentExerciseDetail = null;
     visibleCount = 10;
@@ -77,14 +72,14 @@ function renderExerciseDetail() {
     // 2. Stats
     const prWeight = Number(data.personalRecord?.weight);
     if (Number.isFinite(prWeight) && prWeight > 0) {
-        document.getElementById('ex-detail-pr').innerHTML = `${prWeight}<span class="text-[10px]">kg</span> <span class="text-xs text-ink-2 font-normal ml-1">x${Number(data.personalRecord.reps) || 0}</span>`;
+        document.getElementById('ex-detail-pr').innerHTML = `${prWeight.toLocaleString('tr-TR')}<span class="text-[10px]"> kg</span> <span class="text-xs text-ink-2 font-normal ml-1">x${Number(data.personalRecord.reps) || 0}</span>`;
     } else {
         document.getElementById('ex-detail-pr').textContent = "-";
     }
     
     const maxVol = Number(data.maxVolume?.value);
     if (Number.isFinite(maxVol) && maxVol > 0) {
-        document.getElementById('ex-detail-max-vol').innerHTML = `${maxVol}<span class="text-[10px]">kg</span>`;
+        document.getElementById('ex-detail-max-vol').innerHTML = `${maxVol.toLocaleString('tr-TR')}<span class="text-[10px]"> kg</span>`;
     } else {
         document.getElementById('ex-detail-max-vol').textContent = "-";
     }
@@ -101,97 +96,28 @@ function renderExerciseDetail() {
 
 window.updateExChartFilter = function(filterVal, skipRender = false) {
     currentFilter = filterVal;
-    // Update active button classes
-    const btnIds = ['ex-chart-filter-10', 'ex-chart-filter-20', 'ex-chart-filter-all'];
-    btnIds.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) {
-            el.className = "px-3 py-1 rounded-lg text-xs font-semibold text-ink-2 transition-all";
-            el.style.boxShadow = "none";
-        }
+    document.querySelectorAll('#ex-chart-range button').forEach(b => {
+        const on = b.dataset.count === String(filterVal);
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', String(on));
     });
-    
-    let activeId = 'ex-chart-filter-all';
-    if (filterVal === 10) activeId = 'ex-chart-filter-10';
-    if (filterVal === 20) activeId = 'ex-chart-filter-20';
-    
-    const activeEl = document.getElementById(activeId);
-    if (activeEl) {
-        activeEl.className = "px-3 py-1 rounded-lg text-xs font-semibold text-ink bg-page transition-all";
-        activeEl.style.boxShadow = "var(--raised-sm)";
-    }
-    
-    if (!skipRender) {
-        renderChart();
-    }
+    if (!skipRender) renderChart();
 };
 
-async function renderChart() {
-    if (!currentExerciseDetail || !currentExerciseDetail.entries || currentExerciseDetail.entries.length === 0) return;
-    if (!window.Chart && window.__loadScript) {
-        try {
-            await window.__loadScript('https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js');
-        } catch (err) {
-            console.warn("Chart.js could not be loaded:", err);
-            return;
-        }
-    }
-    
-    // Sort chronological for chart
-    const entries = [...currentExerciseDetail.entries].sort(byDate);
-    
-    let chartData = entries;
-    if (currentFilter !== 'all') {
-        chartData = entries.slice(-currentFilter);
-    }
-    
-    const labels = chartData.map(e => formatDate(e.date, { day: 'numeric', month: 'short' }) || e.date);
-    const values = chartData.map(e => e.totalVolume);
-    const prPointRadius = chartData.map(e => e.isPR ? 6 : 0);
-    const prPointColors = chartData.map(e => e.isPR ? css('--amber') : 'transparent');
-    
-    const ctx = document.getElementById('ex-detail-chart').getContext('2d');
-    
-    destroyChart();
-    
-    if (!window.Chart) {
-        console.warn("Chart.js is not loaded yet.");
-        return;
-    }
-
-    currentChart = new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: labels,
-            datasets: [{
-                label: 'Toplam Hacim (kg)',
-                data: values,
-                borderColor: css('--blue'),
-                borderWidth: 2,
-                backgroundColor: `color-mix(in srgb, ${css('--blue')} 12%, transparent)`,
-                fill: true,
-                tension: 0.4,
-                pointRadius: prPointRadius,
-                pointBackgroundColor: prPointColors,
-                pointBorderColor: prPointColors,
-                pointHoverRadius: 8
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                x: { display: true, grid: { display: false }, ticks: { color: css('--label-2'), font: { size: 10 } } },
-                y: { display: true, border: { display: false }, grid: { color: css('--sep') }, ticks: { color: css('--label-2'), font: { size: 10 }, maxTicksLimit: 5 } }
-            },
-            layout: {
-                padding: { left: -5, right: 10, top: 10, bottom: 0 }
-            }
-        }
+function renderChart() {
+    const all = [...(currentExerciseDetail?.entries || [])].sort(byDate), list = currentFilter === 'all' ? all : all.slice(-currentFilter);
+    // Aynı günün iki seansı tek noktadır: hacmi büyük olan
+    const days = new Map();
+    list.forEach(e => {
+        const d = String(e.date || '').slice(0, 10), v = Number(e.totalVolume) || 0, old = days.get(d);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(d)) days.set(d, { d, v: Math.max(v, old?.v || 0), star: Boolean(e.isPR || old?.star) });
     });
+    const points = [...days.values()], change = points.length > 1 && points[0].v ? Math.round((points.at(-1).v / points[0].v - 1) * 100) : null;
+    document.getElementById('ex-detail-chart').innerHTML = points.length < 2
+        ? '<p class="mzr-note mzr-center">Grafik için en az iki ayrı günde seans gerekir.</p>'
+        : `<div class="tr-now"><small>Son seans</small><strong>${kg(points.at(-1).v)}</strong><span>${change === null || !change ? 'Bu aralıkta değişmedi' : `Bu aralıkta %${Math.abs(change)} ${change > 0 ? 'arttı' : 'azaldı'}`}</span></div>
+           ${trendHtml(points, kg, `Hacim ${currentExerciseDetail.exerciseName || ''}`)}
+           ${points.some(p => p.star) ? '<p class="mzr-note"><i class="tr-dot is-star is-key"></i>Rekor kırdığın seans</p>' : ''}`;
 }
 
 function renderHistoryList() {
@@ -231,7 +157,7 @@ function renderHistoryList() {
                 const weight = Number(set?.weight) || 0;
                 setsHtml += `<div class="bg-page px-2 py-1.5 rounded-lg flex justify-between items-center text-xs" style="box-shadow: var(--inset);">
                     <span class="font-semibold text-ink-2">${idx+1}. Set</span>
-                    <span class="font-bold text-ink">${reps} <span class="text-[10px] font-normal">x</span> ${weight}kg</span>
+                    <span class="font-bold text-ink">${reps} × ${weight.toLocaleString('tr-TR')} kg</span>
                 </div>`;
             });
             setsHtml += `</div>`;
@@ -250,7 +176,7 @@ function renderHistoryList() {
                 </div>
             </div>
             <div class="text-sm text-ink-2 mt-1">
-                Toplam Hacim: <span class="font-bold text-ink">${entryVol} kg</span>
+                Toplam hacim: <span class="font-bold text-ink">${kg(entryVol)}</span>
             </div>
             ${setsHtml}
         </div>

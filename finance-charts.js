@@ -1,6 +1,7 @@
 // Finans Detayı ekranının görsel parçaları: harcama akışı eğrisi, kategori halkası,
 // göstergeler ve listeler. Yalnızca hazır veriyi çizer; veri okumaz/yazmaz.
 import { escapeHtml, fromCents, safeIcon, toCents } from "./utils.js";
+import { settle } from "./motion.js";
 
 const SLOTS = 8;                       // style.css'teki doğrulanmış --c1 … --c8
 const TOP_CATEGORIES = 6;
@@ -14,8 +15,10 @@ export const emptyNote = (text) => `<p class="mzr-note fin-empty">${escapeHtml(t
 // Aynı içerik yeniden çizilmez (arama yazarken grafikler titremez, seçim kaybolmaz)
 export function setHtml(el, html) {
     if (!el || el._html === html) return false;
+    const old = el._html;
     el._html = html;
     el.innerHTML = html;
+    if (old && document.activeElement?.tagName !== 'INPUT') settle(el);      // ay değişince belirir, yazarken titremez
     return true;
 }
 

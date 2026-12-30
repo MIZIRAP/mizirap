@@ -44,8 +44,8 @@ mountScreen(/* html */`
 </section>
 <!-- Weekly Chart Section -->
 <section class="bg-card shadow-sm rounded-2xl p-6 flex flex-col gap-4" style="background-color: var(--bg); box-shadow: var(--raised); border: none;">
-<div class="flex justify-between items-end mb-2"><h3 class="text-h2 font-bold text-ink">Bu Hafta</h3><span id="calories-avg-text" class="text-xs font-bold text-ink-2 uppercase tracking-wider">Avg: 0 kcal</span></div>
-<div id="calories-chart-wrapper" class="h-40 flex items-end justify-between pt-4 pb-2 border-b border-sep">
+<div class="flex justify-between items-end mb-2"><h3 class="text-h2 font-bold text-ink">Bu Hafta</h3><span id="calories-avg-text" class="text-xs font-bold text-ink-2 uppercase tracking-wider"></span></div>
+<div id="calories-chart-wrapper" class="tr-week">
 <!-- Chart gets generated here -->
 </div>
 </section>

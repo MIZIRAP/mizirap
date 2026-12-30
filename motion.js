@@ -28,6 +28,22 @@ export function grow(el, { from = 0, to = 1, axis = 'y', delay = 0 } = {}) {
     el.animate([{ scale: axis === 'x' ? `${k} 1` : `1 ${k}` }, { scale: '1 1' }], { duration: 420, delay, easing: EASE, fill: 'backwards' });
 }
 
+/** Yerinde değişen içerik (ay, süzgeç) sertçe atlamaz, belirir */
+export function settle(el) {
+    if (still(el)) return;
+    el.animate([{ opacity: 0.3 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+}
+
+/** Sekme değişince altındaki içerik, seçilen yöne göre kısa bir mesafeden gelir */
+function pan(seg, dir) {
+    if (!dir) return;
+    let at = seg;
+    while (at && !at.nextElementSibling && !at.parentElement?.matches('.view, main')) at = at.parentElement;
+    for (let el = at?.nextElementSibling; el; el = el.nextElementSibling) {
+        if (el.offsetHeight) el.animate([{ opacity: 0, translate: `${dir * 18}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 260, easing: EASE });
+    }
+}
+
 /** Ekranın kutuları sırayla yerine oturur. Yalnızca görünen ilk kutular; sonradan gelenler beklemez */
 export function enter(view) {
     const main = view?.querySelector('main');
@@ -75,6 +91,7 @@ function successor({ seg, root, order, tabs }) {
     if (tabs) return [...document.querySelectorAll('.view:not(.hidden) .view-tabs')].find(s => s.offsetWidth) || null;
     return root?.querySelectorAll('.mzr-seg')[order] || null;
 }
+const TABS = '.view-tabs, #meds-subtabs, #stretch-tabs, #shop-tabs';       // altındaki bütün içeriği değiştirenler
 function bindSegments() {
     // Eski yer parmak değince ölçülür: tıklama geldiğinde radyo düğmesi çoktan değişmiş olur.
     // Klavyeyle seçimde pointerdown yoktur, hareket de olmaz.
@@ -91,7 +108,12 @@ function bindSegments() {
         held = null;
         requestAnimationFrame(() => {
             const next = successor(was);
-            if (next) slide(next, was.from);
+            if (!next) return;
+            slide(next, was.from);
+            if (next.matches(TABS)) {
+                const to = next.querySelector(ON)?.getBoundingClientRect().left - next.getBoundingClientRect().left;
+                pan(next, Math.sign(Math.round(to - was.from.x)) || 0);
+            }
         });
     }, true);
 }

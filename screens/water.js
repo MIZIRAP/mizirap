@@ -48,11 +48,9 @@ mountScreen(/* html */`
         <div class="bg-card shadow-sm rounded-2xl p-6 flex flex-col gap-4" style="background-color: var(--bg); box-shadow: var(--raised); border: none;">
             <div class="flex justify-between items-end mb-2">
                 <h3 class="text-h2 font-bold text-ink">Bu Hafta</h3>
-                <span id="water-avg-text" class="text-xs font-bold text-ink-2 uppercase tracking-wider">Ort. 0ml</span>
+                <span id="water-avg-text" class="text-xs font-bold text-ink-2 uppercase tracking-wider"></span>
             </div>
-            <div id="water-chart-wrapper" class="h-40 flex items-end justify-between pt-4 pb-2 border-b border-sep">
-                <!-- CHART BARS WILL BE INJECTED HERE -->
-            </div>
+            <div id="water-chart-wrapper" class="tr-week"></div>
         </div>
 
 
