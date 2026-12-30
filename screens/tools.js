@@ -33,7 +33,7 @@ mountScreen(/* html */`
                     </div>
                     <div class="mt-auto relative z-10 flex flex-col">
                             <div class="inline-flex items-center justify-center rounded-[8px] px-2 py-0.5 mb-1.5 self-start" style="background-color: color-mix(in srgb, var(--blue) 12%, transparent);">
-                                <span class="text-blue font-[600] text-[10px] uppercase tracking-[0.5px]">SAĞLIK</span>
+                                <span class="text-blue font-[600] text-[10px] uppercase tracking-[0.5px]">Sağlık</span>
                             </div>
                             <h3 class="text-ink font-[600] text-[14px] leading-[20px]">Vücut Kitle İndeksi</h3>
                     </div>
@@ -52,7 +52,7 @@ mountScreen(/* html */`
                     </div>
                     <div class="mt-auto relative z-10 flex flex-col">
                             <div class="inline-flex items-center justify-center rounded-[8px] px-2 py-0.5 mb-1.5 self-start" style="background-color: color-mix(in srgb, var(--blue) 12%, transparent);">
-                                <span class="text-blue font-[600] text-[10px] uppercase tracking-[0.5px]">SAĞLIK</span>
+                                <span class="text-blue font-[600] text-[10px] uppercase tracking-[0.5px]">Sağlık</span>
                             </div>
                             <h3 class="text-ink font-[600] text-[14px] leading-[20px]">Boy Kilo Endeksi</h3>
                         </div>
@@ -70,7 +70,7 @@ mountScreen(/* html */`
                     </div>
                     <div class="mt-auto relative z-10 flex flex-col">
                             <div class="inline-flex items-center justify-center rounded-[8px] px-2 py-0.5 mb-1.5 self-start" style="background-color: color-mix(in srgb, var(--purple) 12%, transparent);">
-                                <span class="text-purple font-[600] text-[10px] uppercase tracking-[0.5px]">HEDEF</span>
+                                <span class="text-purple font-[600] text-[10px] uppercase tracking-[0.5px]">Hedef</span>
                             </div>
                             <h3 class="text-ink font-[600] text-[14px] leading-[20px]">İdeal Kilo</h3>
                         </div>
@@ -88,7 +88,7 @@ mountScreen(/* html */`
                     </div>
                     <div class="mt-auto relative z-10 flex flex-col">
                             <div class="inline-flex items-center justify-center rounded-[8px] px-2 py-0.5 mb-1.5 self-start" style="background-color: color-mix(in srgb, var(--blue) 12%, transparent);">
-                                <span class="text-blue font-[600] text-[10px] uppercase tracking-[0.5px]">SAĞLIK</span>
+                                <span class="text-blue font-[600] text-[10px] uppercase tracking-[0.5px]">Sağlık</span>
                             </div>
                             <h3 class="text-ink font-[600] text-[14px] leading-[20px]">Bel-Kalça Oranı</h3>
                         </div>
@@ -106,7 +106,7 @@ mountScreen(/* html */`
                     </div>
                     <div class="mt-auto relative z-10 flex flex-col">
                             <div class="inline-flex items-center justify-center rounded-[8px] px-2 py-0.5 mb-1.5 self-start" style="background-color: color-mix(in srgb, var(--purple) 12%, transparent);">
-                                <span class="text-purple font-[600] text-[10px] uppercase tracking-[0.5px]">HEDEF</span>
+                                <span class="text-purple font-[600] text-[10px] uppercase tracking-[0.5px]">Hedef</span>
                             </div>
                             <h3 class="text-ink font-[600] text-[14px] leading-[20px]">Su İhtiyacı</h3>
                         </div>
@@ -124,7 +124,7 @@ mountScreen(/* html */`
                     </div>
                     <div class="mt-auto relative z-10 flex flex-col">
                             <div class="inline-flex items-center justify-center rounded-[8px] px-2 py-0.5 mb-1.5 self-start" style="background-color: color-mix(in srgb, var(--green) 12%, transparent);">
-                                <span class="text-green font-[600] text-[10px] uppercase tracking-[0.5px]">ENERJİ</span>
+                                <span class="text-green font-[600] text-[10px] uppercase tracking-[0.5px]">Enerji</span>
                             </div>
                             <h3 class="text-ink font-[600] text-[14px] leading-[20px]">TDEE Hesaplama</h3>
                         </div>
@@ -142,7 +142,7 @@ mountScreen(/* html */`
                     </div>
                     <div class="mt-auto relative z-10 flex flex-col">
                             <div class="inline-flex items-center justify-center rounded-[8px] px-2 py-0.5 mb-1.5 self-start" style="background-color: color-mix(in srgb, var(--blue) 12%, transparent);">
-                                <span class="text-blue font-[600] text-[10px] uppercase tracking-[0.5px]">PERFORMANS</span>
+                                <span class="text-blue font-[600] text-[10px] uppercase tracking-[0.5px]">Performans</span>
                             </div>
                             <h3 class="text-ink font-[600] text-[14px] leading-[20px]">Kalp Hızı Bölgeleri</h3>
                         </div>
@@ -160,7 +160,7 @@ mountScreen(/* html */`
                     </div>
                     <div class="mt-auto relative z-10 flex flex-col">
                             <div class="inline-flex items-center justify-center rounded-[8px] px-2 py-0.5 mb-1.5 self-start" style="background-color: color-mix(in srgb, var(--blue) 12%, transparent);">
-                                <span class="text-blue font-[600] text-[10px] uppercase tracking-[0.5px]">SAĞLIK</span>
+                                <span class="text-blue font-[600] text-[10px] uppercase tracking-[0.5px]">Sağlık</span>
                             </div>
                             <h3 class="text-ink font-[600] text-[14px] leading-[20px]">Vücut Yağı Oranı</h3>
                         </div>
@@ -178,7 +178,7 @@ mountScreen(/* html */`
                     </div>
                     <div class="mt-auto relative z-10 flex flex-col">
                             <div class="inline-flex items-center justify-center rounded-[8px] px-2 py-0.5 mb-1.5 self-start" style="background-color: color-mix(in srgb, var(--purple) 12%, transparent);">
-                                <span class="text-purple font-[600] text-[10px] uppercase tracking-[0.5px]">HEDEF</span>
+                                <span class="text-purple font-[600] text-[10px] uppercase tracking-[0.5px]">Hedef</span>
                             </div>
                             <h3 class="text-ink font-[600] text-[14px] leading-[20px]">Kalori Hesaplama</h3>
                         </div>
@@ -196,7 +196,7 @@ mountScreen(/* html */`
                     </div>
                     <div class="mt-auto relative z-10 flex flex-col">
                             <div class="inline-flex items-center justify-center rounded-[8px] px-2 py-0.5 mb-1.5 self-start" style="background-color: color-mix(in srgb, var(--green) 12%, transparent);">
-                                <span class="text-green font-[600] text-[10px] uppercase tracking-[0.5px]">BESLENME</span>
+                                <span class="text-green font-[600] text-[10px] uppercase tracking-[0.5px]">Beslenme</span>
                             </div>
                             <h3 class="text-ink font-[600] text-[14px] leading-[20px]">Protein İhtiyacı</h3>
                         </div>
@@ -214,7 +214,7 @@ mountScreen(/* html */`
                     </div>
                     <div class="mt-auto relative z-10 flex flex-col">
                             <div class="inline-flex items-center justify-center rounded-[8px] px-2 py-0.5 mb-1.5 self-start" style="background-color: color-mix(in srgb, var(--green) 12%, transparent);">
-                                <span class="text-green font-[600] text-[10px] uppercase tracking-[0.5px]">BESLENME</span>
+                                <span class="text-green font-[600] text-[10px] uppercase tracking-[0.5px]">Beslenme</span>
                             </div>
                             <h3 class="text-ink font-[600] text-[14px] leading-[20px]">Makro Hesaplama</h3>
                         </div>
@@ -232,7 +232,7 @@ mountScreen(/* html */`
                     </div>
                     <div class="mt-auto relative z-10 flex flex-col">
                             <div class="inline-flex items-center justify-center rounded-[8px] px-2 py-0.5 mb-1.5 self-start" style="background-color: color-mix(in srgb, var(--blue) 12%, transparent);">
-                                <span class="text-blue font-[600] text-[10px] uppercase tracking-[0.5px]">PERFORMANS</span>
+                                <span class="text-blue font-[600] text-[10px] uppercase tracking-[0.5px]">Performans</span>
                             </div>
                             <h3 class="text-ink font-[600] text-[14px] leading-[20px]">Dinlenme Süresi</h3>
                         </div>
@@ -250,7 +250,7 @@ mountScreen(/* html */`
                     </div>
                     <div class="mt-auto relative z-10 flex flex-col">
                             <div class="inline-flex items-center justify-center rounded-[8px] px-2 py-0.5 mb-1.5 self-start" style="background-color: color-mix(in srgb, var(--blue) 12%, transparent);">
-                                <span class="text-blue font-[600] text-[10px] uppercase tracking-[0.5px]">PERFORMANS</span>
+                                <span class="text-blue font-[600] text-[10px] uppercase tracking-[0.5px]">Performans</span>
                             </div>
                             <h3 class="text-ink font-[600] text-[14px] leading-[20px]">1RM Hesaplama</h3>
                         </div>
@@ -268,7 +268,7 @@ mountScreen(/* html */`
                     </div>
                     <div class="mt-auto relative z-10 flex flex-col">
                             <div class="inline-flex items-center justify-center rounded-[8px] px-2 py-0.5 mb-1.5 self-start" style="background-color: color-mix(in srgb, var(--blue) 12%, transparent);">
-                                <span class="text-blue font-[600] text-[10px] uppercase tracking-[0.5px]">SAĞLIK</span>
+                                <span class="text-blue font-[600] text-[10px] uppercase tracking-[0.5px]">Sağlık</span>
                             </div>
                             <h3 class="text-ink font-[600] text-[14px] leading-[20px]">Vücut Tipi Analizi</h3>
                         </div>

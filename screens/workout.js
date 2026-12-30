@@ -18,7 +18,7 @@ mountScreen(/* html */`
 
             <div class="flex justify-between items-start">
                 <div>
-                    <h2 class="text-xs font-bold text-ink-2 uppercase tracking-wider mb-1">ANTRENMAN</h2>
+                    <h2 class="text-xs font-bold text-ink-2 uppercase tracking-wider mb-1">Antrenman</h2>
                     <h3 class="text-2xl font-bold text-ink mb-2 sync-split-title" id="workout-split-title">Antrenman</h3>
                     <p class="text-sm font-medium text-ink-2 sync-split-desc" id="workout-split-desc"></p>
                     <div class="flex items-center gap-2 mt-4 sync-split-indicator" id="workout-day-indicator"></div>

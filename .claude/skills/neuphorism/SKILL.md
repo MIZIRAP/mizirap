@@ -5,15 +5,15 @@ description: MIZIRAP'ın kabartmalı (neumorphism / soft UI) tasarım dili. Yeni
 
 # Neuphorism
 
-Bütün arayüz tek parça mat bir malzemeden kalıplanmış gibi görünür. Öğeler zeminden
-yükselir ya da zemine gömülür. Bunu renk farkı değil, **ışık ve gölge** anlatır.
+Sade ve yumuşak bir yüzey dili (30 Aralık 2026'da yenilendi; önceki sürüm iki yönlü kabartmaydı).
+Öğeler zeminden hafifçe yükselir ya da zemine gömülür. Bunu **bir tonluk açıklık farkı ve
+ince, yumuşak bir gölge** anlatır; kalın kabartma ve beyaz hale yoktur.
 
 ## 1. Üç kural
 
-1. **Tek malzeme.** Sayfa, kart ve düğme aynı renktedir (`--card` = `--bg`). Kartı ayırmak
-   için beyaz zemin ya da çizgi ekleme; gölge ekle.
-2. **Tek ışık.** Işık her zaman sol üstten gelir. Açık gölge sol üste, koyu gölge sağ alta
-   düşer; gömük öğede tam tersi. Yönü tek bir öğe için bile değiştirme.
+1. **İki ton.** Sayfa `--bg`, kart ve düğme ondan bir ton açık `--card`. İkisi de temadan türer;
+   sabit beyaz yazma, kartı ayırmak için çizgi ekleme.
+2. **Tek ışık.** Işık yukarıdan gelir, gölge aşağı düşer. Yönü tek bir öğe için bile değiştirme.
 3. **Yükseklik anlam taşır.** Yukarıda duran şeye basılır ya da bakılır, gömük duran şeye
    yazı yazılır ya da o zaten seçilidir.
 
@@ -45,8 +45,10 @@ yükselir ya da zemine gömülür. Bunu renk farkı değil, **ışık ve gölge*
   düz sayfa zemini, solda başlık, sağda düğmeler. Cam, bulanıklık, parlak gölge ve ekrana özel stil yok.
 - Yeni renk yazma. Bütün değerler `style.css` 1. bölümdeki değişkenlerdedir; HTML/JS'te
   palet sınıflarını (`text-ink-2`, `bg-card`, `text-blue` …) kullan.
-- Neon çerçeve (`neon-box`) yalnızca ana ekran kutularındadır; başka yere taşıma.
-  Aynı anda yalnızca biri (antrenman) hareket eder; ötekiler sabit ve soluk kalır.
+- Neon çerçeve ve mor-mavi geçiş kaldırıldı, geri getirme. Ana ekran kutuları `dash-card`,
+  halkalı olanlar `dash-tile`; her halkanın kendi rengi var (`--ring-water`, `--ring-food`,
+  `--ring-meds`, `--ring-games`). Dolu renkli tek kutu antrenmandır (`dash-lead`).
+- Büyük harfli küçük etiket yazma; etiketler cümle düzenindedir.
 
 ## 4. Biçim
 
@@ -65,11 +67,13 @@ Bu tarzın zayıf yanı düşük karşıtlıktır. Bu yüzden:
 - `prefers-contrast: more` açıkken yüzeylere çizgi eklenir. Yeni bir yüzey sınıfı eklersen
   onu 10. bölümdeki listeye de yaz.
 - `prefers-reduced-motion` açıkken hareket durur, gölge değişimi kalır.
+- Hareketler `motion.js`'ten gelir (300 ms altı, `--ease-out`). Yalnızca durum değişimini ya da
+  yerini anlatan şey hareket eder; süs için dönen, sürekli oynayan öğe ekleme.
 
 ## 6. Koyu tema
 
 Siyah zemin kullanma: siyahta gölge görünmez. Zemin koyu gri-mavidir, ışık gölgesi çok hafif
-beyaz, koyu gölge siyahtır. Açık temanın gölgesini kopyalama; `--hi` ve `--lo` değişkenleri
+beyaz bir üst çizgi, koyu gölge siyahtır. Açık temanın gölgesini kopyalama; `--hi` ve `--lo` değişkenleri
 iki temada ayrı tanımlıdır, bileşik gölgeler kendiliğinden uyar.
 
 ## 6a. Temalar

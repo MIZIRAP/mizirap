@@ -1,5 +1,7 @@
 // Akıcı etkileşim katmanı: elle sürüklenen pencereler, kaydırınca küçülen başlık,
-// alt çubuk göstergesi ve ekran geçişleri. Veri okumaz/yazmaz.
+// alt çubuk göstergesi ve ekran geçişleri. Veri okumaz/yazmaz. Küçük hareketler motion.js'tedir.
+
+import { enter, initMotion, pop } from "./motion.js";
 
 const SHEETS = '.mzr-sheet';
 const SLOP = 6;                       // yön kararı için eşik (px)
@@ -232,7 +234,7 @@ function bindNavIndicator() {
     const dot = document.createElement('div');
     dot.className = 'nav-indicator';
     nav.prepend(dot);
-    let shown = false;
+    let shown = false, last = null;
     const move = () => {
         const tab = nav.querySelector('.nav-tab.is-active');
         if (!tab || !nav.offsetWidth) { dot.style.opacity = '0'; shown = false; return; }
@@ -242,6 +244,8 @@ function bindNavIndicator() {
         dot.style.opacity = '1';
         if (!shown) { void dot.offsetWidth; dot.style.transition = ''; }
         shown = true;
+        if (last && last !== tab) pop(tab.querySelector('.material-symbols-rounded'), 0.88);
+        last = tab;
     };
     document.addEventListener('viewChanged', move);
     window.addEventListener('resize', move, { passive: true });
@@ -251,6 +255,7 @@ function bindNavIndicator() {
 
 // ---------- Ekran geçişi ----------
 // Alt sekmeler yer değiştirir (yalnızca belirme). İç ekranlar sağdan gelir.
+// Her ekranın bu oturumdaki ilk açılışında kutuları sırayla oturur; sonraki açılışlar hızlıdır.
 // Geri dönüşte kaydırma yok: iOS kenar hareketi zaten kendi animasyonunu yapar.
 // Aynı başlık altındaki sekmeler de yalnızca belirir
 const TWINS = [['view-english', 'view-reading', 'view-tasks'], ['view-books', 'view-movies']];
@@ -259,6 +264,8 @@ function bindViewTransitions() {
     const roots = new Set(['view-dashboard', 'view-workout', 'view-finance', 'view-shopping']);
     let current = null;
     let back = false;
+    const opened = new Set();
+    const QUIET = /^view-(game|active-session|reader|stretch-player|reading-session|english-play)$/;     // tam ekran işler
     window.addEventListener('popstate', () => { back = true; }, true);
     document.addEventListener('viewChanged', (e) => {
         const id = e.detail?.viewId;
@@ -266,19 +273,25 @@ function bindViewTransitions() {
         const first = current === null;
         const same = current === id;
         const slide = !back && !roots.has(id) && !twins(id, current) && !reduced.matches;
+        const prev = current;
         current = id;
         back = false;
-        if (!el || first || same || !el.animate) return;
+        if (!el || same || !el.animate) return;
+        const fresh = !opened.has(id) && !QUIET.test(id) && !twins(id, prev);
+        opened.add(id);
+        if (fresh) enter(el);
+        if (first) return;
         el.animate(
-            slide ? [{ opacity: 0, transform: 'translateX(28px)' }, { opacity: 1, transform: 'none' }]
+            slide && !fresh ? [{ opacity: 0, transform: 'translateX(28px)' }, { opacity: 1, transform: 'none' }]
                   : [{ opacity: 0 }, { opacity: 1 }],
-            slide ? { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+            slide && !fresh ? { duration: 280, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }
                   : { duration: 160, easing: 'ease-out' }
         );
     });
 }
 
 export function initFluid() {
+    initMotion();
     bindPress();
     bindSheets(document);
     bindHeader();

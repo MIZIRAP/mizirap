@@ -15,15 +15,8 @@ mountScreen(/* html */`
         <div class="flex flex-col items-center justify-center relative">
             <div class="relative w-64 h-64 flex items-center justify-center rounded-full bg-page" style="background-color: var(--bg); box-shadow: var(--raised);">
                 <svg class="absolute inset-0 w-full h-full" viewBox="0 0 120 120">
-                    <defs>
-                        <linearGradient id="neonGradientWater" x1="0%" x2="100%" y1="0%" y2="100%">
-                            <stop offset="0%" style="stop-color:var(--neon-purple)"></stop>
-                            <stop offset="50%" style="stop-color:var(--neon-blue)"></stop>
-                            <stop offset="100%" style="stop-color:var(--neon-green)"></stop>
-                        </linearGradient>
-                    </defs>
                     <circle cx="60" cy="60" fill="transparent" r="50" style="stroke:var(--track)" stroke-width="8"></circle>
-                    <circle id="water-prog-circle" cx="60" cy="60" fill="transparent" r="50" stroke="url(#neonGradientWater)" stroke-dasharray="314.159" stroke-dashoffset="314.159" stroke-linecap="round" stroke-width="8" style="transition: stroke-dashoffset 1.5s cubic-bezier(0.25, 1, 0.5, 1); transform: rotate(-90deg); transform-origin: 50% 50%;"></circle>
+                    <circle id="water-prog-circle" cx="60" cy="60" fill="transparent" r="50" stroke-dasharray="314.159" stroke-dashoffset="314.159" stroke-linecap="round" stroke-width="8" style="transition: stroke-dashoffset 1.5s cubic-bezier(0.25, 1, 0.5, 1); transform: rotate(-90deg); transform-origin: 50% 50%;"></circle>
                 </svg>
                 <div class="flex flex-col items-center z-10">
                     <h2 id="water-current-amount" class="text-4xl font-bold text-ink">0</h2>

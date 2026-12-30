@@ -6,6 +6,7 @@ import { closeSheet, openSheet } from "./sheet.js";
 import { byDue, daysLeft } from "./task-log.js";
 import { addGamesBoxCoins } from "./dashboard.js";
 import { settleFocus } from "./focus-log.js";
+import { grow } from "./motion.js";
 import { ALL_COINS, DAY_NEEDS, QUESTS, QUEST_COINS, cleanSettings, dayDone, monthGrid, pickQuests, questCoins, questState, questStreak, shiftMonth } from "./quest-core.js";
 
 const $ = (id) => document.getElementById(id);
@@ -113,12 +114,24 @@ async function refresh() {
 function schedule(ms = 1200) { clearTimeout(timer); timer = setTimeout(refresh, ms); }
 
 // ---------- Ana sayfadaki satır ----------
+let lastDone = null, cheerDue = false;
+// Günün son görevi bitince konfeti; başka ekrandayken bittiyse ana sayfaya dönünce
+function cheer() {
+    if (!cheerDue || !visible('view-dashboard')) return;
+    cheerDue = false;
+    import('./game-fx.js').then(m => m.confetti(50)).catch(() => {});
+}
 function drawStrip({ done, total, streak: run, next }) {
     const el = $('dashboard-quests');
     if (!el) return;
     el.classList.remove('hidden');
     el.classList.toggle('is-full', done >= total);
     el.innerHTML = `${icon(done >= total ? 'emoji_events' : 'flag')}<span class="qs-text"><b>Bugün ${done}/${total}</b><small>${escapeHtml(justWon ? `+${justWon} altın kazandın` : next)}</small></span>${run > 1 ? `<span class="qs-run" aria-label="${run} günlük seri">${icon('local_fire_department')}${run}</span>` : ''}${icon('chevron_right')}<i class="lib-bar"><i style="width:${total ? done / total * 100 : 0}%"></i></i>`;
+    if (lastDone === done) return;
+    grow(el.querySelector('.lib-bar i'), { from: lastDone || 0, to: done, axis: 'x' });
+    if (lastDone !== null && done > lastDone && done >= total) cheerDue = true;
+    lastDone = done;
+    cheer();
 }
 function paintStrip() {
     if (!today?.total) return;
@@ -185,7 +198,7 @@ async function saveSettings() {
 function bind() {
     if (bound) return;
     bound = true;
-    document.addEventListener('viewChanged', (e) => { const v = e.detail?.viewId; if (v === 'view-dashboard') schedule(400); });
+    document.addEventListener('viewChanged', (e) => { const v = e.detail?.viewId; if (v === 'view-dashboard') { cheer(); schedule(400); } });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') schedule(600); });
     document.addEventListener('mizirap:summaryChanged', () => schedule());
 }
@@ -230,6 +243,6 @@ export async function questSummary(uid) {
 }
 export function clearQuests() {
     clearTimeout(timer);
-    currentUid = null; months = {}; today = null; streak = 0; justWon = 0; failed = false; lateDay = ''; settings = cleanSettings();
+    currentUid = null; months = {}; today = null; streak = 0; justWon = 0; lastDone = null; cheerDue = false; failed = false; lateDay = ''; settings = cleanSettings();
     $('dashboard-quests')?.classList.add('hidden');
 }

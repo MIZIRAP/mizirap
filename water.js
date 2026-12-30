@@ -7,6 +7,7 @@ import { openSheet, closeSheet } from "./sheet.js";
 import { bindStepper, isToday, logDate, renderWeekBars, startOfWeek, swipeLogRow } from "./daily-ui.js";
 import { deleteWithUndo, offerUndo } from "./undo.js";
 import { formatLocalDateYMD } from "./utils.js";
+import { setValue } from "./motion.js";
 
 const DEFAULT_GOAL = 2000;
 const RING = 314.159;
@@ -102,7 +103,7 @@ function saveGoal(goal) {
 function render() {
     const today = waterLogs.filter(isToday);
     const total = today.reduce((sum, l) => sum + amountOf(l), 0) + (pending?.amount || 0);
-    $("water-current-amount").textContent = total;
+    setValue($("water-current-amount"), total);
     $("water-goal-text").textContent = `/ ${dailyGoal} ml`;
     $("water-prog-circle").style.strokeDashoffset = RING * (1 - Math.min(1, total / dailyGoal));
 

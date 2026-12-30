@@ -21,8 +21,8 @@
       "imports": {
         "./app.js": "./app.js?v=20261230-2",
         "./dashboard.js": "./dashboard.js?v=20261230-2",
-        "./calories.js": "./calories.js?v=20261229-8",
-        "./water.js": "./water.js?v=20261227-13",
+        "./calories.js": "./calories.js?v=20261230-7",
+        "./water.js": "./water.js?v=20261230-7",
         "./workout.js": "./workout.js?v=20261229-5",
         "./sharedState.js": "./sharedState.js?v=20261225-3",
         "./listenerManager.js": "./listenerManager.js?v=20261208-1",
@@ -51,7 +51,8 @@
         "./photoCaloriesCore.js": "./photoCaloriesCore.js?v=20261216-1",
         "./tourCore.js": "./tourCore.js?v=20261229-5",
         "./tour.js": "./tour.js?v=20261225-4",
-        "./fluid.js": "./fluid.js?v=20261229-6",
+        "./fluid.js": "./fluid.js?v=20261230-7",
+        "./motion.js": "./motion.js?v=20261230-7",
         "./sheet.js": "./sheet.js?v=20261226-1",
         "./finance-charts.js": "./finance-charts.js?v=20261227-12",
         "./stretch.js": "./stretch.js?v=20261229-1",
@@ -109,22 +110,22 @@
         "./english/sozluk.js": "./english/sozluk.js?v=20261226-1",
         "./screens/ai-chat.js": "./screens/ai-chat.js?v=20261229-12",
         "./screens/books.js": "./screens/books.js?v=20261229-6",
-        "./screens/calories.js": "./screens/calories.js?v=20261229-7",
-        "./screens/finance.js": "./screens/finance.js?v=20261229-7",
+        "./screens/calories.js": "./screens/calories.js?v=20261230-7",
+        "./screens/finance.js": "./screens/finance.js?v=20261230-7",
         "./screens/history.js": "./screens/history.js?v=20261229-11",
         "./screens/meal-plan.js": "./screens/meal-plan.js?v=20261226-1",
-        "./screens/meds.js": "./screens/meds.js?v=20261229-5",
+        "./screens/meds.js": "./screens/meds.js?v=20261230-7",
         "./screens/movies.js": "./screens/movies.js?v=20261228-11",
         "./screens/profile.js": "./screens/profile.js?v=20261229-6",
         "./screens/reminders.js": "./screens/reminders.js?v=20261227-7",
         "./screens/shopping.js": "./screens/shopping.js?v=20261229-5",
         "./screens/market.js": "./screens/market.js?v=20261228-9",
         "./screens/stretch.js": "./screens/stretch.js?v=20261229-5",
-        "./screens/tools.js": "./screens/tools.js?v=20261228-1",
-        "./screens/water.js": "./screens/water.js?v=20261226-1",
-        "./screens/workout.js": "./screens/workout.js?v=20261229-6",
+        "./screens/tools.js": "./screens/tools.js?v=20261230-7",
+        "./screens/water.js": "./screens/water.js?v=20261230-7",
+        "./screens/workout.js": "./screens/workout.js?v=20261230-7",
         "./exercises.js": "./exercises.js?v=20261228-2",
-        "./daily-ui.js": "./daily-ui.js?v=20261229-5",
+        "./daily-ui.js": "./daily-ui.js?v=20261230-7",
         "./budget.js": "./budget.js?v=20261227-12",
         "./voice.js": "./voice.js?v=20261226-2",
         "./push.js": "./push.js?v=20261229-9",
@@ -172,11 +173,11 @@
         "./focus-log.js": "./focus-log.js?v=20261229-11",
         "./focus.js": "./focus.js?v=20261229-11",
         "./quest-core.js": "./quest-core.js?v=20261229-11",
-        "./quests.js": "./quests.js?v=20261229-11",
+        "./quests.js": "./quests.js?v=20261230-7",
         "./report-core.js": "./report-core.js?v=20261229-11",
         "./report.js": "./report.js?v=20261229-11",
         "./screens/focus.js": "./screens/focus.js?v=20261229-11",
-        "./screens/quests.js": "./screens/quests.js?v=20261229-11",
+        "./screens/quests.js": "./screens/quests.js?v=20261230-7",
         "./screens/report.js": "./screens/report.js?v=20261229-11",
         "./ai-habits.js": "./ai-habits.js?v=20261229-12",
         "./ai-router.js": "./ai-router.js?v=20261230-2",
@@ -192,7 +193,8 @@
     <link rel="modulepreload" href="auth.js?v=20261228-1">
     <link rel="modulepreload" href="utils.js?v=20261229-8">
     <link rel="modulepreload" href="sheet.js?v=20261226-1">
-    <link rel="modulepreload" href="fluid.js?v=20261229-6">
+    <link rel="modulepreload" href="fluid.js?v=20261230-7">
+    <link rel="modulepreload" href="motion.js?v=20261230-7">
     <link rel="modulepreload" href="undo.js?v=20261227-11">
     <link rel="modulepreload" href="sharedState.js?v=20261225-3">
     <link rel="modulepreload" href="listenerManager.js?v=20261208-1">
@@ -254,7 +256,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20261230-1" rel="stylesheet" />
+    <link href="style.css?v=20261230-7" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -435,105 +437,62 @@
             <button type="button" id="dashboard-quests" class="qs-strip nav-tab hidden" data-target="view-quests"></button>
 
             <!-- Featured Workout Card -->
-            <div class="neon-box cursor-pointer nav-tab w-full" data-target="view-workout" role="button" tabindex="0" aria-label="Antrenman">
-                <div class="p-6 flex justify-between items-start w-full">
-                    <div class="flex flex-col gap-1">
-                        <h2 class="text-ink-2 font-[600] text-[12px] leading-[16px] tracking-[0.7px] uppercase">Antrenman</h2>
-                        <h3 class="text-ink font-[700] text-[24px] leading-[32px]" id="stat-workout-split">...</h3>
+            <div class="dash-card dash-lead cursor-pointer nav-tab w-full" data-target="view-workout" role="button" tabindex="0" aria-label="Antrenman">
+                <div>
+                    <div class="min-w-0">
+                        <h2>Antrenman</h2>
+                        <h3 id="stat-workout-split">...</h3>
                     </div>
-                    <div class="w-12 h-12 rounded-[16px] bg-page flex items-center justify-center shrink-0" style="background-color: var(--bg); box-shadow: var(--inset);">
-                        <span class="material-symbols-rounded text-purple text-[20px]" style="font-variation-settings: 'FILL' 1;">fitness_center</span>
-                    </div>
+                    <span class="material-symbols-rounded" aria-hidden="true">fitness_center</span>
                 </div>
             </div>
 
             <!-- 2x2 Grid -->
-            <div id="dashboard-widgets-grid" class="grid grid-cols-2 gap-6 transition-opacity duration-300">
-                <!-- Water -->
-                <div data-widget-id="water" class="neon-box cursor-pointer nav-tab" data-target="view-water" role="button" tabindex="0" aria-label="Su Takibi">
-                    <div class="p-5 flex flex-col items-center justify-center gap-3 aspect-square h-full">
-                        <h3 class="text-ink font-[600] text-[14px] leading-[20px]">Su Takibi</h3>
-                        <div class="relative w-[96px] h-[96px] rounded-full flex items-center justify-center">
-                            <svg class="w-20 h-20" viewBox="0 0 100 100">
-                                <defs>
-                                    <linearGradient id="neonGradient1" x1="0%" x2="100%" y1="0%" y2="100%">
-                                        <stop offset="0%" style="stop-color:var(--neon-purple)"></stop>
-                                        <stop offset="50%" style="stop-color:var(--neon-blue)"></stop>
-                                        <stop offset="100%" style="stop-color:var(--neon-green)"></stop>
-                                    </linearGradient>
-                                </defs>
-                                <circle class="text-track stroke-current" cx="50" cy="50" fill="transparent" r="40" stroke-width="6.4"></circle>
-                                <circle class="progress-ring__circle" id="dash-prog-water" cx="50" cy="50" fill="transparent" r="40" stroke="url(#neonGradient1)" stroke-dasharray="251.2" stroke-dashoffset="251.2" stroke-linecap="round" stroke-width="6.4"></circle>
-                            </svg>
-                            <div class="absolute inset-0 flex items-center justify-center flex-col">
-                                <span class="material-symbols-rounded text-ink text-[20px]">water_drop</span>
-                            </div>
-                        </div>
-                        <div class="text-center mt-1">
-                            <span class="font-[700] text-[16px] leading-[24px] text-ink block" id="dashboard-water-text">-- L</span>
-                        </div>
+            <div id="dashboard-widgets-grid" class="grid grid-cols-2 gap-4 transition-opacity duration-300">
+                <!-- Halkalı kutular: su ve kalori dashboard.js, ilaç meds.js, oyunlar games.js -->
+                <div data-widget-id="water" class="dash-card cursor-pointer nav-tab" data-target="view-water" role="button" tabindex="0" aria-label="Su Takibi">
+                    <div class="dash-tile" style="--tile: var(--ring-water)">
+                        <span class="dash-ring">
+                            <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40"></circle><circle class="progress-ring__circle" id="dash-prog-water" cx="50" cy="50" r="40" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle></svg>
+                            <span class="material-symbols-rounded" aria-hidden="true">water_drop</span>
+                        </span>
+                        <h3>Su Takibi</h3>
+                        <strong id="dashboard-water-text">-- L</strong>
                     </div>
                 </div>
-
-                <!-- Kcal -->
-                <div data-widget-id="calories" class="neon-box cursor-pointer nav-tab" data-target="view-calories" role="button" tabindex="0" aria-label="Kalori Takibi">
-                    <div class="p-5 flex flex-col items-center justify-center gap-3 aspect-square h-full">
-                        <h3 class="text-ink font-[600] text-[14px] leading-[20px]">Kalori Takibi</h3>
-                        <div class="relative w-[96px] h-[96px] rounded-full flex items-center justify-center">
-                            <svg class="w-20 h-20" viewBox="0 0 100 100">
-                                <circle class="text-track stroke-current" cx="50" cy="50" fill="transparent" r="40" stroke-width="6.4"></circle>
-                                <circle class="progress-ring__circle" id="dash-prog-cals" cx="50" cy="50" fill="transparent" r="40" stroke="url(#neonGradient1)" stroke-dasharray="251.2" stroke-dashoffset="251.2" stroke-linecap="round" stroke-width="6.4"></circle>
-                            </svg>
-                            <div class="absolute inset-0 flex items-center justify-center flex-col rounded-full">
-                                <span class="material-symbols-rounded text-ink text-[18px]">local_dining</span>
-                            </div>
-                        </div>
-                        <div class="text-center mt-1">
-                            <span class="font-[700] text-[16px] leading-[24px] text-ink block" id="dashboard-calories-text">...</span>
-                        </div>
+                <div data-widget-id="calories" class="dash-card cursor-pointer nav-tab" data-target="view-calories" role="button" tabindex="0" aria-label="Kalori Takibi">
+                    <div class="dash-tile" style="--tile: var(--ring-food)">
+                        <span class="dash-ring">
+                            <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40"></circle><circle class="progress-ring__circle" id="dash-prog-cals" cx="50" cy="50" r="40" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle></svg>
+                            <span class="material-symbols-rounded" aria-hidden="true">local_dining</span>
+                        </span>
+                        <h3>Kalori Takibi</h3>
+                        <strong id="dashboard-calories-text">...</strong>
                     </div>
                 </div>
-
-                <!-- İlaç ve takviye: halka bugünkü dozlar (meds.js) -->
-                <div data-widget-id="meds" class="neon-box cursor-pointer nav-tab" data-target="view-meds" role="button" tabindex="0" aria-label="İlaç ve Takviye Takibi">
-                    <div class="p-5 flex flex-col items-center justify-center gap-3 aspect-square h-full">
-                        <h3 class="text-ink font-[600] text-[14px] leading-[20px]">İlaç ve Takviye</h3>
-                        <div class="relative w-[96px] h-[96px] rounded-full flex items-center justify-center">
-                            <svg class="w-20 h-20" viewBox="0 0 100 100">
-                                <circle class="text-track stroke-current" cx="50" cy="50" fill="transparent" r="40" stroke-width="6.4"></circle>
-                                <circle class="progress-ring__circle" id="dash-prog-meds" cx="50" cy="50" fill="transparent" r="40" stroke="url(#neonGradient1)" stroke-dasharray="251.2" stroke-dashoffset="251.2" stroke-linecap="round" stroke-width="6.4"></circle>
-                            </svg>
-                            <div class="absolute inset-0 flex items-center justify-center flex-col">
-                                <span class="material-symbols-rounded text-ink text-[20px]">medication</span>
-                            </div>
-                        </div>
-                        <div class="text-center mt-1">
-                            <span class="font-[700] text-[16px] leading-[24px] text-ink block" id="dashboard-meds-text">Başla</span>
-                        </div>
+                <div data-widget-id="meds" class="dash-card cursor-pointer nav-tab" data-target="view-meds" role="button" tabindex="0" aria-label="İlaç ve Takviye Takibi">
+                    <div class="dash-tile" style="--tile: var(--ring-meds)">
+                        <span class="dash-ring">
+                            <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40"></circle><circle class="progress-ring__circle" id="dash-prog-meds" cx="50" cy="50" r="40" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle></svg>
+                            <span class="material-symbols-rounded" aria-hidden="true">medication</span>
+                        </span>
+                        <h3>İlaç ve Takviye</h3>
+                        <strong id="dashboard-meds-text">Başla</strong>
                     </div>
                 </div>
-
-                <!-- Oyunlar: halka en az bir kez kazanılan oyunlar (games.js) -->
-                <div data-widget-id="games" class="neon-box cursor-pointer nav-tab" data-target="view-games" role="button" tabindex="0" aria-label="Oyunlar">
-                    <div class="p-5 flex flex-col items-center justify-center gap-3 aspect-square h-full">
-                        <h3 class="text-ink font-[600] text-[14px] leading-[20px]">Oyunlar</h3>
-                        <div class="relative w-[96px] h-[96px] rounded-full flex items-center justify-center">
-                            <svg class="w-20 h-20" viewBox="0 0 100 100">
-                                <circle class="text-track stroke-current" cx="50" cy="50" fill="transparent" r="40" stroke-width="6.4"></circle>
-                                <circle class="progress-ring__circle" id="dash-prog-games" cx="50" cy="50" fill="transparent" r="40" stroke="url(#neonGradient1)" stroke-dasharray="251.2" stroke-dashoffset="251.2" stroke-linecap="round" stroke-width="6.4"></circle>
-                            </svg>
-                            <div class="absolute inset-0 flex items-center justify-center flex-col">
-                                <span class="material-symbols-rounded text-ink text-[20px]">sports_esports</span>
-                            </div>
-                        </div>
-                        <div class="text-center mt-1">
-                            <span class="font-[700] text-[16px] leading-[24px] text-ink block" id="dashboard-games-text">13 oyun</span>
-                        </div>
+                <div data-widget-id="games" class="dash-card cursor-pointer nav-tab" data-target="view-games" role="button" tabindex="0" aria-label="Oyunlar">
+                    <div class="dash-tile" style="--tile: var(--ring-games)">
+                        <span class="dash-ring">
+                            <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40"></circle><circle class="progress-ring__circle" id="dash-prog-games" cx="50" cy="50" r="40" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle></svg>
+                            <span class="material-symbols-rounded" aria-hidden="true">sports_esports</span>
+                        </span>
+                        <h3>Oyunlar</h3>
+                        <strong id="dashboard-games-text">13 oyun</strong>
                     </div>
                 </div>
 
                 <!-- Kitap ve dizi: iki yarı ayrı ekrana gider -->
-                <div data-widget-id="library" class="neon-box col-span-2 w-full">
+                <div data-widget-id="library" class="dash-card col-span-2 w-full">
                     <div class="dash-pair">
                         <div class="nav-tab cursor-pointer" data-target="view-books" role="button" tabindex="0" aria-label="Kitap Takibi">
                             <span class="dash-pair-head"><span class="material-symbols-rounded text-blue" aria-hidden="true">menu_book</span>Kitap</span>
@@ -547,7 +506,7 @@
                 </div>
 
                 <!-- Öğrenme: İngilizce ve Hızlı Okuma sekmeleri -->
-                <div data-widget-id="learn" class="neon-box col-span-2 cursor-pointer nav-tab w-full" data-target="view-english" role="button" tabindex="0" aria-label="Öğrenme">
+                <div data-widget-id="learn" class="dash-card col-span-2 cursor-pointer nav-tab w-full" data-target="view-english" role="button" tabindex="0" aria-label="Öğrenme">
                     <div class="p-5 flex items-center justify-between gap-4 w-full">
                         <div class="flex flex-col gap-1 min-w-0">
                             <h2 class="text-ink-2 font-[600] text-[12px] leading-[16px] tracking-[0.7px] uppercase">Öğrenme</h2>

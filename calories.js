@@ -8,6 +8,7 @@ import { analyzeFoodPhotoWithGemini, computePhotoTotals, createSaveGuard, estima
 import { openSheet, closeSheet } from "./sheet.js";
 import { bindStepper, isToday, logDate, renderWeekBars, startOfWeek, swipeLogRow } from "./daily-ui.js";
 import { deleteWithUndo } from "./undo.js";
+import { setValue } from "./motion.js";
 
 const RING = 314.159;
 const DEFAULT_GOALS = { kcal: 2000, protein: 110, karb: 240, yag: 66 };
@@ -248,7 +249,7 @@ function render() {
     const eaten = Math.round(today.reduce((total, log) => total + num(log.kcal), 0));
 
     setText('ui-calorie-goal', goals.kcal);
-    setText('ui-calorie-consumed', eaten);
+    setValue($('ui-calorie-consumed'), eaten);
     setText('ui-calorie-remaining', eaten > goals.kcal ? `${eaten - goals.kcal} kcal fazla` : `Kalan: ${goals.kcal - eaten} kcal`);
     const remaining = $('ui-calorie-remaining');
     remaining?.classList.toggle('text-amber', eaten > goals.kcal);

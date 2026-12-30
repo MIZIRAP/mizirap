@@ -28,18 +28,11 @@ mountScreen(/* html */`
                 <section class="flex flex-col items-center justify-center relative">
                     <div class="relative w-64 h-64 flex items-center justify-center rounded-full bg-page" style="background-color: var(--bg); box-shadow: var(--raised);">
                         <svg class="absolute inset-0 w-full h-full" viewBox="0 0 120 120">
-                            <defs>
-                                <linearGradient id="neonMedsGradient" x1="0%" x2="100%" y1="0%" y2="100%">
-                                    <stop offset="0%" style="stop-color:var(--neon-purple)"></stop>
-                                    <stop offset="50%" style="stop-color:var(--neon-blue)"></stop>
-                                    <stop offset="100%" style="stop-color:var(--neon-green)"></stop>
-                                </linearGradient>
-                            </defs>
                             <circle cx="60" cy="60" fill="transparent" r="50" style="stroke:var(--track)" stroke-width="8"></circle>
-                            <circle id="meds-progress-ring" cx="60" cy="60" fill="transparent" r="50" stroke="url(#neonMedsGradient)" stroke-dasharray="314.159" stroke-dashoffset="314.159" stroke-linecap="round" stroke-width="8" style="transition: stroke-dashoffset 0.6s ease-out; transform: rotate(-90deg); transform-origin: 50% 50%;"></circle>
+                            <circle id="meds-progress-ring" cx="60" cy="60" fill="transparent" r="50" stroke-dasharray="314.159" stroke-dashoffset="314.159" stroke-linecap="round" stroke-width="8" style="transition: stroke-dashoffset 0.6s ease-out; transform: rotate(-90deg); transform-origin: 50% 50%;"></circle>
                         </svg>
                         <div class="flex flex-col items-center z-10 text-center px-4">
-                            <p class="text-[10px] font-bold uppercase tracking-wider text-ink-2 mb-1">GÜNLÜK UYUM</p>
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-ink-2 mb-1">Günlük uyum</p>
                             <h2 id="meds-day-rate" class="text-4xl font-bold text-ink">—</h2>
                             <p id="meds-day-sub-count" class="text-xs font-semibold text-ink-2 mt-1">0 / 0 doz alındı</p>
                             <div class="mt-2 px-2.5 py-0.5 rounded-full bg-blue-soft">

@@ -1,6 +1,7 @@
 // Su ve kalori ekranlarının ortak parçaları: haftalık çubuklar, günlük kayıt satırı, +/− düğmeleri.
 import { escapeHtml, safeIcon, formatLocalDateYMD } from "./utils.js";
 import { swipeRow } from "./swipe.js";
+import { grow } from "./motion.js";
 
 const DAY_LABELS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 
@@ -16,6 +17,8 @@ export function startOfWeek(date = new Date()) {
 
 export const logDate = (log) => log.createdAt?.toDate ? log.createdAt.toDate() : null;
 export const isToday = (log) => { const d = logDate(log); return Boolean(d && d >= startOfDay()); };
+
+const drawn = new WeakMap();      // grafiğin son çizilen boyları
 
 // Pazartesiden pazara yedi çubuk; ortalama yalnızca geçen günlere bölünür
 export function renderWeekBars(chart, average, { logs, field, goal, unit }) {
@@ -36,14 +39,18 @@ export function renderWeekBars(chart, average, { logs, field, goal, unit }) {
     const max = Math.max(goal, 1, ...days.map(d => d.amount));
     const total = days.reduce((sum, d) => sum + d.amount, 0);
 
+    const share = days.map(d => d.amount > 0 ? Math.max(5, (d.amount / max) * 100) : 0), before = drawn.get(chart) || [];
     average.textContent = `Ort. ${Math.round(total / (todayIndex + 1))} ${unit}`;
     chart.innerHTML = days.map((day, i) => `
         <div class="flex flex-col items-center gap-2 flex-1" aria-label="${day.label}: ${Math.round(day.amount)} ${unit}">
             <div class="w-4 h-32 bg-track rounded-full relative overflow-hidden">
-                <div class="absolute bottom-0 w-full rounded-full transition-all duration-500 ${i === todayIndex ? 'bg-green' : 'bg-blue'}" style="height: ${day.amount > 0 ? Math.max(5, (day.amount / max) * 100) : 0}%;"></div>
+                <div class="absolute bottom-0 w-full rounded-full ${i === todayIndex ? 'bg-green' : 'bg-blue'}" style="height: ${share[i]}%;"></div>
             </div>
             <span class="text-[10px] ${i === todayIndex ? 'font-bold text-ink' : 'text-ink-2'}">${day.label}</span>
         </div>`).join('');
+    // Yalnızca değişen çubuk, eski boyundan yenisine büyür
+    [...chart.children].forEach((col, i) => grow(col.querySelector('.absolute'), { from: before[i] || 0, to: share[i], delay: before.length ? 0 : i * 30 }));
+    drawn.set(chart, share);
 }
 
 // Sola kaydırınca silme düğmesi çıkan kayıt satırı (onDelete yoksa kaymaz)
