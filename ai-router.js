@@ -8,8 +8,8 @@ export const CORE_TOOLS = ['addWaterLog', 'addCalorieLog', 'get_day_details', 'g
 // words: sadeleştirilmiş (küçük harf, Türkçe işaretsiz) metinde aranır. about: get_more_tools tarifinde modele gösterilir.
 export const GROUPS = {
     food: {
-        about: 'öğün, kalori, su, besin, yemek planı', words: /\b(ye|yi)(dim|di\b|mis|yec|yey|cem|sem|mek|yebil|r mi|medim|yor)|yedikler|yedigim|\b(ogun|kahvalti|ogle|aksam yeme|atistir|tarif|besin|gida|kalori|kcal|protein|karb|makro|yag\b|diyet|menu|yemek|yemeg|corba|tavuk|yumurta|ekmek|salata|meyve|kahve|cay\b|sut|yogurt|su\b|suyu|sudan|suyum|bardak|litre|ml\b|gram|porsiyon|ayni\w* (ye|kayd)|her zamanki|aksama ne|ne yesem|icti|iciyor|hedefim)/,
-        tools: ['get_calorie_goal', 'update_calorie_goal', 'get_water_goal', 'update_water_goal', 'copy_meals', 'get_meal_plan', 'save_meal_plan', 'get_nutrition_trend', 'search_foods', 'save_food', 'delete_food', 'delete_calorie_log', 'delete_water_log'], rules: ['HER ZAMANKİ', 'YEMEK PLANI']
+        about: 'öğün, kalori, su, besin, yemek planı', words: /\b(ye|yi)(dim|di\b|mis|yec|yey|cem|sem|mek|yebil|r mi|medim|yor)|yedikler|yedigim|\b(ogun|kahvalti|ogle|aksam yeme|atistir|tarif|besin|beslen|gida|kalori|kcal|protein|karb|makro|lif\b|seker|tuz\b|sebze|islenmis|doymus|fast ?food|hamburger|yag\b|diyet|menu|yemek|yemeg|corba|tavuk|yumurta|ekmek|salata|meyve|kahve|cay\b|sut|yogurt|su\b|suyu|sudan|suyum|bardak|litre|ml\b|gram|porsiyon|ayni\w* (ye|kayd)|her zamanki|aksama ne|ne yesem|icti|iciyor|hedefim)/,
+        tools: ['get_calorie_goal', 'update_calorie_goal', 'get_water_goal', 'update_water_goal', 'copy_meals', 'get_meal_plan', 'save_meal_plan', 'get_nutrition_trend', 'search_foods', 'save_food', 'delete_food', 'delete_calorie_log', 'delete_water_log'], rules: ['BESLENME KALİTESİ', 'HER ZAMANKİ', 'YEMEK PLANI']
     },
     finance: {
         about: 'harcama, gelir, bütçe, sabit gider, taksit, birikim', words: /\b(harca|gider|gelir|para|maas|odeme|odedi|odey|kart|nakit|kira|fatura|abone|taksit|butce|sinir|limit|birikim|birikti|biriktir|ayirdim|tasarruf|bakiye|finans|kenara|kazan(di|c)|zamlan|kategori|harcama turu|iban|borc|tl\b|lira|euro|avro|dolar|sterlin|satin al|aldim|tuttu|netflix|spotify|islem)|₺|€|\$|\d+\s?(tl|lira)/,
@@ -53,7 +53,7 @@ export const GROUPS = {
     },
     review: {
         about: 'haftalık özet, aylık karne, alanlar arası bağlantı', words: /\b(hafta(m|yi|nin|lik)|son 7 gun|son yedi gun|bu ay|gecen ay|ayim|aylik|karne|ozet|degerlendir|analiz|nasil git|nasil gec|gidisat|iliski|baglanti|bag var|etkili|etkiliyor|karsilastir|kiyasla|son iki ay|trend|egilim|ortalama)/,
-        tools: ['get_weekly_overview', 'get_monthly_report', 'get_connections'], rules: ['HAFTALIK ÖZET', 'BAĞLANTI', 'KARNE']
+        tools: ['get_weekly_overview', 'get_monthly_report', 'get_connections'], rules: ['BESLENME KALİTESİ', 'HAFTALIK ÖZET', 'BAĞLANTI', 'KARNE']
     },
     play: {
         about: 'oyunlar ve uygulama teması', words: /\b(oyun|oyna|satranc|otobus|durak|sudoku|batak|solitaire|mayin|2048|nonogram|takim kosusu|hafiza kart|ip cozme|rekor|altin(im)?\b|tema|gece mod|modu|koyu|acik mod|karanlik|palet|renk)/,

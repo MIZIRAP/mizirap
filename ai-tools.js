@@ -319,12 +319,28 @@ export const extraTools = {
             const [foods, water, goals, workouts, txs, stretch] = await Promise.all([
                 logsOfDay(ctx, "calorieLogs", date), logsOfDay(ctx, "waterLogs", date), goalsOf(ctx), sameDay("workout_logs"), sameDay("finance_transactions"), sameDay("stretch_sessions")
             ]);
-            const total = (f) => round1(foods.reduce((n, l) => n + num(f(l)), 0));
+            const orderedFoods = [...foods].sort((x, y) => toMillisSafe(x.createdAt) - toMillisSafe(y.createdAt));
+            const total = (f) => round1(orderedFoods.reduce((n, l) => n + num(f(l)), 0));
             const timeOf = (l) => new Date(toMillisSafe(l.createdAt)).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+            const extraOf = (l) => [
+                ['Lif', num(l.lif ?? l.fiber), 'g'],
+                ['Şeker', num(l.seker ?? l.sugar), 'g'],
+                ['DoymuşYağ', num(l.doymusYag ?? l.saturatedFat), 'g'],
+                ['Tuz', num(l.tuz ?? l.sodium), 'mg']
+            ].filter(([, v]) => v > 0);
+            const totals = { kcal: total(l => l.kcal), protein: total(l => l.protein), carbs: total(carbsOf), fat: total(fatOf), waterMl: water.reduce((n, l) => n + num(l.amount), 0) };
+            const fiber = total(l => l.lif ?? l.fiber), sugar = total(l => l.seker ?? l.sugar), satFat = total(l => l.doymusYag ?? l.saturatedFat), sodium = total(l => l.tuz ?? l.sodium);
+            if (fiber > 0) totals.fiber = fiber;
+            if (sugar > 0) totals.sugar = sugar;
+            if (satFat > 0) totals.saturatedFat = satFat;
+            if (sodium > 0) totals.sodium = sodium;
             return JSON.stringify({
-                date, goals,
-                totals: { kcal: total(l => l.kcal), protein: total(l => l.protein), carbs: total(carbsOf), fat: total(fatOf), waterMl: water.reduce((n, l) => n + num(l.amount), 0) },
-                meals: foods.map(l => `${timeOf(l)} ${l.name || 'Öğün'}: ${num(l.kcal)} kcal, P${num(l.protein)} K${carbsOf(l)} Y${fatOf(l)}`),
+                date, goals, totals,
+                meals: orderedFoods.map(l => {
+                    const ex = extraOf(l);
+                    const amt = num(l.amount) ? ` (${num(l.amount)} ${l.unit || 'g'})` : '';
+                    return `${timeOf(l)} ${l.name || 'Öğün'}${amt}: ${num(l.kcal)} kcal, P${num(l.protein)} K${carbsOf(l)} Y${fatOf(l)}${ex.length ? `, ${ex.map(([k, v, u]) => `${k}${v}${u}`).join(' ')}` : ''}`;
+                }),
                 workouts: workouts.filter(w => w.status === 'completed').length,
                 stretch: stretch.map(s => `${s.name || 'Esneme'} ${Math.round(num(s.durationSeconds) / 60)} dk`),
                 transactions: txs.map(t => `${t.title || 'İşlem'} ${t.type === 'income' ? '+' : '-'}${ctx.money(t.amount)}`)

@@ -1,7 +1,7 @@
 // Asistana her istekte verilen güncel durum: hedefler, bugünün toplamları, türler, hatırlananlar. Bir dakika saklanır; kayıt değişince yenilenir.
 import { db } from "./firebase-config.js";
 import { collection, doc, getDoc, getDocs, limit, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { buildProfileContextLine, formatLocalDateYMD, getFinanceCurrency } from "./utils.js";
+import { buildProfileContextLine, formatLocalDateYMD, getFinanceCurrency, toMillisSafe } from "./utils.js";
 import { formatAiMoney, readAll, toolContext } from "./ai-actions.js";
 import { AI_NOTES, bodyCareContext, learningContext } from "./ai-tools.js";
 import { CHALLENGE_CONFIGS, isChallengeFinished } from "./challenges.js";
@@ -18,6 +18,68 @@ export const setContextUser = (uid) => { currentUid = uid; invalidateAiContextCa
 let _cachedContext = null;
 let _cachedContextAt = 0;
 let _building = null, _version = 0;
+
+const pos = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n * 10) / 10 : 0; };
+const extrasOf = (l) => [
+    ['Lif', pos(l.lif ?? l.fiber), 'g'],
+    ['Şeker', pos(l.seker ?? l.sugar), 'g'],
+    ['DoymuşYağ', pos(l.doymusYag ?? l.saturatedFat), 'g'],
+    ['Tuz', pos(l.tuz ?? l.sodium), 'mg']
+].filter(([, v]) => v > 0);
+
+/** Günün öğünlerini, miktarlarını, toplam kaloriyi, makroları (ve varsa lif vb.) ve hedefleri AI bağlamı olarak biçimler */
+export function formatTodayNutrition({ logs = [], summary = null, calorieSettings = null } = {}) {
+    const foods = (logs || [])
+        .filter(d => d && (d.type === 'Food' || !d.type))
+        .sort((a, b) => toMillisSafe(a.createdAt) - toMillisSafe(b.createdAt));
+
+    let kcalLog = 0, p = 0, c = 0, f = 0;
+    const extraTotals = new Map();
+    const mealLines = foods.map(d => {
+        const kcal = Math.round(pos(d.kcal));
+        const pr = pos(d.protein), ca = pos(d.karb ?? d.carbs), fa = pos(d.yag ?? d.fat);
+        kcalLog += kcal; p += pr; c += ca; f += fa;
+        const extras = extrasOf(d);
+        extras.forEach(([label, val, unit]) => {
+            const cur = extraTotals.get(label) || { val: 0, unit };
+            cur.val = Math.round((cur.val + val) * 10) / 10;
+            extraTotals.set(label, cur);
+        });
+        const ms = toMillisSafe(d.createdAt);
+        const time = ms > 0 ? `${new Date(ms).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} ` : '';
+        const amount = pos(d.amount);
+        const parts = [
+            amount ? `${amount} ${d.unit || 'g'}` : '',
+            `${kcal} kcal`,
+            (pr || ca || fa) ? `P:${pr}g K:${ca}g Y:${fa}g` : '',
+            ...extras.map(([label, val, unit]) => `${label}:${val}${unit}`)
+        ].filter(Boolean);
+        return `${time}${d.name || 'Öğün'} (${parts.join(', ')})`;
+    });
+
+    const sumCal = Math.round(pos(summary?.caloriesConsumed ?? summary?.consumedCalories));
+    const totalCal = foods.length ? (Math.round(kcalLog) || sumCal) : sumCal;
+    const calGoal = Math.round(pos(calorieSettings?.dailyCalorieGoal ?? summary?.caloriesGoal));
+    const pGoal = Math.round(pos(calorieSettings?.proteinGoal));
+    const cGoal = Math.round(pos(calorieSettings?.karbGoal));
+    const fGoal = Math.round(pos(calorieSettings?.yagGoal));
+    const water = Math.round(pos(summary?.waterAmount));
+
+    const calPart = calGoal > 0
+        ? `${totalCal} / ${calGoal} kcal (%${Math.round((totalCal / calGoal) * 100)} hedef)`
+        : `${totalCal} kcal (hedef belirlenmemiş)`;
+    const macroParts = [];
+    if (foods.length || p || c || f) {
+        macroParts.push(`P:${Math.round(p)}g${pGoal ? `/${pGoal}g` : ''} K:${Math.round(c)}g${cGoal ? `/${cGoal}g` : ''} Y:${Math.round(f)}g${fGoal ? `/${fGoal}g` : ''}`);
+    }
+    extraTotals.forEach(({ val, unit }, label) => macroParts.push(`${label}:${val}${unit}`));
+
+    const head = `Bugün: ${calPart}, ${water} ml su${macroParts.length ? `, ${macroParts.join(', ')}` : ''}\n`;
+    const meals = mealLines.length
+        ? `Bugünkü öğünler (${mealLines.length} kayıt): ${mealLines.join(' ; ')}\n`
+        : 'Bugünkü öğünler: kayıt yok\n';
+    return head + meals;
+}
 
 /** Aynı anda istenen durum bir kez okunur; panel açılırken hazırlanan metin ilk mesajı bekletmez */
 export function buildAiContext() {
@@ -65,25 +127,12 @@ async function readContext(version) {
             readAll(AI_NOTES).catch(e => { console.warn("notes error", e); return null; })
         ]);
         
-        let p = 0, c = 0, f = 0;
-        let foods = [];
-        
-        if (logsSnap) {
-            logsSnap.forEach(docSnap => {
-                const data = docSnap.data();
-                if (data.type === 'Food' || !data.type) {
-                    p += Number(data.protein || 0);
-                    c += Number(data.karb || data.carbs || 0);
-                    f += Number(data.yag || data.fat || 0);
-                    if (data.name) foods.push(data.name);
-                }
-            });
-        }
-
+        const todayLogs = logsSnap ? logsSnap.docs.map(d => d.data()) : [];
+        const calSettings = (calSettingsSnap && calSettingsSnap.exists()) ? calSettingsSnap.data() : null;
         const summaryData = (summarySnap && summarySnap.exists()) ? summarySnap.data() : null;
         const profileLine = buildProfileContextLine({
             profile: profileData,
-            calorieSettings: (calSettingsSnap && calSettingsSnap.exists()) ? calSettingsSnap.data() : null,
+            calorieSettings: calSettings,
             waterSettings: (waterSettingsSnap && waterSettingsSnap.exists()) ? waterSettingsSnap.data() : null,
             summary: summaryData
         });
@@ -91,17 +140,9 @@ async function readContext(version) {
         const noteTexts = (notes || []).map(n => String(n.text || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
         if (noteTexts.length) ctx += `HATIRLANANLAR (kullanıcının kendi söyledikleri): ${noteTexts.map(t => `"${t}"`).join(', ')}\n`;
 
-        if (summaryData) {
-            const sum = summaryData;
-            const cal = sum.caloriesConsumed || sum.consumedCalories || 0;
-            const w = sum.waterAmount || 0;
-            const mb = sum.monthlyBalance;
-            ctx += `Today: ${cal}kcal, ${w}ml, P:${Math.round(p)}g C:${Math.round(c)}g F:${Math.round(f)}g\n`;
-            if (foods.length > 0) ctx += `Food: [${foods.join(',')}]\n`;
-            ctx += `FinCurrency: ${getFinanceCurrency(currentUid)}${typeof mb === 'number' ? `, MonthlyBalance: ${formatAiMoney(mb)}` : ''}\n`;
-        } else {
-            ctx += `FinCurrency: ${getFinanceCurrency(currentUid)}\n`;
-        }
+        ctx += formatTodayNutrition({ logs: todayLogs, summary: summaryData, calorieSettings: calSettings });
+        const mb = summaryData?.monthlyBalance;
+        ctx += `FinCurrency: ${getFinanceCurrency(currentUid)}${typeof mb === 'number' ? `, MonthlyBalance: ${formatAiMoney(mb)}` : ''}\n`;
 
         if (catSnap && !catSnap.empty) {
             const catNames = catSnap.docs.map(d => `${d.data().name}(${d.id})`);

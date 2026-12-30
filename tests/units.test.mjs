@@ -386,3 +386,43 @@ test('sekme kaydırma: yön, hız, dikey kaydırma ve vazgeçme', async () => {
     assert.equal(tabSwipeDir(-60, 60, -0.5), 0);
     assert.equal(tabSwipeDir(-60, 4, 0.5), 0);
 });
+test('asistan: günlük beslenme kalitesi bağlamı ve kural yönlendirmesi', async () => {
+    const [{ formatTodayNutrition }, R, { systemInstruction }] = await Promise.all([
+        import('../ai-context.js'), import('../ai-router.js'), import('../ai-prompt.js')
+    ]);
+    const groups = R.pickGroups([{ role: 'user', parts: [{ text: 'Bugün nasıl beslendim?' }] }]);
+    assert.ok(groups.includes('food'));
+    const rules = R.pickRules(systemInstruction, groups);
+    assert.match(rules, /BESLENME KALİTESİ KURALI:/);
+    assert.match(rules, /iyi \/ orta \/ zayıf/);
+
+    const settings = { dailyCalorieGoal: 2000, proteinGoal: 110, karbGoal: 240, yagGoal: 66 };
+    // 1. Yalnızca hamburger yenmiş düşük kalorili gün
+    const burgerCtx = formatTodayNutrition({
+        logs: [{ name: 'Hamburger', amount: 220, kcal: 550, protein: 26, karb: 44, yag: 29, type: 'Food', createdAt: new Date('2026-12-30T14:30:00') }],
+        summary: { caloriesConsumed: 550, waterAmount: 500 },
+        calorieSettings: settings
+    });
+    assert.match(burgerCtx, /550 \/ 2000 kcal \(%28 hedef\)/);
+    assert.match(burgerCtx, /Bugünkü öğünler \(1 kayıt\): .*Hamburger \(220 g, 550 kcal, P:26g K:44g Y:29g\)/);
+
+    // 2. Dengeli gün (protein ve lif dahil)
+    const balancedCtx = formatTodayNutrition({
+        logs: [
+            { name: 'Yulaf ve yoğurt', amount: 300, kcal: 420, protein: 24, karb: 58, yag: 10, lif: 9, type: 'Food', createdAt: new Date('2026-12-30T08:30:00') },
+            { name: 'Izgara tavuk ve yeşil salata', amount: 450, kcal: 720, protein: 52, karb: 78, yag: 20, fiber: 10, type: 'Food', createdAt: new Date('2026-12-30T13:00:00') },
+            { name: 'Fırın somon ve mercimek', amount: 480, kcal: 710, protein: 42, karb: 59, yag: 30, lif: 9, type: 'Food', createdAt: new Date('2026-12-30T19:15:00') }
+        ],
+        summary: { caloriesConsumed: 1850, waterAmount: 2200 },
+        calorieSettings: settings
+    });
+    assert.match(balancedCtx, /1850 \/ 2000 kcal \(%93 hedef\)/);
+    assert.match(balancedCtx, /P:118g\/110g/);
+    assert.match(balancedCtx, /Lif:28g/);
+    assert.match(balancedCtx, /Bugünkü öğünler \(3 kayıt\):/);
+
+    // 3. Hiç kayıt olmayan gün
+    const emptyCtx = formatTodayNutrition({ logs: [], summary: null, calorieSettings: settings });
+    assert.match(emptyCtx, /0 \/ 2000 kcal \(%0 hedef\)/);
+    assert.match(emptyCtx, /Bugünkü öğünler: kayıt yok/);
+});
