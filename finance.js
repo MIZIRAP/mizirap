@@ -8,13 +8,13 @@ import {
 import { collection, doc, setDoc, getDocs, query, orderBy, limit, serverTimestamp, onSnapshot, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef } from "./dashboard.js";
-import { openSheet, closeSheet, showConfirm, showAlert } from "./sheet.js";
+import { openSheet, closeSheet, isSheetOpen, showConfirm, showAlert } from "./sheet.js";
 import { BUDGETS, TOTAL_BUDGET, budgetStatus, budgetText, newlyCrossed } from "./budget.js";
 import { GOALS, buildGoal, goalStatus } from "./goals.js";
 import { cleanInstallments, comingMonths, installmentInfo } from "./installments.js";
 import { swipeRow } from "./swipe.js";
 import { deleteWithUndo } from "./undo.js";
-import { setHtml, emptyNote, heroHtml, kpiHtml, cumulative, renderFlow, renderDonut, barsHtml, rowHtml } from "./finance-charts.js";
+import { setHtml, emptyNote, heroHtml, kpiHtml, cumulative, renderFlow, renderDonut, categoryParts, barsHtml, rowHtml, previewSlice, monthDelta, moreBtnHtml, miniFlowHtml, miniSegBarHtml, miniProgressHtml, summaryCardHtml } from "./finance-charts.js";
 
 let currentUid = null;
 
@@ -291,12 +291,14 @@ function startFinanceListeners(uid) {
 function renderBudgets(monthTxs, fmt) {
     const el = document.getElementById('fd-budgets');
     const list = budgetStatus(financeBudgets, monthTxs, financeCategories);
-    setHtml(el, list.length ? list.map(b => `
+    const { shown, total, more } = previewSlice(list, expandedLists.budgets);
+    setHtml(el, shown.length ? shown.map(b => `
         <button type="button" class="fin-bar is-${b.state}" data-budget="${escapeHtml(b.id)}" aria-label="${escapeHtml(b.name)} bütçesini düzenle">
             <span>${escapeHtml(b.name)}</span><small>%${b.pct}</small><b>${escapeHtml(fmt(b.spent))}</b>
             <div><i style="width:${Math.min(100, Math.max(b.pct, 1.5))}%"></i></div>
             <em>${b.state === 'over' ? `Sınır ${escapeHtml(fmt(b.limit))}, ${escapeHtml(fmt(b.spent - b.limit))} aşıldı` : `Sınır ${escapeHtml(fmt(b.limit))}, ${escapeHtml(fmt(b.limit - b.spent))} kaldı`}</em>
-        </button>`).join('') : emptyNote('Bütçe yok. Artı düğmesiyle ya da asistana yazarak ekleyebilirsin.'));
+        </button>`).join('') + (more ? moreBtnHtml('budgets', total) : '') : emptyNote('Bütçe yok. Artı düğmesiyle ya da asistana yazarak ekleyebilirsin.'));
+    return list;
 }
 
 function openBudget(id = null) {
@@ -316,20 +318,27 @@ function openBudget(id = null) {
 let financeGoals = [];
 let editingGoalId = null;
 function renderComing(fmt) {
-    const box = document.getElementById('fd-coming'), months = comingMonths(financeSubscriptions, 6), top = Math.max(...months.map(m => m.total));
-    document.getElementById('fd-coming-card').classList.toggle('hidden', !(top > 0));
-    if (!(top > 0)) return;
-    setHtml(box, months.map(m => `
-        <div class="fin-bar"><span>${MONTH_NAMES[Number(m.key.slice(5)) - 1]}</span><small>${[m.installment && `${m.installment} taksit`, m.fixed && `${m.fixed} sabit`].filter(Boolean).join(', ')}</small><b>${escapeHtml(fmt(m.total))}</b><div><i style="width:${Math.max(m.total ? 1.5 : 0, m.total / top * 100)}%"></i></div></div>`).join(''));
+    const box = document.getElementById('fd-coming'), months = comingMonths(financeSubscriptions, 6), top = Math.max(0, ...months.map(m => m.total));
+    if (!(top > 0)) {
+        setHtml(box, emptyNote('Önümüzdeki 6 ayda planlı sabit gider veya taksit yok.'));
+        return months;
+    }
+    const { shown, total, more } = previewSlice(months, expandedLists.coming);
+    setHtml(box, shown.map(m => `
+        <div class="fin-bar"><span>${MONTH_NAMES[Number(m.key.slice(5)) - 1]}</span><small>${[m.installment && `${m.installment} taksit`, m.fixed && `${m.fixed} sabit`].filter(Boolean).join(', ')}</small><b>${escapeHtml(fmt(m.total))}</b><div><i style="width:${Math.max(m.total ? 1.5 : 0, m.total / top * 100)}%"></i></div></div>`).join('')
+        + (more ? moreBtnHtml('coming', total) : ''));
+    return months;
 }
 
 function renderGoals(fmt) {
     const list = financeGoals.map(g => ({ g, s: goalStatus(g, fmt) })).sort((a, b) => a.s.pct === 100 ? 1 : b.s.pct === 100 ? -1 : b.s.pct - a.s.pct);
-    setHtml(document.getElementById('fd-goals'), list.length ? list.map(({ g, s }) => `
+    const { shown, total, more } = previewSlice(list, expandedLists.goals);
+    setHtml(document.getElementById('fd-goals'), shown.length ? shown.map(({ g, s }) => `
         <button type="button" class="fin-bar is-goal" data-goal="${escapeHtml(g.id)}" aria-label="${escapeHtml(g.name)} hedefini düzenle">
             <span>${escapeHtml(g.name)}</span><small>%${s.pct}</small><b>${escapeHtml(fmt(g.saved))}</b>
             <div><i style="width:${Math.max(s.pct, 1.5)}%"></i></div><em>${escapeHtml(s.text)}</em>
-        </button>`).join('') : emptyNote('Hedef yok. Artı düğmesiyle ekle, biriktirdikçe buraya yaz.'));
+        </button>`).join('') + (more ? moreBtnHtml('goals', total) : '') : emptyNote('Hedef yok. Artı düğmesiyle ekle, biriktirdikçe buraya yaz.'));
+    return list;
 }
 
 function openGoal(id = null) {
@@ -544,6 +553,9 @@ export function clearFinance() {
     }
     currentMainFinanceMonth = new Date();
     currentDetailDate = new Date();
+    openPanelKey = null;
+    savedDetailScroll = 0;
+    expandedLists = {};
     editingSubId = null;
     pendingDeleteSubId = null;
 }
@@ -1209,6 +1221,62 @@ async function saveTransaction() {
 
 
 let currentDetailDate = new Date();
+const DETAIL_PANELS = {
+    flow: 'Harcama Akışı',
+    kpis: 'Göstergeler',
+    categories: 'Harcama Dağılımı',
+    methods: 'Ödeme Yöntemleri',
+    top: 'En Yüksek Harcamalar',
+    budgets: 'Aylık Bütçe',
+    goals: 'Birikim Hedefi',
+    coming: 'Gelecek Aylar',
+    subs: 'Aylık Sabit Giderler',
+    txs: 'İşlemler'
+};
+let openPanelKey = null;
+let savedDetailScroll = 0;
+let expandedLists = {};
+
+function openDetailPanel(key, { pushHistory = true } = {}) {
+    if (!DETAIL_PANELS[key]) return;
+    const sheet = document.getElementById('finance-detail-sheet');
+    if (!sheet) return;
+    const appContainer = document.getElementById('app-container');
+    if (!openPanelKey && appContainer) savedDetailScroll = appContainer.scrollTop;
+    openPanelKey = key;
+    const titleEl = document.getElementById('fd-sheet-title');
+    if (titleEl) titleEl.textContent = DETAIL_PANELS[key];
+    sheet.querySelectorAll('.fin-panel').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== key));
+    if (pushHistory && history.state?.financePanel !== key) {
+        history.pushState({ view: 'view-finance-detail', financePanel: key }, '', `?view=view-finance-detail&panel=${encodeURIComponent(key)}`);
+    }
+    openSheet(sheet);
+    renderFinanceDetail();
+}
+
+function closeDetailPanel({ fromPopstate = false } = {}) {
+    const sheet = document.getElementById('finance-detail-sheet');
+    const wasOpen = Boolean(openPanelKey) || isSheetOpen(sheet);
+    openPanelKey = null;
+    if (sheet && isSheetOpen(sheet)) {
+        closeSheet(sheet, () => {
+            const appContainer = document.getElementById('app-container');
+            if (appContainer && detailVisible()) appContainer.scrollTop = savedDetailScroll;
+        });
+    }
+    const appContainer = document.getElementById('app-container');
+    if (wasOpen && appContainer && detailVisible()) {
+        requestAnimationFrame(() => { appContainer.scrollTop = savedDetailScroll; });
+    }
+    if (!fromPopstate && history.state?.view === 'view-finance-detail' && history.state?.financePanel) {
+        history.back();
+    }
+}
+
+window.syncFinanceDetailPanel = function(key) {
+    if (key && DETAIL_PANELS[key]) openDetailPanel(key, { pushHistory: false });
+    else closeDetailPanel({ fromPopstate: true });
+};
 
 const MONTH_NAMES = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 const DAY_NAMES = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
@@ -1237,10 +1305,12 @@ export function renderFinanceDetail() {
     const formatTL = (val) => formatFinMoney(val, false);
 
     const stepBtn = (dir, iconName, label) => `<button type="button" class="mzr-round" onclick="window.changeDetailMonth(${dir})" aria-label="${label}"><span class="material-symbols-rounded">${iconName}</span></button>`;
-    setHtml(monthSelectorEl, `
+    const monthBarHtml = `
         ${stepBtn(-1, 'chevron_left', 'Önceki ay')}
         <b aria-live="polite">${MONTH_NAMES[targetMonth]} ${targetYear}</b>
-        ${stepBtn(1, 'chevron_right', 'Sonraki ay')}`);
+        ${stepBtn(1, 'chevron_right', 'Sonraki ay')}`;
+    setHtml(monthSelectorEl, monthBarHtml);
+    setHtml(document.getElementById('fd-sheet-month'), monthBarHtml);
 
     const monthTxs = txsInMonth(currentDetailDate);
     const incomes = monthTxs.filter(tx => tx.type === 'income');
@@ -1256,31 +1326,37 @@ export function renderFinanceDetail() {
     const daysInTargetMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
     const elapsedDays = isCurrentMonth ? Math.max(1, now.getDate()) : daysInTargetMonth;
 
-    // 1. Özet
-    setHtml(document.getElementById('fd-monthly-status'), heroHtml({ net: netTotal, income: totalIncome, expense: totalExpense, fmt: formatTL }));
-
-    // 2. Harcama akışı: bu ay ile önceki ay gün gün
+    // 1. Özet (gelir, gider, kalan, geçen aya göre değişim)
     const isFuture = new Date(targetYear, targetMonth, 1) > now;
     const lastTxDay = expenses.reduce((m, tx) => Math.max(m, Number(String(tx.dateStr).slice(8, 10)) || 0), 0);
     const daysInPrevMonth = new Date(targetYear, targetMonth, 0).getDate();
+    const flowDays = Math.max(daysInTargetMonth, daysInPrevMonth);
     const curCum = cumulative(expenses, isFuture ? lastTxDay : Math.max(elapsedDays, lastTxDay));
     const prevCum = cumulative(prevExpenses, daysInPrevMonth);
+    const samePeriodPrev = isCurrentMonth && curCum.length ? prevCum[Math.min(curCum.length, prevCum.length) - 1] : prevExp;
+    const heroDelta = monthDelta(totalExpense, samePeriodPrev);
+    setHtml(document.getElementById('fd-monthly-status'), heroHtml({
+        net: netTotal, income: totalIncome, expense: totalExpense,
+        deltaText: heroDelta.text, deltaTone: heroDelta.tone, fmt: formatTL
+    }));
+
+    // 2. Harcama akışı: bu ay ile önceki ay gün gün
     const compact = new Intl.NumberFormat('tr-TR', { notation: 'compact', maximumFractionDigits: 1 });
     renderFlow(document.getElementById('fd-flow'), {
-        cur: curCum, prev: prevCum, days: Math.max(daysInTargetMonth, daysInPrevMonth),
+        cur: curCum, prev: prevCum, days: flowDays,
         curName: MONTH_NAMES[targetMonth], prevName: MONTH_NAMES[prevD.getMonth()],
         fmt: formatTL, fmtShort: (v) => `${CURRENCY_SYMBOLS[getFinanceCurrency(currentUid)]}${compact.format(v)}`
     });
 
     const deltaEl = document.getElementById('fd-flow-delta');
+    const flowSamePeriodPrev = curCum.length ? prevCum[Math.min(curCum.length, prevCum.length) - 1] : 0;
+    const flowSpent = curCum[curCum.length - 1] || 0;
+    const flowDiff = flowSamePeriodPrev > 0 && flowSpent > 0 ? Math.round(((flowSpent - flowSamePeriodPrev) / flowSamePeriodPrev) * 100) : null;
     if (deltaEl) {
-        const samePeriodPrev = curCum.length ? prevCum[Math.min(curCum.length, prevCum.length) - 1] : 0;
-        const spent = curCum[curCum.length - 1] || 0;
-        const diff = samePeriodPrev > 0 && spent > 0 ? Math.round(((spent - samePeriodPrev) / samePeriodPrev) * 100) : null;
-        deltaEl.classList.toggle('hidden', diff === null);
-        deltaEl.classList.toggle('is-good', diff !== null && diff <= 0);
-        deltaEl.classList.toggle('is-bad', diff !== null && diff > 0);
-        deltaEl.textContent = diff === null ? '' : diff === 0 ? 'Geçen ayla aynı' : `%${Math.abs(diff)} daha ${diff > 0 ? 'fazla' : 'az'}`;
+        deltaEl.classList.toggle('hidden', flowDiff === null);
+        deltaEl.classList.toggle('is-good', flowDiff !== null && flowDiff <= 0);
+        deltaEl.classList.toggle('is-bad', flowDiff !== null && flowDiff > 0);
+        deltaEl.textContent = flowDiff === null ? '' : flowDiff === 0 ? 'Geçen ayla aynı' : `%${Math.abs(flowDiff)} daha ${flowDiff > 0 ? 'fazla' : 'az'}`;
     }
 
     // 3. Göstergeler
@@ -1322,27 +1398,135 @@ export function renderFinanceDetail() {
         { ...fourth, tone: 'amber' }
     ]));
 
-    renderBudgets(monthTxs, formatTL);
-    renderGoals(formatTL);
-    renderComing(formatTL);
+    const budgets = renderBudgets(monthTxs, formatTL);
+    const goals = renderGoals(formatTL);
+    const coming = renderComing(formatTL);
 
     // 4. Harcama dağılımı ve ödeme yöntemleri
+    const catItems = groupExpenses(expenses, 'categoryId', financeCategories);
+    const catOrder = financeCategories.map(c => c.id);
     renderDonut(document.getElementById('fd-category-distribution'), {
-        items: groupExpenses(expenses, 'categoryId', financeCategories),
-        order: financeCategories.map(c => c.id), total: totalExpense, fmt: formatTL
+        items: catItems, order: catOrder, total: totalExpense, fmt: formatTL
     });
     const methods = groupExpenses(expenses, 'paymentMethodId', financePaymentMethods);
-    setHtml(document.getElementById('fd-payment-methods'), methods.length ? barsHtml(methods, totalExpense, formatTL) : emptyNote('Harcama bulunmuyor.'));
+    const methodSlice = previewSlice(methods, expandedLists.methods);
+    setHtml(document.getElementById('fd-payment-methods'), methodSlice.shown.length
+        ? barsHtml(methodSlice.shown, totalExpense, formatTL) + (methodSlice.more ? moreBtnHtml('methods', methodSlice.total) : '')
+        : emptyNote('Bu ay harcama bulunmuyor.'));
 
-    // 5. En yüksek 3 harcama
+    // 5. En yüksek harcamalar (ilk 5 + Tümünü gör)
     const catOf = (tx) => financeCategories.find(c => c.id === tx.categoryId) || { name: 'Genel', icon: 'payments' };
-    const top3 = [...expenses].sort((a, b) => parseFloat(b.amount || 0) - parseFloat(a.amount || 0)).slice(0, 3);
-    setHtml(document.getElementById('fd-top-expenses'), top3.length ? top3.map(tx => {
-        const cat = catOf(tx);
-        return rowHtml({ iconName: cat.icon || 'payments', title: tx.title, sub: `${cat.name} · ${safeDayLabel(tx.dateStr)}`, amount: formatTL(tx.amount || 0) });
-    }).join('') : emptyNote('Harcama bulunmuyor.'));
+    const sortedExp = [...expenses].sort((a, b) => parseFloat(b.amount || 0) - parseFloat(a.amount || 0));
+    const topSlice = previewSlice(sortedExp, expandedLists.top);
+    setHtml(document.getElementById('fd-top-expenses'), topSlice.shown.length
+        ? `<div class="mzr-group">${topSlice.shown.map(tx => {
+            const cat = catOf(tx);
+            return rowHtml({ iconName: cat.icon || 'payments', title: tx.title, sub: `${cat.name} · ${safeDayLabel(tx.dateStr)}`, amount: formatTL(tx.amount || 0) });
+        }).join('')}</div>${topSlice.more ? moreBtnHtml('top', topSlice.total) : ''}`
+        : `<div class="mzr-group">${emptyNote('Bu ay harcama bulunmuyor.')}</div>`);
 
-    // 6. İşlemler: arama ve filtre (yalnızca işlem listesi yenilenir)
+    // 6. Özet kartları (2'li kompakt grid + uzunlar tam genişlik)
+    const topCat = catItems[0];
+    const topCatPct = topCat && totalExpense > 0 ? Math.round((topCat.amount / totalExpense) * 100) : 0;
+    const topMethod = methods[0];
+    const topMethodPct = topMethod && totalExpense > 0 ? Math.round((topMethod.amount / totalExpense) * 100) : 0;
+    const topExp = sortedExp[0];
+
+    const overBudgets = budgets.filter(b => b.state === 'over').length;
+    const nearBudgets = budgets.filter(b => b.state === 'near').length;
+    const totalBudgetObj = budgets.find(b => b.id === TOTAL_BUDGET) || budgets[0];
+    const budgetState = overBudgets ? 'over' : nearBudgets ? 'near' : budgets.length ? 'good' : '';
+    const budgetSub = !budgets.length ? 'Bütçe yok' : overBudgets ? `${overBudgets} sınır aşıldı` : nearBudgets ? `${nearBudgets} sınıra yakın` : `${budgets.length} bütçe takipte`;
+
+    const totalGoalSaved = sumMoney(goals.map(x => x.g.saved));
+    const totalGoalTarget = sumMoney(goals.map(x => x.g.target));
+    const goalPct = totalGoalTarget > 0 ? Math.min(100, Math.round((totalGoalSaved / totalGoalTarget) * 100)) : 0;
+
+    const comingSum = sumMoney(coming.map(m => m.total));
+    const nextComing = coming[0]?.total || 0;
+
+    const activeSubs = financeSubscriptions.filter(s => s.active !== false && installmentInfo(s)?.left !== 0);
+    const activeSubsSum = sumAmounts(activeSubs);
+
+    const recentNames = [...monthTxs].sort((a, b) => String(b.dateStr || '').localeCompare(String(a.dateStr || '')))
+        .slice(0, 2).map(tx => tx.title).filter(Boolean).join(', ');
+
+    const summaryEl = document.getElementById('fd-summary-cards');
+    setHtml(summaryEl, `
+        <div class="fin-group">
+            <h3 class="fin-group-title">Harcama Analizi</h3>
+            <div class="fin-cards">
+                ${summaryCardHtml({
+                    panel: 'flow', iconName: 'show_chart', tone: 'blue', title: 'Harcama Akışı', wide: true,
+                    value: formatTL(totalExpense),
+                    sub: totalExpense > 0 ? (flowDiff === null ? `${elapsedDays} günlük birikimli gider` : flowDiff === 0 ? 'Geçen ayla aynı tempo' : `Geçen aydan %${Math.abs(flowDiff)} daha ${flowDiff > 0 ? 'fazla' : 'az'}`) : 'Bu ay harcama yok',
+                    sideVisual: miniFlowHtml(curCum, prevCum, flowDays)
+                })}
+                ${summaryCardHtml({
+                    panel: 'kpis', iconName: 'analytics', tone: 'green', title: 'Göstergeler',
+                    value: savingsRate !== null ? `${savingsRate < 0 ? '-' : ''}%${Math.abs(savingsRate)}` : (totalExpense > 0 ? formatTL(totalExpense / elapsedDays) : '—'),
+                    state: savingsRate === null ? '' : savingsRate >= 0 ? 'good' : 'bad',
+                    sub: totalExpense > 0 || totalIncome > 0 ? `Günlük ort. ${formatTL(totalExpense / elapsedDays)}` : 'Henüz veri yok'
+                })}
+                ${summaryCardHtml({
+                    panel: 'categories', iconName: 'pie_chart', tone: 'purple', title: 'Dağılım',
+                    value: topCat ? `%${topCatPct}` : '—',
+                    visual: topCat ? miniSegBarHtml(categoryParts(catItems, catOrder), totalExpense) : '',
+                    sub: topCat ? `${topCat.name} · ${catItems.length} tür` : 'Harcama yok'
+                })}
+                ${summaryCardHtml({
+                    panel: 'methods', iconName: 'credit_card', tone: 'blue', title: 'Ödeme',
+                    value: topMethod ? `%${topMethodPct}` : '—',
+                    visual: topMethod ? miniProgressHtml(topMethodPct) : '',
+                    sub: topMethod ? `${topMethod.name} · ${methods.length} yöntem` : 'Harcama yok'
+                })}
+                ${summaryCardHtml({
+                    panel: 'top', iconName: 'arrow_upward', tone: 'red', title: 'En Yüksek',
+                    value: topExp ? formatTL(topExp.amount || 0) : '—',
+                    sub: topExp ? (topExp.title || 'Harcama') : 'Harcama yok'
+                })}
+            </div>
+        </div>
+        <div class="fin-group">
+            <h3 class="fin-group-title">Planlama ve Hedefler</h3>
+            <div class="fin-cards">
+                ${summaryCardHtml({
+                    panel: 'budgets', iconName: 'account_balance_wallet', tone: 'amber', title: 'Bütçe',
+                    value: totalBudgetObj ? `%${totalBudgetObj.pct}` : '—',
+                    state: budgetState,
+                    visual: totalBudgetObj ? miniProgressHtml(totalBudgetObj.pct, budgetState) : '',
+                    sub: budgetSub
+                })}
+                ${summaryCardHtml({
+                    panel: 'goals', iconName: 'savings', tone: 'green', title: 'Birikim',
+                    value: goals.length ? formatTL(totalGoalSaved) : '—',
+                    visual: goals.length ? miniProgressHtml(goalPct, 'good') : '',
+                    sub: goals.length ? `${goals.length} hedef · %${goalPct}` : 'Henüz hedef yok'
+                })}
+                ${summaryCardHtml({
+                    panel: 'coming', iconName: 'event_upcoming', tone: 'blue', title: 'Gelecek Ay',
+                    value: comingSum > 0 ? formatTL(nextComing) : '—',
+                    sub: comingSum > 0 ? `6 ay toplam ${formatTL(comingSum)}` : 'Planlı gider yok'
+                })}
+                ${summaryCardHtml({
+                    panel: 'subs', iconName: 'event_repeat', tone: 'purple', title: 'Sabit Gider',
+                    value: activeSubs.length ? formatTL(activeSubsSum) : '—',
+                    sub: activeSubs.length ? `${activeSubs.length} aktif gider` : 'Sabit gider yok'
+                })}
+            </div>
+        </div>
+        <div class="fin-group">
+            <h3 class="fin-group-title">Hareketler</h3>
+            <div class="fin-cards">
+                ${summaryCardHtml({
+                    panel: 'txs', iconName: 'receipt_long', tone: 'blue', title: 'İşlemler', wide: true,
+                    value: monthTxs.length ? `${monthTxs.length} işlem` : 'Kayıt yok',
+                    sub: monthTxs.length ? (recentNames || 'Ara, filtrele ve düzenle') : 'Bu ay işlem kaydı yok'
+                })}
+            </div>
+        </div>`);
+
+    // 7. İşlemler: arama ve filtre (yalnızca işlem listesi yenilenir)
     renderFinanceDetailTxList(monthTxs);
 }
 
@@ -1379,8 +1563,10 @@ function renderFinanceDetailTxList(monthTxs = txsInMonth(currentDetailDate)) {
         summaryEl.textContent = filtered.length === 0 ? '0 işlem' : `${filtered.length} işlem · ${signed(calcBalance(filtered))}`;
     }
 
+    const sortedFiltered = [...filtered].sort((a, b) => String(b.dateStr || '').localeCompare(String(a.dateStr || '')));
+    const txSlice = previewSlice(sortedFiltered, expandedLists.txs);
     const byDay = new Map();
-    [...filtered].sort((a, b) => String(b.dateStr || '').localeCompare(String(a.dateStr || ''))).forEach(tx => {
+    txSlice.shown.forEach(tx => {
         const key = String(tx.dateStr || '').slice(0, 10) || '__undated__';
         if (!byDay.has(key)) byDay.set(key, []);
         byDay.get(key).push(tx);
@@ -1410,7 +1596,7 @@ function renderFinanceDetailTxList(monthTxs = txsInMonth(currentDetailDate)) {
                     });
                 }).join('')}</div>
             </div>`;
-    }).join(''));
+    }).join('') + (txSlice.more ? moreBtnHtml('txs', txSlice.total) : ''));
     if (!drawn) return;
     const ids = [...byDay.values()].flat().map(tx => tx.id);
     [...txListEl.querySelectorAll('.fin-row')].forEach((card, i) => {
@@ -1425,6 +1611,7 @@ function renderFinanceDetailTxList(monthTxs = txsInMonth(currentDetailDate)) {
 window.changeDetailMonth = function(dir) {
     // Ayın 1'ine sabitle: 29-31'inde setMonth kısa ayları atlıyor
     currentDetailDate = new Date(currentDetailDate.getFullYear(), currentDetailDate.getMonth() + dir, 1);
+    expandedLists = {};
     listenFinanceMonths(currentUid);
     renderFinanceDetail();
 };
@@ -1581,15 +1768,18 @@ function renderSubscriptions() {
     }
 
     if (financeSubscriptions.length === 0) {
-        listEl.innerHTML = emptyNote('Henüz aylık sabit gider yok.');
+        listEl.innerHTML = `<div class="mzr-group">${emptyNote('Henüz aylık sabit gider yok.')}</div>`;
         return;
     }
 
     const now = new Date();
     const sorted = [...financeSubscriptions].sort((a, b) => Number(b.active !== false) - Number(a.active !== false) || (a.dayOfMonth || 1) - (b.dayOfMonth || 1));
+    const subSlice = previewSlice(sorted, expandedLists.subs);
 
     listEl.innerHTML = '';
-    sorted.forEach(sub => {
+    const groupEl = document.createElement('div');
+    groupEl.className = 'mzr-group';
+    subSlice.shown.forEach(sub => {
         const isActive = sub.active !== false;
         const cat = financeCategories.find(c => c.id === sub.categoryId) || { icon: 'receipt_long' };
         const pm = financePaymentMethods.find(p => p.id === sub.paymentMethodId);
@@ -1617,7 +1807,7 @@ function renderSubscriptions() {
             <strong>${formatFinMoney(Number(sub.amount) || 0, false)}</strong>
         `;
         card.addEventListener('click', () => openTxModal({ sub }));
-        listEl.appendChild(swipeRow(card, {
+        groupEl.appendChild(swipeRow(card, {
             onEdit: () => openTxModal({ sub }),
             onDelete: () => {
                 pendingDeleteSubId = sub.id;
@@ -1627,6 +1817,8 @@ function renderSubscriptions() {
             }
         }));
     });
+    listEl.appendChild(groupEl);
+    if (subSlice.more) listEl.insertAdjacentHTML('beforeend', moreBtnHtml('subs', subSlice.total));
 }
 
 async function executeDeleteSubscription(deleteGeneratedTxs) {
@@ -1765,12 +1957,28 @@ function setupFinanceUpgradeEvents() {
         if (code && CURRENCY_SYMBOLS[code]) setActiveCurrency(code);
     });
 
+    // 0. Özet kartlarına dokununca detay panelini aç; panel içinden kapatma ve "Tümünü gör"
+    document.getElementById('fd-summary-cards')?.addEventListener('click', (e) => {
+        const key = e.target.closest('[data-open-panel]')?.dataset.openPanel;
+        if (key) openDetailPanel(key);
+    });
+    document.getElementById('finance-detail-backdrop')?.addEventListener('click', () => closeDetailPanel());
+    document.getElementById('finance-detail-sheet')?.addEventListener('click', (e) => {
+        const expandKey = e.target.closest('[data-expand-list]')?.dataset.expandList;
+        if (!expandKey) return;
+        expandedLists[expandKey] = true;
+        if (expandKey === 'txs') renderFinanceDetailTxList();
+        else if (expandKey === 'subs') renderSubscriptions();
+        else renderFinanceDetail();
+    });
+
     // 1. Arama girişi (Aylık Analiz — 130 ms bekleme, yalnızca işlem listesi yenilenir)
     const searchEl = document.getElementById('finance-tx-search');
     if (searchEl) {
         let searchTimer = null;
         searchEl.addEventListener('input', () => {
             txFilterSearch = searchEl.value || '';
+            expandedLists.txs = false;
             clearTimeout(searchTimer);
             searchTimer = setTimeout(() => renderFinanceDetailTxList(), 130);
         });
@@ -1783,6 +1991,7 @@ function setupFinanceUpgradeEvents() {
             const btn = e.target.closest('[data-tx-filter]');
             if (!btn) return;
             txFilterType = btn.getAttribute('data-tx-filter') || 'all';
+            expandedLists.txs = false;
             typeWrap.querySelectorAll('.finance-filter-pill').forEach(b => {
                 const isSel = b.getAttribute('data-tx-filter') === txFilterType;
                 b.classList.toggle('is-on', isSel);
@@ -1797,6 +2006,7 @@ function setupFinanceUpgradeEvents() {
     if (catFilterEl) {
         catFilterEl.addEventListener('change', () => {
             txFilterCategory = catFilterEl.value || 'all';
+            expandedLists.txs = false;
             renderFinanceDetailTxList();
         });
     }

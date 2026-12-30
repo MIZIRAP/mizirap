@@ -56,75 +56,83 @@ mountScreen(/* html */`
 <section id="view-finance-detail" class="view hidden bg-page text-ink min-h-[100dvh] pb-32">
 <!-- Top App Bar -->
 <header class="page-bar">
-            <h1>Finans Detayı</h1>
+            <h1>Aylık Analiz</h1>
             <button type="button" class="page-btn" onclick="window.exportFinanceCsv && window.exportFinanceCsv()" title="CSV Dışa Aktar" aria-label="CSV Dışa Aktar"><span class="material-symbols-rounded">download</span></button>
         </header>
 <!-- Main Content Container -->
 <main class="fin-main w-full max-w-md mx-auto px-container-padding pb-32 pt-4">
     <div id="fd-month-selector" class="fin-month"></div>
     <section id="fd-monthly-status" class="fin-card fin-hero" aria-label="Aylık durum"></section>
-
-    <section class="fin-card">
-        <div class="fin-title"><h3>Harcama Akışı</h3><span id="fd-flow-delta" class="fin-chip hidden"></span></div>
-        <div id="fd-flow"></div>
-    </section>
-
-    <section id="fd-kpi-grid" class="fin-kpis" aria-label="Göstergeler"></section>
-
-    <section class="fin-card">
-        <div class="fin-title"><h3>Aylık Bütçe</h3><button type="button" id="fd-budget-add" class="mzr-round" aria-label="Bütçe ekle"><span class="material-symbols-rounded">add</span></button></div>
-        <div id="fd-budgets" class="fin-bars"></div>
-    </section>
-
-    <section class="fin-card">
-        <div class="fin-title"><h3>Birikim Hedefi</h3><button type="button" id="fd-goal-add" class="mzr-round" aria-label="Hedef ekle"><span class="material-symbols-rounded">add</span></button></div>
-        <div id="fd-goals" class="fin-bars"></div>
-    </section>
-
-    <section id="fd-coming-card" class="fin-card hidden">
-        <div class="fin-title"><h3>Gelecek Aylar</h3><span class="fin-caption">Bilinen giderler</span></div>
-        <div id="fd-coming" class="fin-bars"></div>
-    </section>
-
-    <section class="fin-card">
-        <div class="fin-title"><h3>Harcama Dağılımı</h3></div>
-        <div id="fd-category-distribution" class="fin-dist"></div>
-    </section>
-
-    <section class="fin-card">
-        <div class="fin-title"><h3>Ödeme Yöntemleri</h3></div>
-        <div id="fd-payment-methods" class="fin-bars"></div>
-    </section>
-
-    <section class="fin-block">
-        <div class="fin-title"><h3>En Yüksek Harcamalar</h3></div>
-        <div id="fd-top-expenses" class="mzr-group"></div>
-    </section>
-
-    <section id="finance-subscriptions-section" class="fin-block">
-        <div class="fin-title"><h3>Aylık Sabit Giderler</h3><span id="finance-subs-count" class="fin-chip">0</span></div>
-        <div id="finance-subscriptions-list" class="mzr-group"></div>
-        <p class="mzr-note">Sabit gideri silerken, daha önce ürettiği işlemleri saklamayı seçebilirsin.</p>
-    </section>
-
-    <section class="fin-block">
-        <div class="fin-title"><h3>İşlemler</h3><span id="finance-tx-filter-summary" class="fin-caption"></span></div>
-        <div class="mzr-search">
-            <span class="material-symbols-rounded">search</span>
-            <input id="finance-tx-search" type="search" placeholder="İşlem veya not ara" aria-label="İşlem veya not ara" autocomplete="off">
-        </div>
-        <div class="fin-filters">
-            <div id="finance-tx-type-filters" class="mzr-seg">
-                <button type="button" data-tx-filter="all" class="finance-filter-pill is-on" aria-pressed="true">Tümü</button>
-                <button type="button" data-tx-filter="expense" class="finance-filter-pill" aria-pressed="false">Gider</button>
-                <button type="button" data-tx-filter="income" class="finance-filter-pill" aria-pressed="false">Gelir</button>
-            </div>
-            <select id="finance-tx-cat-filter" aria-label="Harcama türü"><option value="all">Tüm türler</option></select>
-        </div>
-        <div id="fd-tx-list" class="fin-days"></div>
-    </section>
+    <div id="fd-summary-cards" class="fin-groups" aria-label="Aylık analiz bölümleri"></div>
 </main>
 </section>
+
+    <div id="finance-detail-sheet" class="mzr-modal fin-drawer-modal hidden" role="dialog" aria-modal="true" aria-labelledby="fd-sheet-title">
+        <div id="finance-detail-backdrop" class="mzr-scrim"></div>
+        <div id="finance-detail-content" class="mzr-sheet">
+            <div class="mzr-grab"></div>
+            <div class="mzr-head">
+                <h2 id="fd-sheet-title">Detay</h2>
+                <button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button>
+            </div>
+            <div id="fd-sheet-month" class="fin-drawer-month"></div>
+            <div class="mzr-body fin-drawer-body">
+                <div class="fin-panel hidden" data-panel="flow">
+                    <div class="fin-panel-bar"><span class="fin-caption">Günlük birikimli harcama</span><span id="fd-flow-delta" class="fin-chip hidden"></span></div>
+                    <div class="fin-card"><div id="fd-flow"></div></div>
+                </div>
+                <div class="fin-panel hidden" data-panel="kpis">
+                    <section id="fd-kpi-grid" class="fin-kpis" aria-label="Göstergeler"></section>
+                </div>
+                <div class="fin-panel hidden" data-panel="categories">
+                    <div class="fin-card"><div id="fd-category-distribution" class="fin-dist"></div></div>
+                </div>
+                <div class="fin-panel hidden" data-panel="methods">
+                    <div class="fin-card"><div id="fd-payment-methods" class="fin-bars"></div></div>
+                </div>
+                <div class="fin-panel hidden" data-panel="top">
+                    <div id="fd-top-expenses" class="fin-stack"></div>
+                </div>
+                <div class="fin-panel hidden" data-panel="budgets">
+                    <div class="fin-panel-bar"><span class="fin-caption">Kategori ve toplam sınırlar</span><button type="button" id="fd-budget-add" class="mzr-round" aria-label="Bütçe ekle"><span class="material-symbols-rounded">add</span></button></div>
+                    <div class="fin-card"><div id="fd-budgets" class="fin-bars"></div></div>
+                </div>
+                <div class="fin-panel hidden" data-panel="goals">
+                    <div class="fin-panel-bar"><span class="fin-caption">Birikim hedeflerin</span><button type="button" id="fd-goal-add" class="mzr-round" aria-label="Hedef ekle"><span class="material-symbols-rounded">add</span></button></div>
+                    <div class="fin-card"><div id="fd-goals" class="fin-bars"></div></div>
+                </div>
+                <div class="fin-panel hidden" data-panel="coming">
+                    <div class="fin-panel-bar"><span class="fin-caption">Önümüzdeki 6 ayın bilinen giderleri</span></div>
+                    <div id="fd-coming-card" class="fin-card"><div id="fd-coming" class="fin-bars"></div></div>
+                </div>
+                <div class="fin-panel hidden" data-panel="subs">
+                    <div id="finance-subscriptions-section" class="fin-stack">
+                        <div class="fin-panel-bar"><span class="fin-caption">Aktif sabit giderler</span><span id="finance-subs-count" class="fin-chip">0</span></div>
+                        <div id="finance-subscriptions-list" class="fin-stack"></div>
+                        <p class="mzr-note">Sabit gideri silerken, daha önce ürettiği işlemleri saklamayı seçebilirsin.</p>
+                    </div>
+                </div>
+                <div class="fin-panel hidden" data-panel="txs">
+                    <div class="fin-stack">
+                        <div class="fin-panel-bar"><span class="fin-caption">Bu ayın hareketleri</span><span id="finance-tx-filter-summary" class="fin-caption"></span></div>
+                        <div class="mzr-search">
+                            <span class="material-symbols-rounded">search</span>
+                            <input id="finance-tx-search" type="search" placeholder="İşlem veya not ara" aria-label="İşlem veya not ara" autocomplete="off">
+                        </div>
+                        <div class="fin-filters">
+                            <div id="finance-tx-type-filters" class="mzr-seg">
+                                <button type="button" data-tx-filter="all" class="finance-filter-pill is-on" aria-pressed="true">Tümü</button>
+                                <button type="button" data-tx-filter="expense" class="finance-filter-pill" aria-pressed="false">Gider</button>
+                                <button type="button" data-tx-filter="income" class="finance-filter-pill" aria-pressed="false">Gelir</button>
+                            </div>
+                            <select id="finance-tx-cat-filter" aria-label="Harcama türü"><option value="all">Tüm türler</option></select>
+                        </div>
+                        <div id="fd-tx-list" class="fin-days"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <div id="finance-budget-modal" class="mzr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="finance-budget-title">
         <div class="mzr-scrim"></div>

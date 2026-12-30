@@ -707,6 +707,18 @@ function applyPopstateState(state) {
                 }
             });
         }
+    } else if (state && state.view === 'view-finance-detail') {
+        const detailView = document.getElementById('view-finance-detail');
+        const alreadyOnDetail = detailView && !detailView.classList.contains('hidden');
+        if (alreadyOnDetail && typeof window.syncFinanceDetailPanel === 'function') {
+            window.syncFinanceDetailPanel(state.financePanel || null);
+        } else {
+            window.showView('view-finance-detail').then(() => {
+                if (state.financePanel && typeof window.syncFinanceDetailPanel === 'function') {
+                    window.syncFinanceDetailPanel(state.financePanel);
+                }
+            });
+        }
     } else if (state && state.view === 'view-active-session') {
         window.showView('view-workout')
             .then(() => import('./activeSession.js'))

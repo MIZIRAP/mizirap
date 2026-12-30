@@ -426,3 +426,14 @@ test('asistan: günlük beslenme kalitesi bağlamı ve kural yönlendirmesi', as
     assert.match(emptyCtx, /0 \/ 2000 kcal \(%0 hedef\)/);
     assert.match(emptyCtx, /Bugünkü öğünler: kayıt yok/);
 });
+test('finans analizi: ay değişimi, 5 satır önizleme ve özet kart parçaları', async () => {
+    const FC = await import('../finance-charts.js');
+    assert.deepEqual(FC.monthDelta(800, 1000), { diff: -20, text: 'Geçen aydan %20 az', tone: 'good' });
+    assert.deepEqual(FC.monthDelta(1250, 1000), { diff: 25, text: 'Geçen aydan %25 fazla', tone: 'bad' });
+    assert.equal(FC.monthDelta(0, 0).text, 'Geçen ay verisi yok');
+    assert.deepEqual(FC.previewSlice([1, 2, 3, 4, 5, 6, 7], false), { shown: [1, 2, 3, 4, 5], total: 7, more: 2 });
+    assert.deepEqual(FC.previewSlice([1, 2, 3, 4, 5, 6, 7], true), { shown: [1, 2, 3, 4, 5, 6, 7], total: 7, more: 0 });
+    assert.match(FC.heroHtml({ net: 5000, income: 20000, expense: 15000, deltaText: 'Geçen aydan %10 az', deltaTone: 'good', fmt: v => `₺${v}` }), /Geçen aydan %10 az/);
+    assert.match(FC.miniFlowHtml([100, 250, 400], [120, 200, 350], 30), /<svg class="fin-spark"/);
+    assert.equal(FC.miniFlowHtml([0, 0], [0, 0], 30), '');
+});

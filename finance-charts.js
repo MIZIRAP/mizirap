@@ -22,15 +22,81 @@ export function setHtml(el, html) {
     return true;
 }
 
+export const LIST_PREVIEW = 5;
+
+/** Uzun listelerde ilk N öğeyi ve kalan sayıyı verir */
+export function previewSlice(items, expanded = false, limit = LIST_PREVIEW) {
+    const list = items || [];
+    const shown = expanded || list.length <= limit ? list : list.slice(0, limit);
+    return { shown, total: list.length, more: Math.max(0, list.length - shown.length) };
+}
+
+/** Geçen aya göre gider değişimi metni ve durumu */
+export function monthDelta(current, previous) {
+    if (previous > 0 && current > 0) {
+        const diff = Math.round(((current - previous) / previous) * 100);
+        return {
+            diff,
+            text: diff === 0 ? 'Geçen ayla aynı' : `Geçen aydan %${Math.abs(diff)} ${diff > 0 ? 'fazla' : 'az'}`,
+            tone: diff <= 0 ? 'good' : 'bad'
+        };
+    }
+    if (previous > 0 && current === 0) return { diff: -100, text: 'Bu ay gider yok', tone: 'good' };
+    if (current > 0) return { diff: null, text: 'Geçen ay gider yok', tone: '' };
+    return { diff: null, text: 'Geçen ay verisi yok', tone: '' };
+}
+
+export const moreBtnHtml = (key, total) => `<button type="button" class="mzr-btn mzr-secondary fin-more-btn" data-expand-list="${escapeHtml(key)}">Tümünü gör (${total})</button>`;
+
 // ---------- Özet ----------
-export function heroHtml({ net, income, expense, fmt }) {
+export function heroHtml({ net, income, expense, deltaText = '', deltaTone = '', fmt }) {
     return `
-        <span class="fin-caption">Net durum</span>
+        <div class="fin-hero-top">
+            <span class="fin-caption">Kalan (Net)</span>
+            ${deltaText ? `<span class="fin-chip${deltaTone ? ` is-${deltaTone}` : ''}">${escapeHtml(deltaText)}</span>` : ''}
+        </div>
         <strong class="fin-net ${net < 0 ? 'is-neg' : ''}">${escapeHtml(fmt(net))}</strong>
         <div class="fin-split">
             <div><span class="fin-badge is-green">${icon('south_west')}</span><span><small>Gelir</small><b>${escapeHtml(fmt(income))}</b></span></div>
             <div><span class="fin-badge is-red">${icon('north_east')}</span><span><small>Gider</small><b>${escapeHtml(fmt(expense))}</b></span></div>
         </div>`;
+}
+
+/** Harcama akışı özet kartı için mini eğri */
+export function miniFlowHtml(cur, prev, days) {
+    const hasPrev = prev.some(v => v > 0);
+    if (!cur.length || (!cur[cur.length - 1] && !hasPrev)) return '';
+    const max = niceMax(Math.max(...cur, ...prev));
+    const X = (i) => (days > 1 ? (i / (days - 1)) * 100 : 0);
+    const Y = (v) => 30 - (v / max) * 26;
+    const path = (arr) => arr.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
+    const last = cur.length - 1;
+    return `<svg class="fin-spark" viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true">
+        <path class="fin-spark-area" d="${path(cur)}L${X(last).toFixed(1)} 32L0 32Z"/>
+        ${hasPrev ? `<path class="fin-spark-prev" d="${path(prev)}"/>` : ''}
+        <path class="fin-spark-line" d="${path(cur)}"/>
+    </svg>`;
+}
+
+export const miniSegBarHtml = (parts, total) => parts.length && total > 0
+    ? `<div class="fin-minibar" aria-hidden="true">${parts.map(p => `<i style="flex:${Math.max(p.amount, total * 0.04)};background:${p.color}"></i>`).join('')}</div>`
+    : '';
+
+export const miniProgressHtml = (pctVal, state = '') =>
+    `<div class="fin-miniprog${state ? ` is-${state}` : ''}" aria-hidden="true"><i style="width:${Math.min(100, Math.max(pctVal, 2)).toFixed(1)}%"></i></div>`;
+
+export function summaryCardHtml({ panel, iconName, tone, title, value, sub, state = '', wide = false, visual = '', sideVisual = '' }) {
+    return `
+    <button type="button" class="fin-scard${wide ? ' is-wide' : ''}" data-open-panel="${escapeHtml(panel)}">
+        <div class="fin-scard-head">
+            <span class="fin-badge is-${escapeHtml(tone)} is-sm">${icon(iconName)}</span>
+            <span class="fin-scard-title">${escapeHtml(title)}</span>
+            <span class="material-symbols-rounded fin-scard-go" aria-hidden="true">chevron_right</span>
+        </div>
+        ${sideVisual
+            ? `<div class="fin-scard-row"><div><b class="fin-scard-val${state ? ` is-${state}` : ''}">${escapeHtml(value)}</b><small class="fin-scard-sub">${escapeHtml(sub)}</small></div>${sideVisual}</div>`
+            : `<b class="fin-scard-val${state ? ` is-${state}` : ''}">${escapeHtml(value)}</b>${visual}<small class="fin-scard-sub">${escapeHtml(sub)}</small>`}
+    </button>`;
 }
 
 export const kpiHtml = (items) => items.map(k => `
@@ -142,11 +208,8 @@ function bindFlow(el) {
 }
 
 // ---------- Kategori halkası ----------
-/** items: [{id, name, icon, amount}] büyükten küçüğe. order: bütün kategori kimlikleri (renk kategoriye bağlı kalsın). */
-export function renderDonut(el, { items, order, total, fmt }) {
-    if (!el) return;
-    if (!items.length || total <= 0) { setHtml(el, emptyNote('Harcama bulunmuyor.')); return; }
-
+/** Kategorileri renk slotlarına eşler; halka ve mini çubuk aynı renkleri kullanır */
+export function categoryParts(items, order) {
     const shown = items.length > TOP_CATEGORIES + 1 ? items.slice(0, TOP_CATEGORIES) : items;
     const rest = items.slice(shown.length);
     const used = new Set();
@@ -165,6 +228,15 @@ export function renderDonut(el, { items, order, total, fmt }) {
     if (rest.length) {
         parts.push({ name: `Diğer (${rest.length} tür)`, icon: 'more_horiz', color: 'var(--label-3)', amount: rest.reduce((s, r) => s + r.amount, 0) });
     }
+    return parts;
+}
+
+/** items: [{id, name, icon, amount}] büyükten küçüğe. order: bütün kategori kimlikleri (renk kategoriye bağlı kalsın). */
+export function renderDonut(el, { items, order, total, fmt }) {
+    if (!el) return;
+    if (!items.length || total <= 0) { setHtml(el, emptyNote('Harcama bulunmuyor.')); return; }
+
+    const parts = categoryParts(items, order);
 
     const R = 50, C = 2 * Math.PI * R, GAP = parts.length > 1 ? 2.4 : 0;
     let offset = 0;

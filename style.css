@@ -1011,11 +1011,87 @@ body.rb-busy { cursor: progress; }
 
 .fin-badge { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; --tone: var(--blue); background: color-mix(in srgb, var(--tone) 9%, transparent); box-shadow: var(--inset-sm); color: var(--tone); }
 .fin-badge .material-symbols-rounded { font-size: 20px; }
+.fin-badge.is-sm { width: 26px; height: 26px; border-radius: 9px; }
+.fin-badge.is-sm .material-symbols-rounded { font-size: 15px; }
 .fin-badge.is-green { --tone: var(--green); } .fin-badge.is-red { --tone: var(--red); }
 .fin-badge.is-purple { --tone: var(--purple); } .fin-badge.is-amber { --tone: var(--amber); }
 
-.fin-net { display: block; margin: 2px 0 16px; font-size: clamp(34px, 11vw, 44px); line-height: 1.1; font-weight: 700; letter-spacing: -0.035em; color: var(--label); overflow-wrap: anywhere; }
+.fin-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fin-net { display: block; margin: 4px 0 14px; font-size: clamp(32px, 10vw, 42px); line-height: 1.1; font-weight: 700; letter-spacing: -0.035em; color: var(--label); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .fin-net.is-neg { color: var(--red); }
+
+/* Özet kartları ve gruplar */
+.fin-groups { display: flex; flex-direction: column; gap: 18px; }
+.fin-group { display: flex; flex-direction: column; gap: 10px; }
+.fin-group-title { margin: 0 0 0 4px; font-size: 13px; line-height: 18px; font-weight: 700; letter-spacing: 0.01em; color: var(--label-2); text-transform: uppercase; }
+.fin-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fin-scard {
+    display: flex; flex-direction: column; gap: 6px; min-width: 0; width: 100%;
+    padding: 12px 13px; border: 0; border-radius: 22px; text-align: left;
+    background: var(--card) var(--sheen); box-shadow: var(--raised); color: var(--label);
+    cursor: pointer; transition: transform 0.16s var(--ease-out);
+}
+.fin-scard.is-wide { grid-column: 1 / -1; padding: 13px 14px; }
+.fin-scard-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fin-scard-title { flex: 1; min-width: 0; font-size: 13px; line-height: 17px; font-weight: 600; color: var(--label-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fin-scard-go { flex: none; font-size: 16px !important; margin-right: -3px; color: var(--label-3); }
+.fin-scard-val { font-size: 20px; line-height: 25px; font-weight: 700; letter-spacing: -0.025em; color: var(--label); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fin-scard-val.is-good { color: var(--green); }
+.fin-scard-val.is-bad, .fin-scard-val.is-over { color: var(--red); }
+.fin-scard-val.is-near { color: var(--amber); }
+.fin-scard-sub { font-size: 12px; line-height: 16px; color: var(--label-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fin-scard-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.fin-scard-row > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fin-spark { flex: none; width: 112px; height: 34px; overflow: visible; }
+.fin-spark-area { fill: var(--c1); opacity: 0.14; }
+.fin-spark-line { fill: none; stroke: var(--c1); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.fin-spark-prev { fill: none; stroke: var(--label-3); stroke-width: 1.6; stroke-dasharray: 3 3; opacity: 0.7; vector-effect: non-scaling-stroke; }
+.fin-minibar { display: flex; gap: 2px; height: 7px; border-radius: 4px; overflow: hidden; background: var(--fill); }
+.fin-minibar i { display: block; height: 100%; border-radius: 2px; }
+.fin-miniprog { height: 7px; border-radius: 4px; overflow: hidden; background: var(--fill); box-shadow: var(--inset-sm); }
+.fin-miniprog i { display: block; height: 100%; border-radius: 4px; background: var(--c1); }
+.fin-miniprog.is-good i { background: var(--green); }
+.fin-miniprog.is-near i { background: var(--amber); }
+.fin-miniprog.is-over i, .fin-miniprog.is-bad i { background: var(--red); }
+
+/* Detay paneli (mobilde tam boy alt panel, masaüstünde sağ yan panel) */
+.fin-stack { display: flex; flex-direction: column; gap: 12px; }
+.fin-panel { display: flex; flex-direction: column; gap: 12px; }
+.fin-panel-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 0 2px; }
+.fin-panel-bar .mzr-round { width: 40px; height: 40px; background: var(--card); color: var(--blue); box-shadow: var(--raised-sm); }
+.fin-more-btn { width: 100%; min-height: 44px; font-size: 14px; }
+.fin-drawer-modal > .mzr-sheet {
+    width: 100%; max-width: 520px;
+    height: calc(var(--app-vh, 100dvh) - env(safe-area-inset-top, 0px) - 16px);
+    max-height: calc(var(--app-vh, 100dvh) - env(safe-area-inset-top, 0px) - 16px);
+    margin-bottom: 0;
+    border-radius: 28px 28px 0 0;
+    transition: transform 0.24s var(--ease-out), scale 0.28s var(--ease-out), filter 0.22s ease;
+}
+.fin-drawer-modal.is-open > .mzr-sheet {
+    transition: transform 0.28s var(--ease-out), scale 0.28s var(--ease-out), filter 0.22s ease;
+}
+.fin-drawer-body { flex: 1 1 auto; }
+.fin-drawer-month {
+    flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 4px 18px 10px; border-bottom: 0.5px solid var(--sep);
+}
+.fin-drawer-month b { font-size: 14px; font-weight: 600; color: var(--label-2); letter-spacing: -0.01em; }
+.fin-drawer-month .mzr-round { width: 34px; height: 34px; background: var(--card); color: var(--label); box-shadow: var(--raised-sm); }
+.fin-drawer-month .mzr-round .material-symbols-rounded { font-size: 18px; }
+
+@media (min-width: 768px) {
+    #view-finance-detail .fin-main { max-width: 680px; }
+    .fin-drawer-modal:not(.hidden) { align-items: stretch; justify-content: flex-end; }
+    .fin-drawer-modal > .mzr-sheet {
+        width: min(460px, 92vw); max-width: 460px;
+        height: 100%; max-height: 100%;
+        margin: 0; border-radius: 28px 0 0 28px;
+        transform: translateX(calc(100% + 24px));
+    }
+    .fin-drawer-modal.is-open > .mzr-sheet { transform: none; }
+    .fin-drawer-modal > .mzr-sheet > .mzr-grab { display: none; }
+}
 .fin-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .fin-split > div { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .fin-split small { display: block; font-size: 13px; line-height: 16px; color: var(--label-2); }
@@ -2041,8 +2117,9 @@ html.is-theming :is(*, *::before, *::after) { transition: background-color 0.3s 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
     .is-pressed.is-pressed.is-pressed { scale: 1; opacity: 0.7; }
-    .mzr-modal > .mzr-sheet:not(#_) { transform: none; opacity: 0; transition: opacity 0.2s ease; }
-    .mzr-modal.is-open > .mzr-sheet:not(#_) { opacity: 1; }
+    .mzr-modal > .mzr-sheet:not(#_), .fin-drawer-modal > .mzr-sheet:not(#_) { transform: none; opacity: 0; transition: opacity 0.16s ease; }
+    .mzr-modal.is-open > .mzr-sheet:not(#_), .fin-drawer-modal.is-open > .mzr-sheet:not(#_) { opacity: 1; }
+    .fin-scard { transition: none; }
     .mzr-modal.is-behind > .mzr-sheet { scale: 1; }
     .mzr-spinner { animation-duration: 0.8s !important; animation-iteration-count: infinite !important; }
     .seg-thumb { display: none; }
@@ -2057,7 +2134,7 @@ html.is-theming :is(*, *::before, *::after) { transition: background-color 0.3s 
 @media (prefers-contrast: more) {
     :root { --label-2: #3A3E48; --label-3: #4A4F5B; --sep: rgba(0, 0, 0, 0.45); --glass: var(--bg); }
     html.dark-theme { --label-2: #D1D1D6; --label-3: #AEAEB2; --sep: rgba(255, 255, 255, 0.5); --glass: var(--bg); }
-    :is([style*="--raised"], .shadow-neo, .neo-surface, .mzr-card, .tool-card-item, .fin-card, .fin-kpi, .mzr-group, .mzr-input, .mzr-secondary, .mzr-chip, .mzr-seg, .mzr-round, .page-btn, .gm-bank, .gm-bank-inline, .mzr-sheet, .session-num, #book-active-pages, .episode-next, #session-rest, .mzr-undo, .st-card, .st-item, .st-more, .st-pain button, .gm-sudoku, .bt-seat, .bt-bids button, .bt-suits button, .tz-board, .wd-board i, .wd-keys button, .tb-tube, .mm-board button, .gm-mines button, .gm-tools > button, .gm-pad button, .mzr-remind, #main-bottom-navbar, .rd-options button, .en-say, .en-tile, .en-match button, .en-rec, .en-cw button, .en-line) { outline: 1px solid var(--sep); }
+    :is([style*="--raised"], .shadow-neo, .neo-surface, .mzr-card, .tool-card-item, .fin-card, .fin-kpi, .fin-scard, .mzr-group, .mzr-input, .mzr-secondary, .mzr-chip, .mzr-seg, .mzr-round, .page-btn, .gm-bank, .gm-bank-inline, .mzr-sheet, .session-num, #book-active-pages, .episode-next, #session-rest, .mzr-undo, .st-card, .st-item, .st-more, .st-pain button, .gm-sudoku, .bt-seat, .bt-bids button, .bt-suits button, .tz-board, .wd-board i, .wd-keys button, .tb-tube, .mm-board button, .gm-mines button, .gm-tools > button, .gm-pad button, .mzr-remind, #main-bottom-navbar, .rd-options button, .en-say, .en-tile, .en-match button, .en-rec, .en-cw button, .en-line) { outline: 1px solid var(--sep); }
 }
 
 /* ---------- Ekranlar arası birlik (29 Aralık 2026) ----------
