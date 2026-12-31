@@ -156,6 +156,10 @@ const SOUNDS = {
     // Pati Dükkânı
     bark: [(t) => [0, 0.17].forEach((d, i) => { tone(t + d, 430 + i * 50, 0.1, { to: 210, type: 'sawtooth', g: 0.1 }); tone(t + d, 860, 0.07, { to: 380, type: 'triangle', g: 0.1 }); noise(t + d, 1100, 0.06, { to: 500, g: 0.16 }); }), TICK, 300],
     meow: [(t) => { tone(t, 620, 0.16, { to: 980, type: 'triangle', g: 0.13, attack: 0.03 }); tone(t + 0.15, 980, 0.3, { to: 520, type: 'triangle', g: 0.13, attack: 0.02 }); tone(t + 0.15, 1960, 0.2, { to: 1040, g: 0.03 }); }, TICK, 300],
+    baa: [(t) => { for (let i = 0; i < 7; i++) { tone(t + i * 0.07, i % 2 ? 330 : 372, 0.085, { to: i % 2 ? 318 : 350, type: 'sawtooth', g: 0.085 * (1 - i * 0.09), attack: 0.012 }); tone(t + i * 0.07, i % 2 ? 990 : 1110, 0.08, { type: 'triangle', g: 0.035 }); } }, TICK, 400],
+    neigh: [(t) => { for (let i = 0; i < 11; i++) { const f = i < 3 ? 700 + i * 170 : 1120 - (i - 3) * 85; tone(t + i * 0.055, f, 0.07, { to: f * (i % 2 ? 1.12 : 0.88), type: 'sawtooth', g: 0.07 * (1 - i * 0.05), attack: 0.01 }); } noise(t + 0.62, 900, 0.22, { to: 300, q: 0.8, g: 0.16 }); }, TICK, 500],
+    cluck: [(t) => { for (const [d, f] of [[0, 520], [0.13, 560], [0.26, 760]]) { tone(t + d, f, 0.07, { to: f * 1.5, type: 'triangle', g: 0.14, attack: 0.008 }); noise(t + d, 1500, 0.03, { q: 2, g: 0.08 }); } }, TICK, 380],
+    shear: [(t) => { tone(t, 118, 0.17, { to: 124, type: 'sawtooth', g: 0.055, attack: 0.02 }); noise(t, 4200, 0.17, { q: 1.2, g: 0.07, attack: 0.02 }); }, TICK, 140],
     splash: [(t) => { noise(t, 1400, 0.3, { to: 500, q: 0.7, g: 0.36 }); for (let i = 0; i < 4; i++) tone(t + 0.08 + i * 0.06, 700 + i * 160, 0.05, { to: 1100 + i * 120, g: 0.08 }); }, SOFT, 150],
     spray: [(t) => noise(t, 3600, 0.2, { to: 3000, q: 0.5, g: 0.13 }), null, 120],
     scrub: [(t) => { noise(t, 1500, 0.09, { to: 2300, q: 1.4, g: 0.15 }); tone(t + 0.03, 900 + Math.random() * 500, 0.04, { to: 1500, g: 0.04 }); }, TICK, 120],

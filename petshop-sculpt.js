@@ -105,24 +105,25 @@ export function sculpt({ prims, paint, extras = [], cell = 0.028, fluff = 0 }) {
 
 // ---------- Kemikle oynayan gövde ----------
 // aBone: iki kemik ve ilkinin payı; pay 2 ise parça parlak ve sert (göz, burun). aCare: çamur, köpük, ıslaklık, uzamış ve dolaşmış tüy
-const HEAD = `attribute vec3 aBone; attribute vec4 aCare; uniform mat4 uBones[${BONES}]; varying vec4 vCare; varying vec3 vRest; varying float vHard;
+const HEAD = `attribute vec3 aBone; attribute vec4 aCare; uniform mat4 uBones[${BONES}]; uniform float uWool; varying vec4 vCare; varying vec3 vRest; varying float vHard;
 float bump3(vec3 p) { return sin(p.x * 61. + sin(p.y * 47.) * 1.7) * sin(p.y * 53. + sin(p.z * 59.) * 1.6) * sin(p.z * 57. + 1.3); }`;
-const POSE = 'mat4 pose = uBones[int(aBone.x)]; if (aBone.z < 1.) pose = pose * aBone.z + uBones[int(aBone.y)] * (1. - aBone.z); float foamy = aCare.y * (.75 + .5 * bump3(position * .72)); float tuft = aCare.w * (.35 + .65 * pow(abs(bump3(position * .62 + .3)), .55)); vec3 grown = position + (normal * (foamy * .05 - aCare.z * .006 + tuft * .062) - vec3(0., tuft * .026, 0.)) * step(aBone.z, 1.5);';
+const POSE = 'mat4 pose = uBones[int(aBone.x)]; if (aBone.z < 1.) pose = pose * aBone.z + uBones[int(aBone.y)] * (1. - aBone.z); float foamy = aCare.y * (.75 + .5 * bump3(position * .72)); float tuft = aCare.w * mix(.35 + .65 * pow(abs(bump3(position * .62 + .3)), .55), .72 + .28 * abs(bump3(position * .5 + .7)), uWool); vec3 grown = position + (normal * (foamy * .05 - aCare.z * .006 + tuft * mix(.062, .125, uWool)) - vec3(0., tuft * .026, 0.) * (1. - uWool)) * step(aBone.z, 1.5);';
 function skin(material, uniforms, depth) {
     material.onBeforeCompile = (s) => {
-        s.uniforms.uBones = uniforms.bones; s.uniforms.uFur = uniforms.fur;
+        s.uniforms.uBones = uniforms.bones; s.uniforms.uFur = uniforms.fur; s.uniforms.uWool = uniforms.wool;
         s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}`);
         if (depth) { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `${POSE} vec3 transformed = (pose * vec4(grown, 1.)).xyz;`); return; }
         s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `${POSE} vec3 objectNormal = normalize(mat3(pose) * normal + vec3(bump3(position), bump3(position.yzx), bump3(position.zxy)) * (foamy * .55 + aCare.w * .75)); vCare = aCare; vRest = position; vHard = step(1.5, aBone.z);`)
             .replace('#include <begin_vertex>', 'vec3 transformed = (pose * vec4(grown, 1.)).xyz;');
         s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec4 vCare; varying vec3 vRest; varying float vHard; uniform float uFur;
+varying vec4 vCare; varying vec3 vRest; varying float vHard; uniform float uFur, uWool;
 float h3(vec3 p) { p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`)
             .replace('#include <color_fragment>', `#include <color_fragment>
 float soft = 1. - vHard; vec3 rp = vRest;
 // İnce tüy çizgileri, çamur lekesi, ıslak koyuluk, köpük
 float strand = n3(rp * vec3(150., 34., 60.)) * .6 + n3(rp * vec3(60., 40., 150.)) * .4;
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .87, .74) * (.82 + .18 * n3(rp * 38.)), uWool * smoothstep(.06, .3, vCare.w) * soft);
 diffuseColor.rgb *= 1. + (strand - .5) * (uFur + vCare.w * .75) * soft; diffuseColor.rgb *= 1. - vCare.w * .2 * n3(rp * 24.) * soft;
 float grime = clamp(vCare.x * 1.7 * smoothstep(.25, .62, n3(rp * 13.) * .7 + n3(rp * 31.) * .3 + vCare.x * .18), 0., 1.) * soft;
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .075, .035) * (.8 + strand * .5), grime * .9);
@@ -139,7 +140,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .97, 1.) * (.86 + .14 * n3(rp
 const MAT = new T.Matrix4(), OUT = new T.Matrix4(), TURN = new T.Object3D();
 /** Tek çizimlik, kemikli gövde. joints[i] = [x, y, z, anne kemik]; pose(i, rx, ry, rz) çağrılarıyla döndürülür. */
 export class Rig {
-    constructor(scene, geometry, joints, { fur = 0.32, scale = 1, care = false } = {}) {
+    constructor(scene, geometry, joints, { fur = 0.32, scale = 1, care = false, wool = 0 } = {}) {
         const g = new T.BufferGeometry(), n = geometry.attributes.position.count;
         for (const k in geometry.attributes) g.setAttribute(k, geometry.attributes[k]);
         g.setIndex(geometry.index);
@@ -149,7 +150,7 @@ export class Rig {
         this.joints = joints; this.soft = geometry.userData.soft; this.height = geometry.userData.height;
         this.turns = joints.map(() => [0, 0, 0, 0, 0, 0, 1]);
         this.bones = Array.from({ length: BONES }, () => new T.Matrix4());
-        const uniforms = { bones: { value: this.bones }, fur: { value: fur } };
+        const uniforms = { bones: { value: this.bones }, fur: { value: fur }, wool: { value: wool } };
         this.mesh = new T.Mesh(g, skin(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), uniforms, false));
         this.mesh.customDepthMaterial = skin(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), uniforms, true);
         this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.scale.setScalar(scale);

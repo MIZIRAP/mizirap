@@ -22,12 +22,16 @@ function frame(o) {
     prims.push(limb(HEAD, [0, H - head * 0.3, zh + head * 0.6], [0, H - head * 0.34, zh + head * 0.6 + muzzle[0]], muzzle[1], muzzle[1] * 0.82, { k: 0.05 }), ...pair(ball(HEAD, muzzle[1] * 0.45, H - head * 0.42, zh + head * 0.6 + muzzle[0] * 0.8, muzzle[1] * 0.62, muzzle[1] * 0.52, muzzle[1] * 0.6, { k: 0.03 }), 0));
     prims.push(ball(JAW, 0, H - head * 0.3 - muzzle[1] * 0.85, zh + head * 0.55 + muzzle[0] * 0.55, muzzle[1] * 0.62, muzzle[1] * 0.42, muzzle[1] * 0.8, { k: 0.02 }));
     if (o.ear === 'flop') prims.push(...pair(limb(EAR, [head * 0.78, H + head * 0.52, zh - head * 0.05], [head * 1.12, H - head * 0.42, zh + head * 0.12], head * 0.3, head * 0.38, { k: 0.03, flat: [0.55, 1, 1] })));
+    else if (o.ear === 'side') prims.push(...pair(limb(EAR, [head * 0.75, H + head * 0.42, zh - head * 0.25], [head * 1.5, H + head * 0.2, zh - head * 0.1], head * 0.24, head * 0.17, { k: 0.02, flat: [1, 0.62, 1] })));
     else prims.push(...pair(limb(EAR, [head * 0.5, H + head * 0.62, zh - head * 0.02], [head * (o.ear === 'cat' ? 0.78 : 0.62), H + head * (o.ear === 'cat' ? 1.34 : 1.42), zh - head * 0.05], head * 0.36, head * 0.09, { k: 0.03, flat: [1, 1, 0.55] })));
     const yt = B + girth * 0.35, zt = zb - girth * 0.72, thick = o.tail.r, path = o.tail.path.map(([y, z]) => [0, yt + y, zt + z]);
     for (let i = 0; i < 3; i++) prims.push(limb(TAIL + i, i ? path[i - 1] : [0, yt - 0.02, zt + 0.06], path[i], thick[i], thick[i + 1], { k: 0.04 }));
     const paw = o.paw, knee = leg * 0.5;
-    prims.push(...pair(limb(FORE, [wide, B - 0.02, zf], [wide, knee, zf + 0.005], paw * 1.45, paw * 1.02, { k: 0.045 })), ...pair(limb(FORE + 2, [wide, knee, zf + 0.005], [wide, paw * 0.9, zf], paw * 1.02, paw * 0.92, { k: 0.03 })), ...pair(ball(FORE + 2, wide, paw * 0.72, zf + paw * 0.62, paw * 1.12, paw * 0.76, paw * 1.4, { k: 0.025 })));
-    prims.push(...pair(limb(HIND, [wide, B - 0.01, zb], [wide * 1.06, knee, zb + 0.04], paw * 2, paw * 1.15, { k: 0.05 })), ...pair(limb(HIND + 2, [wide * 1.06, knee, zb + 0.04], [wide * 1.06, paw * 0.9, zb - 0.025], paw * 1.1, paw * 0.9, { k: 0.03 })), ...pair(ball(HIND + 2, wide * 1.06, paw * 0.72, zb + paw * 0.4, paw * 1.12, paw * 0.76, paw * 1.4, { k: 0.025 })));
+    prims.push(...pair(limb(FORE, [wide, B - 0.02, zf], [wide, knee, zf + 0.005], paw * 1.45, paw * 1.02, { k: 0.045 })), ...pair(limb(FORE + 2, [wide, knee, zf + 0.005], [wide, paw * 0.9, zf], paw * 1.02, paw * 0.92, { k: 0.03 })), ...pair(ball(FORE + 2, wide, paw * 0.72, zf + paw * 0.62, paw * 1.12, paw * 0.76, paw * 1.4, { k: 0.025 })).slice(o.hoof ? 2 : 0));
+    prims.push(...pair(limb(HIND, [wide, B - 0.01, zb], [wide * 1.06, knee, zb + 0.04], paw * 2, paw * 1.15, { k: 0.05 })), ...pair(limb(HIND + 2, [wide * 1.06, knee, zb + 0.04], [wide * 1.06, paw * 0.9, zb - 0.025], paw * 1.1, paw * 0.9, { k: 0.03 })), ...pair(ball(HIND + 2, wide * 1.06, paw * 0.72, zb + paw * 0.4, paw * 1.12, paw * 0.76, paw * 1.4, { k: 0.025 })).slice(o.hoof ? 2 : 0));
+    // Toynak: patinin yerine aşağı genişleyen tırnak
+    if (o.hoof) for (const [b, x, z] of [[FORE + 2, wide, zf], [HIND + 2, wide * 1.06, zb - 0.02]]) prims.push(...pair(limb(b, [x, paw * 1.5, z + paw * 0.1], [x, paw * 0.85, z + paw * 0.35], paw * 1.05, paw * o.hoof, { k: 0.02 })));
+    if (o.more) prims.push(...o.more({ B, H, zh, zf, zb, head, girth, chest }));
     const joints = [[0, B, zb, -1], [0, B, 0, HIP], [0, B + 0.04, zf, CHEST], [0, H - head * 0.4, zh - head * 0.3, NECK], [head * 0.62, H + head * 0.55, zh, HEAD], [-head * 0.62, H + head * 0.55, zh, HEAD], [0, yt, zt + 0.05, HIP], [...path[0], TAIL], [...path[1], TAIL + 1],
         [wide, B - 0.02, zf, CHEST], [-wide, B - 0.02, zf, CHEST], [wide, knee, zf, FORE], [-wide, knee, zf, FORE + 1], [wide, B - 0.01, zb, HIP], [-wide, B - 0.01, zb, HIP], [wide * 1.06, knee, zb + 0.04, HIND], [-wide * 1.06, knee, zb + 0.04, HIND + 1], [0, H + head * 0.08, zh + head * 0.8, HEAD], [0, H - head * 0.4, zh + head * 0.6, HEAD]];
     // Gözler, burun, dil ve tasma
@@ -36,12 +40,14 @@ function frame(o) {
         const iris = Array.isArray(o.eye.color) ? o.eye.color[s > 0 ? 0 : 1] : o.eye.color, turn = [0, s * 0.42, 0];
         extras.push({ geo: b, bone: EYES, at: [s * ex, ey, ez], s: [r, r * 1.08, r * 0.62], r: turn, color: 0x120E0E });
         extras.push({ geo: b, bone: EYES, at: [s * (ex + r * 0.16), ey, ez + r * 0.26], s: [r * 0.78, r * 0.84, r * 0.46], r: turn, color: iris });
-        extras.push({ geo: b, bone: EYES, at: [s * (ex + r * 0.2), ey, ez + r * 0.46], s: [r * (o.eye.slit || 0.5), r * 0.62, r * 0.34], r: turn, color: 0x0A0808 });
+        extras.push({ geo: b, bone: EYES, at: [s * (ex + r * 0.2), ey, ez + r * 0.46], s: [r * (o.eye.slit || 0.5), r * (o.eye.tall || 0.62), r * 0.34], r: turn, color: 0x0A0808 });
         extras.push({ geo: b, bone: EYES, at: [s * (ex + r * 0.1) + r * 0.2, ey + r * 0.34, ez + r * 0.7], s: r * 0.2, color: 0xFFFFFF });
     }
     extras.push({ geo: b, bone: HEAD, at: [0, H - head * 0.3 + muzzle[1] * 0.42, tip - muzzle[1] * 0.12], s: [muzzle[1] * o.nose[0], muzzle[1] * o.nose[0] * 0.72, muzzle[1] * 0.42], color: o.nose[1] });
     if (o.tongue) extras.push({ geo: b, bone: JAW, at: [0, H - head * 0.3 - muzzle[1] * 0.62, tip - muzzle[1] * 0.5], s: [muzzle[1] * 0.36, muzzle[1] * 0.12, muzzle[1] * 0.55], r: [0.35, 0, 0], color: 0xE8707C });
-    extras.push({ geo: ring, bone: NECK, at: [0, B + o.neck * 0.44, zf + o.reach * 0.45], s: [chest * (o.ruff ? 1.16 : 1.04), chest * (o.ruff ? 1.1 : 1), chest * 1.1], r: [1.12, 0, 0], color: o.collar }, { geo: b, bone: NECK, at: [0, B + o.neck * 0.28, zf + o.reach * 0.45 + chest * 0.98], s: [0.032, 0.032, 0.014], color: 0xF2B632 });
+    // Tasma; atgillerde boynun yukarısında ve dar
+    const c = o.band || [0.44, 0.45, 1, 1.12], w = chest * c[2];
+    extras.push({ geo: ring, bone: NECK, at: [0, B + o.neck * c[0], zf + o.reach * c[1]], s: [w * (o.ruff ? 1.16 : 1.04), w * (o.ruff ? 1.1 : 1), chest * 1.1], r: [c[3], 0, 0], color: o.collar }, { geo: b, bone: NECK, at: [0, B + o.neck * (c[0] - 0.16 * c[2]), zf + o.reach * c[1] + w * 0.98], s: [0.032, 0.032, 0.014], color: 0xF2B632 });
     return { prims, joints, extras, B, H, zf, zb, zh, head, girth, chest, tip, leg, muzzle, paw };
 }
 
@@ -88,13 +94,47 @@ export const BREEDS = {
             if (b === EAR || b === EAR + 1) return n[2] > 0.5 ? 0xF0BCB2 : RED;
             if (b === HEAD) { const x = Math.abs(p[0]) / f.head, y = (p[1] - f.H) / f.head; return mixOf(WHITE, RED, step(0.46, 0.62, y + noise(p[0] * 14, p[1] * 14, 3) * 0.12) * step(0.1, 0.24, x)); }
             return WHITE;
-        } }
+        } },
+    // Çiftlik: yünü bakım verisindeki uzamış tüydür, kırkılınca altından pembe teni çıkar
+    koyun: { hair: 0xF4EBD6, name: 'Koyun', kind: 'koyun', fur: 0.16, fluff: 0, size: 1.2, wool: 1,
+        body: { ear: 'side', eye: { x: 0.56, y: 0.1, z: 0.66, r: 0.21, color: 0xE0A93A, slit: 0.62, tall: 0.3 }, nose: [0.4, 0x2A1E1E], leg: 0.21, long: 0.36, girth: 0.165, chest: 0.165, head: 0.142, muzzle: [0.085, 0.074], neck: 0.23, reach: 0.15, paw: 0.034, hoof: 1.12, collar: 0x3F8FD8, tail: { r: [0.045, 0.045, 0.036, 0.024], path: [[-0.02, -0.05], [-0.07, -0.08], [-0.12, -0.085]] },
+            more: ({ H, zh, head: h }) => [ball(HEAD, 0, H + h * 0.86, zh - h * 0.12, h * 0.62, h * 0.4, h * 0.56, { tag: 1, k: 0.03 }), ...[-1, 1].map(s => ball(HEAD, s * h * 0.4, H + h * 0.72, zh - h * 0.1, h * 0.36, h * 0.32, h * 0.4, { tag: 1, k: 0.03 }))] },
+        paint: (p, n, b, f, tag) => { const FACE = 0x4C3B38, SKIN = 0xF7DCCB; if (tag) return 0xF4EBD6; if (b === HEAD || b === JAW) return mixOf(FACE, 0x6A524C, step(f.zh + f.head * 0.7, f.tip, p[2])); if (b === EAR || b === EAR + 1) return n[2] > 0.4 ? 0xC98F86 : FACE; if (b >= FORE && b < EYES) return p[1] < f.paw * 1.7 ? 0x2A2020 : mixOf(FACE, SKIN, step(f.leg * 0.72, f.leg * 1.0, p[1])); return mixOf(SKIN, 0xFBEFE2, step(-0.2, 0.8, n[1]) * 0.8); } },
+    midilli: { hair: 0xF1DDB2, name: 'Midilli', kind: 'midilli', fur: 0.14, fluff: 0, size: 1.16,
+        body: { ear: 'prick', eye: { x: 0.6, y: 0.1, z: 0.62, r: 0.21, color: 0x4A2A16, slit: 0.7 }, nose: [0.01, 0x3A2A28], leg: 0.36, long: 0.44, girth: 0.19, chest: 0.19, head: 0.158, muzzle: [0.17, 0.088], neck: 0.42, reach: 0.17, paw: 0.05, hoof: 1.36, collar: 0xC23A3A, band: [0.52, 0.42, 0.8, 1.0], tail: { r: [0.045, 0.062, 0.075, 0.028], path: [[-0.05, -0.08], [-0.2, -0.14], [-0.38, -0.12]] },
+            more: ({ B, H, zh, zf, head: h, chest }) => [...[0, 1, 2, 3, 4].map(i => { const k = i / 4; return ball(NECK, 0.03, H + h * 0.55 + (B + chest * 0.95 - H - h * 0.55) * k, zh - h * 0.85 + (zf - 0.1 - zh + h * 0.85) * k, 0.055, 0.1, 0.075, { tag: 1, k: 0.03 }); }), ball(HEAD, 0, H + h * 0.95, zh - h * 0.1, h * 0.34, h * 0.42, h * 0.42, { tag: 1, k: 0.03 }), ball(HEAD, 0.015, H + h * 0.62, zh + h * 0.62, h * 0.24, h * 0.42, h * 0.2, { tag: 1, k: 0.03 })] },
+        paint: (p, n, b, f, tag) => {
+            const COAT = 0xB5673A, MANE = 0xF1DDB2, WHITE = 0xFBF4E8;
+            if (tag || (b >= TAIL && b <= TAIL + 2)) return mixOf(MANE, 0xD9BC84, step(0.3, 0.8, Math.sin(p[1] * 70 + p[2] * 30)) * 0.6);
+            if (b === EAR || b === EAR + 1) return n[2] > 0.45 ? 0xE2AE96 : COAT;
+            if (b >= FORE && b < EYES) return p[1] < f.paw * 1.9 ? 0x6B5A50 : mixOf(WHITE, COAT, step(f.leg * 0.42, f.leg * 0.56, p[1]));
+            if (b === HEAD || b === JAW) { const x = Math.abs(p[0]) / f.head, z = (p[2] - f.zh) / f.head; return mixOf(mixOf(COAT, WHITE, step(0.34, 0.2, x) * step(0.45, 0.75, z) * step(-0.35, 0.1, n[1] + n[2] * 0.6)), 0x8A6458, step(f.tip - 0.09, f.tip, p[2]) * 0.8); }
+            return mixOf(COAT, 0xD08A58, step(-0.1, -0.9, n[1]));
+        } },
+    tavuk: { hair: 0xD98A4A, name: 'Tavuk', kind: 'tavuk', fur: 0.3, size: 1.35 }
 };
+/** Tavuk: 0 gövde, 1 baş, 2-3 kanat, 4-5 bacak, 6 kuyruk, 7 gözler */
+function henFrame() {
+    const b = shape().ball, cone = new T.ConeGeometry(1, 1, 8), leg = new T.CylinderGeometry(1, 1, 1, 7), prims = [
+        ball(0, 0, 0.205, -0.005, 0.112, 0.105, 0.14, { k: 0.04 }), ball(0, 0, 0.205, 0.075, 0.09, 0.1, 0.085, { k: 0.04 }), ball(0, 0, 0.135, -0.01, 0.08, 0.05, 0.085, { k: 0.04 }),
+        limb(1, [0, 0.235, 0.09], [0, 0.35, 0.115], 0.074, 0.05, { k: 0.03 }), ball(1, 0, 0.375, 0.12, 0.056, 0.055, 0.058, { k: 0.02 }),
+        ...pair(ball(2, 0.106, 0.21, -0.02, 0.026, 0.066, 0.1, { k: 0.015 })), ...[-1, 0, 1].map(i => limb(6, [i * 0.02, 0.24, -0.1], [i * 0.035, 0.385 - Math.abs(i) * 0.02, -0.205 - Math.abs(i) * 0.01], 0.048, 0.034, { k: 0.02, flat: [0.55, 1, 1] }))];
+    const joints = [[0, 0.17, 0, -1], [0, 0.25, 0.08, 0], [0.1, 0.25, 0.03, 0], [-0.1, 0.25, 0.03, 0], [0.045, 0.13, 0, 0], [-0.045, 0.13, 0, 0], [0, 0.22, -0.09, 0], [0, 0.385, 0.16, 1]], extras = [{ geo: cone, bone: 1, at: [0, 0.368, 0.192], s: [0.021, 0.05, 0.018], r: [Math.PI / 2, 0, 0], color: 0xF2A92C }];
+    for (const [y, z, r] of [[0.432, 0.15, 0.019], [0.446, 0.12, 0.024], [0.434, 0.088, 0.019]]) extras.push({ geo: b, bone: 1, at: [0, y, z], s: [0.011, r, r], color: 0xE0353A });
+    for (const s of [1, -1]) extras.push({ geo: b, bone: 1, at: [s * 0.013, 0.33, 0.172], s: [0.011, 0.022, 0.011], color: 0xE0353A }, { geo: b, bone: 7, at: [s * 0.043, 0.385, 0.152], s: [0.008, 0.014, 0.013], r: [0, s * 0.3, 0], color: 0x1A1010 }, { geo: b, bone: 7, at: [s * 0.049, 0.391, 0.158], s: 0.004, color: 0xFFFFFF }, { geo: leg, bone: s > 0 ? 4 : 5, at: [s * 0.045, 0.07, 0], s: [0.0095, 0.13, 0.0095], color: 0xEFA03A }, ...[-0.55, 0, 0.55].map(a => ({ geo: b, bone: s > 0 ? 4 : 5, at: [s * 0.045 + Math.sin(a) * 0.026, 0.008, Math.cos(a) * 0.028], s: [0.008, 0.007, 0.03], r: [0, a, 0], color: 0xEFA03A })));
+    return { prims, joints, extras, H: 0.375, B: 0.2, head: 0.056, zh: 0.12 };
+}
+const HENS = [[0xC9743A, 0x7A3A1E], [0xF6F0E4, 0xD9C9AE], [0x5A4A48, 0x2E2628]];
 
 const cache = new Map();
 /** Cinsin gövdesi bir kez yontulur, sonra herkes aynı yüzeyi paylaşır */
-export function petShape(breed) {
-    if (!cache.has(breed)) { const b = BREEDS[breed], f = frame(b.body); cache.set(breed, { f, geometry: sculpt({ prims: f.prims, extras: f.extras, fluff: b.fluff, cell: 0.024, paint: (p, n, bone) => b.paint(p, n, bone, f) }) }); }
+export function petShape(breed, tone = 0) {
+    if (breed === 'tavuk') {
+        const key = `tavuk${tone % 3}`, f = henFrame(), [coat, dark] = HENS[tone % 3];
+        if (!cache.has(key)) cache.set(key, { f, geometry: sculpt({ prims: f.prims, extras: f.extras, fluff: 0.003, cell: 0.0165, paint: (p, n, b) => b === 6 ? mixOf(coat, dark, step(0.28, 0.36, p[1])) : b === 2 || b === 3 ? mixOf(coat, dark, step(0.0, -0.09, p[2]) * 0.8) : b === 1 ? mixOf(coat, 0xF3C27A, tone % 3 === 0 ? 0.35 : 0) : mixOf(coat, 0xFFF2DC, step(-0.2, -0.9, n[1]) * 0.5) }) });
+        return cache.get(key);
+    }
+    if (!cache.has(breed)) { const b = BREEDS[breed], f = frame(b.body); cache.set(breed, { f, geometry: sculpt({ prims: f.prims, extras: f.extras, fluff: b.fluff, cell: 0.024, paint: (p, n, bone, tag) => b.paint(p, n, bone, f, tag) }) }); }
     return cache.get(breed);
 }
 
@@ -103,10 +143,12 @@ export class Pet {
     constructor(scene, breed, { care = false } = {}) {
         const { f, geometry } = petShape(breed), b = BREEDS[breed];
         this.breed = breed; this.cat = b.kind === 'kedi'; this.f = f; this.size = b.size;
-        this.rig = new Rig(scene, geometry, f.joints, { fur: b.fur, scale: b.size, care });
+        this.rig = new Rig(scene, geometry, f.joints, { fur: b.fur, scale: b.size, care, wool: b.wool || 0 });
         // Yüzde köpük olmaz, gözler hep görünür
         const at = geometry.attributes.position; this.face = new Float32Array(at.count).map((_, i) => { const x = at.getX(i), y = at.getY(i) - f.H + f.head * 0.12, z = at.getZ(i) - f.zh - f.head * 0.85; return clamp((Math.hypot(x * 0.8, y, z) / f.head - 0.75) / 0.35); });
-        this.gait = 0; this.t = Math.random() * 9; this.blink = 2; this.pace = 0; this.act = 'dur'; this.since = 0; this.items = new Map();
+        // Koyunun yünü gövdesinde ve tepesindedir; yüzü ve bacakları açık kalır
+        if (b.wool) { const bone = geometry.attributes.aBone; this.face = this.face.map((_, i) => { const k = bone.getX(i), y = at.getY(i), z = at.getZ(i); return k <= CHEST || k === TAIL || k === TAIL + 1 ? clamp((y - f.leg * 0.85) / 0.05) : k === NECK ? clamp((f.zh - f.head * 0.55 - z) / 0.05 + 0.4) : k === HEAD ? clamp((y - f.H - f.head * 0.62) / 0.03) * 0.55 : (k === FORE || k === FORE + 1 || k === HIND || k === HIND + 1) ? clamp((y - f.leg * 0.8) / 0.06) : 0; }); }
+        this.gait = this.lift = this.graze = 0; this.t = Math.random() * 9; this.blink = 2; this.pace = 0; this.act = 'dur'; this.since = 0; this.items = new Map();
     }
     /** Kemiğe takılı küçük parça: süs, diken, bandaj. geometry boşsa çıkarır */
     pin(slot, geometry, bone) {
@@ -142,6 +184,10 @@ export class Pet {
             r.ease(FORE + side, k * 2 > 1 ? 1 : k * 2, -a * swing - sit * (tilt + 0.12) + joy * hop * -3 - lie * 1.45, 0, 0, 0, sit * 0.02); r.ease(FORE + 2 + side, Math.min(1, k * 2), lift * 0.85 - lie * 0.05);
             r.ease(HIND + side, Math.min(1, k * 2), -b * swing - sit * 0.85 - lie * 1.25, 0, sit * (side ? -0.22 : 0.22)); r.ease(HIND + 2 + side, Math.min(1, k * 2), liftB * 0.7 + sit * 1.4 + lie * 2.4);
         }
+        // Toynak verme: sağ ön ayak öne uzanır, tabanı bakıcıya döner
+        this.lift += ((act === 'toynak') - this.lift) * k * 0.6; this.graze += ((act === 'otla') - this.graze) * k * 0.4;
+        if (this.lift > 0.01) { r.set(FORE, this.lift * (-1.6 + s * 0.015), 0, 0); r.set(FORE + 2, this.lift * -0.1); }
+        if (this.graze > 0.01) { r.set(NECK, this.graze * (1.15 + s * 0.04)); r.set(HEAD, this.graze * (0.3 + Math.sin(t * 5) * 0.05)); }
         // Göz kırpma; yıkanırken ve sevilirken gözler kısılır
         this.blink -= dt; if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 3.4;
         const shut = this.blink < 0 || shake || (wash && Math.sin(t * 0.9) > 0.1) || joy || lie;
@@ -150,6 +196,10 @@ export class Pet {
         r.apply();
         for (const i of this.items.values()) { i.mesh.matrix.copy(r.bones[i.bone]); i.mesh.matrixWorldNeedsUpdate = true; }
     }
+    /** Uzatılan ayağın tabanı: orta nokta ve dönüş, dünya ölçüsünde matris */
+    sole(out) { const { f } = this, w = f.girth * 0.62; return out.multiplyMatrices(this.rig.mesh.matrixWorld, this.rig.bones[FORE + 2]).multiply(new T.Matrix4().makeTranslation(w, -0.043, f.zf + f.paw * 0.35)); }
+    /** Toynağın altı: tırnak kenarı, taban, çatal ve nal */
+    hoof(on) { const { f } = this, x = f.girth * 0.62, z = f.zf + f.paw * 0.35, k = new Kit(); if (on) k.add(new T.CylinderGeometry(0.07, 0.074, 0.022, 28), 0x5E4C42, x, -0.026, z).add(new T.CylinderGeometry(0.06, 0.06, 0.005, 28), 0xD8C2A2, x, -0.038, z).add(new T.ConeGeometry(0.03, 0.062, 3), 0x9A7C6C, x, -0.039, z - 0.014, { s: [1, 1, 0.16], r: [Math.PI / 2, 0, 0] }).add(new T.TorusGeometry(0.06, 0.0085, 6, 26, 4.9), 0xAEB9C2, x, -0.041, z, { r: [Math.PI / 2, 0, -Math.PI / 2 + 0.69] }); this.pin('taban', on && k.build(), FORE + 2); }
     /** Süs takar: kurdele ve çiçek başa, fular boyna oturur; kemikle birlikte hareket eder */
     wear(id, tone = 0) {
         this.pin('sus', id && wearShape(id, tone, this.f), id === 'fular' ? NECK : HEAD);
@@ -185,6 +235,27 @@ function wearShape(id, tone, f) {
     return k.build();
 }
 
+/** Tavuk: act dur, gagala, yat, kalk */
+export class Hen {
+    constructor(scene, tone = 0) { const { f, geometry } = petShape('tavuk', tone); this.f = f; this.size = BREEDS.tavuk.size; this.rig = new Rig(scene, geometry, f.joints, { fur: 0.3, scale: this.size }); this.t = Math.random() * 9; this.gait = 0; this.pace = 0; this.blink = 2; }
+    get mesh() { return this.rig.mesh; }
+    update(dt, { act = 'dur', speed = 0 } = {}) {
+        const { rig: r } = this, t = this.t += dt, k = Math.min(1, dt * 12), sit = act === 'yat' || act === 'otur' ? 1 : 0, peck = act === 'gagala' ? Math.max(0, Math.sin(t * 3.1)) ** 0.5 : 0, flap = act === 'kalk' ? 1 : 0;
+        this.pace += (speed - this.pace) * Math.min(1, dt * 10); const go = clamp(this.pace / 0.7), run = clamp((this.pace - 1.2) / 1.2);
+        this.gait += this.pace / 0.2 * dt * Math.PI; const g = this.gait, a = Math.sin(g);
+        r.ease(0, k, run * 0.12 + peck * 0.35 - sit * 0.06, 0, a * 0.07 * go, 0, Math.abs(Math.cos(g)) * 0.012 * go - sit * 0.085 + Math.sin(t * 2) * 0.002);
+        // Yürürken başı adım adım öne atılır
+        r.ease(1, Math.min(1, dt * 20), peck * (1.15 + Math.sin(t * 22) * 0.12) + sit * 0.05, Math.sin(t * 0.7) > 0.4 && !go && !peck ? 0.6 : Math.sin(t * 0.7) < -0.5 && !go && !peck ? -0.6 : 0, 0, 0, 0, Math.sin(g * 2) * 0.016 * go);
+        const w = flap * (0.9 + Math.sin(t * 26) * 0.6) + run * 0.35; r.ease(2, k, 0, 0, w); r.ease(3, k, 0, 0, -w);
+        r.ease(4, Math.min(1, k * 2), -a * 0.75 * go, 0, 0, 0, sit * 0.07, 0, 1 - sit * 0.45); r.ease(5, Math.min(1, k * 2), a * 0.75 * go, 0, 0, 0, sit * 0.07, 0, 1 - sit * 0.45);
+        r.ease(6, k, sit * 0.1 + Math.sin(t * 1.3) * 0.05 - peck * 0.2);
+        this.blink -= dt; if (this.blink < -0.12) this.blink = 1.5 + Math.random() * 3; r.set(7, 0, 0, 0, 0, 0, this.blink < 0 ? -0.03 : 0, this.blink < 0 ? 0.6 : 1);
+        r.apply();
+    }
+    dispose() { this.rig.dispose(); }
+}
+export const makePet = (scene, breed, o) => breed === 'tavuk' ? new Hen(scene, o?.tone) : new Pet(scene, breed, o);
+
 // ---------- İnsanlar ----------
 // Kemikler: 0 kalça, 1 gövde, 2 baş, 3-4 üst kol, 5-6 ön kol ve el, 7-8 üst bacak, 9-10 alt bacak ve ayak, 11 gözler
 const SKIN = 1, HAIR = 2, TOP = 3, PANTS = 4, SHOE = 5;
@@ -202,6 +273,7 @@ export const PEOPLE = {
     dede: { hair: 'kisa', colors: [0xF0C4A2, 0xDCDCD8, 0x8A6A4A, 0x5C5348, 0x4A3428] },
     elif: { hair: 'kivircik', colors: [0xB87850, 0x3A2018, 0xF2B632, 0x7A4BB8, 0xFFFFFF] },
     can: { hair: 'kisa', colors: [0xF4C8A6, 0xB8642C, 0x4CAF6A, 0x39507A, 0xD9402E] },
+    cirak: { hair: 'kivircik', colors: [0xE9B48E, 0x7A3E22, 0xFDF3E0, 0x4A6A4A, 0xFFFFFF], apron: 0xE8743C },
     zeynep: { hair: 'topuz', colors: [0xF2C6A4, 0x8A4A24, 0x9A6BDE, 0x2F3A56, 0xF6E6C8] }
 };
 const people = new Map();

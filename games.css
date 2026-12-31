@@ -566,10 +566,10 @@
 .ps-tell { margin: 0; font-size: 17px; line-height: 22px; font-weight: 800; text-align: center; text-wrap: balance; }
 .ps-wash, .ps-foods, .ps-wears, .ps-cures, .ps-match, .ps-pour { display: none; }
 .ps-mood { justify-self: center; padding: 3px 12px; border-radius: 12px; background: #FFD98A; color: #4A2314; font-size: 14px; line-height: 19px; font-weight: 800; }
-.ps-care:is([data-state="firca"], [data-state="sev"], [data-state="ara"], [data-state="uygula"]) .ps-wash, .ps-care[data-state="dok"] .ps-pour { display: grid; gap: 10px; }
+.ps-care:is([data-state="firca"], [data-state="sev"], [data-state="ara"], [data-state="uygula"], [data-state="topla"]) .ps-wash, .ps-care[data-state="dok"] .ps-pour { display: grid; gap: 10px; }
 .ps-care[data-state="sec"] .ps-foods { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ps-care[data-state="aile"] .ps-match { display: grid; gap: 10px; }
-.ps-care[data-state="sev"] ol { display: none; }
+.ps-care:is([data-state="sev"], [data-state="topla"]) ol { display: none; }
 .ps-care[data-state="tani"] .ps-cures { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .ps-care[data-state="sus"] .ps-wears { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .ps-wash ol { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin: 0; padding: 0; list-style: none; }

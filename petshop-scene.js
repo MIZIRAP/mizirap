@@ -1,7 +1,7 @@
 // Pati Dükkânı'nın sahnesi: oda, küvet, mama köşesi, müşteriler, bakım yakın çekimi ve etkiler. Kurallar petshop-core.js dosyasındadır.
 import * as T from "./assets/vendor/three-lite.js";
-import { ACHES, DOOR, GUESTS, MEET, NOOKS, PENS, STATIONS, STEPS, brush, shelfRoom } from "./petshop-core.js";
-import { BREEDS, PEOPLE, Person, Pet, petShape } from "./petshop-pets.js";
+import { ACHES, COOP, DOOR, FRIENDS, HENS, MEET, NESTS, NOOKS, PENS, STATIONS, STEPS, YARD, brush, indoorOf, shelfRoom } from "./petshop-core.js";
+import { BREEDS, Hen, PEOPLE, Person, makePet, petShape } from "./petshop-pets.js";
 import { Kit, blobMaterial, flat, grainTexture, studio, woodTexture } from "./game-light.js";
 import { fresh } from "./squad-models.js";
 import { LEVELS as DETAIL, canvas, getRenderer, glowMap, smokeMap } from "./squad-scene.js";
@@ -10,10 +10,10 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const HALF_WIDTH = 3.6;
 const MEDICAL = new Set(['el', 'stetoskop', ...Object.values(ACHES).map(a => a.tool)]);
 const FUR = Object.fromEntries(Object.entries(BREEDS).map(([id, b]) => [id, b.hair]));
-const GUEST_ORDER = Object.keys(GUESTS), photos = new Map();
-export const OWNERS = Object.keys(PEOPLE).filter(n => n !== 'bakici');
+const photos = new Map();
+export const OWNERS = Object.keys(PEOPLE).filter(n => n !== 'bakici' && n !== 'cirak');
 /** Gövdeler oyundan önce sırayla yontulur; aralarda ekran donmaz */
-export async function warm() { for (const b of Object.keys(GUESTS)) { petShape(b); await new Promise(r => setTimeout(r)); } }
+export async function warm() { for (const b of FRIENDS) { petShape(b); await new Promise(r => setTimeout(r)); } }
 
 const C = { cream: 0xF6E9D2, mint: 0x8FCFBE, deep: 0x3E9C8C, wood: 0xB97F4C, dark: 0x7A4E2C, pale: 0xE2B987, white: 0xFBF8F2, coral: 0xEF7F68, sun: 0xF6C04E, blue: 0x5FA8E0, lilac: 0xA98BE0, leaf: 0x5DA84C, steel: 0xB9C4CC };
 /** Köşeleri yumuşak kutu; merkezi ortada */
@@ -27,7 +27,7 @@ const tube = (r1, r2, h, n = 20) => new T.CylinderGeometry(r1, r2, h, n), orb = 
 
 export function createScene(stage, day) {
     let run = day;
-    const { rooms } = day.shop, B = day.bottom, END = B + 1.6, LONG = END + 6.3, MID = (END - 6.3) / 2, SEATS = day.seats;
+    const { rooms } = day.shop, B = day.bottom, IN = indoorOf(rooms), END = IN + (rooms.bahce ? 1.1 : 1.6), LONG = END + 6.3, MID = (END - 6.3) / 2, SEATS = day.seats;
     const renderer = getRenderer(), scene = new T.Scene(), camera = new T.PerspectiveCamera(40, 1, 0.3, 80), trash = [], keep = (x) => { trash.push(x); return x; };
     scene.background = new T.Color(0xBFE3EA);
     studio(renderer, scene, { name: 'petshop', intensity: 0.34, wall: 0xF6E6CE, floor: 0xC99B6B });
@@ -96,13 +96,13 @@ export function createScene(stage, day) {
         // Oturma sırası ve minderler
         for (const [i, s] of SEATS.entries()) { k.add(soft(0.6, 0.12, 1.5, 0.05), C.wood, 4.02, 0.42, s.z + 0.1); for (const z of [-0.6, 0.6]) k.add(soft(0.5, 0.38, 0.09, 0.03), C.dark, 4.02, 0.19, s.z + 0.1 + z); k.add(soft(0.54, 0.13, 1.36, 0.06), [C.coral, C.sun, C.blue, C.lilac, C.mint][i], 4.02, 0.53, s.z + 0.1).add(soft(0.12, 0.44, 1.36, 0.06), [0xF5998A, 0xF9D079, 0x86BFEA, 0xC4AEF0, 0xB6E2D6][i], 4.28, 0.8, s.z + 0.1); }
         // Köşe saksısı ve tırmalama direği
-        const TZ = B - 0.1;
+        const TZ = IN - 0.1;
         k.add(tube(0.27, 0.2, 0.42), C.coral, 4, 0.21, -4.95).add(tube(0.29, 0.29, 0.08), 0xF59A84, 4, 0.42, -4.95);
         const leaf = orb(1); for (let i = 0; i < 11; i++) { const a = i * 2.4, r = 0.1 + i * 0.022, y = 0.68 + i * 0.075; k.add(leaf, i % 2 ? C.leaf : 0x7CC05E, 4 + Math.cos(a) * r, y, -4.95 + Math.sin(a) * r, { s: [0.2, 0.055, 0.11], r: [0, -a, 0.65 - i * 0.03] }); }
         k.add(soft(0.62, 0.08, 0.62, 0.03), C.lilac, -4, 0.04, TZ).add(tube(0.09, 0.09, 1.05), 0xE6CFA4, -4, 0.58, TZ); for (let i = 0; i < 9; i++) k.add(tube(0.095, 0.095, 0.022), 0xC9AA76, -4, 0.18 + i * 0.11, TZ); k.add(tube(0.3, 0.3, 0.1), C.lilac, -4, 1.12, TZ).add(orb(0.06), C.coral, -3.75, 0.82, TZ + 0.02);
         // Ön kenarda çiçeklikler, oyuncak sepeti
-        const FZ = B + 0.65; for (const x of [-2.3, 0, 2.3]) { k.add(soft(1.9, 0.3, 0.36, 0.05), C.wood, x, 0.15, FZ); for (let i = 0; i < 9; i++) { const a = x - 0.8 + i * 0.2; k.add(leaf, i % 2 ? C.leaf : 0x7CC05E, a, 0.36, FZ + (i % 3 - 1) * 0.07, { s: [0.12, 0.1, 0.12] }); if (i % 2) k.add(orb(0.05), [C.coral, C.sun, C.lilac, C.white][(i >> 1) % 4], a, 0.49, FZ + (i % 3 - 1) * 0.08); } }
-        const BZ = B - 0.6; k.add(tube(0.36, 0.28, 0.34), 0xD9A766, 3.7, 0.17, BZ + 0.00).add(tube(0.38, 0.38, 0.05), 0xB98348, 3.7, 0.34, BZ + 0.00).add(orb(0.13), C.coral, 3.6, 0.42, BZ + -0.05).add(orb(0.11), C.blue, 3.82, 0.41, BZ + 0.06).add(orb(0.1), C.leaf, 3.7, 0.42, BZ + 0.18);
+        const FZ = B + 0.65; if (!rooms.bahce) for (const x of [-2.3, 0, 2.3]) { k.add(soft(1.9, 0.3, 0.36, 0.05), C.wood, x, 0.15, FZ); for (let i = 0; i < 9; i++) { const a = x - 0.8 + i * 0.2; k.add(leaf, i % 2 ? C.leaf : 0x7CC05E, a, 0.36, FZ + (i % 3 - 1) * 0.07, { s: [0.12, 0.1, 0.12] }); if (i % 2) k.add(orb(0.05), [C.coral, C.sun, C.lilac, C.white][(i >> 1) % 4], a, 0.49, FZ + (i % 3 - 1) * 0.08); } }
+        const BZ = IN - 0.6; k.add(tube(0.36, 0.28, 0.34), 0xD9A766, 3.7, 0.17, BZ + 0.00).add(tube(0.38, 0.38, 0.05), 0xB98348, 3.7, 0.34, BZ + 0.00).add(orb(0.13), C.coral, 3.6, 0.42, BZ + -0.05).add(orb(0.11), C.blue, 3.82, 0.41, BZ + 0.06).add(orb(0.1), C.leaf, 3.7, 0.42, BZ + 0.18);
         k.add(tube(0.035, 0.035, 0.26), C.white, 3.84, 0.47, BZ + -0.12, { r: [0, 0, 0.9] }).add(orb(0.05), C.white, 3.73, 0.56, BZ + -0.12).add(orb(0.05), C.white, 3.96, 0.4, BZ + -0.12).add(orb(0.12), C.lilac, 2.95, 0.12, BZ + 0.15);
         // Duvardaki resimler
         for (const [i, z] of [-2.9, -0.2, 2.6].entries()) k.add(soft(0.05, 0.7, 0.7, 0.02), C.wood, -4.42, 1.75, z).add(soft(0.03, 0.56, 0.56, 0.01), [0xFCE7C4, 0xD8EEF7, 0xFBD9D2][i], -4.385, 1.75, z).add(orb(1), [C.coral, C.blue, C.deep][i], -4.37, 1.68, z, { s: [0.012, 0.1, 0.13] }).add(orb(1), [C.coral, C.blue, C.deep][i], -4.37, 1.84, z - 0.12, { s: [0.012, 0.055, 0.042] }).add(orb(1), [C.coral, C.blue, C.deep][i], -4.37, 1.88, z, { s: [0.012, 0.055, 0.042] }).add(orb(1), [C.coral, C.blue, C.deep][i], -4.37, 1.84, z + 0.12, { s: [0.012, 0.055, 0.042] });
@@ -174,6 +174,74 @@ export function createScene(stage, day) {
         });
         rug(0.95, '#F3A9B6', '#FFF1EC', MEET.x + 0.25, MEET.z + 0.1);
     }
+    // Bahçe: çimen, çit, ahır, kırkma yeri, kümes. Uzaktayken hiç çizilmez
+    const indoor = scene.children.length, SHEAR_AT = STATIONS.kirk, BARN = STATIONS.nal;
+    const bead = (r) => new T.SphereGeometry(r, 9, 6);       // küçük ve kalabalık parçalar için
+    let eggs = null, wool = null, barn = null;
+    if (rooms.bahce) {
+        const W = 22, Z0 = 17, Z1 = 33, per = 1024 / W, X = (x) => (x + W / 2) * per, Z = (z) => (z - Z0) * per;
+        const lawn = paintOn(1024, Math.round((Z1 - Z0) * per), (g, w, h) => {
+            g.fillStyle = '#8CC05A'; g.fillRect(0, 0, w || 1024, h || 1024);
+            for (let i = 0; i < 2600; i++) { const a = (i * 0.618) % 1, b = (i * 0.7549) % 1; g.fillStyle = ['rgba(120,176,72,.5)', 'rgba(160,208,104,.45)', 'rgba(98,152,60,.35)'][i % 3]; g.beginPath(); g.ellipse(a * 1024, b * (Z1 - Z0) * per, 5 + i % 9, 3 + i % 5, i, 0, 7); g.fill(); }
+            // Toprak yol: dükkândan bahçeye, kapıya ve bakım yerlerine
+            g.lineCap = g.lineJoin = 'round';
+            for (const [c, r] of [['rgba(122,88,48,.35)', 1.5], ['#D9B67E', 1.3], ['#E6C892', 0.95]]) { g.strokeStyle = c; g.lineWidth = r * per; for (const l of [[[0, 18.6], [0.1, 21], [0, 24], [0.2, 26.3]], [[0, 22], [2.4, 21.9], [7, 22]], [[0, 22.9], [-2.7, 22.9]], [[0.1, 26.3], [-2.7, 26.4]], [[0.1, 26.3], [2.6, 26.4]]]) { g.beginPath(); l.forEach(([x, z], i) => i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))); g.stroke(); } }
+            for (let i = 0; i < 90; i++) { g.fillStyle = i % 2 ? 'rgba(150,112,64,.4)' : 'rgba(255,240,206,.5)'; g.beginPath(); g.arc(X(-0.5 + (i * 0.37) % 1), Z(18.8 + (i * 0.618) % 1 * 7.4), 2 + i % 3, 0, 7); g.fill(); }
+        });
+        add(new T.PlaneGeometry(W, Z1 - Z0).rotateX(-Math.PI / 2), std({ map: lawn, roughness: 1 }), 0, -0.012, (Z0 + Z1) / 2, false);
+        const blade = keep(new T.ConeGeometry(0.035, 0.2, 3)), tufts = many(blade, std({ color: 0xffffff, roughness: 1 }), 420, 0, true);
+        for (let i = 0; i < 420; i++) { const x = -6.5 + (i * 0.618 * 13) % 13, z = 19.8 + (i * 0.7549 * 8.6) % 8.6; if (Math.abs(x) < 0.9 || (Math.abs(x) < 4.2 && (z > 24.2 || Math.abs(z - 22) < 0.8 || (x < 0 && z > 22.2 && z < 23.4)))) continue; dummy.position.set(x, 0.07, z); dummy.rotation.set((i % 5 - 2) * 0.13, i, (i % 7 - 3) * 0.1); dummy.scale.setScalar(0.8 + i % 4 * 0.2); put(tufts, [0x86BC52, 0x9CCC62, 0x73AB46][i % 3]); }
+        tufts.castShadow = false; tufts.instanceMatrix.needsUpdate = tufts.instanceColor.needsUpdate = true;
+        kit(k => {
+            const leaf = bead(1), greens = [C.leaf, 0x7CC05E, 0x4E9640];
+            // Dükkânın eşiği ve iki yanında çalılı saksılar
+            k.add(soft(9.3, 0.07, 0.24, 0.03), C.white, 0, 0.02, END);
+            for (const s of [-1, 1]) { k.add(soft(1.9, 0.34, 0.42, 0.05), C.wood, s * 3.3, 0.17, 19.3); for (let i = 0; i < 9; i++) k.add(leaf, greens[i % 3], s * 3.3 - 0.8 + i * 0.2, 0.42 + i % 2 * 0.06, 19.3 + (i % 3 - 1) * 0.07, { s: [0.17, 0.16, 0.17] }); for (let i = 0; i < 4; i++) k.add(bead(0.05), [C.coral, C.sun, C.white, C.lilac][i], s * 3.3 - 0.6 + i * 0.4, 0.6, 19.4); }
+            // Beyaz çit; sağda çiftçilerin kapısı
+            const picket = (x, z) => k.add(soft(0.1, 0.56, 0.05, 0.02), C.white, x, 0.28, z).add(new T.ConeGeometry(0.07, 0.1, 4), C.white, x, 0.6, z, { r: [0, Math.PI / 4, 0] });
+            for (let z = 19.8; z < B + 0.7; z += 0.31) { picket(-4.6, z); if (z < 21.2 || z > 22.8) picket(4.6, z); } for (let x = -4.4; x < 4.5; x += 0.31) picket(x, B + 0.8);
+            k.add(soft(0.05, 0.07, B - 19, 0.02), C.white, -4.6, 0.4, (B + 20.6) / 2).add(soft(0.05, 0.07, 1.5, 0.02), C.white, 4.6, 0.4, 20.45).add(soft(0.05, 0.07, B - 22, 0.02), C.white, 4.6, 0.4, (B + 23.6) / 2).add(soft(9.2, 0.07, 0.05, 0.02), C.white, 0, 0.4, B + 0.8);
+            for (const z of [21.15, 22.85]) k.add(soft(0.17, 1.25, 0.17, 0.04), C.wood, 4.62, 0.62, z).add(bead(0.12), C.sun, 4.62, 1.3, z); k.add(soft(0.07, 0.5, 0.95, 0.03), C.pale, 5.02, 0.36, 23.2, { r: [0, 1.0, 0] });
+            // Saman balyaları, yalak, ağaçlar
+            const bale = (x, y, z, r = 0) => { k.add(soft(0.86, 0.5, 0.52, 0.09), 0xE6C160, x, y + 0.25, z, { r: [0, r, 0] }); for (const s of [-0.2, 0.2]) k.add(soft(0.05, 0.52, 0.54, 0.02), 0xB5803A, x + Math.cos(r) * s, y + 0.25, z - Math.sin(r) * s, { r: [0, r, 0] }); };
+            for (const [i, s] of YARD.entries()) bale(4.05, 0, s.z + (i ? 0.4 : -0.25), Math.PI / 2); bale(-4, 0, 23.5, 1.4); bale(-4.05, 0.5, 23.55, 1.7);
+            k.add(soft(0.5, 0.34, 1.1, 0.07), C.steel, -4.1, 0.17, 20.6).add(soft(0.38, 0.03, 0.96, 0.01), 0x9ADCF0, -4.1, 0.33, 20.6);
+            for (const [x, z, r] of [[-6.2, 21, 1], [6.5, 19.9, 0.95], [-6.3, 26, 0.9], [6.6, 25.4, 1.05]]) { k.add(tube(0.14, 0.2, 1.3), C.dark, x, 0.65, z); for (let i = 0; i < 6; i++) { const a = i * 1.05; k.add(leaf, greens[i % 3], x + (i ? Math.cos(a) * 0.55 : 0), 1.6 + (i ? i % 2 * 0.3 : 0.6), z + (i ? Math.sin(a) * 0.5 : 0), { s: 0.62 * r }); } for (let i = 0; i < 6; i++) k.add(bead(0.085), 0xE0353A, x + Math.cos(i * 1.9) * 0.85, 1.55 + i % 3 * 0.32, z + 0.35 + Math.sin(i * 1.9) * 0.4); }
+            for (let i = 0; i < 26; i++) { const x = (i % 2 ? 1 : -1) * (3.5 + (i * 0.31) % 0.95), z = 19.95 + (i * 0.618) % 1 * 7; if (Math.abs(z - 22) < 0.8 || Math.abs(x) < 3.95 && (z > 24 || x < 0)) continue; k.add(tube(0.012, 0.012, 0.2, 5), C.leaf, x, 0.1, z).add(bead(0.055), [C.white, C.coral, C.sun, C.lilac][i % 4], x, 0.21, z, { s: [1, 0.6, 1] }).add(bead(0.025), C.sun, x, 0.24, z); }
+        });
+        floorSign('BAHÇE', '#5E9A3E', 0.1, 20.35);
+        // Kırkma yeri: alçak ahşap sahne, arkasında yün çuvalları
+        kit(k => {
+            for (let i = 0; i < 7; i++) k.add(soft(0.29, 0.16, 1.3, 0.02), i % 2 ? C.pale : 0xD6A970, -0.87 + i * 0.29, 0.12, 0);
+            k.add(soft(2.1, 0.62, 0.1, 0.04), 0x7FB0D8, 0, 0.5, -0.68).add(soft(2.2, 0.08, 0.16, 0.03), C.white, 0, 0.84, -0.68);
+            for (const [x, h, c] of [[-0.72, 0.52, 0xD9B98A], [0.74, 0.46, 0xCFAE80]]) { k.add(bead(1), c, x, 0.2 + h * 0.42, -0.42, { s: [0.23, h * 0.5, 0.2] }).add(tube(0.1, 0.07, 0.08), c, x, 0.24 + h * 0.9, -0.42); for (let i = 0; i < 5; i++) k.add(bead(0.075), 0xF6EEDC, x + Math.cos(i * 1.26) * 0.075, 0.3 + h * 0.95, -0.42 + Math.sin(i * 1.26) * 0.07); }
+        }, painted, SHEAR_AT.x, 0, SHEAR_AT.z);
+        wool = kit(k => { for (let i = 0; i < 16; i++) { const a = i * 2.4, r = Math.sqrt(i / 16) * 0.32; k.add(bead(0.12), i % 3 ? 0xF6EEDC : 0xE9DDC4, Math.cos(a) * r, 0.07 + (1 - r / 0.36) * 0.14, Math.sin(a) * r * 0.8); } }, painted, SHEAR_AT.x + 0.72, 0.2, SHEAR_AT.z + 0.42);
+        // Ahır: kırmızı ahşap cephe, beyaz çapraz kapı, saman zemin
+        barn = kit(k => {
+            k.add(soft(2.6, 0.12, 1.3, 0.04), C.pale, 0, 0.06, 0).add(soft(2.45, 0.03, 1.15, 0.01), 0xE8C870, 0, 0.125, 0);
+            for (let i = 0; i < 9; i++) k.add(soft(0.31, 1.75, 0.08, 0.015), i % 2 ? 0xC2433A : 0xB23A32, -1.24 + i * 0.31, 0.98, -0.72);
+            const roof = new T.Shape(); roof.moveTo(-1.5, 0); roof.lineTo(1.5, 0); roof.lineTo(0.95, 0.5); roof.lineTo(0, 0.78); roof.lineTo(-0.95, 0.5);
+            k.add(new T.ExtrudeGeometry(roof, { depth: 0.08, bevelEnabled: false }), 0xB23A32, 0, 1.84, -0.76);
+            for (const s of [-1, 1]) k.add(soft(0.8, 0.1, 0.42, 0.03), 0x6A4A3E, s * 1.24, 2.1, -0.66, { r: [0, 0, s * -0.74] }).add(soft(1.08, 0.1, 0.42, 0.03), 0x6A4A3E, s * 0.48, 2.52, -0.66, { r: [0, 0, s * -0.29] }).add(soft(0.12, 1.75, 0.14, 0.03), C.white, s * 1.36, 0.95, -0.7);
+            // Kapı açıklığı ve içerideki saman
+            k.add(soft(1.5, 1.42, 0.05, 0.02), 0x4A2A22, 0, 0.84, -0.67).add(soft(1.66, 0.1, 0.09, 0.02), C.white, 0, 1.58, -0.65); for (const s of [-1, 1]) k.add(soft(0.1, 1.5, 0.09, 0.02), C.white, s * 0.79, 0.86, -0.65);
+            for (let i = 0; i < 9; i++) k.add(bead(0.2), i % 2 ? 0xE6C160 : 0xD9AE4C, -0.62 + i * 0.155, 0.24 + i % 3 * 0.1, -0.62, { s: [1, 0.7, 0.35] });
+            k.add(new T.TorusGeometry(0.15, 0.035, 8, 22, 4.6), 0xE8C24E, 0, 2.12, -0.64, { r: [0, 0, -Math.PI / 2 + 0.85] });
+            k.add(tube(0.15, 0.12, 0.22), C.steel, 0.98, 0.24, 0.25).add(tube(0.13, 0.13, 0.02), 0x9ADCF0, 0.98, 0.34, 0.25).add(soft(0.36, 0.2, 0.24, 0.04), C.wood, -0.98, 0.24, 0.3).add(tube(0.03, 0.03, 0.24), C.coral, -1.02, 0.38, 0.3, { r: [0, 0, 0.5] });
+        }, painted, BARN.x, 0, BARN.z);
+        // Kümes: dört folluk, kırmızı çatı, merdiven
+        kit(k => {
+            for (const x of [-1.05, 1.05]) for (const z of [-0.3, 0.32]) k.add(soft(0.12, 0.4, 0.12, 0.03), C.dark, x, 0.2, z);
+            k.add(soft(2.3, 0.09, 0.98, 0.03), C.wood, 0, 0.4, 0).add(soft(2.2, 1.36, 0.08, 0.02), 0x9A6B42, 0, 1.08, -0.42).add(soft(2.2, 0.08, 0.86, 0.02), C.wood, 0, 1.04, 0.02);
+            for (const x of [-1.1, 0, 1.1]) k.add(soft(0.09, 1.36, 0.92, 0.03), x ? 0xF2D9A6 : C.pale, x, 1.08, 0.01);
+            for (const [x, y] of NESTS) { k.add(soft(0.96, 0.13, 0.06, 0.03), C.coral, x, y + 0.02, 0.45); for (let i = 0; i < 9; i++) k.add(bead(0.13), i % 2 ? 0xEBCB6E : 0xDDB452, x - 0.36 + i * 0.09, y - 0.01, 0.1 + (i % 3 - 1) * 0.16, { s: [1, 0.5, 1] }); }
+            for (const s of [-1, 1]) k.add(soft(1.5, 0.1, 1.14, 0.03), 0xC2433A, s * 0.66, 2.0, 0.03, { r: [0, 0, s * -0.36] }); k.add(soft(0.16, 0.1, 1.18, 0.03), C.white, 0, 2.27, 0.03).add(soft(2.2, 0.28, 0.08, 0.02), 0xF2D9A6, 0, 1.84, 0.4);
+            for (const s of [-1, 1]) k.add(bead(0.075), 0xE8637A, s * 0.05, 1.96, 0.46, { s: [1, 1, 0.3] }); k.add(new T.ConeGeometry(0.11, 0.14, 4), 0xE8637A, 0, 1.88, 0.46, { s: [1, 1, 0.2], r: [Math.PI, 0, 0] });
+        }, painted, COOP.x, 0, COOP.z);
+        eggs = many(kitOf(k => k.add(orb(0.075), 0xF6E2C8, 0, 0, 0, { s: [0.9, 1.18, 0.9] })), glossy, 14);
+    }
+    const garden = scene.children.slice(indoor), hens = rooms.bahce ? Array.from({ length: HENS }, (_, i) => ({ body: new Hen(scene, i), x: -0.8 + i * 0.8, y: 0, z: 21.5 + i * 1.6, tx: 0, tz: 23, rest: i, act: 'dur' })) : [], clerk = rooms.bahce ? new Person(scene, 'cirak', 1.06) : null;
     // Mağaza: raf, depo, kasa
     const shop = day.store, goods = rooms.magaza && {
         mama: many(kitOf(k => k.add(soft(0.26, 0.36, 0.16, 0.05), C.coral, 0, 0.18, 0).add(soft(0.18, 0.16, 0.17, 0.02), C.white, 0, 0.19, 0).add(orb(0.05), C.wood, 0, 0.19, 0.07, { s: [1, 0.8, 0.4] })), painted, 16), oyuncak: many(kitOf(k => { k.add(tube(0.05, 0.05, 0.24), C.white, 0, 0.1, 0, { r: [0, 0, Math.PI / 2] }); for (const [x, y] of [[-0.13, 0.05], [-0.13, 0.15], [0.13, 0.05], [0.13, 0.15]]) k.add(orb(0.065), C.white, x, y, 0); k.add(orb(0.085), C.blue, 0, 0.27, 0).add(new T.TorusGeometry(0.086, 0.014, 6, 18), C.sun, 0, 0.27, 0); }), painted, 16),
@@ -205,7 +273,7 @@ export function createScene(stage, day) {
     const beam = add(new T.PlaneGeometry(2.4, 3.4).rotateX(-Math.PI / 2), plain({ map: paintOn(128, 192, (g) => { const f = g.createLinearGradient(0, 0, 0, 192); f.addColorStop(0, 'rgba(255,226,160,.9)'); f.addColorStop(1, 'rgba(255,226,160,0)'); g.fillStyle = f; for (const x of [6, 67]) for (const y of [6, 98]) g.fillRect(x, y, 55, 86); }), transparent: true, opacity: 0.34, blending: T.AdditiveBlending, depthWrite: false }), -1.55, 0.014, -2.9, false);
     beam.rotation.y = 0.32;
     const blobMat = keep(blobMaterial(0.36)); keep(blobMat.map);
-    const blobs = many(keep(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), blobMat, 24, 1), sprite = (draw, more) => plain({ map: paintOn(64, 64, draw), transparent: true, depthWrite: false, toneMapped: false, ...more });
+    const blobs = many(keep(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), blobMat, 40, 1), sprite = (draw, more) => plain({ map: paintOn(64, 64, draw), transparent: true, depthWrite: false, toneMapped: false, ...more });
     const heartPath = (g) => { g.beginPath(); g.moveTo(32, 54); g.bezierCurveTo(2, 34, 8, 8, 24, 10); g.bezierCurveTo(30, 11, 32, 17, 32, 20); g.bezierCurveTo(32, 17, 34, 11, 40, 10); g.bezierCurveTo(56, 8, 62, 34, 32, 54); };
     const kinds = {
         heart: many(quad, sprite((g) => { heartPath(g); g.fillStyle = '#FF5C7A'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke(); }), 40, 6), star: many(quad, sprite((g) => { g.translate(32, 32); g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 7 : 30, a = i * 0.785; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); }, { blending: T.AdditiveBlending }), 50, 6, true),
@@ -213,7 +281,7 @@ export function createScene(stage, day) {
         smoke: many(quad, plain({ map: keep(smokeMap()), transparent: true, depthWrite: false }), 40, 4, true), glow: many(quad, plain({ map: keep(glowMap()), transparent: true, depthWrite: false, blending: T.AdditiveBlending }), 24, 5, true),
         drop: many(keep(orb(1)), std({ color: 0xBDEBFA, roughness: 0.05, transparent: true, opacity: 0.85 }), 130, 3), sore: many(quad, sprite((g) => { g.lineWidth = 7; g.strokeStyle = '#fff'; g.beginPath(); g.arc(32, 32, 25, 0, 7); g.stroke(); g.lineWidth = 5; g.strokeStyle = '#E8232F'; g.beginPath(); g.arc(32, 32, 25, 0, 7); g.stroke(); g.fillStyle = 'rgba(232,35,47,.2)'; g.fill(); }, { depthTest: false }), 2, 7), zed: many(quad, sprite((g) => { g.font = '900 52px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 9; g.lineJoin = 'round'; g.strokeStyle = 'rgba(70,60,130,.85)'; g.strokeText('z', 32, 30); g.fillStyle = '#fff'; g.fillText('z', 32, 30); }), 14, 6), tuft: many(keep(new T.IcosahedronGeometry(1, 1)), std({ color: 0xffffff, roughness: 1 }), 70, 0, true), crumb: many(keep(new T.IcosahedronGeometry(0.03, 0)), std({ color: 0xB07434 }), 60), coin: many(keep(tube(0.09, 0.09, 0.025)), std({ color: 0xFFC93D, roughness: 0.25, metalness: 0.4, emissive: 0x7A4E00 }), 30)
     };
-    const leash = many(keep(new T.BoxGeometry(1, 1, 1)), std({ color: 0xD9402E, roughness: 0.7 }), 12), ringGeo = keep(new T.RingGeometry(0.4, 0.5, 40).rotateX(-Math.PI / 2)), spot = new T.Mesh(ringGeo, plain({ color: 0xFFD75A, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false })), arrow = new T.Mesh(keep(new T.ConeGeometry(0.16, 0.3, 4)), std({ color: 0xFFD75A, emissive: 0xA87400 }));
+    const leash = many(keep(new T.BoxGeometry(1, 1, 1)), std({ color: 0xD9402E, roughness: 0.7 }), 40), ringGeo = keep(new T.RingGeometry(0.4, 0.5, 40).rotateX(-Math.PI / 2)), spot = new T.Mesh(ringGeo, plain({ color: 0xFFD75A, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false })), arrow = new T.Mesh(keep(new T.ConeGeometry(0.16, 0.3, 4)), std({ color: 0xFFD75A, emissive: 0xA87400 }));
     spot.renderOrder = 2; arrow.rotation.x = Math.PI; scene.add(spot, arrow);
 
     // ---------- Aletler ----------
@@ -232,6 +300,18 @@ export function createScene(stage, day) {
         damla: kit(k => k.add(tube(0.075, 0.085, 0.2), 0xC98A3C, 0, 0.2, 0).add(tube(0.05, 0.06, 0.1), C.white, 0, 0.34, 0).add(tube(0.028, 0.012, 0.12), C.white, 0, 0.05, 0), glossy),
         surup: kit(k => k.add(orb(1), C.steel, 0, 0, 0, { s: [0.1, 0.035, 0.075] }).add(orb(1), 0xE8455F, 0, 0.014, 0, { s: [0.08, 0.026, 0.058] }).add(soft(0.3, 0.02, 0.04, 0.01), C.steel, 0.22, 0.05, 0, { r: [0, 0, 0.3] }), glossy)
     });
+    Object.assign(tools, {
+        kirp: kit(k => { k.add(soft(0.17, 0.4, 0.15, 0.06), C.deep, 0, 0.2, 0).add(soft(0.18, 0.09, 0.16, 0.03), C.sun, 0, 0.13, 0).add(soft(0.22, 0.07, 0.13, 0.02), C.steel, 0, -0.03, 0); for (let i = 0; i < 7; i++) k.add(soft(0.018, 0.09, 0.03, 0.006), 0xDDE4EA, -0.09 + i * 0.03, -0.09, 0); }, glossy),
+        firca: kit(k => k.add(soft(0.36, 0.09, 0.2, 0.04), C.wood, 0, 0.06, 0).add(soft(0.12, 0.04, 0.22, 0.02), C.coral, 0, 0.12, 0).add(soft(0.32, 0.1, 0.16, 0.02), 0xF3E3BE, 0, -0.03, 0)),
+        kazi: kit(k => k.add(tube(0.032, 0.026, 0.3), C.coral, 0, 0.26, 0).add(tube(0.014, 0.014, 0.12), C.steel, 0, 0.06, 0).add(tube(0.013, 0.007, 0.1), C.steel, 0, 0.01, -0.035, { r: [1.1, 0, 0] }), glossy),
+        yagla: kit(k => k.add(tube(0.026, 0.03, 0.3), C.wood, 0, 0.24, 0).add(tube(0.045, 0.045, 0.06), C.steel, 0, 0.08, 0).add(orb(1), 0xD9912C, 0, 0.0, 0, { s: [0.055, 0.085, 0.04] }), glossy)
+    });
+    tools.sil = tools.firca;
+    // Toynağın tabanındaki çamur, toz ve yağ; her nokta fırça geçtikçe değişir
+    const CELLS = Array.from({ length: 46 }, (_, i) => { const a = i * 2.4, r = Math.sqrt((i + 0.4) / 46) * 0.06; return [Math.cos(a) * r, Math.sin(a) * r]; }), sole = new T.Matrix4(), hoofAt = new T.Vector3(), cellAt = new T.Matrix4();
+    const grit = rooms.bahce && [many(keep(new T.IcosahedronGeometry(0.0145, 1)), std({ color: 0x6B4526, roughness: 1 }), 46), many(keep(new T.CylinderGeometry(0.013, 0.013, 0.0016, 8)), std({ color: 0xB79A70, roughness: 1, transparent: true, opacity: 0.8 }), 46), many(keep(new T.CylinderGeometry(0.0125, 0.0125, 0.0012, 10)), std({ color: 0xFFD98A, roughness: 0.02, metalness: 0.2, transparent: true, opacity: 0.42 }), 46)];
+    let hoof = null;
+    const hoofOf = (id) => hoof?.id === id ? hoof : (hoof = { id, dirt: new Float32Array(46).fill(1), dust: new Float32Array(46).fill(1), oil: new Float32Array(46) });
     const ball = kit(k => k.add(orb(0.13), C.coral).add(new T.TorusGeometry(0.128, 0.018, 8, 28), C.white).add(new T.TorusGeometry(0.128, 0.018, 8, 28), C.white, 0, 0, 0, { r: [0, Math.PI / 2, 0] }));
     ball.visible = false;
     tools.durula = tools.su;
@@ -250,7 +330,7 @@ export function createScene(stage, day) {
 
     /** Bakım yerindeki hayvanın duruşu */
     const penSpot = (g) => ({ x: PENS[g.slot].x, y: 0.19, z: PENS[g.slot].z, turn: 0.22 });
-    const perch = (need) => need === 'sevgi' || need === 'yuva' ? penSpot(run.care.guest) : need === 'bak' ? { x: vet.x, y: 0.7, z: vet.z + 0.05, turn: 0.95 } : need === 'oyna' ? { x: yard.x, y: 0, z: yard.z, turn: 0, free: true } : need === 'tara' ? { x: desk.x, y: 0.7, z: desk.z + 0.05, turn: 0.95 } : need === 'yika' ? { x: tub.x, y: 0.31, z: tub.z + 0.05, turn: 0.95 } : { x: meal.x - 0.16, y: 0.14, z: meal.z + 0.04, turn: Math.PI / 2 };
+    const perch = (need) => need === 'sevgi' || need === 'yuva' ? penSpot(run.care.guest) : need === 'kirk' ? { x: SHEAR_AT.x, y: 0.2, z: SHEAR_AT.z, turn: 0.95 } : need === 'nal' ? { x: BARN.x, y: 0.14, z: BARN.z - 0.2, turn: 0 } : need === 'bak' ? { x: vet.x, y: 0.7, z: vet.z + 0.05, turn: 0.95 } : need === 'oyna' ? { x: yard.x, y: 0, z: yard.z, turn: 0, free: true } : need === 'tara' ? { x: desk.x, y: 0.7, z: desk.z + 0.05, turn: 0.95 } : need === 'yika' ? { x: tub.x, y: 0.31, z: tub.z + 0.05, turn: 0.95 } : { x: meal.x - 0.16, y: 0.14, z: meal.z + 0.04, turn: Math.PI / 2 };
     /** Hayvanın yüzey noktalarının ekrandaki yeri; fırça buna göre boyar */
     const spots = (pet) => {
         const r = pet.rig, p = r.mesh.geometry.attributes.position, b = r.mesh.geometry.attributes.aBone; r.mesh.updateMatrixWorld();
@@ -261,7 +341,7 @@ export function createScene(stage, day) {
     /** Aleti parmağın altında, hayvanın hemen önünde tutar */
     const hold = (id, px, py, hit) => {
         point.set(px / view.w * 2 - 1, 1 - py / view.h * 2, 0.5).unproject(camera).sub(camera.position).normalize();
-        const s = perch(run.care.need), depth = Math.hypot(camera.position.x - s.x, camera.position.y - s.y - 0.4, camera.position.z - s.z) - 0.55;
+        const s = perch(run.care.need), near = run.care.need === 'nal', at = near ? hoofAt.setFromMatrixPosition(sole) : null, depth = near ? camera.position.distanceTo(at) - 0.05 : Math.hypot(camera.position.x - s.x, camera.position.y - s.y - 0.4, camera.position.z - s.z) - 0.55;
         tool = { id, x: camera.position.x + point.x * depth, y: camera.position.y + point.y * depth, z: camera.position.z + point.z * depth, hit, age: 0 };
     };
     const person = (id, who) => { const o = new Person(scene, OWNERS[who % OWNERS.length], 1.1 + (who % 3) * 0.03); owners.set(id, o); return o; };
@@ -292,11 +372,12 @@ export function createScene(stage, day) {
             const key = `${breed}|${who}|${who === null ? 0 : tone}`;
             if (photos.has(key)) return photos.get(key);
             const small = new T.Scene(), lens = new T.PerspectiveCamera(26, 1, 0.1, 30), wide = who !== null, light = new T.DirectionalLight(0xFFE9C8, 1.9), size = 260;
-            small.background = new T.Color([0xF9D9B8, 0xCDE6F3, 0xD9EBCB, 0xEAD9F4][(GUEST_ORDER.indexOf(breed) + (wide ? who : 0)) % 4]);
+            const farm = { koyun: [0.95, 3.5, 0.44], midilli: [1.25, 4.6, 0.66], tavuk: [0.62, 2.1, 0.3] }[breed];
+            small.background = new T.Color([0xF9D9B8, 0xCDE6F3, 0xD9EBCB, 0xEAD9F4][(FRIENDS.indexOf(breed) + (wide ? who : 0)) % 4]);
             studio(renderer, small, { name: 'petshop', intensity: 0.42, wall: 0xF6E6CE, floor: 0xC99B6B }); small.add(new T.HemisphereLight(0xFFF8EC, 0xC9A47E, 1), light); light.position.set(-2, 4, 4);
-            const pet = new Pet(small, breed), pose = (o, act) => { for (let i = 0; i < 40; i++) o.update(1 / 30, { act }); }; let owner = null;
-            pet.t = 1.2; pet.blink = 9; pose(pet, 'otur'); pet.mesh.rotation.y = wide ? 0.25 : 0.5;
-            if (wide) { pet.wear('fular', tone); pet.update(0.01, { act: 'otur' }); owner = new Person(small, OWNERS[who % OWNERS.length], 1.1); owner.blink = 9; pose(owner, 'dur'); owner.mesh.position.set(-0.42, 0, -0.35); owner.mesh.rotation.y = 0.25; pet.mesh.position.x = 0.3; lens.position.set(0, 1.05, 4.3); lens.lookAt(0, 0.66, 0); } else { lens.position.set(0, 0.95, 2.9); lens.lookAt(0.02, 0.4, 0); }
+            const pet = makePet(small, breed), pose = (o, act) => { for (let i = 0; i < 40; i++) o.update(1 / 30, { act }); }; let owner = null;
+            pet.t = 1.2; pet.blink = 9; if (breed === 'koyun') pet.rig.fill(0, 0, 0, 1, pet.face); pose(pet, farm ? 'dur' : 'otur'); pet.mesh.rotation.y = wide ? 0.25 : farm ? 0.75 : 0.5;
+            if (wide) { pet.wear('fular', tone); pet.update(0.01, { act: 'otur' }); owner = new Person(small, OWNERS[who % OWNERS.length], 1.1); owner.blink = 9; pose(owner, 'dur'); owner.mesh.position.set(-0.42, 0, -0.35); owner.mesh.rotation.y = 0.25; pet.mesh.position.x = 0.3; lens.position.set(0, 1.05, 4.3); lens.lookAt(0, 0.66, 0); } else if (farm) { lens.position.set(0, farm[0], farm[1]); lens.lookAt(0.02, farm[2], 0); } else { lens.position.set(0, 0.95, 2.9); lens.lookAt(0.02, 0.4, 0); }
             renderer.setPixelRatio(1); renderer.setSize(size, size, false); renderer.render(small, lens);
             const url = renderer.domElement.toDataURL('image/webp', 0.86); photos.set(key, url);
             pet.dispose(); owner?.dispose(); light.dispose(); api.size(); renderer.render(scene, camera);
@@ -316,6 +397,12 @@ export function createScene(stage, day) {
             point.project(camera); const d = Math.hypot((point.x + 1) / 2 * view.w - px, (1 - point.y) / 2 * view.h - py), near = Math.max(0, 1 - d / (Math.min(view.w, 460) * 0.3));
             hold(id, px, py, near > 0.45); return near;
         },
+        /** Dokunulan folluğun numarası ya da -1 */
+        nest(px, py) { let best = -1, far = Math.min(view.w, 460) * 0.24; NESTS.forEach(([x, y], i) => { point.set(COOP.x + x, y + 0.2, COOP.z + 0.3).project(camera); const d = Math.hypot((point.x + 1) / 2 * view.w - px, (1 - point.y) / 2 * view.h - py); if (d < far) { far = d; best = i; } }); return best; },
+        egg(i) { const [x, y] = NESTS[i]; burst('star', COOP.x + x, y + 0.25, COOP.z + 0.55, 6, 1.2, { s: 0.13, color: 0xE8B040, life: 0.5 }); },
+        peck(i) { const [x, y] = NESTS[i]; burst('tuft', COOP.x + x, y + 0.4, COOP.z + 0.5, 7, 0.8, { g: 1.6, s: 0.02, color: 0xF6F0E4, life: 0.9 }); },
+        sold2(n) { burst('coin', COOP.x, 1, COOP.z + 0.7, Math.min(9, n + 3), 1.4, { g: 6, s: 1, life: 0.9, to: run.me }); },
+        groomed(g) { const p = pets.get(g.id); if (!p) return; const { x, y, z } = p.mesh.position; burst('star', x, y + 0.7, z + 0.4, 14, 1.7, { s: 0.16, color: 0xE8B040, life: 0.7 }); api.hearts(x, y + 0.8, z + 0.2, 7); tool = null; },
         shopper(g) { owners.set(g.id, new Person(scene, OWNERS[g.who % OWNERS.length], 1.1 + (g.who % 3) * 0.03)); swing = 1.6; },
         sold(g) { burst('coin', g.x, 1.1, g.z - 0.5, 8, 1.4, { g: 6, s: 1, life: 0.9, to: run.me }); api.hearts(g.x, 1.5, g.z, 3); },
         filled() { const { raf } = shop; burst('star', raf.x, 1.3, raf.z + 0.6, 8, 1.4, { s: 0.2, color: 0xE8B040, life: 0.5 }); },
@@ -327,13 +414,18 @@ export function createScene(stage, day) {
         rub(px, py, dt) {
             const pet = subject(), c = run.care;
             if (!pet || c.state !== 'firca') return 0;
+            if (c.need === 'nal') {
+                const h = hoofOf(c.guest.id), id = STEPS.nal[c.step].id, r = Math.min(view.w, 460) * 0.1 * brush(run.shop, 'nal'); let hit = false; pet.mesh.updateMatrixWorld(); pet.sole(sole);
+                CELLS.forEach(([x, z], i) => { point.set(x, 0, z).applyMatrix4(sole).project(camera); const d = Math.hypot((point.x + 1) / 2 * view.w - px, (1 - point.y) / 2 * view.h - py); if (d > r) return; hit = true; const v = dt * 4.2 * (1 - (d / r) ** 2 * 0.6); if (id === 'kazi') { if (h.dirt[i] > 0 && Math.random() < dt * 5) { point.set(x, 0, z).applyMatrix4(sole); spawn('crumb', point.x, point.y, point.z + 0.03, { vx: (Math.random() - 0.5) * 0.6, vy: 0.4, vz: 0.4, g: 5, life: 0.7, s: 0.42 }); } h.dirt[i] = Math.max(0, h.dirt[i] - v); } else if (id === 'sil') h.dust[i] = Math.max(0, h.dust[i] - v); else h.oil[i] = Math.min(1, h.oil[i] + v); });
+                hold(id, px, py, hit); return api.part();
+            }
             const id = STEPS[c.need][c.step].id, r = Math.min(view.w, 460) * 0.15 * brush(run.shop, c.need), at = spots(pet), a = pet.rig.care.array, f = pet.face; let hit = false;
             for (let i = 0; i < pet.rig.soft; i++) {
                 const d = Math.hypot(at[i * 2] - px, at[i * 2 + 1] - py);
                 if (d > r) continue;
                 hit = true;
                 const v = 255 * dt * 5.5 * (1 - (d / r) ** 2 * 0.7), k = i * 4;
-                if (id === 'su') a[k + 2] = Math.min(255, a[k + 2] + v); else if (id === 'kopuk') { a[k + 1] = Math.min(255 * f[i], a[k + 1] + v); a[k] = Math.max(a[k] > 80 ? 80 : 0, a[k] - v * 0.5); } else if (id === 'durula') { a[k + 1] = Math.max(0, a[k + 1] - v); a[k] = Math.max(0, a[k] - v); } else if (id === 'tara') { if (a[k + 3] > 128) a[k + 3] = Math.max(128 * Math.min(1, f[i]), a[k + 3] - v * 0.6); } else if (id === 'kes') a[k + 3] = Math.max(0, a[k + 3] - v * 0.6); else a[k + 2] = Math.max(0, a[k + 2] - v);
+                if (id === 'su') a[k + 2] = Math.min(255, a[k + 2] + v); else if (id === 'kopuk') { a[k + 1] = Math.min(255 * f[i], a[k + 1] + v); a[k] = Math.max(a[k] > 80 ? 80 : 0, a[k] - v * 0.5); } else if (id === 'durula') { a[k + 1] = Math.max(0, a[k + 1] - v); a[k] = Math.max(0, a[k] - v); } else if (id === 'tara') { if (a[k + 3] > 128) a[k + 3] = Math.max(128 * Math.min(1, f[i]), a[k + 3] - v * 0.6); } else if (id === 'kes') a[k + 3] = Math.max(0, a[k + 3] - v * 0.6); else if (id === 'kirp') { if (a[k + 3] > 64 * f[i]) a[k + 3] = Math.max(64 * f[i], a[k + 3] - v * 0.8); } else if (id === 'firca') a[k + 3] = Math.max(0, a[k + 3] - v * 0.4); else a[k + 2] = Math.max(0, a[k + 2] - v);
             }
             if (hit) pet.rig.care.needsUpdate = true;
             hold(id, px, py, hit);
@@ -343,15 +435,17 @@ export function createScene(stage, day) {
         part() {
             const pet = subject(), c = run.care;
             if (!pet || c.state !== 'firca') return 0;
+            if (c.need === 'nal') { const h = hoofOf(c.guest.id), l = [h.dirt, h.dust, h.oil][c.step], s = l.reduce((n, v) => n + v, 0) / l.length; return c.step === 2 ? s : 1 - s; }
             const id = STEPS[c.need][c.step].id, a = pet.rig.care.array, f = pet.face; let sum = 0, all = 0;
-            for (let i = 0; i < pet.rig.soft; i += 2) { const k = i * 4, w = id === 'kopuk' || id === 'tara' || id === 'kes' ? f[i] : 1; if (w < 0.3) continue; all += w; sum += id === 'su' ? a[k + 2] / 255 : id === 'kopuk' ? a[k + 1] / 255 : id === 'durula' ? w - Math.max(a[k], a[k + 1]) / 255 : id === 'tara' ? w * Math.min(1, 2 - a[k + 3] / 127.5 / w) : id === 'kes' ? w - Math.min(w, a[k + 3] / 128) : 1 - a[k + 2] / 255; }
+            for (let i = 0; i < pet.rig.soft; i += 2) { const k = i * 4, w = id === 'kopuk' || id === 'tara' || id === 'kes' || id === 'kirp' || id === 'firca' ? f[i] : 1; if (w < 0.3) continue; all += w; sum += id === 'su' ? a[k + 2] / 255 : id === 'kopuk' ? a[k + 1] / 255 : id === 'durula' ? w - Math.max(a[k], a[k + 1]) / 255 : id === 'tara' ? w * Math.min(1, 2 - a[k + 3] / 127.5 / w) : id === 'kes' ? w - Math.min(w, a[k + 3] / 128) : id === 'kirp' ? w * Math.min(1, (1 - a[k + 3] / 255 / w) / 0.74) : id === 'firca' ? w - Math.min(w, a[k + 3] / 64) : 1 - a[k + 2] / 255; }
             return all ? sum / all : 0;
         },
         /** Adım bitti: kalan yerler tamamlanır, ışıltı saçılır */
         stepDone(need, step, id) {
             const pet = pets.get(id); if (!pet) return;
             const a = pet.rig.care.array, f = pet.face;
-            for (let i = 0; i < pet.rig.soft; i++) { const k = i * 4; if (need === 'tara') a[k + 3] = step ? 0 : 128 * f[i]; else if (step === 0) a[k + 2] = 255; else if (step === 1) a[k + 1] = 255 * f[i]; else if (step === 2) a[k] = a[k + 1] = 0; else a[k + 2] = 0; }
+            if (need === 'nal') { const h = hoofOf(id); [h.dirt, h.dust, h.oil][step].fill(step === 2 ? 1 : 0); tool = null; pet.sole(sole); point.setFromMatrixPosition(sole); burst('star', point.x, point.y, point.z + 0.08, 8, 0.7, { s: 0.07, color: 0xE8B040, life: 0.6 }); return; }
+            for (let i = 0; i < pet.rig.soft; i++) { const k = i * 4; if (need === 'kirk') a[k + 3] = step ? 0 : 64 * f[i]; else if (need === 'tara') a[k + 3] = step ? 0 : 128 * f[i]; else if (step === 0) a[k + 2] = 255; else if (step === 1) a[k + 1] = 255 * f[i]; else if (step === 2) a[k] = a[k + 1] = 0; else a[k + 2] = 0; }
             pet.rig.care.needsUpdate = true; tool = null;
             const s = perch(need); burst('star', s.x, s.y + 0.5, s.z + 0.3, 8, 1.7, { s: 0.15, color: 0xE8B040, life: 0.6 });
             if (need === 'yika' && step === 2) { pet.shake = 1.1; burst('drop', s.x, 0.8, s.z, 46, 2.6, { g: 9, s: 0.03, life: 0.9 }); }
@@ -361,14 +455,17 @@ export function createScene(stage, day) {
         draw(dt, mode, mid = 1) {
             now += dt; const t = now, c = run.care, h = run.me, ready = mode === 'ready';
             for (const m of [blobs, leash, ...Object.values(kinds)]) m.count = 0;
+            const outside = garden.length > 0 && Math.max(aim.z, mode === 'play' ? h.z : 0) > 14; for (const o of garden) o.visible = outside; if (barn && c?.need === 'kirk') barn.visible = false;      // kırkma kamerası ahırın olduğu yerdedir
             // Kamera: dükkân görünüşü ya da bakım yakın çekimi
             const [mx, mz] = between(h, mid);
             if (c?.need === 'oyna') { const wide = Math.max(1, 0.62 / camera.aspect); eye.set(yard.x, 4.5 * wide, yard.z + 5.9 * wide); point.set(yard.x, 0.1, yard.z - 0.35); }
+            else if (c?.need === 'yumurta') { const far = Math.max(3.4, 1.28 / (Math.tan(20 * Math.PI / 180) * camera.aspect)); eye.set(COOP.x, 1.95, COOP.z + 0.45 + far); point.set(COOP.x, view.h < 430 ? 0.72 : 0.9, COOP.z + 0.4); }
+            else if (c?.need === 'nal') { const s = perch('nal'), wide = Math.max(1, 0.62 / camera.aspect), away = c.state === 'poz' ? 2.1 : view.h < 430 ? 1.95 : 1.42; eye.set(s.x + 0.2, 1.2, s.z + 0.82 + away * wide); point.set(s.x + 0.07, 0.8, s.z + 0.5); }
             else if (c?.guest?.pup) { const s = penSpot(c.guest), wide = Math.max(1, 0.62 / camera.aspect); eye.set(s.x + 0.28, 1.5 * wide, s.z + 3.1 * wide); point.set(s.x, 0.3, s.z); }
-            else if (c) { const s = STATIONS[c.need], w = c.need !== 'besle', high = c.need === 'tara' || c.need === 'bak' ? 0.36 : 0, wide = Math.max(1, 0.62 / camera.aspect), z = (w ? 2.85 : 3.3) * wide; eye.set(s.x + (w ? 0.45 : 0.25), (w ? 1.75 : 1.6) * wide ** 0.6 + high, s.z + z); point.set(s.x + (w ? 0.02 : 0.08), (w ? 0.42 : 0.24) + high, s.z); }
+            else if (c) { const s = STATIONS[c.need], w = c.need !== 'besle', high = c.need === 'kirk' ? 0.1 : c.need === 'tara' || c.need === 'bak' ? 0.36 : 0, wide = Math.max(1, 0.62 / camera.aspect), z = (w ? 2.85 : 3.3) * wide; eye.set(s.x + (w ? 0.45 : 0.25), (w ? 1.75 : 1.6) * wide ** 0.6 + high, s.z + z); point.set(s.x + (w ? 0.02 : 0.08), (w ? 0.42 : 0.24) + high, s.z); }
             else { const x = ready ? Math.sin(t * 0.25) * 0.7 : mx * 0.3, z = Math.max(-0.75, Math.min(B - 5.45, ready ? -0.75 + (B - 4.7) * (0.5 - Math.cos(t * 0.3) * 0.5) : mz - 0.6)); eye.set(x, view.back * 0.8 + 0.2, view.back * 0.6 + z); point.set(x, 0.2, z); }
             // Kısa ekranda bakım penceresi alta çok yer kaplar; hayvan yukarı kayar
-            if (c && view.h < 430) { const low = c.need === 'oyna' ? 0 : 0.24; eye.y -= low; point.y -= low; if (c.need === 'oyna') point.z += 0.8; }
+            if (c && view.h < 430) { const low = c.need === 'oyna' ? 0 : c.need === 'nal' ? 0.2 : 0.24; eye.y -= low; point.y -= low; if (c.need === 'oyna') point.z += 0.8; }
             const e = first ? 1 : 1 - Math.exp(-dt * (c ? 4.6 : 4)); from.lerp(eye, e); aim.lerp(point, e); first = false;
             camera.position.copy(from); camera.lookAt(aim); right.set(1, 0, 0).applyQuaternion(camera.quaternion); up.set(0, 1, 0).applyQuaternion(camera.quaternion);
             sun.position.set(-4.5, 10, 5.5 + aim.z); sun.target.position.set(0, 0, aim.z);
@@ -392,6 +489,29 @@ export function createScene(stage, day) {
                 }
                 for (const m of Object.values(goods)) { m.visible = m.count > 0; if (m.count) fresh(m.instanceMatrix, m.count * 16); }
             }
+            // Çırak kasanın arkasında; tavuklar bahçede gezinir ya da folluklarda oturur
+            if (clerk) { const [x, z] = shop.kasa.serve, busy = run.shoppers.some(s => s.state === 'kasa' && s.there); clerk.mesh.visible = Math.abs(aim.z - z) < 9; clerk.mesh.position.set(x, 0, z); clerk.mesh.rotation.y = 0; clerk.update(dt, { act: busy ? 'tut' : 'bekle' }); if (clerk.mesh.visible) blob(x, 0, z, 0.9); }
+            if (eggs) eggs.count = 0;
+            if (outside) {
+                const nests = c?.nests, sitting = nests ? nests.map((n, i) => n.hen ? i : -1).filter(i => i >= 0) : null;
+                hens.forEach((o, i) => {
+                    const m = o.body.mesh; let speed = 0, act = 'dur', turn;
+                    if (sitting) { const n = nests[sitting[i]], [x, y] = NESTS[sitting[i]], k = Math.min(1, dt * 9); if (!o.in) { o.in = true; o.x = COOP.x + x; o.z = COOP.z; } o.x += (COOP.x + x - o.x) * k; o.z += (COOP.z + (n.up ? -0.16 : 0.16) - o.z) * k; o.y += (y + (n.up ? 0.02 : 0) - o.y) * k; act = n.up ? n.t > 1.15 ? 'kalk' : 'dur' : 'yat'; turn = n.up ? 0.9 : 0.15; }
+                    else {
+                        if (o.in) { o.in = false; o.x = COOP.x - 1.6; o.z = COOP.z + 0.9 - i * 0.6; } o.y = 0;
+                        // Bakıcı yaklaşınca kaçar, yoksa gezip gagalar
+                        const dx = o.x - h.x, dz = o.z - h.z, near = Math.hypot(dx, dz); if (near < 0.85) { o.tx = Math.max(-1.35, Math.min(1.1, o.x + dx / (near || 1) * 1.3)); o.tz = Math.max(20.7, Math.min(26, o.z + dz / (near || 1) * 1.3)); o.rest = 0; o.run = 0.7; }
+                        o.run = Math.max(0, (o.run || 0) - dt); const x = o.tx - o.x, z = o.tz - o.z, d = Math.hypot(x, z);
+                        if (o.rest > 0) { o.rest -= dt; act = o.rest % 2.4 > 1 ? 'gagala' : 'dur'; if (o.rest <= 0) { o.tx = -1.35 + Math.random() * 2.45; o.tz = 20.7 + Math.random() * 5; } } else if (d < 0.08) o.rest = 1.5 + Math.random() * 3; else { speed = o.run ? 2 : 0.55; const s = Math.min(d, speed * dt); o.x += x / d * s; o.z += z / d * s; turn = Math.atan2(x, z); }
+                        blob(o.x, 0, o.z, 0.42);
+                    }
+                    m.visible = true; m.scale.setScalar(o.body.size * (sitting ? 0.84 : 1)); m.position.set(o.x, o.y, o.z); if (turn !== undefined) m.rotation.y = face(o, turn, Math.min(1, dt * 9)); o.body.update(dt, { act, speed });
+                });
+                NESTS.forEach(([x, y], i) => { const n = nests ? nests[i].eggs : c ? 0 : Math.floor(run.eggs / NESTS.length) + (i < run.eggs % NESTS.length); for (let e = 0; e < n; e++) { dummy.position.set(COOP.x + x + (e - (n - 1) / 2) * 0.17, y + 0.12, COOP.z + 0.3); dummy.rotation.set(0.25, 0, (e % 2 - 0.5) * 0.4); dummy.scale.setScalar(1); put(eggs); } });
+                if (c?.nests) for (let e = 0; e < c.got; e++) { dummy.position.set(COOP.x - 0.4 + e * 0.13, 0.1, COOP.z + 0.95); dummy.rotation.set(1.2, 0, e); dummy.scale.setScalar(0.9); put(eggs); }
+                eggs.visible = eggs.count > 0; fresh(eggs.instanceMatrix, Math.max(1, eggs.count) * 16);
+                const cut = c?.need === 'kirk' ? c.state === 'poz' || c.step ? 1 : c.state === 'firca' ? api.part() : 0 : 0; wool.visible = cut > 0.03; wool.scale.setScalar(0.4 + cut * 0.75);
+            } else for (const o of hens) o.body.mesh.visible = false;
             for (const f of run.families) { live.add(f.id); const o = owners.get(f.id) || person(f.id, f.who), [x, z] = between(f, mid), turn = f.state === 'bekle' ? -1.25 : Math.atan2(f.dx, f.dz); o.mesh.position.set(x, 0, z); o.mesh.rotation.y = face(o, turn, Math.min(1, dt * 9)); o.update(dt, { speed: f.pace, act: f.state === 'bekle' ? 'bekle' : 'dur' }); blob(x, 0, z, 0.9); child(f.id, f.who, o, f.pace, false, dt, live); }
             for (const g of [...run.guests, ...run.pups]) {
                 live.add(g.id);
@@ -400,7 +520,7 @@ export function createScene(stage, day) {
                 let o = owners.get(g.id), p = pets.get(g.id);
                 if (home && o) { o.dispose(); owners.delete(g.id); o = null; }
                 if (!home && !o) o = person(g.id, g.who);
-                if (!p && q.with !== 'gone') { p = new Pet(scene, q.breed, { care: true }); p.rig.fill(q.dirt, 0, 0, q.shag, p.face); p.ache(g.ache); pets.set(g.id, p); }
+                if (!p && q.with !== 'gone') { p = makePet(scene, q.breed, { care: true }); if (g.needs.includes('nal')) p.hoof(true); p.rig.fill(q.dirt, 0, 0, q.shag, p.face); p.ache(g.ache); pets.set(g.id, p); }
                 const [x, z] = between(g, mid), leaving = g.state === 'git';
                 if (o) { o.mesh.position.set(x, 0, z); o.mesh.rotation.y = face(o, g.state === 'bekle' ? -1.15 : Math.atan2(g.dx, g.dz), Math.min(1, dt * 9)); o.update(dt, { speed: g.pace, act: leaving && g.happy > 0.5 && g.z > DOOR.z + 2 && !g.pace ? 'sevin' : g.state === 'bekle' ? 'bekle' : q.with === 'owner' ? 'tut' : 'dur' }); blob(x, 0, z, 0.9); if (g.kid) child(g.id, g.who, o, g.pace, g.z > DOOR.z + 2, dt, live); }
                 if (!p || q.with === 'gone') continue;
@@ -412,7 +532,7 @@ export function createScene(stage, day) {
                 if (p.hop < 1) { p.hop = Math.min(1, p.hop + dt * 2.6); const k = p.hop, s = k * k * (3 - 2 * k); p.mesh.position.set(p.hx + (tx - p.hx) * s, p.hy + (ty - p.hy) * s + Math.sin(k * Math.PI) * 0.55, p.hz + (tz - p.hz) * s); if (p.hop >= 1 && at && c?.need === 'yika' && !nook) burst('drop', tx, 0.55, tz, 22, 1.7, { g: 8, s: 0.028, life: 0.7 }); } else p.mesh.position.set(tx, ty, tz);
                 p.mesh.rotation.y = face(p, at ? at.turn + (g.mood === 'oyuncu' && c?.state === 'firca' && !nook ? Math.sin(t * 1.4) * 0.38 : 0) : Math.atan2(q.dx, q.dz), Math.min(1, dt * 10));
                 p.shake = Math.max(0, (p.shake || 0) - dt); p.joy = Math.max(0, (p.joy || 0) - dt);
-                const act = p.shake ? 'silkelen' : p.joy || (at && c?.guest === g && c.state === 'poz') ? 'sevin' : pen ? c?.guest === g ? c.state === 'sev' ? g.pup.trust ? 'yikan' : 'urk' : 'dur' : g.mood === 'uykucu' ? 'uyu' : g.mood === 'oyuncu' && Math.sin(t * 0.8 + g.id) > 0.3 ? 'sevin' : g.mood === 'urkek' && g.pup.trust < 2 ? 'urk' : 'otur' : nook ? g.needs.length || g.state === 'bekle' ? 'otur' : 'uyu' : at?.free ? 'dur' : at && c.state === 'sev' ? 'urk' : at ? c.need !== 'besle' ? 'yikan' : c.state === 'ye' ? 'ye' : 'dur' : q.with === 'owner' && g.state === 'bekle' && !q.pace ? g.mood === 'uykucu' ? 'uyu' : g.mood === 'oyuncu' && Math.sin(t * 0.9 + g.id) > 0.35 ? 'sevin' : g.mood === 'urkek' && Math.sin(t * 0.7 + g.id) > 0 ? 'urk' : 'otur' : 'dur';
+                const act = p.shake ? 'silkelen' : p.joy || (at && c?.guest === g && c.state === 'poz') ? 'sevin' : pen ? c?.guest === g ? c.state === 'sev' ? g.pup.trust ? 'yikan' : 'urk' : 'dur' : g.mood === 'uykucu' ? 'uyu' : g.mood === 'oyuncu' && Math.sin(t * 0.8 + g.id) > 0.3 ? 'sevin' : g.mood === 'urkek' && g.pup.trust < 2 ? 'urk' : 'otur' : nook ? g.needs.length || g.state === 'bekle' ? 'otur' : 'uyu' : at?.free ? 'dur' : at && c.state === 'sev' ? 'urk' : at && c.need === 'nal' ? 'toynak' : at && c.need === 'kirk' ? 'dur' : at ? c.need !== 'besle' ? 'yikan' : c.state === 'ye' ? 'ye' : 'dur' : q.with === 'owner' && g.state === 'bekle' && !q.pace ? g.mood === 'uykucu' ? 'uyu' : g.mood === 'oyuncu' && Math.sin(t * 0.9 + g.id) > 0.35 ? 'sevin' : g.mood === 'urkek' && Math.sin(t * 0.7 + g.id) > 0 ? 'urk' : g.farm ? Math.sin(t * 0.5 + g.id * 2) > -0.2 ? 'otla' : 'dur' : 'otur' : 'dur';
                 if (act === 'uyu' && dt && Math.random() < dt * 0.9) spawn('zed', p.mesh.position.x + 0.2, p.mesh.position.y + 0.5, p.mesh.position.z + 0.1, { vy: 0.35, vx: 0.12, life: 1.7, s: 0.2, a: 0 });
                 p.update(dt, { act, speed: at && !at.free ? 0 : q.pace, nod: at && !nook && c.need === 'besle' && c.state !== 'ye' ? 0.35 : 0, look: at && !nook && c.need !== 'besle' ? Math.sin(t * 0.6) * 0.35 : 0 });
                 if (!at) blob(p.mesh.position.x, 0, p.mesh.position.z, 0.85 * p.size);
@@ -425,6 +545,12 @@ export function createScene(stage, day) {
 
             // Aletler ve bakım etkileri
             for (const m of Object.values(tools)) m.visible = false;
+            if (grit) {
+                for (const m of grit) m.count = 0;
+                const p = c?.need === 'nal' && subject();
+                if (p && c.state !== 'sev') { const l = hoofOf(c.guest.id); p.mesh.updateMatrixWorld(); p.sole(sole); [l.dirt, l.dust, l.oil].forEach((v, n) => CELLS.forEach(([x, z], i) => { const s = v[i]; if (s < 0.04 || (n === 1 && c.step > 1)) return; dummy.position.set(x, n ? -0.003 - n * 0.001 : -0.004, z); dummy.rotation.set(0, i, 0); dummy.scale.set(s, n ? 1 : s * (0.7 + i % 3 * 0.25), s); dummy.updateMatrix(); grit[n].setMatrixAt(grit[n].count++, cellAt.multiplyMatrices(sole, dummy.matrix)); })); }
+                for (const m of grit) { m.visible = m.count > 0; if (m.count) fresh(m.instanceMatrix, m.count * 16); }
+            }
             ball.visible = Boolean(c?.ball);
             if (c?.ball) { const b = c.ball, k = Math.min(1, b.t / 0.7), p = subject(); if (c.phase === 'don' && p) ball.position.set(p.mesh.position.x + Math.sin(p.turn) * 0.62, 0.42, p.mesh.position.z + Math.cos(p.turn) * 0.62); else ball.position.set(yard.x + (b.x - yard.x) * k, 0.13 + (1 - k) * 0.9 + Math.sin(k * Math.PI) * 0.9 + Math.abs(Math.sin(Math.max(0, b.t - 0.7) * 9)) * 0.2 * Math.max(0, 1.4 - b.t), yard.z + 1.2 + (b.z - yard.z - 1.2) * k); ball.rotation.set(-b.t * 9, b.t * 3, 0); blob(ball.position.x, 0, ball.position.z, 0.4); }
             // Muayenede bulunan yer yanıp söner
@@ -435,9 +561,9 @@ export function createScene(stage, day) {
                 if (dt && tool.id === 'stetoskop' && busy && Math.random() < dt * 5) spawn('heart', tool.x, tool.y + 0.12, tool.z, { vy: 0.5, life: 0.6, s: 0.13, a: 0 });
             }
             if (tool && c?.state === 'firca' && (tool.age += dt) < 0.25) {
-                const m = tools[tool.id], s = perch(c.need), hair = tool.id === 'tara' || tool.id === 'kes'; m.visible = true;
-                const shower = tool.id === 'su' || tool.id === 'durula'; m.position.set(tool.x, tool.y + (shower ? 0.34 : tool.id === 'kurut' ? 0.3 : 0), tool.z + (shower ? 0.1 : 0)); m.rotation.set(shower ? -0.35 : tool.id === 'kurut' ? -0.5 : 0.7, 0, tool.id === 'kopuk' ? Math.sin(t * 22) * 0.18 : tool.id === 'kes' ? 0.5 + Math.sin(t * 26) * 0.16 : 0);
-                if (dt && hair && tool.hit && Math.random() < (tool.id === 'kes' ? 0.7 : 0.35)) spawn('tuft', tool.x + (Math.random() - 0.5) * 0.25, tool.y - 0.05, tool.z, { vx: (Math.random() - 0.5) * 0.9, vy: 0.5 + Math.random() * 0.5, vz: 0.3, g: 2.6, life: 1.3, s: 0.014 + Math.random() * 0.016, color: FUR[c.guest.pet.breed] });
+                const m = tools[tool.id], s = perch(c.need), sheep = c.need === 'kirk', hair = tool.id === 'tara' || tool.id === 'kes' || sheep; m.visible = true; m.scale.setScalar(c.need === 'nal' ? 0.42 : tool.id === 'firca' ? 0.7 : 1);
+                const shower = tool.id === 'su' || tool.id === 'durula'; m.position.set(tool.x, tool.y + (shower ? 0.34 : tool.id === 'kurut' ? 0.3 : 0), tool.z + (shower ? 0.1 : 0)); m.rotation.set(shower ? -0.35 : tool.id === 'kurut' ? -0.5 : 0.7, 0, tool.id === 'kopuk' ? Math.sin(t * 22) * 0.18 : tool.id === 'kes' ? 0.5 + Math.sin(t * 26) * 0.16 : tool.id === 'kirp' ? 0.25 + Math.sin(t * 60) * 0.03 : c.need === 'nal' ? 0.5 + Math.sin(t * 14) * 0.12 * (tool.hit ? 1 : 0) : 0);
+                if (dt && hair && tool.hit && Math.random() < (tool.id === 'kes' || tool.id === 'kirp' ? 0.7 : 0.35)) spawn('tuft', tool.x + (Math.random() - 0.5) * 0.25, tool.y - 0.05, tool.z, { vx: (Math.random() - 0.5) * 0.9, vy: 0.5 + Math.random() * 0.5, vz: 0.3, g: 2.6, life: 1.3, s: (0.014 + Math.random() * 0.016) * (tool.id === 'kirp' ? 2.1 : 1), color: FUR[c.guest.pet.breed] });
                 if (dt && shower) for (let i = 0; i < few(4); i++) spawn('drop', m.position.x + (Math.random() - 0.5) * 0.2, m.position.y - 0.06, m.position.z + (Math.random() - 0.5) * 0.16, { vy: -2.4, vz: -0.9, vx: (Math.random() - 0.5) * 0.4, g: 5, s: 0.02, long: 2.4, life: 0.34 });
                 if (dt && tool.id === 'kopuk' && tool.hit && Math.random() < 0.4) spawn('bubble', tool.x + (Math.random() - 0.5) * 0.3, tool.y, tool.z, { vy: 0.35 + Math.random() * 0.4, vx: (Math.random() - 0.5) * 0.4, life: 1.5, s: 0.06 + Math.random() * 0.12 });
                 if (dt && tool.id === 'kurut') { if (Math.random() < 0.5) spawn('smoke', m.position.x, m.position.y - 0.28, m.position.z, { vy: -0.7, vz: -0.8, vx: (Math.random() - 0.5) * 0.5, life: 0.4, s: 0.22, color: 0xFFF6E4 }); if (tool.hit && Math.random() < 0.12) spawn('star', tool.x, tool.y - 0.1, tool.z, { vy: 0.4, life: 0.5, s: 0.16, color: 0xFFF2B0 }); }
@@ -472,7 +598,7 @@ export function createScene(stage, day) {
         },
         happy(id) { const p = pets.get(id); if (p) { p.joy = 1.3; api.hearts(p.mesh.position.x, 0.8, p.mesh.position.z, 5); } },
         dispose() {
-            keeper.dispose(); for (const o of [...owners.values(), ...pets.values()]) o.dispose();
+            keeper.dispose(); clerk?.dispose(); for (const o of hens) o.body.dispose(); for (const o of [...owners.values(), ...pets.values()]) o.dispose();
             sun.shadow.map?.dispose(); sun.dispose();
             for (const x of trash) x.dispose?.();
             renderer.renderLists.dispose(); renderer.domElement.remove();
