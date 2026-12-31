@@ -778,3 +778,39 @@ test('öğün düzeltme ve şüpheli kayıtlar', async () => {
     const bad = F.suspectLogs([beer, { name: 'Bira', kcal: 430, amount: 1000 }, { name: 'Bira', kcal: 86, amount: 200 }, { name: 'Kek', kcal: 100, amount: 100, protein: 5, karb: 50, yag: 20 }, { name: 'Elma', kcal: 95, amount: 180 }]);
     assert.deepEqual(bad.map(b => [b.log.name, b.log.amount]), [['Bira', 1000], ['Bira', 200], ['Kek', 100]]);
 });
+test('porsiyon: düzeltmeden öğrenilir, genel ölçünün önüne geçer', async () => {
+    const F = await import('../food-ref.js'), mine = [{ name: 'Bira', unit: 'tek', grams: 330 }, { name: 'Hamsili pilav', unit: 'tabak', grams: 250 }];
+    const kcal = (foodName, amountText, o = {}, opt = {}) => F.checkFoodArgs({ foodName, amountText, grams: 200, kcal: 360, source: 'tahmin', ...o }, { portions: mine, ...opt }).kcal;
+    assert.equal(kcal('Bira', 'iki'), 284);
+    assert.equal(kcal('Efes', 'iki'), 284);
+    assert.equal(kcal('Bira', 'iki 50 cl'), 430);
+    assert.equal(kcal('Bira', 'bir porsiyon'), 142);
+    assert.equal(kcal('Bira', '', { grams: 1000 }, { photo: true }), 430);
+    assert.equal(kcal('Hamsili pilav', 'bir tabak'), 450);
+    assert.equal(kcal('Bira', 'bir porsiyon', {}, { portions: [] }), 215);
+    assert.equal(kcal('Ekmek', 'yarım', {}, { portions: [{ name: 'Ekmek', unit: 'dilim', grams: 40 }] }), 331);
+    assert.deepEqual([F.portionFrom("2 tane 33'lük"), F.portionFrom('250 gram'), F.portionFrom('tabak 250 gram', true), F.portionFrom('iki', true)], [{ unit: 'tek', grams: 330 }, null, { unit: 'tabak', grams: 250 }, null]);
+    assert.match(F.referenceRows('bira', 'iki', mine)[0], /284 kcal/);
+    // Tabloda olmayan yemek güçlü modele gider, bilinen besin ve su gitmez
+    for (const s of ['hamsili pilav yedim', 'iki yumurta ve bir tabak karnıyarık yedim', 'mantarlı risotto kaç kalori']) assert.equal(F.hasUnknownFood(s), true, s);
+    for (const s of ['iki bira içtim', 'akşam 2 dilim ekmek ve bir yumurta yedim', '250 ml su içtim', 'bugün ne yesem', 'markete 250 lira harcadım', 'iki bira kaç kalori']) assert.equal(F.hasUnknownFood(s), false, s);
+});
+test('gerçek harcama: öğün ve kilo değişiminden, yetersiz kayıtta sayı vermez', async () => {
+    const { estimateEnergy } = await import('../energy.js'), day = (n) => U.formatLocalDateYMD(new Date(2026, 11, 31 - n)), eat = (kcal, n = 28) => Object.fromEntries(Array.from({ length: n }, (_, i) => [day(i + 1), kcal]));
+    const kilo = (perDay) => [28, 21, 14, 7, 1].map(n => ({ dateStr: day(n), weight: 60 - perDay * (28 - n) }));
+    // Günde 1500 kcal ve haftada 0,5 kg kayıp: 1500 + 550
+    const r = estimateEnergy(eat(1500), kilo(0.5 / 7), day(0));
+    assert.deepEqual([r.ok, r.tdee, r.perWeek], [true, 2050, -0.5]);
+    assert.equal(estimateEnergy(eat(2000), kilo(0), day(0)).tdee, 2000);
+    // Bugünün yarım kaydı ve eksik yazılmış gün ortalamayı bozmaz
+    assert.equal(estimateEnergy({ ...eat(2000), [day(0)]: 100, [day(3)]: 300 }, kilo(0), day(0)).tdee, 2000);
+    assert.equal(estimateEnergy(eat(2000), kilo(0).slice(0, 3), day(0)).ok, false);
+    assert.equal(estimateEnergy(eat(2000, 8), kilo(0), day(0)).ok, false);
+    assert.equal(estimateEnergy({}, [], day(0)).missing.length, 3);
+    assert.equal(estimateEnergy(eat(700), kilo(0), day(0)).ok, false);
+});
+test('fotoğraf: önce güçlü model, hakkı dolunca hızlı model', async () => {
+    const P = await import('../photoCaloriesCore.js'), body = { candidates: [{ content: { parts: [{ text: JSON.stringify({ items: [{ name: 'Bira', grams: 500, kcal: 100, protein: 1, karb: 5, yag: 0 }] }) }] } }] };
+    const go = async (strongStatus, strong = true) => { const seen = []; let limited = 0; const r = await P.analyzeFoodPhotoWithGemini({ base64Jpeg: 'AAAA', apiKey: 'k', retryDelays: [1, 1, 1], strong, onStrongLimit: () => limited++, fetchFn: async (url) => { const m = /models\/([^:]+)/.exec(url)[1], status = m === P.PHOTO_PRIMARY_MODEL ? strongStatus : 200; seen.push(m); return { ok: status === 200, status, json: async () => status === 200 ? body : { error: { message: 'quota' } } }; } }); return [seen.length, limited, r.totals.kcal]; };
+    assert.deepEqual([await go(200), await go(429), await go(400), await go(200, false)], [[1, 0, 215], [2, 1, 215], [2, 0, 215], [1, 0, 215]]);
+});

@@ -105,6 +105,8 @@ mountScreen(/* html */`
                     </div>
                     <button type="button" id="calories-goal-plus" class="mzr-round" aria-label="Artır"><span class="material-symbols-rounded">add</span></button>
                 </div>
+                <p id="calories-goal-energy" class="mzr-note" role="status"></p>
+                <button type="button" id="calories-goal-use" class="mzr-btn mzr-secondary hidden"></button>
                 <div class="mzr-group">
                     <div class="mzr-row">
                         <span class="mzr-row-label">Protein</span>

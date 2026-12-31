@@ -124,11 +124,11 @@ export function parseAmount(text) {
     let t = ` ${plain(text)} `;
     t = t.replace(/(\d),(\d)/g, '$1.$2').replace(/ (on )?(yarim|ceyrek|bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|on)(?= )/g, (_, ten, w) => ` ${(ten ? 10 : 0) + WORDS[w]}`)
         .replace(/(\d+(?:\.\d+)?) bucuk/g, (_, n) => String(Number(n) + 0.5));
-    let each = 0;
+    let each = 0, sizeWord = false;
     t = t.replace(/(\d+(?:\.\d+)?) ?(kilogram|kilo|kg|gram|gr|mililitre|ml|santilitre|cl|litre|lt|l|g)(?:l[iu]k)?(?= |[,.;)])/, (_, n, u) => { each = Number(n) * MASS[u]; return ' '; });
-    if (!each) t = t.replace(/(\d+) ?l[iu]k(?= |[,.;)])/, (_, n) => { each = Number(n) <= 100 ? Number(n) * 10 : Number(n); return ' '; });      // 33'lük, 50'lik: santilitre
+    if (!each) t = t.replace(/(\d+) ?l[iu]k(?= |[,.;)])/, (_, n) => { each = Number(n) <= 100 ? Number(n) * 10 : Number(n); sizeWord = true; return ' '; });      // 33'lük, 50'lik: santilitre
     const n = /\d+(?:\.\d+)?/.exec(t), count = n ? Number(n[0]) : null;
-    return { count, unit: UNITS.find(u => t.includes(` ${u}`)) || null, grams: each ? each * (count || 1) : 0, sized: /\b(kucuk|buyuk|mini|az|ince|kalin|dev)\b/.test(t) };
+    return { count, unit: UNITS.find(u => t.includes(` ${u}`)) || null, grams: each ? each * (count || 1) : 0, each, sizeWord, sized: /\b(kucuk|buyuk|mini|az|ince|kalin|dev)\b/.test(t) };
 }
 
 const FILLER = new Set(['adet', 'tane', 'boy', 'kucuk', 'orta', 'buyuk', 'mini', 'bir', 'ince', 'kalin', 'az', ...Object.keys(WORDS), ...Object.keys(MASS)]);
@@ -143,12 +143,41 @@ export function findFood(name) {
     return null;
 }
 
-/** Miktarın gramı. trustGrams: fotoğrafta ölçüyü model görmüştür. */
-export function gramsFor(food, amount, modelGrams = 0, trustGrams = false) {
+const bare = (name) => nameTokens(name).filter(w => !FILLER.has(w)).join(' ');
+/** İki ad aynı besin mi: tabloda aynı satır ya da miktarsız aynı ad */
+export const sameFood = (a, b) => { const [x, y] = [findFood(a), findFood(b)]; return x || y ? x === y : Boolean(bare(a)) && bare(a) === bare(b); };
+/** Kullanıcının kendi porsiyonu varsa miktarın gramı, yoksa 0. portions: [{ name, unit, grams }] */
+export function ownGrams(portions, name, amount) {
+    if (amount.grams || amount.sized) return 0;             // ağırlık ya da 'büyük', 'küçük' söylendiyse o geçer
+    const mine = portions.filter(p => sameFood(p.name, name)), count = amount.count ?? 1, unit = amount.unit === 'porsiyon' ? null : amount.unit;
+    if (!unit && count < 1 && findFood(name)?.units.butun) return 0;       // 'yarım ekmek' dilim değildir
+    const hit = mine.find(p => p.unit === (unit || 'tek')) || (!unit && mine.length === 1 ? mine[0] : null);
+    return hit ? num(hit.grams) * count : 0;
+}
+/** Düzeltmeden öğrenilecek ölçü: "33'lük" gibi boy her zaman, düz gram yalnızca 'hep böyle' dendiyse */
+export function portionFrom(amountText, usual = false) {
+    const said = parseAmount(amountText || '');
+    return said.each >= 1 && said.each <= 3000 && (said.sizeWord || usual) ? { unit: said.unit || 'tek', grams: Math.round(said.each) } : null;
+}
+
+const ACT = /\b(yedim|yedik|yemistim|yemis|ictim|ictik|icmistim|atistirdim|kac kalori|kalorisi)/;
+const NOISE = /\b(bugun|dun|simdi|az once|sabah|ogle|oglen|ogleyin|aksam|gece|ogun|ogunde|kahvaltida|kahvalti|yemekte|yemeginde|yemegi|aksamki|sonra|biraz|bir de|ayrica|toplam|sadece|yedim|yedik|yemistim|yemis|ictim|ictik|icmistim|atistirdim|kac kalori|kalorisi|kalori|ne kadar|var|eder|yapar|ekle|kaydet)\b/g;
+/** Yenen besinlerden tabloda olmayan var mı; böyle mesajlarda tahmini güçlü model yapar */
+export function hasUnknownFood(text) {
+    const t = plain(text);
+    if (!ACT.test(t)) return false;
+    return t.split(/,|;|\+|\.\s|\bve\b|\bile\b|\byaninda\b/).map(s => s.replace(NOISE, ' ').trim()).filter(s => bare(s).length > 2 && !/^(su|suyu|suyum|her zamanki.*|ayni.*|hic.*|bir sey.*|ne|ilac.*|hap.*|vitamin.*|\w*mi|\w*mu)$/.test(bare(s)))
+        .some(s => !findFood(s));
+}
+
+/** Miktarın gramı. trustGrams: fotoğrafta ölçüyü model görmüştür. portions: kullanıcının kendi ölçüleri. */
+export function gramsFor(food, amount, modelGrams = 0, trustGrams = false, portions = []) {
     if (amount.grams) return amount.grams;
     if (trustGrams && modelGrams > 0) return modelGrams;
+    const own = ownGrams(portions, food.names[0], amount);
+    if (own) return own;
     const { units } = food, count = amount.count ?? 1;
-    const one = amount.unit ? units[amount.unit] : count < 1 && units.butun ? units.butun : units.tek;
+    const one = amount.unit ? units[amount.unit] ?? (amount.unit === 'porsiyon' ? units.tek : undefined) : count < 1 && units.butun ? units.butun : units.tek;
     if (!one || (amount.count === null && !amount.unit && modelGrams > 0)) return modelGrams > 0 ? modelGrams : (one || units.tek || 100) * count;
     const usual = one * count;
     return amount.sized && modelGrams >= usual * 0.4 && modelGrams <= usual * 2.5 ? modelGrams : usual;      // 'küçük', 'büyük' derken modelin gramı makulse kalır
@@ -169,20 +198,21 @@ export function saneKcal({ kcal, protein, carbs, fat }) {
  * addCalorieLog değerlerini denetler, düzeltilmiş kopyayı döndürür. Değer kullanıcıdan, etiketten ya da kayıttan geldiyse dokunmaz.
  * sources: bu sohbette gerçekten dayanağı olan kaynaklar; model tahminine 'kayit' derse geçmez.
  */
-export function checkFoodArgs(args, { sources = [], photo = false } = {}) {
+export function checkFoodArgs(args, { sources = [], photo = false, portions = [] } = {}) {
     const a = { ...args };
     delete a._note;
     if (sources.includes(a.source)) return a;
     const text = String(a.amountText || ''), food = findFood(a.foodName), said = parseAmount(text || a.foodName || '');
     // search_foods sonucu kullanıldıysa kullanıcının kendi besininin 100 g değeri tablodan önce gelir
     const looked = a.source === 'kayit' && sources.includes('arama') && num(a.kcalPer100) > 0;
-    if (food && looked) said.grams = gramsFor(food, said, num(a.grams), photo);
+    if (food && looked) said.grams = gramsFor(food, said, num(a.grams), photo, portions);
     else if (food) {
-        const grams = gramsFor(food, said, num(a.grams), photo), v = valuesOf(food, grams);
+        const own = !photo && ownGrams(portions, food.names[0], said) > 0, grams = gramsFor(food, said, num(a.grams), photo, portions), v = valuesOf(food, grams);
         if (!(v.kcal > 0)) v.kcal = 1;      // sade çay gibi içecekler de kaydedilebilsin
         const assumed = !said.grams && !photo && Boolean(food.units.tek || said.unit);
-        return { ...a, ...v, ...(assumed ? { _note: `Miktar ${Math.round(grams)} g/ml kabul edildi; bunu tek cümlede söyle.` } : {}) };
+        return { ...a, ...v, ...(assumed ? { _note: `Miktar ${Math.round(grams)} g/ml ${own ? '(kullanıcının kayıtlı porsiyonu)' : 'kabul edildi; bunu tek cümlede söyle'}.` } : {}) };
     }
+    if (!food && !photo) said.grams ||= ownGrams(portions, a.foodName || '', said);
     if (said.grams) {
         // Söylenen ağırlık modelin yazdığından farklıysa bütün değerler oranlanır
         const k = num(a.grams) > 0 ? said.grams / num(a.grams) : 1;
@@ -196,13 +226,13 @@ export function checkFoodArgs(args, { sources = [], photo = false } = {}) {
 }
 
 /** Kayıtlı öğünün düzeltilmiş alanları. _told: kaloriyi kullanıcı söyledi */
-export function correctedLog(log, a) {
+export function correctedLog(log, a, portions = []) {
     const name = String(a.newName || log.name || 'Öğün').trim().slice(0, 120), old = { kcal: num(log.kcal), protein: num(log.protein), karb: num(log.karb ?? log.carbs), yag: num(log.yag ?? log.fat), amount: num(log.amount) || 100 };
     const said = parseAmount(a.amountText || ''), food = findFood(name), told = a._told && num(a.kcal) > 0;
     // Kaydın kendi 100 g değeri makulse (ör. etiketten) korunur, değilse tablo geçer
     const density = old.kcal / old.amount * 100;
     const known = food && !(num(a.kcalPer100) > 0) && (name !== log.name || Math.abs(density - food.kcal) > food.kcal * 0.25);
-    const grams = said.grams || (a.amountText && food ? gramsFor(food, said, num(a.grams)) : num(a.grams)) || old.amount;
+    const grams = said.grams || (a.amountText ? ownGrams(portions, name, said) || (food ? gramsFor(food, said, num(a.grams)) : num(a.grams)) : num(a.grams)) || old.amount;
     const k = grams / old.amount, scaled = Object.fromEntries(['protein', 'karb', 'yag'].map(m => [m, round1(old[m] * k)]));
     if (told) return { name, ...scaled, kcal: Math.round(num(a.kcal)), amount: Math.round(grams) };
     if (known) { const v = valuesOf(food, grams); return { name, kcal: v.kcal, protein: v.protein, karb: v.carbs, yag: v.fat, amount: Math.round(grams) }; }
@@ -241,13 +271,13 @@ export function provenSources(messages) {
 }
 
 /** search_foods için: ortak değerler ve miktar verildiyse hazır toplam */
-export function referenceRows(queryText, amountText = '') {
+export function referenceRows(queryText, amountText = '', portions = []) {
     const words = nameTokens(queryText).filter(w => !FILLER.has(w)), exact = findFood(queryText);
     const list = [...new Set([exact, ...FOODS.filter(f => words.length && f.names.some(n => words.every(w => n.split(' ').some(x => same(w, x)))))].filter(Boolean))].slice(0, 6);
     const rows = list.map(f => `${f.names[0]}: ${f.kcal} kcal, P${f.protein} K${f.carbs} Y${f.fat} (ortalama)`);
     const amount = parseAmount(amountText || queryText);
     if (exact && (amount.count !== null || amount.grams || amount.unit)) {
-        const v = valuesOf(exact, gramsFor(exact, amount));
+        const v = valuesOf(exact, gramsFor(exact, amount, 0, false, portions));
         rows.unshift(`İSTENEN MİKTAR ${v.grams} g/ml = ${v.kcal} kcal, P${v.protein} K${v.carbs} Y${v.fat}`);
     }
     return rows;

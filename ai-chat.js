@@ -11,7 +11,8 @@ import { aiTools } from "./ai-declarations.js";
 import { formatAiMarkdown } from "./ai-markdown.js";
 import { habitAsked, nextHabit } from "./ai-habits.js";
 import { systemInstruction } from "./ai-prompt.js";
-import { provenSources } from "./food-ref.js";
+import { hasUnknownFood, provenSources } from "./food-ref.js";
+import { portionsOf } from "./food-portions.js";
 import { isHard, pickGroups, pickRules, pickTools, quickCall } from "./ai-router.js";
 import { readStream } from "./ai-stream.js";
 import { AI_NOTES, SCREENS, extraTools } from "./ai-tools.js";
@@ -51,7 +52,7 @@ const profileApiKeyInput = () => document.getElementById('profile-gemini-apikey'
 // Modelin yazdığı değerler kaydedilmeden ve onay kartında gösterilmeden önce denetlenir (öğün kalorisi)
 function preparedCall(call) {
     const prepare = extraTools[call.name]?.prepare;
-    if (prepare) call.args = prepare(call.args || {}, { sources: provenSources(chatHistory), photo: Boolean(chatHistory.findLast(isUserText)?.parts.some(p => p.inline_data)) });
+    if (prepare) call.args = prepare(call.args || {}, { sources: provenSources(chatHistory), portions: portionsOf(currentUid), photo: Boolean(chatHistory.findLast(isUserText)?.parts.some(p => p.inline_data)) });
     return call;
 }
 
@@ -923,6 +924,8 @@ function _appendErrorWithRetry(onRetry, text = 'Asistan şu an yanıt veremiyor,
 
 // Ana retry döngüsü: PRIMARY ile 3 deneme, sonra FALLBACK ile 1 deneme
 // _TOTAL_DEADLINE_MS: tüm denemeleri (istek + backoff + fallback) kapsayan sert sınır
+// Fotoğrafta ve tabloda olmayan yemekte tahmini güçlü model yapar; kullanım hakkı için yalnızca ilk turda
+const needsBetterGuess = (ask) => { const last = chatHistory.at(-1); return isUserText(last) && (last.parts.some(p => p.inline_data) || hasUnknownFood(ask)); };
 const strongKey = () => `miz_ai_strong_until_${currentUid}`;
 const strongRests = () => { try { return Number(localStorage.getItem(strongKey())) > Date.now(); } catch { return false; } };
 /** strong: önce güçlü model denenir; hakkı dolduysa ya da yanıt gelmezse hızlı modele dönülür. onText(null): yeniden denemeden önce yarım metin silinir. */
@@ -1094,7 +1097,7 @@ async function runModelTurn() {
         // Model araçlar arasında dönüp durursa elindekiyle yanıt vermesi istenir
         if (toolRounds() >= MAX_TOOL_ROUNDS) payload.tool_config = { function_calling_config: { mode: 'NONE' } };
 
-        const data = await _geminiRequestWithRetry(payload, { strong: isHard(ask), onText: (text) => { if (epoch === chatEpoch) live.show(text); } });
+        const data = await _geminiRequestWithRetry(payload, { strong: isHard(ask) || needsBetterGuess(ask), onText: (text) => { if (epoch === chatEpoch) live.show(text); } });
         let candidate = data.candidates?.[0];
         const callsOf = (c) => c?.content?.parts?.filter(p => p.functionCall) || [];
 

@@ -9,6 +9,7 @@ import { openSheet, closeSheet } from "./sheet.js";
 import { bindStepper, isToday, logDate, renderWeekBars, startOfWeek, swipeLogRow } from "./daily-ui.js";
 import { deleteWithUndo } from "./undo.js";
 import { setValue } from "./motion.js";
+import { readEnergy } from "./energy.js";
 
 const RING = 314.159;
 const MACROS = ['protein', 'karb', 'yag'];
@@ -26,11 +27,42 @@ const $ = (id) => document.getElementById(id);
 const setText = (id, value) => { const el = $(id); if (el) el.textContent = value; };
 const num = (value) => Math.max(0, Number(value) || 0);
 
+const strongKey = () => `miz_ai_strong_until_${currentUid}`;
+const readLocal = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+
 // ---------- Hedefler ----------
+// Kayıtlardan çıkan gerçek harcama; düğme yalnızca sayıları doldurur, Kaydet'e basılmadan hedef değişmez
+async function showEnergy() {
+    const uid = currentUid, text = $('calories-goal-energy'), use = $('calories-goal-use');
+    if (!uid || !text || !use) return;
+    text.textContent = 'Kayıtlarına bakılıyor...';
+    use.classList.add('hidden');
+    try {
+        const r = await readEnergy(uid);
+        if (uid !== currentUid) return;
+        if (!r.ok) { text.textContent = `Gerçekte kaç kalori yaktığını hesaplamak için gereken: ${r.missing.join('; ')}.`; return; }
+        text.textContent = `Kayıtlarına göre günde yaklaşık ${r.tdee} kcal yakıyorsun (±${r.margin}). ${r.thin ? 'Kilon boyuna göre düşük, hedefi bir uzmanla belirlemen iyi olur.' : `Hedefin için önerilen ${r.target} kcal.`}`;
+        if (r.thin || Math.abs(r.target - steppers.goalKcal.get()) < 50) return;
+        use.textContent = `${r.target} kcal yap`;
+        use.classList.remove('hidden');
+        use.onclick = () => {
+            const protein = steppers.goal.protein.get(), yag = Math.round(r.target * 0.25 / 9 / 5) * 5;
+            steppers.goalKcal.set(r.target);
+            steppers.goal.yag.set(yag);
+            steppers.goal.karb.set(Math.max(0, Math.round((r.target - yag * 9 - protein * 4) / 4 / 5) * 5));
+            use.classList.add('hidden');
+        };
+    } catch (err) {
+        console.warn('Gerçek harcama hesaplanamadı:', err);
+        text.textContent = '';
+    }
+}
+
 function openGoals() {
     steppers.goalKcal.set(goals.kcal);
     MACROS.forEach(m => steppers.goal[m].set(goals[m]));
     openSheet('calories-goal-modal');
+    showEnergy();
 }
 
 function saveGoals() {
@@ -496,6 +528,9 @@ async function runFoodPhotoAnalysis(file) {
             base64Jpeg,
             mimeType: 'image/jpeg',
             apiKey,
+            // Güçlü modelin hakkı dolunca bir saat hızlı model kullanılır (sohbetle ortak)
+            strong: !(Number(readLocal(strongKey())) > Date.now()),
+            onStrongLimit: () => { try { localStorage.setItem(strongKey(), String(Date.now() + 3_600_000)); } catch { /* bir sonraki fotoğrafta yeniden denenir */ } },
             onRetry: (attempt, max) => {
                 if (run === photoCalRun && loadingText) loadingText.textContent = `Asistan yoğun, tekrar deneniyor... (${attempt}/${max})`;
             }

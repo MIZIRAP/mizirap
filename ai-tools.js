@@ -17,7 +17,9 @@ import { GROUPS } from "./ai-router.js";
 import { MEASURES, logMeasures, sleepFields, sleepText } from "./body-log.js";
 import { finishEstimate, finishMark, readingStats } from "./read-log.js";
 import { buildTask, byDue, dueText, leftText, remindersChanged, syncTaskReminders } from "./task-log.js";
-import { checkFoodArgs, correctedLog, referenceRows, saneKcal, suspectLogs } from "./food-ref.js";
+import { checkFoodArgs, correctedLog, parseAmount, portionFrom, referenceRows, sameFood, saneKcal, suspectLogs } from "./food-ref.js";
+import { PORTIONS, loadPortions, portionsOf } from "./food-portions.js";
+import { readEnergy } from "./energy.js";
 import { bodyStats, daysBetween, evaluate } from "./ai-math.js";
 import { MEALS, dayKcal, dayLabel, readPlan, savePlanDays } from "./meal-plan.js";
 import { AREAS, KINDS, MOVES, PRESETS, PROGRAMS, moveList, defaultItem, cleanItems, totalSeconds, minutesText, amountText, physioAdvice, scaleItems } from "./stretch-data.js";
@@ -155,6 +157,19 @@ export async function libraryName(name) {
     const q = foldText(name);
     return exerciseNames().find(n => foldText(n) === q) || name;
 }
+
+// ---------- Porsiyon ve gerçek harcama ----------
+const portionText = (p) => `${p.name}${p.unit && p.unit !== 'tek' ? ` (${p.unit})` : ''} ${p.grams} g/ml`;
+async function savePortion(ctx, name, { unit, grams }) {
+    const old = (await loadPortions(ctx.uid)).find(p => p.unit === unit && sameFood(p.name, name)), ref = old ? doc(ctx.userCol(PORTIONS), old.id) : doc(ctx.userCol(PORTIONS));
+    await setDoc(ref, { name: old?.name || name, unit, grams, updatedAt: serverTimestamp() });
+    await loadPortions(ctx.uid);
+    ctx.contextChanged();
+    return { ref, old };
+}
+const energyText = (r) => r.ok
+    ? `Kayıtlara göre gerçek günlük harcama yaklaşık ${r.tdee} kcal (±${r.margin}); ${r.span} günde ortalama ${r.intake} kcal yenmiş, kilo haftada ${r.perWeek > 0 ? '+' : ''}${r.perWeek} kg değişmiş.${r.formula ? ` Formülün tahmini ${r.formula} kcal.` : ''} Profildeki hedefe göre önerilen günlük kalori ${r.target} kcal${r.floored ? ' (güvenli alt sınır)' : ''}.${r.thin ? ' VKİ zayıf aralıkta: açık önerme, bir uzmana danışmasını söyle.' : ''} Tahmin, öğünlerin eksiksiz yazıldığını varsayar.`
+    : `Gerçek harcama henüz hesaplanamıyor. Eksik: ${r.missing.join('; ')}.`;
 
 export const SCREENS = {
     ana_ekran: ['view-dashboard', 'Ana ekran'], kalori: ['view-calories', 'Kalori'], besinler: ['view-foods', 'Öğün Ekle'], su: ['view-water', 'Su'],
@@ -636,7 +651,7 @@ export const extraTools = {
             const hit = (name) => { const n = foldText(String(name || '')); return words.every(w => n.includes(w) || (w.length > 4 && n.includes(w.slice(0, -1)))); };   // yoğurt / yoğurdu
             const [own, catalog] = await Promise.all([ctx.readAll("foodLibrary"), loadCatalog().catch(() => [])]);
             const line = (name, kcal, p, c, f, tag) => `${name}: ${num(kcal)} kcal, P${num(p)} K${num(c)} Y${num(f)}${tag}`;
-            const known = referenceRows(textOf(a.queryText), textOf(a.amountText));
+            const known = referenceRows(textOf(a.queryText), textOf(a.amountText), portionsOf(ctx.uid));
             const rows = [
                 ...own.filter(f => hit(f.name)).map(f => line(f.name, f.kcal, f.protein, carbsOf(f), fatOf(f), ' (kayıtlı besin)')),
                 ...catalog.filter(f => hit(`${f.brand || ''} ${f.productName}`)).map(f => line(`${f.productName}${f.state ? ` (${f.state})` : ''}`, f.caloriesPer100, f.proteinPer100, f.carbsPer100, f.fatPer100, f.status === 'verified' ? '' : ' (~ yaklaşık)'))
@@ -675,6 +690,7 @@ export const extraTools = {
         props: {
             foodName: STR("Kayıttaki adı"), dateStr: DATE, newName: STR("Ad değişecekse yeni adı"),
             amountText: STR("Doğru TOPLAM miktar, kullanıcının söylediği gibi (örn. \"2 tane 33'lük\", '250 gram')"), grams: NUM("Doğru toplam ağırlık (g/ml)"),
+            usual: { type: "BOOLEAN", description: "Kullanıcı bunun her zamanki ölçüsü olduğunu söylediyse true ('benim tabağım hep 250 gram')" },
             kcalPer100: NUM("Yiyecek değiştiyse 100 g/ml'sindeki kalori"), kcal: NUM("Yalnızca kullanıcı kaloriyi kendisi söylediyse")
         },
         required: ["foodName"], instant: true,
@@ -682,15 +698,55 @@ export const extraTools = {
         describe: a => `✏️ Öğün Düzelt: ${a.foodName}${a.amountText ? `, ${a.amountText}` : ''}${datePart(a)}`,
         async run(a, ctx) {
             const date = dayOf(a, ctx), log = ctx.findByName(await logsOfDay(ctx, "calorieLogs", date), a.foodName, 'öğün');
-            const next = correctedLog(log, a);
+            const next = correctedLog(log, a, portionsOf(ctx.uid));
+            const learned = portionFrom(a.amountText, a.usual === true);
             if (!(next.kcal > 0 && next.kcal <= 6000)) throw new Error("Düzeltme için doğru miktarı ya da kaloriyi sor.");
+            if (learned && next.name === log.name && next.kcal === Math.round(num(log.kcal)) && next.amount === Math.round(num(log.amount))) { await savePortion(ctx, next.name, learned); return `Kayıt zaten doğru. Porsiyon öğrenildi: ${portionText({ name: next.name, ...learned })}.`; }
             if (next.name === log.name && next.kcal === Math.round(num(log.kcal)) && next.amount === Math.round(num(log.amount))) throw new Error("Kayıt zaten bu değerlerde. Doğru miktarı ya da kaloriyi sor.");
             const old = Object.fromEntries(Object.keys(next).map(k => [k, log[k] ?? null])), ref = doc(ctx.userCol("calorieLogs"), log.id), diff = next.kcal - num(log.kcal);
             const write = (data, change) => { const batch = writeBatch(db); batch.update(ref, data); batch.set(summaryOf(ctx, date), { caloriesConsumed: increment(change) }, { merge: true }); return batch.commit(); };
             await write(next, diff);
             offerUndo('Öğün düzeltildi', () => ctx.quietly(write(old, -diff)));
-            return `${next.name}: ${num(log.amount) || '?'} g, ${num(log.kcal)} kcal iken ${next.amount} g, ${next.kcal} kcal oldu (${date}).`;
+            // Kayıt düzeldi; porsiyon yazılamazsa düzeltme yine geçerlidir
+            let extra = '';
+            if (learned) extra = await savePortion(ctx, next.name, learned).then(() => ` Bundan sonra ${portionText({ name: next.name, ...learned })} sayılacak; bunu söyle.`, () => ' Porsiyon hatırlanamadı.');
+            else if (parseAmount(a.amountText || '').grams) extra = " Bu her zamanki ölçüsüyse hatırlayabileceğini kısaca sor; evet derse set_portion çağır.";
+            return `${next.name}: ${num(log.amount) || '?'} g, ${num(log.kcal)} kcal iken ${next.amount} g, ${next.kcal} kcal oldu (${date}).${extra}`;
         }
+    },
+    set_portion: {
+        description: "Kullanıcının bir besindeki kendi porsiyonunu hatırlar; sonraki kayıtlarda miktar buna göre hesaplanır ('benim biram hep 33'lük', 'bir tabak pilavım 250 gram'). Eski kayıtlar değişmez.",
+        props: { foodName: STR("Besinin yalın adı"), amountText: STR("Bir tanesinin ya da bir biriminin ölçüsü, birimiyle (örn. \"33'lük\", 'tabak 250 gram')") },
+        required: ["foodName", "amountText"], instant: true,
+        describe: a => `📏 Porsiyon: ${a.foodName}, ${a.amountText}`,
+        async run(a, ctx) {
+            const name = textOf(a.foodName, 80), p = portionFrom(a.amountText, true);
+            if (!name || !p) throw new Error("Bir tanesinin kaç gram ya da ml olduğunu sor.");
+            const { ref, old } = await savePortion(ctx, name, p);
+            offerUndo('Porsiyon kaydedildi', () => ctx.quietly((old ? setDoc(ref, { name: old.name, unit: old.unit, grams: old.grams, updatedAt: serverTimestamp() }) : deleteDoc(ref)).then(() => loadPortions(ctx.uid)).then(ctx.contextChanged)));
+            return `Porsiyon kaydedildi: ${portionText({ name, ...p })}${old ? ` (önceden ${old.grams})` : ''}.`;
+        }
+    },
+    get_portions: {
+        description: "Kullanıcının öğrenilmiş porsiyonlarını listeler.",
+        async run(a, ctx) { const list = await loadPortions(ctx.uid); return list.length ? list.map(portionText).join(' ; ') : "Kayıtlı porsiyon yok; genel ölçüler kullanılıyor."; }
+    },
+    delete_portion: {
+        description: "Öğrenilmiş porsiyonu unutur, genel ölçüye döner ('bira porsiyonumu unut').",
+        props: { foodName: STR("Besinin adı") }, required: ["foodName"],
+        describe: a => `🗑️ Porsiyonu Unut: ${a.foodName}`,
+        async run(a, ctx) {
+            const list = (await loadPortions(ctx.uid)).filter(p => sameFood(p.name, textOf(a.foodName)));
+            if (!list.length) throw new Error("Bu besin için kayıtlı porsiyon yok.");
+            const refresh = () => loadPortions(ctx.uid).then(ctx.contextChanged);
+            await deleteWithUndo(list.map(p => doc(ctx.userCol(PORTIONS), p.id)), { label: 'Porsiyon silindi', onUndo: refresh });
+            await refresh();
+            return `Unutuldu: ${list.map(portionText).join(', ')}.`;
+        }
+    },
+    get_real_energy: {
+        description: "Kullanıcının gerçekte günde kaç kalori yaktığını, yazdığı öğünler ve kilo değişiminden hesaplar ve kalori hedefi önerir. 'Gerçekte kaç kalori yakıyorum', 'hedefim doğru mu', 'neden kilo veremiyorum' sorularında kullan.",
+        async run(a, ctx) { return energyText(await readEnergy(ctx.uid)); }
     },
     get_suspect_meals: {
         description: "Geçmiş öğün kayıtlarında kalorisi miktarına ya da makrolarına uymayanları bulur; hiçbir şeyi değiştirmez. 'Kalori kayıtlarımı kontrol et', 'yanlış girilen var mı' sorularında kullan. Düzeltme için kullanıcının onayından sonra update_calorie_log çağır.",
@@ -1319,8 +1375,9 @@ export const extraTools = {
                 if (p.goal) { const cal = C.calculateCalorie(tdee.value, p.goal, g), pro = C.calculateProtein(w, p.goal, act); 
                     out.push(say('Hedef kalori', cal), say('Protein', pro), `Makrolar: ${C.calculateMacro(cal.value, pro.value, cal.floored ? cal.text : '').text}`);
                     // Kalori ekranındaki hedef elle girilir; hesapla arasındaki fark gizli kalmasın
-                    const set = await goalsOf(ctx);
-                    if (Math.abs(set.kcal - cal.value) > 150) out.push(`Kalori ekranında ayarlı hedef ${set.kcal} kcal; hesaplanan ${cal.value} kcal ile ${Math.abs(set.kcal - cal.value)} kcal fark var. Farkı söyle, istenirse update_calorie_goal ile güncelle.`);
+                    const [set, real] = await Promise.all([goalsOf(ctx), readEnergy(ctx.uid).catch(() => null)]), best = real?.ok ? real.target : cal.value;
+                    if (real?.ok) out.push(`${energyText(real)} Formül yerine bunu esas al.`);
+                    if (Math.abs(set.kcal - best) > 150) out.push(`Kalori ekranında ayarlı hedef ${set.kcal} kcal; hesaplanan ${best} kcal ile ${Math.abs(set.kcal - best)} kcal fark var. Farkı söyle, istenirse update_calorie_goal ile güncelle.`);
                     if (Number(C.calculateBMI(w, h).value) < 18.5 && ['kilo_verme', 'lose'].includes(p.goal)) out.push('VKİ zayıf aralıkta olduğu için kilo verme hedefi uygun değil: açık önermeden bir uzmana danışmasını söyle.');
                 }
             }

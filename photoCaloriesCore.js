@@ -1,9 +1,9 @@
 // Pure, DOM-free & Firebase-free core for Photo Calorie Estimation (Gemini Vision)
 import { checkFoodArgs } from "./food-ref.js";
 
-export const PHOTO_PRIMARY_MODEL = 'gemini-3.5-flash-lite';
-export const PHOTO_FALLBACK_MODEL = 'gemini-3.6-flash';
-export const PHOTO_REQUEST_TIMEOUT_MS = 30_000;
+export const PHOTO_PRIMARY_MODEL = 'gemini-3.6-flash';
+export const PHOTO_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+export const PHOTO_REQUEST_TIMEOUT_MS = 25_000;
 export const PHOTO_TOTAL_DEADLINE_MS = 60_000;
 export const PHOTO_MAX_RETRIES = 3;
 export const PHOTO_RETRY_DELAYS = [1000, 2000, 4000];
@@ -50,11 +50,9 @@ export function estimateBase64Bytes(base64Str) {
     return Math.max(0, Math.floor((clean.length * 3) / 4) - padding);
 }
 
-export function buildPhotoCalorieRequestPayload(base64Jpeg, mimeType = 'image/jpeg', useSchema = true) {
-    const generationConfig = {
-        temperature: 0.2,
-        maxOutputTokens: 2048
-    };
+export function buildPhotoCalorieRequestPayload(base64Jpeg, mimeType = 'image/jpeg', useSchema = true, strong = false) {
+    // Güçlü model önce kısaca düşünür; düşünme de çıktı sınırından yer
+    const generationConfig = strong ? { maxOutputTokens: 4096, thinkingConfig: { thinkingLevel: 'low' } } : { temperature: 0.2, maxOutputTokens: 2048 };
     if (useSchema) {
         generationConfig.responseMimeType = 'application/json';
         generationConfig.responseSchema = PHOTO_RESPONSE_SCHEMA;
@@ -224,7 +222,9 @@ export async function analyzeFoodPhotoWithGemini({
     retryDelays = PHOTO_RETRY_DELAYS,
     requestTimeoutMs = PHOTO_REQUEST_TIMEOUT_MS,
     totalDeadlineMs = PHOTO_TOTAL_DEADLINE_MS,
-    onRetry = null
+    onRetry = null,
+    strong = true,              // güçlü modelin hakkı dolduysa false
+    onStrongLimit = null
 }) {
     if (!apiKey || !String(apiKey).trim()) {
         throw Object.assign(new Error("Önce Profil'den Gemini API anahtarı ekle."), { code: 'NO_API_KEY' });
@@ -249,7 +249,7 @@ export async function analyzeFoodPhotoWithGemini({
     const tryModel = async (modelId, maxAttempts) => {
         for (let attempt = 1; attempt <= maxAttempts; attempt++) {
             if (remaining() <= 0) break;
-            const payload = buildPhotoCalorieRequestPayload(base64Jpeg, mimeType, useSchema);
+            const payload = buildPhotoCalorieRequestPayload(base64Jpeg, mimeType, useSchema, modelId === PHOTO_PRIMARY_MODEL);
             try {
                 const { res, data } = await fetchGeminiOnce({
                     modelId,
@@ -302,10 +302,18 @@ export async function analyzeFoodPhotoWithGemini({
         return null;
     };
 
-    let data = await tryModel(PHOTO_PRIMARY_MODEL, PHOTO_MAX_RETRIES);
-    if (!data && remaining() > 0) {
-        data = await tryModel(PHOTO_FALLBACK_MODEL, 1);
+    // Önce güçlü model bir kez denenir; yanıt gelmezse ya da kabul edilmezse hızlı modele geçilir. Anahtar hatası ikisinde de aynıdır.
+    let data = null;
+    if (strong) {
+        try { data = await tryModel(PHOTO_PRIMARY_MODEL, 1); } catch (err) { if (err.code === 'INVALID_API_KEY') throw err; }
+        if (!data && lastStatus === 429) onStrongLimit?.();
+        if (data) {
+            const result = parseAndValidatePhotoCalories(extractJsonTextFromGeminiResponse(data));
+            if (result.ok || result.code !== 'PARSE_ERROR') return result;
+            data = null;
+        }
     }
+    if (remaining() > 0) data = await tryModel(PHOTO_FALLBACK_MODEL, PHOTO_MAX_RETRIES);
 
     if (!data) {
         if (lastErr) throw lastErr;

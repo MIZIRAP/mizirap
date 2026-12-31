@@ -9,6 +9,7 @@ import { getDailySummaryRef } from "./dashboard.js";
 import { fetchSharedProfile } from "./sharedState.js";
 import { sleepText } from "./body-log.js";
 import { buildDoses } from "./meds.js";
+import { loadPortions } from "./food-portions.js";
 import { DEFAULTS, QUESTS } from "./quest-core.js";
 import { byDue, leftText } from "./task-log.js";
 
@@ -113,7 +114,8 @@ async function readContext(version) {
             profileData,
             calSettingsSnap,
             waterSettingsSnap,
-            notes
+            notes,
+            portions
         ] = await Promise.all([
             getDocs(logsQ).catch(e => { console.warn("logsQ error", e); return null; }),
             getDoc(getDailySummaryRef(currentUid)).catch(e => { console.warn("summary error", e); return null; }),
@@ -124,7 +126,8 @@ async function readContext(version) {
             fetchSharedProfile(currentUid).catch(e => { console.warn("profile error", e); return null; }),
             getDoc(doc(db, "users", currentUid, "settings", "calories")).catch(e => { console.warn("calSettings error", e); return null; }),
             getDoc(doc(db, "users", currentUid, "settings", "water")).catch(e => { console.warn("waterSettings error", e); return null; }),
-            readAll(AI_NOTES).catch(e => { console.warn("notes error", e); return null; })
+            readAll(AI_NOTES).catch(e => { console.warn("notes error", e); return null; }),
+            loadPortions(currentUid).catch(e => { console.warn("portions error", e); return []; })
         ]);
         
         const todayLogs = logsSnap ? logsSnap.docs.map(d => d.data()) : [];
@@ -139,6 +142,8 @@ async function readContext(version) {
         if (profileLine) ctx += profileLine;
         const noteTexts = (notes || []).map(n => String(n.text || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
         if (noteTexts.length) ctx += `HATIRLANANLAR (kullanıcının kendi söyledikleri): ${noteTexts.map(t => `"${t}"`).join(', ')}\n`;
+
+        if (portions.length) ctx += `PORSİYONLARI: ${portions.map(p => `${p.name}${p.unit && p.unit !== 'tek' ? ` ${p.unit}` : ''} ${p.grams} g/ml`).join(', ')}\n`;
 
         ctx += formatTodayNutrition({ logs: todayLogs, summary: summaryData, calorieSettings: calSettings });
         const mb = summaryData?.monthlyBalance;
