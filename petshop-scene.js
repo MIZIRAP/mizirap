@@ -8,6 +8,8 @@ import { LEVELS as DETAIL, canvas, getRenderer, glowMap, smokeMap } from "./squa
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const HALF_WIDTH = 3.6;
+const NEUTRAL = 7;               // three.js NeutralToneMapping: beyazlar ve pastel renkler grileşmez
+const COAT = [12, 8, 0, 0];      // görüntü düzeyine göre tüy katmanı sayısı
 const MEDICAL = new Set(['el', 'stetoskop', ...Object.values(ACHES).map(a => a.tool)]);
 const FUR = Object.fromEntries(Object.entries(BREEDS).map(([id, b]) => [id, b.hair]));
 const photos = new Map();
@@ -32,10 +34,11 @@ export function createScene(stage, day) {
     let run = day;
     const { rooms } = day.shop, B = day.bottom, IN = indoorOf(rooms), END = IN + (rooms.bahce ? 1.1 : 1.6), LONG = END + 6.3, MID = (END - 6.3) / 2, SEATS = day.seats;
     const renderer = getRenderer(), scene = new T.Scene(), camera = new T.PerspectiveCamera(40, 1, 0.3, 80), trash = [], keep = (x) => { trash.push(x); return x; };
+    const oldTone = [renderer.toneMapping, renderer.toneMappingExposure]; renderer.toneMapping = NEUTRAL; renderer.toneMappingExposure = 1.12;
     scene.background = new T.Color(0xBFE3EA);
-    studio(renderer, scene, { name: 'petshop', intensity: 0.34, wall: 0xF6E6CE, floor: 0xC99B6B });
-    scene.add(new T.HemisphereLight(0xFFF8EC, 0xA97C52, 0.8));
-    const sun = new T.DirectionalLight(0xFFE3B8, 1.75);
+    studio(renderer, scene, { name: 'petshop', intensity: 0.46, wall: 0xF6E6CE, floor: 0xC99B6B });
+    scene.add(new T.HemisphereLight(0xFFFAF2, 0xD2B08C, 1.15));
+    const sun = new T.DirectionalLight(0xFFF0DC, 1.75);
     sun.position.set(-4.5, 10, 5.5); sun.castShadow = true; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.025;
     Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 8, bottom: -8, near: 1, far: 26 });
     scene.add(sun, sun.target);
@@ -47,13 +50,15 @@ export function createScene(stage, day) {
     const dummy = new T.Object3D(), tint = new T.Color(), white = new T.Color(1, 1, 1), quad = keep(new T.PlaneGeometry(1, 1));
     const many = (geo, mat, count, order = 0, color = false) => { const m = new T.InstancedMesh(geo, mat, count); m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.renderOrder = order; if (color) for (let i = 0; i < count; i++) m.setColorAt(i, white); m.count = 0; scene.add(m); trash.push(m); return m; };
     const put = (mesh, color) => { if (mesh.count >= mesh.instanceMatrix.count) return; dummy.updateMatrix(); mesh.setMatrixAt(mesh.count, dummy.matrix); if (color !== undefined && mesh.instanceColor) mesh.setColorAt(mesh.count, tint.set(color)); mesh.count++; };
+    // Bakım kamerasının önüne gelebilen yüksek eşyalar: [duvarının z'si, parçaları]. Kamera ardındayken gizlenir
+    const tall = [], mayHide = (z, ...m) => tall.push([z, m]);
     const kitOf = (fill) => { const k = new Kit(); fill(k); return keep(k.build()); };
 
     // ---------- Oda ----------
     const wood = keep(woodTexture(['#D3A06B', '#E2B482', '#B8814E'], { w: 512, h: 512, seed: 21, rings: 60, knots: 3 }));
     const planks = paintOn(1024, 1024, (g) => { const im = wood.image; for (let i = 0; i < 8; i++) for (let k = -1; k < 3; k++) { const y = k * 512 + (i * 197) % 512; g.save(); g.translate(i * 128, y); g.rotate(Math.PI / 2); g.scale(1, -1); g.drawImage(im, 0, (i * 97 + k * 53) % 380, 512, 128, 0, 0, 512, 128); g.restore(); g.fillStyle = `rgba(${(i + k) % 2 ? '90,50,20' : '255,225,180'},${0.05 + (i * 3 + k + 3) % 4 * 0.03})`; g.fillRect(i * 128, y, 128, 512); g.fillStyle = 'rgba(70,38,16,.5)'; g.fillRect(i * 128, y, 128, 3); } g.fillStyle = 'rgba(70,38,16,.45)'; for (let i = 0; i < 8; i++) g.fillRect(i * 128, 0, 3, 1024); });
     planks.wrapS = planks.wrapT = T.RepeatWrapping; planks.repeat.set(1.6, 2.2 * LONG / 12.6);
-    const ground = add(new T.PlaneGeometry(9.2, LONG).rotateX(-Math.PI / 2), std({ map: planks, roughness: 0.48 }), 0, 0, MID, false).material, paper = [];
+    const ground = add(new T.PlaneGeometry(9.2, LONG).rotateX(-Math.PI / 2), std({ map: planks, color: 0xF1F0F6, roughness: 0.48 }), 0, 0, MID, false).material, paper = [];
     const pattern = paintOn(512, 512, (g) => { g.fillStyle = '#FBEFD9'; g.fillRect(0, 0, 512, 512); g.fillStyle = 'rgba(239,176,120,.26)'; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const a = x * 128 + (y % 2) * 64 + 32, b = y * 128 + 64; for (const [i, k, r, s] of [[0, 8, 15, 12], [-19, -8, 7, 9], [-7, -19, 7, 9], [8, -19, 7, 9], [20, -8, 7, 9]]) for (const o of [0, -512]) { g.beginPath(); g.ellipse(a + i + o, b + k, r, s, 0, 0, 7); g.fill(); } } });
     pattern.wrapS = pattern.wrapT = T.RepeatWrapping;
     const wall = (w, x, z, turn, cut) => {
@@ -140,24 +145,30 @@ export function createScene(stage, day) {
     const desk = STATIONS.tara, floorSign = (text, color, x, z) => add(new T.PlaneGeometry(1.9, 0.5).rotateX(-Math.PI / 2), std({ map: paintOn(512, 134, (g) => { g.fillStyle = color; g.beginPath(); g.roundRect(3, 3, 506, 128, 44); g.fill(); g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.roundRect(13, 13, 486, 108, 36); g.stroke(); g.fillStyle = '#fff'; g.font = '900 66px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 71); }), transparent: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), x, 0.009, z, false);
     if (rooms.kuafor) {
         floorSign('KUAFÖR', '#A98BE0', desk.x + 2.2, desk.z + 0.1);
-        kit(k => {
+        const salon = kit(k => {
             k.add(soft(1.8, 0.12, 0.98, 0.05), C.lilac, 0, 0.6, 0).add(soft(1.66, 0.05, 0.84, 0.02), 0xD9CBF5, 0, 0.67, 0).add(tube(0.11, 0.15, 0.56), C.steel, 0, 0.29, 0).add(tube(0.45, 0.5, 0.06), C.steel, 0, 0.03, 0);
             // Boy aynası ve ışıkları
-            k.add(soft(1.7, 1.5, 0.1, 0.05), C.white, 0, 1.35, -0.78).add(soft(1.46, 1.26, 0.04, 0.02), 0xBFE0EA, 0, 1.35, -0.72); for (const x of [-0.78, 0.78]) for (let i = 0; i < 4; i++) k.add(orb(0.05), 0xFFF3C8, x, 0.88 + i * 0.32, -0.71);
+            k.add(soft(1.7, 1.5, 0.1, 0.05), C.white, 0, 1.35, -0.78);
             k.add(soft(1.7, 0.06, 0.24, 0.02), C.wood, 0, 0.62, -0.72).add(tube(0.05, 0.06, 0.2), C.coral, -0.62, 0.75, -0.72).add(tube(0.05, 0.06, 0.16), C.blue, -0.44, 0.73, -0.72).add(tube(0.06, 0.06, 0.14), C.sun, 0.6, 0.72, -0.72).add(soft(0.03, 0.2, 0.02, 0.005), C.steel, 0.58, 0.84, -0.72, { r: [0, 0, 0.15] });
         }, painted, desk.x, 0, desk.z);
+        const mirror = add(new T.PlaneGeometry(1.42, 1.24), std({ map: paintOn(256, 224, (g) => { const f = g.createLinearGradient(0, 0, 90, 224); f.addColorStop(0, '#E9F8FC'); f.addColorStop(0.5, '#B5DCE8'); f.addColorStop(1, '#D9C6A6'); g.fillStyle = f; g.fillRect(0, 0, 256, 224); g.fillStyle = 'rgba(255,255,255,.38)'; for (const [x, w] of [[40, 34], [92, 12], [186, 22]]) { g.beginPath(); g.moveTo(x + 70, 0); g.lineTo(x + 70 + w, 0); g.lineTo(x - 30 + w, 224); g.lineTo(x - 30, 224); g.fill(); } }), roughness: 0.12, metalness: 0.15 }), desk.x, 1.35, desk.z - 0.722, false);
+        const lamps = kit(k => { for (const x of [-0.78, 0.78]) for (let i = 0; i < 4; i++) k.add(orb(0.052), 0xFFF2C4, x, 0.88 + i * 0.32, -0.71); }, plain({ vertexColors: true, toneMapped: false }), desk.x, 0, desk.z, false);
+        const halo = kit(k => { const q = new T.PlaneGeometry(0.42, 0.42); for (const x of [-0.78, 0.78]) for (let i = 0; i < 4; i++) k.add(q, 0xffffff, x, 0.88 + i * 0.32, -0.64); }, painted, desk.x, 0, desk.z, false);
+        const uv = []; for (let i = 0; i < 8; i++) uv.push(0, 1, 1, 1, 0, 0, 1, 0); halo.geometry.setAttribute('uv', new T.BufferAttribute(new Float32Array(uv), 2)); halo.material = plain({ map: keep(glowMap()), color: 0xFFC978, transparent: true, opacity: 0.28, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false });
+        mayHide(desk.z - 0.78, salon, mirror, lamps, halo);
     }
     const vet = STATIONS.bak, yard = STATIONS.oyna;
     if (rooms.pansiyon) floorSign('PANSİYON', '#D9774F', -2.6, -3.35).scale.setScalar(0.8);
     if (rooms.veteriner) {
         floorSign('VETERİNER', '#3E9C8C', vet.x + 2.2, vet.z + 0.1);
-        kit(k => {
+        const clinic = kit(k => {
             k.add(soft(1.8, 0.12, 0.98, 0.05), C.white, 0, 0.6, 0).add(soft(1.66, 0.05, 0.84, 0.02), 0xBFE6DC, 0, 0.67, 0).add(soft(1.5, 0.52, 0.7, 0.04), C.mint, 0, 0.28, 0); for (const x of [-0.37, 0.37]) k.add(soft(0.68, 0.2, 0.03, 0.02), C.white, x, 0.38, 0.36).add(orb(0.03), C.sun, x, 0.38, 0.39);
             // Dolap, artı işareti, şişeler, muayene lambası
             k.add(soft(1.8, 1.5, 0.12, 0.05), C.white, 0, 1.35, -0.78).add(soft(1.6, 1.3, 0.04, 0.03), 0xD8F0EA, 0, 1.35, -0.71).add(soft(0.14, 0.44, 0.05, 0.03), C.deep, 0, 1.62, -0.68).add(soft(0.44, 0.14, 0.05, 0.03), C.deep, 0, 1.62, -0.68);
             for (const y of [0.72, 1.18]) k.add(soft(1.56, 0.05, 0.2, 0.02), C.wood, 0, y, -0.64); for (let i = 0; i < 9; i++) { const x = -0.68 + i * 0.17, y = i % 2 ? 0.74 : 1.2, c = [C.coral, C.blue, C.sun, C.lilac][i % 4]; k.add(tube(0.045, 0.05, 0.16), c, x, y + 0.08, -0.62).add(tube(0.025, 0.025, 0.05), C.white, x, y + 0.18, -0.62).add(soft(0.05, 0.05, 0.02, 0.01), C.white, x, y + 0.08, -0.575); }
             k.add(tube(0.03, 0.03, 1.1), C.steel, 0.98, 1.1, -0.5).add(tube(0.025, 0.025, 0.5), C.steel, 0.78, 1.66, -0.38, { r: [0.9, 0, 0.9] }).add(tube(0.07, 0.17, 0.13), C.coral, 0.6, 1.78, -0.2).add(orb(0.08), 0xFFF3C8, 0.6, 1.72, -0.2);
         }, painted, vet.x, 0, vet.z);
+        mayHide(vet.z - 0.78, clinic);
     }
     if (rooms.yuva) {
         // Yuva arayanların bölmeleri: hasır zemin, minder, alçak çit; karşısında ailenin beklediği halı ve bank
@@ -252,12 +263,13 @@ export function createScene(stage, day) {
     if (rooms.magaza) {
         floorSign('MAĞAZA', '#EF7F68', 0.45, shop.raf.z - 0.85);
         const { raf, depo, kasa } = shop;
-        kit(k => {
+        const rack = kit(k => {
             // Basamaklı tezgâh: üstten bakınca bütün ürünler görünür; her basamak bir ürün
             for (let i = 0; i < 3; i++) k.add(soft(2.94, 0.3 + i * 0.32, 0.42, 0.03), C.pale, 0, 0.15 + i * 0.16, 0.38 - i * 0.4).add(soft(3, 0.06, 0.46, 0.02), C.wood, 0, 0.31 + i * 0.32, 0.38 - i * 0.4).add(soft(2.9, 0.13, 0.03, 0.012), [C.coral, C.blue, C.lilac][i], 0, 0.2 + i * 0.32, 0.6 - i * 0.4);
             for (const x of [-1.5, 1.5]) k.add(soft(0.08, 0.46, 1.24, 0.03), C.wood, x, 0.23, 0).add(soft(0.08, 0.6, 0.84, 0.03), C.wood, x, 0.6, -0.2).add(tube(0.03, 0.03, 1.5), C.wood, x, 1.1, -0.52);
             for (let i = 0; i < 10; i++) k.add(soft(0.31, 0.05, 0.62, 0.02), i % 2 ? C.white : C.coral, -1.4 + i * 0.311, 1.84, -0.42, { r: [0.32, 0, 0] });
         }, painted, raf.x, 0, raf.z);
+        mayHide(raf.z - 0.75, rack, ...Object.values(goods));
         kit(k => { for (const [x, y, z, r, s] of [[0, 0.3, 0.12, 0.1, 0.6], [0.02, 0.84, 0.08, -0.12, 0.48], [-0.05, 0.22, -0.42, 0.3, 0.44]]) k.add(soft(s * 1.25, s, s, 0.03), 0xD3A269, x, y, z, { r: [0, r, 0] }).add(soft(s * 1.27, s * 0.12, s * 0.16, 0.01), 0xF1DDB4, x, y + s * 0.46, z, { r: [0, r, 0] }).add(orb(s * 0.12), C.dark, x + Math.sin(r) * s * 0.5, y, z + Math.cos(r) * s * 0.5, { s: [1, 0.8, 0.12] }); }, painted, depo.x, 0, depo.z);
         kit(k => {
             k.add(soft(1.9, 0.86, 0.66, 0.06), C.coral, 0, 0.43, 0).add(soft(2, 0.09, 0.78, 0.03), C.white, 0, 0.89, 0); for (let i = 0; i < 6; i++) k.add(soft(0.05, 0.66, 0.03, 0.01), 0xF7A996, -0.75 + i * 0.3, 0.42, 0.33);
@@ -275,6 +287,11 @@ export function createScene(stage, day) {
     const beam = add(new T.PlaneGeometry(2.4, 3.4).rotateX(-Math.PI / 2), plain({ map: paintOn(128, 192, (g) => { const f = g.createLinearGradient(0, 0, 0, 192); f.addColorStop(0, 'rgba(255,226,160,.9)'); f.addColorStop(1, 'rgba(255,226,160,0)'); g.fillStyle = f; for (const x of [6, 67]) for (const y of [6, 98]) g.fillRect(x, y, 55, 86); }), transparent: true, opacity: 0.34, blending: T.AdditiveBlending, depthWrite: false }), -1.55, 0.014, -2.9, false);
     beam.rotation.y = 0.32;
     const blobMat = keep(blobMaterial(0.36)); keep(blobMat.map);
+    // Eşyaların ve duvarların dibindeki yumuşak karartı: her şey yere basar
+    const underMap = paintOn(64, 64, (g) => { const im = g.createImageData(64, 64), e = (v) => { const k = Math.min(1, Math.min(v + 0.5, 63.5 - v) / 17); return k * k * (3 - 2 * k); }; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const i = (y * 64 + x) * 4; im.data[i] = 60; im.data[i + 1] = 28; im.data[i + 2] = 10; im.data[i + 3] = 255 * e(x) * e(y); } g.putImageData(im, 0, 0); });
+    const under = many(keep(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), plain({ map: underMap, transparent: true, opacity: 0.34, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }), 40, 1);
+    for (const [x, z, w, d] of [...day.blocks.map(b => [b.x, b.z, b.w + 0.75, b.d + 0.75]), ...SEATS.map(s => [4, s.z + 0.1, 1.2, 2.1]), [-4.5, MID, 1.3, LONG], [4.5, MID, 1.3, LONG], [0, -6.1, 9.4, 1.3]]) { dummy.position.set(x, 0.012, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(w, 1, d); put(under); }
+    under.instanceMatrix.needsUpdate = true;
     const blobs = many(keep(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), blobMat, 40, 1), sprite = (draw, more) => plain({ map: paintOn(64, 64, draw), transparent: true, depthWrite: false, toneMapped: false, ...more });
     const heartPath = (g) => { g.beginPath(); g.moveTo(32, 54); g.bezierCurveTo(2, 34, 8, 8, 24, 10); g.bezierCurveTo(30, 11, 32, 17, 32, 20); g.bezierCurveTo(32, 17, 34, 11, 40, 10); g.bezierCurveTo(56, 8, 62, 34, 32, 54); };
     const kinds = {
@@ -343,14 +360,14 @@ export function createScene(stage, day) {
         if (!(look.duvar in papers)) { papers[look.duvar] = paintOn(512, 512, PAPER[look.duvar]); papers[look.duvar].wrapS = papers[look.duvar].wrapT = T.RepeatWrapping; }
         for (const p of paper) { if (p.id === look.duvar) continue; p.id = look.duvar; p.mat.map = keep(papers[look.duvar].clone()); p.mat.map.repeat.set(p.wide, 1); p.mat.map.needsUpdate = true; }
         if (!(look.zemin in floors)) { const m = floors[look.zemin] = paintOn(512, 512, TILE[look.zemin]); m.wrapS = m.wrapT = T.RepeatWrapping; m.repeat.set(9.2 / 2.6, LONG / 2.6); }
-        ground.map = floors[look.zemin]; ground.color.set(look.zemin === 'ceviz' ? 0xA8755A : 0xFFFFFF); ground.roughness = look.zemin in TILE ? 0.3 : 0.48;
+        ground.map = floors[look.zemin]; ground.color.set(look.zemin === 'ceviz' ? 0xA8755A : 0xF1F0F6); ground.roughness = look.zemin in TILE ? 0.3 : 0.48;
         for (const slot of ['kose', 'isik']) { const id = `${slot}.${look[slot]}`; bits[id] ||= kit(BITS[id], id === 'kose.akvaryum' ? glossy : painted, 0, 0, 0, slot === 'kose'); for (const k in bits) if (k.startsWith(slot)) bits[k].visible = k === id; }
         if (apron !== look.onluk) { apron = look.onluk; keeper?.dispose(); keeper = new Person(scene, 'bakici', 1.14, APRONS[apron]); }
     };
     style(day.shop.look);
     const owners = new Map(), pets = new Map();
     const parts = [], point = new T.Vector3(), eye = new T.Vector3(), aim = new T.Vector3(0, 0.5, 0), from = new T.Vector3(0, 14, 10), right = new T.Vector3(), up = new T.Vector3();
-    let now = 0, view = { w: 1, h: 1, back: 17 }, quality = 0, tool = null, screen = null, bowl = 0, swing = 0, first = true, fall = 0;
+    let now = 0, view = { w: 1, h: 1, back: 17 }, quality = 0, tool = null, screen = null, bowl = 0, swing = 0, first = true, fall = 0, close = false;
     const few = (n) => calm.matches ? Math.ceil(n / 3) : quality > 1 ? Math.ceil(n * 0.6) : n;
     const spawn = (kind, x, y, z, o) => { if (parts.length > 260) parts.shift(); parts.push({ kind, x, y, z, vx: 0, vy: 0, vz: 0, g: 0, life: 1, s: 0.2, color: 0xffffff, a: Math.random() * 6, ...o }); };
     const burst = (kind, x, y, z, n, v, o) => { for (let i = 0; i < few(n); i++) { const a = Math.random() * 6.28, e = Math.random(); spawn(kind, x, y, z, { vx: Math.cos(a) * v * (0.4 + e), vy: v * (0.5 + Math.random()), vz: Math.sin(a) * v * (0.4 + e), life: 0.6 + Math.random() * 0.6, ...o }); } };
@@ -407,7 +424,7 @@ export function createScene(stage, day) {
             small.background = new T.Color([0xF9D9B8, 0xCDE6F3, 0xD9EBCB, 0xEAD9F4][(FRIENDS.indexOf(breed) + (wide ? who : 0)) % 4]);
             studio(renderer, small, { name: 'petshop', intensity: 0.42, wall: 0xF6E6CE, floor: 0xC99B6B }); small.add(new T.HemisphereLight(0xFFF8EC, 0xC9A47E, 1), light); light.position.set(-2, 4, 4);
             const pet = makePet(small, breed), pose = (o, act) => { for (let i = 0; i < 40; i++) o.update(1 / 30, { act }); }; let owner = null;
-            pet.t = 1.2; pet.blink = 9; if (breed === 'koyun') pet.rig.fill(0, 0, 0, 1, pet.face); pose(pet, farm ? 'dur' : 'otur'); pet.mesh.rotation.y = wide ? 0.25 : farm ? 0.75 : 0.5;
+            pet.t = 1.2; pet.blink = 9; pet.coat?.(COAT[quality]); if (breed === 'koyun') pet.rig.fill(0, 0, 0, 1, pet.face); pose(pet, farm ? 'dur' : 'otur'); pet.mesh.rotation.y = wide ? 0.25 : farm ? 0.75 : 0.5;
             if (wide) { pet.wear('fular', tone); pet.update(0.01, { act: 'otur' }); owner = new Person(small, OWNERS[who % OWNERS.length], 1.1); owner.blink = 9; pose(owner, 'dur'); owner.mesh.position.set(-0.42, 0, -0.35); owner.mesh.rotation.y = 0.25; pet.mesh.position.x = 0.3; lens.position.set(0, 1.05, 4.3); lens.lookAt(0, 0.66, 0); } else if (farm) { lens.position.set(0, farm[0], farm[1]); lens.lookAt(0.02, farm[2], 0); } else { lens.position.set(0, 0.95, 2.9); lens.lookAt(0.02, 0.4, 0); }
             renderer.setPixelRatio(1); renderer.setSize(size, size, false); renderer.render(small, lens);
             const url = renderer.domElement.toDataURL('image/webp', 0.86); photos.set(key, url);
@@ -501,7 +518,12 @@ export function createScene(stage, day) {
             if (c && view.h < 430) { const low = c.need === 'oyna' ? 0 : c.need === 'nal' ? 0.2 : 0.24; eye.y -= low; point.y -= low; if (c.need === 'oyna') point.z += 0.8; }
             const e = first ? 1 : 1 - Math.exp(-dt * (c ? 4.6 : 4)); from.lerp(eye, e); aim.lerp(point, e); first = false;
             camera.position.copy(from); camera.lookAt(aim); right.set(1, 0, 0).applyQuaternion(camera.quaternion); up.set(0, 1, 0).applyQuaternion(camera.quaternion);
-            sun.position.set(-4.5, 10, 5.5 + aim.z); sun.target.position.set(0, 0, aim.z);
+            // Yakın çekimde gölge haritası yalnızca bakım yerine ayrılır: gölgeler keskin ve ayrıntılı olur
+            const near = Boolean(c) && c.need !== 'oyna', sx = near ? aim.x : 0;
+            if (near !== close) { close = near; const e = near ? 3 : 0; Object.assign(sun.shadow.camera, { left: -(e || 7), right: e || 7, top: e || 8, bottom: -(e || 8) }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.normalBias = near ? 0.012 : 0.025; }
+            sun.position.set(sx - 4.5, 10, 5.5 + aim.z); sun.target.position.set(sx, 0, aim.z);
+            // Hayvanla kamera arasına giren eşya gizlenir; yoksa kuaför, mama ve muayenede hayvan görünmez
+            const low = near || from.y < 3.6; for (const [z, list] of tall) { const hide = low && z > aim.z + 0.5 && z < Math.max(from.z, near ? eye.z : 0) + 0.3; for (const m of list) m.visible = !hide; }
             swing = Math.max(0, swing - dt); door.rotation.y = Math.sin(Math.min(1, swing / 0.8) * Math.PI / 2) * 1.35;
             waterMap.offset.set(t * 0.02, Math.sin(t * 0.5) * 0.04); beam.material.opacity = 0.3 + Math.sin(t * 0.3) * 0.04;
 
@@ -521,7 +543,7 @@ export function createScene(stage, day) {
                     const [x, z] = between(s, mid); o.mesh.position.set(x, 0, z); o.mesh.rotation.y = face(o, Math.atan2(s.dx, s.dz), Math.min(1, dt * 9)); o.update(dt, { speed: s.pace, act: s.has ? 'tut' : s.pace ? 'dur' : 'bekle' }); blob(x, 0, z, 0.9);
                     if (s.has) { const y = o.mesh.rotation.y; dummy.position.set(x + Math.cos(y) * 0.26 + Math.sin(y) * 0.3, 0.6, z - Math.sin(y) * 0.26 + Math.cos(y) * 0.3); dummy.rotation.set(0, y, 0); dummy.scale.setScalar(0.95); put(goods[s.buys]); }
                 }
-                for (const m of Object.values(goods)) { m.visible = m.count > 0; if (m.count) fresh(m.instanceMatrix, m.count * 16); }
+                for (const m of Object.values(goods)) { m.visible = m.visible && m.count > 0; if (m.count) fresh(m.instanceMatrix, m.count * 16); }
             }
             // Çırak kasanın arkasında; tavuklar bahçede gezinir ya da folluklarda oturur
             if (clerk) { const [x, z] = shop.kasa.serve, busy = run.shoppers.some(s => s.state === 'kasa' && s.there); clerk.mesh.visible = Math.abs(aim.z - z) < 9; clerk.mesh.position.set(x, 0, z); clerk.mesh.rotation.y = 0; clerk.update(dt, { act: busy ? 'tut' : 'bekle' }); if (clerk.mesh.visible) blob(x, 0, z, 0.9); }
@@ -560,7 +582,7 @@ export function createScene(stage, day) {
                 if (!p || q.with === 'gone') continue;
                 // Yer değiştiren hayvan zıplayarak geçer
                 const [bx, bz] = between(q, mid), pen = q.with === 'pen', nook = pen ? PENS[g.slot] : q.with === 'room' ? NOOKS[g.slot] : null, at = pen ? penSpot(g) : c?.guest === g ? perch(c.need) : nook ? { x: nook.x, y: 0.2, z: nook.z, turn: 0.25 } : null; if (at?.free) { at.x = bx; at.z = bz; at.turn = Math.atan2(q.dx, q.dz); }
-                p.mesh.castShadow = !nook;
+                p.mesh.castShadow = !nook; p.coat?.(c?.guest === g && near ? COAT[quality] : 0);
                 const tx = at ? at.x : bx, ty = at ? at.y : 0, tz = at ? at.z : bz;
                 if (p.spot !== Boolean(at)) { if (p.spot !== undefined) { p.hop = 0; p.hx = p.mesh.position.x; p.hy = p.mesh.position.y; p.hz = p.mesh.position.z; } p.spot = Boolean(at); }
                 if (p.hop < 1) { p.hop = Math.min(1, p.hop + dt * 2.6); const k = p.hop, s = k * k * (3 - 2 * k); p.mesh.position.set(p.hx + (tx - p.hx) * s, p.hy + (ty - p.hy) * s + Math.sin(k * Math.PI) * 0.55, p.hz + (tz - p.hz) * s); if (p.hop >= 1 && at && c?.need === 'yika' && !nook) burst('drop', tx, 0.55, tz, 22, 1.7, { g: 8, s: 0.028, life: 0.7 }); } else p.mesh.position.set(tx, ty, tz);
@@ -597,7 +619,7 @@ export function createScene(stage, day) {
             if (tool && c?.state === 'firca' && (tool.age += dt) < 0.25) {
                 const m = tools[tool.id], s = perch(c.need), sheep = c.need === 'kirk', hair = tool.id === 'tara' || tool.id === 'kes' || sheep; m.visible = true; m.scale.setScalar(c.need === 'nal' ? 0.42 : tool.id === 'firca' ? 0.7 : 1);
                 const shower = tool.id === 'su' || tool.id === 'durula'; m.position.set(tool.x, tool.y + (shower ? 0.34 : tool.id === 'kurut' ? 0.3 : 0), tool.z + (shower ? 0.1 : 0)); m.rotation.set(shower ? -0.35 : tool.id === 'kurut' ? -0.5 : 0.7, 0, tool.id === 'kopuk' ? Math.sin(t * 22) * 0.18 : tool.id === 'kes' ? 0.5 + Math.sin(t * 26) * 0.16 : tool.id === 'kirp' ? 0.25 + Math.sin(t * 60) * 0.03 : c.need === 'nal' ? 0.5 + Math.sin(t * 14) * 0.12 * (tool.hit ? 1 : 0) : 0);
-                if (dt && hair && tool.hit && Math.random() < (tool.id === 'kes' || tool.id === 'kirp' ? 0.7 : 0.35)) spawn('tuft', tool.x + (Math.random() - 0.5) * 0.25, tool.y - 0.05, tool.z, { vx: (Math.random() - 0.5) * 0.9, vy: 0.5 + Math.random() * 0.5, vz: 0.3, g: 2.6, life: 1.3, s: (0.014 + Math.random() * 0.016) * (tool.id === 'kirp' ? 2.1 : 1), color: FUR[c.guest.pet.breed] });
+                if (dt && hair && tool.hit && Math.random() < (tool.id === 'kes' || tool.id === 'kirp' ? 0.7 : 0.35)) spawn('tuft', tool.x + (Math.random() - 0.5) * 0.25, tool.y - 0.05, tool.z, { vx: (Math.random() - 0.5) * 0.9, vy: 0.5 + Math.random() * 0.5, vz: 0.3, g: 2.6, life: 1.3, s: 0.014 + Math.random() * 0.016, puff: tool.id === 'kirp', color: FUR[c.guest.pet.breed] });
                 if (dt && shower) for (let i = 0; i < few(4); i++) spawn('drop', m.position.x + (Math.random() - 0.5) * 0.2, m.position.y - 0.06, m.position.z + (Math.random() - 0.5) * 0.16, { vy: -2.4, vz: -0.9, vx: (Math.random() - 0.5) * 0.4, g: 5, s: 0.02, long: 2.4, life: 0.34 });
                 if (dt && tool.id === 'kopuk' && tool.hit && Math.random() < 0.4) spawn('bubble', tool.x + (Math.random() - 0.5) * 0.3, tool.y, tool.z, { vy: 0.35 + Math.random() * 0.4, vx: (Math.random() - 0.5) * 0.4, life: 1.5, s: 0.06 + Math.random() * 0.12 });
                 if (dt && tool.id === 'kurut') { if (Math.random() < 0.5) spawn('smoke', m.position.x, m.position.y - 0.28, m.position.z, { vy: -0.7, vz: -0.8, vx: (Math.random() - 0.5) * 0.5, life: 0.4, s: 0.22, color: 0xFFF6E4 }); if (tool.hit && Math.random() < 0.12) spawn('star', tool.x, tool.y - 0.1, tool.z, { vy: 0.4, life: 0.5, s: 0.16, color: 0xFFF2B0 }); }
@@ -624,7 +646,7 @@ export function createScene(stage, day) {
                 if (q.g && q.y < 0.03) { q.y = 0.03; q.vy *= -0.3; q.vx *= 0.6; q.vz *= 0.6; }
                 const k = q.life / q.all, s = q.s * (q.kind === 'smoke' ? 1.7 - k : q.kind === 'bubble' ? Math.min(1, (1 - k) * 5) * (k < 0.05 ? 1.4 : 1) : Math.min(1, k * 3));
                 dummy.position.set(q.x, q.y, q.z);
-                if (q.kind === 'drop') { dummy.rotation.set(0, 0, 0); dummy.scale.set(s, s * (q.long || 1.2), s); } else if (q.kind === 'tuft') { dummy.rotation.set(q.a + t * 2, q.a, 0); dummy.scale.set(s * 2.6, s * 0.6, s); } else if (q.kind === 'coin' || q.kind === 'crumb') { dummy.rotation.set(q.a + t * 6, q.a, 1.2); dummy.scale.setScalar(s); } else { dummy.quaternion.copy(camera.quaternion); if (q.kind === 'star') dummy.rotateZ(q.a + t * 2); dummy.scale.setScalar(s); }
+                if (q.kind === 'drop') { dummy.rotation.set(0, 0, 0); dummy.scale.set(s, s * (q.long || 1.2), s); } else if (q.kind === 'tuft') { dummy.rotation.set(q.a + t * 2, q.a, 0); if (q.puff) dummy.scale.set(s * 1.9, s * 1.4, s * 1.6); else dummy.scale.set(s * 2.3, s * 0.28, s * 0.5); } else if (q.kind === 'coin' || q.kind === 'crumb') { dummy.rotation.set(q.a + t * 6, q.a, 1.2); dummy.scale.setScalar(s); } else { dummy.quaternion.copy(camera.quaternion); if (q.kind === 'star') dummy.rotateZ(q.a + t * 2); dummy.scale.setScalar(s); }
                 put(kinds[q.kind], q.kind === 'smoke' || q.kind === 'star' || q.kind === 'tuft' ? q.color : undefined);
             }
             for (const m of [blobs, leash, ...Object.values(kinds)]) { m.visible = m.count > 0; if (m.count) { fresh(m.instanceMatrix, m.count * 16); if (m.instanceColor) fresh(m.instanceColor, m.count * 3); } }
@@ -633,11 +655,14 @@ export function createScene(stage, day) {
         happy(id) { const p = pets.get(id); if (p) { p.joy = 1.3; api.hearts(p.mesh.position.x, 0.8, p.mesh.position.z, 5); } },
         dispose() {
             keeper.dispose(); clerk?.dispose(); for (const o of hens) o.body.dispose(); for (const o of [...owners.values(), ...pets.values()]) o.dispose();
+            [renderer.toneMapping, renderer.toneMappingExposure] = oldTone; sample.dispose();
             sun.shadow.map?.dispose(); sun.dispose();
             for (const x of trash) x.dispose?.();
             renderer.renderLists.dispose(); renderer.domElement.remove();
         }
     };
-    renderer.compile(scene, camera);
+    // Tüy ve gövde gölgelendiricileri önceden derlenir ki ilk bakımda ekran takılmasın
+    const sample = makePet(scene, 'golden', { care: true }); sample.coat(COAT[0]);
+    renderer.compile(scene, camera); sample.mesh.removeFromParent();
     return api;
 }

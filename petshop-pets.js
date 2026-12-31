@@ -222,6 +222,8 @@ export class Pet {
         mesh.castShadow = true; mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; this.rig.mesh.add(mesh); mesh.matrix.copy(this.rig.bones[bone]); this.items.set(slot, { mesh, bone });
     }
     get mesh() { return this.rig.mesh; }
+    /** Tüy katmanı; yalnızca kedi ve köpekte, yakından bakılırken açılır */
+    coat(layers) { const { f, breed } = this, b = BREEDS[breed]; if (b.kind === 'kedi' || b.kind === 'kopek') this.rig.coat(layers, 0.007 + b.fur * 0.05, this.muzzle ||= new T.Quaternion(0, f.H - f.head * 0.12, f.zh + f.head * 0.85, f.head)); }
     /** act: dur, otur, uyu, urk (titreyip siner), ye, silkelen, sevin, yikan. speed: gerçek hız (birim/sn) */
     update(dt, { act = 'dur', speed = 0, look = 0, nod = 0 } = {}) {
         const { rig: r, f } = this, t = this.t += dt;
@@ -253,7 +255,7 @@ export class Pet {
         if (this.graze > 0.01) { r.set(NECK, this.graze * (1.15 + s * 0.04)); r.set(HEAD, this.graze * (0.3 + Math.sin(t * 5) * 0.05)); }
         // Göz kırpma; yıkanırken ve sevilirken gözler kısılır
         this.blink -= dt; if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 3.4;
-        const shut = this.blink < 0 || shake || (wash && Math.sin(t * 0.9) > 0.1) || joy || lie;
+        const shut = this.blink < 0 || shake || (wash && Math.sin(t * 0.9) > 0.86) || joy || lie;
         r.set(EYES, 0, 0, 0, 0, 0, shut ? -f.head * 0.3 : 0, shut ? 0.55 : 1);
         r.ease(JAW, k, joy || (!this.cat && !eat && Math.sin(t * 0.4) > 0) ? 0.32 + Math.sin(t * 11) * 0.05 : eat * (0.2 + Math.sin(t * 13) * 0.2));
         r.apply();

@@ -108,18 +108,28 @@ export function sculpt({ prims, paint, extras = [], cell = 0.028, fluff = 0 }) {
 const HEAD = `attribute vec3 aBone; attribute vec4 aCare; uniform mat4 uBones[${BONES}]; uniform float uWool; varying vec4 vCare; varying vec3 vRest; varying float vHard;
 float bump3(vec3 p) { return sin(p.x * 61. + sin(p.y * 47.) * 1.7) * sin(p.y * 53. + sin(p.z * 59.) * 1.6) * sin(p.z * 57. + 1.3); }`;
 const POSE = 'mat4 pose = uBones[int(aBone.x)]; if (aBone.z < 1.) pose = pose * aBone.z + uBones[int(aBone.y)] * (1. - aBone.z); float foamy = aCare.y * (.75 + .5 * bump3(position * .72)); float tuft = aCare.w * mix(.35 + .65 * pow(abs(bump3(position * .62 + .3)), .55), .72 + .28 * abs(bump3(position * .5 + .7)), uWool); vec3 grown = position + (normal * (foamy * .05 - aCare.z * .006 + tuft * mix(.062, .125, uWool)) - vec3(0., tuft * .026, 0.) * (1. - uWool)) * step(aBone.z, 1.5);';
-function skin(material, uniforms, depth) {
+// Tüy katmanı: gövde, dışa doğru büyüyen ince kabuklar halinde yeniden çizilir; her kabukta yalnızca kılların kesiti kalır
+const SHELL_HEAD = 'uniform float uLayers, uHair; uniform vec4 uFace; varying float vShell, vLong;';
+const SHELL_POSE = `vShell = 1. - float(gl_InstanceID) / uLayers;
+vec3 toFace = (position - uFace.xyz) * vec3(.8, 1., 1.); vLong = clamp((length(toFace) / uFace.w - .8) / .5, 0., 1.) * smoothstep(.02, .1, position.y) * (1. - aCare.z * .7) * (1. - smoothstep(.1, .4, aCare.y)) * (1. - step(1.5, aBone.z));
+float reach = uHair * vLong * (1. + aCare.w * .7) * vShell; grown += normal * reach - vec3(0., reach * vShell * .55, 0.);`;
+const SHELL_CUT = `if (vLong < .04) discard;
+vec3 hq = vRest * 185. + n3(vRest * 30.) * 1.6, hc = floor(hq), hf = fract(hq) - .5; float tall = .45 + .55 * h3(hc + 3.7);
+if (vShell > tall * (1. - dot(hf, hf) * 1.5)) discard;`;
+function skin(material, uniforms, depth, shell = false) {
     material.onBeforeCompile = (s) => {
         s.uniforms.uBones = uniforms.bones; s.uniforms.uFur = uniforms.fur; s.uniforms.uWool = uniforms.wool;
-        s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}`);
+        s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}${shell ? SHELL_HEAD : ''}`);
+        if (shell) { s.uniforms.uLayers = uniforms.layers; s.uniforms.uHair = uniforms.hair; s.uniforms.uFace = uniforms.face; }
         if (depth) { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `${POSE} vec3 transformed = (pose * vec4(grown, 1.)).xyz;`); return; }
-        s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `${POSE} vec3 objectNormal = normalize(mat3(pose) * normal + vec3(bump3(position), bump3(position.yzx), bump3(position.zxy)) * (foamy * .55 + aCare.w * .75)); vCare = aCare; vRest = position; vHard = step(1.5, aBone.z);`)
+        s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `${POSE} ${shell ? SHELL_POSE : ''} vec3 objectNormal = normalize(mat3(pose) * normal + vec3(bump3(position), bump3(position.yzx), bump3(position.zxy)) * (foamy * .55 + aCare.w * .75)); vCare = aCare; vRest = position; vHard = step(1.5, aBone.z);`)
             .replace('#include <begin_vertex>', 'vec3 transformed = (pose * vec4(grown, 1.)).xyz;');
         s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec4 vCare; varying vec3 vRest; varying float vHard; uniform float uFur, uWool;
+varying vec4 vCare; varying vec3 vRest; varying float vHard; uniform float uFur, uWool; ${shell ? 'varying float vShell, vLong;' : ''}
 float h3(vec3 p) { p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`)
             .replace('#include <color_fragment>', `#include <color_fragment>
+${shell ? SHELL_CUT : ''}
 float soft = 1. - vHard; vec3 rp = vRest;
 // İnce tüy çizgileri, çamur lekesi, ıslak koyuluk, köpük
 float strand = n3(rp * vec3(150., 34., 60.)) * .6 + n3(rp * vec3(60., 40., 150.)) * .4;
@@ -129,11 +139,11 @@ float grime = clamp(vCare.x * 1.7 * smoothstep(.25, .62, n3(rp * 13.) * .7 + n3(
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .075, .035) * (.8 + strand * .5), grime * .9);
 diffuseColor.rgb *= 1. - vCare.z * .34 * soft;
 float foam = smoothstep(.12, .5, vCare.y * (.7 + n3(rp * 42.) * .6)) * soft;
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .97, 1.) * (.86 + .14 * n3(rp * 75.)), foam);`)
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .97, 1.) * (.86 + .14 * n3(rp * 75.)), foam);${shell ? 'diffuseColor.rgb *= mix(.74, 1.1, vShell) * (.9 + .2 * h3(hc));' : ''}`)
             .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(roughnessFactor, .36, vCare.z * (1. - foam)), .12, vHard);')
             .replace('#include <opaque_fragment>', `float edge = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 3.); outgoingLight += diffuseColor.rgb * edge * .55 * soft * (1. - vCare.z * .6);\n#include <opaque_fragment>`);
     };
-    material.customProgramCacheKey = () => depth ? 'pet-depth' : 'pet-skin';
+    material.customProgramCacheKey = () => depth ? 'pet-depth' : shell ? 'pet-shell' : 'pet-skin';
     return material;
 }
 
@@ -154,7 +164,18 @@ export class Rig {
         this.mesh = new T.Mesh(g, skin(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), uniforms, false));
         this.mesh.customDepthMaterial = skin(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), uniforms, true);
         this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.scale.setScalar(scale);
-        scene.add(this.mesh);
+        scene.add(this.mesh); this.uniforms = uniforms; this.shells = null;
+    }
+    /** Yakın çekimde tüy katmanı. layers 0 ise gizler; face: yüzün merkezi ve ölçüsü, orada tüy kısadır */
+    coat(layers, hair, face) {
+        if (!layers) { if (this.shells) this.shells.visible = false; return; }
+        if (!this.shells) {
+            Object.assign(this.uniforms, { layers: { value: layers }, hair: { value: hair }, face: { value: face } });
+            const m = this.shells = new T.InstancedMesh(this.mesh.geometry, skin(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), this.uniforms, false, true), 16), one = new T.Matrix4();
+            for (let i = 0; i < 16; i++) m.setMatrixAt(i, one);
+            m.frustumCulled = false; m.receiveShadow = true; this.mesh.add(m);
+        }
+        this.uniforms.layers.value = this.shells.count = Math.min(16, layers); this.shells.visible = true;
     }
     /** Dönüş (radyan), kayma ve büyüklük; verilmeyenler sıfırlanır */
     set(i, rx = 0, ry = 0, rz = 0, x = 0, y = 0, z = 0, s = 1) { const t = this.turns[i]; t[0] = rx; t[1] = ry; t[2] = rz; t[3] = x; t[4] = y; t[5] = z; t[6] = s; }
@@ -170,5 +191,5 @@ export class Rig {
     }
     /** Bütün gövdenin bakım durumu (0..1): çamur, köpük, ıslaklık, uzamış tüy. face: yüzü açık bırakan pay */
     fill(mud, foam, wet, shag = 0, face = null) { const a = this.care.array; for (let i = 0; i < a.length; i += 4) { a[i] = mud * 255; a[i + 1] = foam * 255; a[i + 2] = wet * 255; a[i + 3] = shag * 255 * (face ? face[i >> 2] : 1); } this.care.needsUpdate = true; }
-    dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.customDepthMaterial.dispose(); }
+    dispose() { if (this.shells) { this.shells.material.dispose(); this.shells.dispose(); } this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.customDepthMaterial.dispose(); }
 }
