@@ -10,6 +10,7 @@ export const prepare = loadModels;      // modeller ilk açılışta iner
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
 const wish = {};                // tier -> oynanacak bölüm (eski bölüm yeniden oynanırken)
 const KEYS = { ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0], ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1] };
+const still = matchMedia('(prefers-reduced-motion: reduce)');
 const DEAD = 6;                 // bu kadar piksellik titreme yürütmez
 const PULL = 46;                // parmak bu kadar piksel gidince tam hız
 
@@ -18,15 +19,17 @@ export const levelOf = (tier, section) => buildLevel(tier, section, Number(LEVEL
 export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
     const tier = spec.tier, open = Math.min(section, PER_TIER), finished = section > PER_TIER;
     let at = Math.min(open, wish[tier] || (finished ? 1 : open));
-    let stopped = false, scene = null, run = null, level = null, raf = 0, last = 0, stock = 0, slow = 0, frames = 0, mode = 'ready', helps = 0, endTimer = 0, tip = null, tipAt = 0, drag = null, alarm = -9;
+    let stopped = false, scene = null, run = null, level = null, raf = 0, last = 0, stock = 0, slow = 0, frames = 0, mode = 'ready', helps = 0, endTimer = 0, tip = null, tipAt = 0, drag = null, alarm = -9, stung = -9, freeze = 0;
     const held = new Set();
     root.innerHTML = `
         <div class="sq-stage ks-stage" tabindex="-1">
             <div class="sq-hud">
                 <div class="sq-top"><span class="ks-life">${icon('castle')}<span class="sq-bar"><i></i></span><b></b></span><b class="ks-wave"></b><b class="sq-loot">${icon('paid')}<span>0</span></b></div>
+                <span class="ks-self">${icon('favorite')}<span class="sq-bar"><i></i></span></span>
                 <b class="ks-next hidden"></b>
             </div>
             <div class="sq-pops" aria-hidden="true"></div>
+            <i class="ks-shade" aria-hidden="true"></i>
             <i class="ks-alarm" aria-hidden="true"></i>
             <i class="ks-stick hidden" aria-hidden="true"><i></i></i>
             <p class="sq-banner" aria-live="polite"></p>
@@ -44,7 +47,7 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
             <button type="button" data-key="help" aria-label="Destek iste, ${coins.cost} altın"><span class="gm-hint-top">${icon('redeem')}<span class="gm-cost"><span class="material-symbols-rounded gm-coin-ic" aria-hidden="true">paid</span>${coins.cost}</span></span><span>Destek iste</span></button>
         </div>`;
     const $ = (s) => root.querySelector(s), stage = $('.ks-stage'), start = $('.sq-start'), pops = $('.sq-pops'), banner = $('.sq-banner'), stick = $('.ks-stick'), knob = $('.ks-stick > i');
-    const life = $('.ks-life .sq-bar i'), lifeText = $('.ks-life > b'), waveText = $('.ks-wave'), purse = $('.sq-loot'), purseText = $('.sq-loot > span:last-child'), next = $('.ks-next'), alarmBox = $('.ks-alarm');
+    const life = $('.ks-life .sq-bar i'), lifeText = $('.ks-life > b'), waveText = $('.ks-wave'), purse = $('.sq-loot'), purseText = $('.sq-loot > span:last-child'), next = $('.ks-next'), alarmBox = $('.ks-alarm'), self = $('.ks-self'), selfBar = $('.ks-self .sq-bar i');
 
     const float = (text, x, y, z, tone) => {
         if (pops.childElementCount > 7 || !scene) return;
@@ -93,7 +96,10 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
         set('coins', run.coins, (v, old) => { purseText.textContent = v; if (v > old) { purse.classList.remove('is-up'); void purse.offsetWidth; purse.classList.add('is-up'); } });
         const waiting = mode === 'play' && run.rest > 0 && run.wave < level.waves.length;
         set('rest', waiting ? Math.ceil(run.rest) : 0, v => { next.classList.toggle('hidden', !v); if (v) next.textContent = `${run.wave ? 'Sonraki' : 'İlk'} dalgaya ${v} sn`; });
-        alarmBox.classList.toggle('is-on', mode === 'play' && run.time - alarm < 0.9);
+        set('self', Math.ceil(Math.max(0, run.hero.hp) / run.hero.max * 50) * 2, v => { selfBar.style.width = `${v}%`; self.classList.toggle('is-low', v < 36); });
+        self.classList.toggle('is-hit', mode === 'play' && run.time - stung < 0.3);
+        alarmBox.classList.toggle('is-soft', run.time - alarm >= 0.9);
+        alarmBox.classList.toggle('is-on', mode === 'play' && (run.time - alarm < 0.9 || run.time - stung < 0.25));
         paintTools();
     };
 
@@ -104,7 +110,7 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
         scene = createScene(stage, level);
         stage.prepend(scene.canvas);
         scene.size();
-        helps = 0; stock = 0; tip = null; alarm = -9;
+        helps = 0; stock = 0; tip = null; alarm = stung = -9; freeze = 0;
         for (const k in shown) delete shown[k];
         banner.className = 'sq-banner';
         onChange({ done: true, section: at }, `${at}. bölüm`);
@@ -114,28 +120,33 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
     };
 
     // ---------- Oyunun bildirdikleri ----------
+    // Ağır darbede kurallar bir an neredeyse durur, görüntü ve etkiler akmaya devam eder
+    const stop = (sec) => { if (!still.matches) freeze = Math.max(freeze, sec); };
     const events = () => {
         let blasts = 0, sparks = 0;
         for (const e of run.events) {
             if (e.type === 'fire') { if (e.by === 'hero' || e.by === 'okcu') fx('shot', 'bow'); else if (e.by === 'yildirim') fx('shot', 'storm'); else if (e.by === 'buz') fx('shot', 'ice'); }
             else if (e.type === 'hit') { if (++sparks < 5) scene.spark(e.x, e.z); }
-            else if (e.type === 'kill') { fx('kill'); scene.kill(e.foe); if (e.foe.kind === 'bey') { scene.shake(1.4); fx('boom'); announce(`${BOSSES[tier]} yıkıldı`, 'is-gold'); } else if (e.foe.kind === 'dev') scene.shake(0.3); }
-            else if (e.type === 'blast') { if (++blasts < 6) scene.blast(e); if (e.kind === 'topcu' || e.kind === 'top') fx('blast'); }
+            else if (e.type === 'kill') { fx('kill'); scene.kill(e.foe); if (e.foe.kind === 'bey') { stop(0.16); scene.shake(0.7); scene.punch(5); fx('boom'); announce(`${BOSSES[tier]} yıkıldı`, 'is-gold'); } else if (e.foe.kind === 'dev') { stop(0.07); scene.shake(0.3, 0.6); scene.punch(2.5); } }
+            else if (e.type === 'blast') { if (++blasts < 6) scene.blast(e); if (e.kind === 'topcu' || e.kind === 'top') { fx('blast'); scene.shake(0.14, 0.34); } }
             else if (e.type === 'chain') scene.chain(e.a, e.b);
             else if (e.type === 'clash') { if (++sparks < 5) scene.spark(e.x, e.z, 0xFFFFFF); }
-            else if (e.type === 'coin') { fx('coin'); if (e.n > 3) float(`+${e.n}`, e.x ?? run.hero.x, 1.4, e.z ?? run.hero.z, 'gold'); }
+            else if (e.type === 'coin') { fx('coin'); scene.gather(e.n); if (e.n > 3) float(`+${e.n}`, e.x ?? run.hero.x, 1.4, e.z ?? run.hero.z, 'gold'); }
             else if (e.type === 'pay') fx('coin');
-            else if (e.type === 'build') { scene.build(e.pad); scene.shake(0.35); announce(buildName(e.pad), 'is-gold'); fx('power'); tipAt = 0; }
+            else if (e.type === 'build') { scene.build(e.pad); scene.shake(0.4, 0.6); scene.punch(2); announce(buildName(e.pad), 'is-gold'); fx('power'); tipAt = 0; }
             else if (e.type === 'open') { if (e.pads.some(p => p.kind !== 'okcu')) setTimeout(() => { if (!stopped && mode === 'play') announce(`Yeni yer: ${BUILDS[e.pads.find(p => p.kind !== 'okcu').kind].name}`); }, 1600); }
             else if (e.type === 'wave') { announce(e.boss ? `Son dalga: ${BOSSES[tier]}` : e.last ? 'Son dalga' : `${e.n}. dalga`, e.last ? 'is-red' : ''); fx('warn'); }
             else if (e.type === 'clear') { if (e.n) { announce('Dalga püskürtüldü', 'is-gold'); fx('good'); } }
-            else if (e.type === 'boss') { scene.shake(1); fx('roar'); }
+            else if (e.type === 'boss') { scene.shake(0.8); fx('roar'); }
             else if (e.type === 'heal') scene.heal(e.x, e.z);
             else if (e.type === 'call') { scene.call(e.x, e.z); fx('roar'); }
-            else if (e.type === 'breach') { scene.breach(e.foe); scene.shake(e.n > 1 ? 1 : 0.4); float(`−${e.n}`, e.foe.x, 1.8, e.foe.z, 'bad'); fx(e.n > 1 ? 'crash' : 'hurt'); alarm = run.time; }
+            else if (e.type === 'breach') { scene.breach(e.foe); scene.shake(e.n > 1 ? 0.75 : 0.35, 0.8); float(`−${e.n}`, e.foe.x, 1.8, e.foe.z, 'bad'); fx(e.n > 1 ? 'crash' : 'hurt'); alarm = run.time; }
             else if (e.type === 'fall') { scene.fallen(e.man); fx('crack'); }
-            else if (e.type === 'ouch') fx('hurt');
-            else if (e.type === 'down') { scene.down(e.x, e.z); announce('Okçun yere düştü', 'is-red'); fx('bad'); }
+            else if (e.type === 'bite') { scene.hurt(e.x, e.z); if (e.hard) stop(0.06); scene.shake(e.hard ? 0.6 : 0.36, 0.8); fx(e.hard ? 'crash' : 'hurt'); stung = run.time; }
+            else if (e.type === 'dart') { scene.throwDart(e.x, e.z); fx('shot', 'ice'); }
+            else if (e.type === 'fizzle') scene.fizzle(e.x, e.z);
+            else if (e.type === 'slam') { scene.slam(e); scene.shake(0.5, 0.75); scene.punch(2.5); fx('slam'); }
+            else if (e.type === 'down') { stop(0.09); scene.down(e.x, e.z); announce('Okçun yere düştü', 'is-red'); fx('bad'); }
             else if (e.type === 'rise') { scene.rise(); fx('good'); }
             else if (e.type === 'over') finish(e.won);
         }
@@ -145,7 +156,7 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
         mode = 'over';
         letGo();
         const stars = won ? Math.min(helps ? 2 : 3, starsFor(run.hp)) : 0, record = Math.max(at, finished ? PER_TIER : 0), after = TIERS[TIERS.indexOf(tier) + 1];
-        if (won) { wish[tier] = at < open ? at + 1 : 0; scene.treasure(); announce('Kale kurtuldu', 'is-gold'); } else { wish[tier] = at; scene.shake(1.6); fx('boom'); }
+        if (won) { wish[tier] = at < open ? at + 1 : 0; scene.treasure(); announce('Kale kurtuldu', 'is-gold'); } else { wish[tier] = at; scene.shake(1); fx('boom'); }
         // Kutlama sırasında çıkılırsa sonuç yine kaydedilir (games.js flushPendingEnds)
         if (won) onChange({ done: true, section: at, pendingEnd: { won: true, record, stars } }, `${at}. bölüm`);
         const text = won
@@ -166,7 +177,8 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
         // Yavaş telefonda görüntü ayrıntısı adım adım düşürülür
         if (mode !== 'paused') { frames++; if (dt > 0.024) slow++; if (frames === 75) { if (slow > 34) scene.lower(); frames = slow = 0; } }
         if (mode === 'play') {
-            stock += dt;
+            stock += freeze > 0 ? dt * 0.05 : dt;
+            freeze = Math.max(0, freeze - dt);
             while (stock >= STEP && !run.over) { run.step(); stock -= STEP; }
             events();
             if (run.time > tipAt) { tip = run.advice(); tipAt = run.time + 0.4; }

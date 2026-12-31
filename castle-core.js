@@ -4,11 +4,12 @@
 export const TIERS = ['kolay', 'orta', 'zor', 'usta'];
 export const PER_TIER = 10;
 export const STEP = 1 / 30;
-export const FIELD = { x: 7.1, top: 3.4, bottom: 27.5 };
+export const FIELD = { x: 9.3, top: 3.4, bottom: 35.5 };
+const WIDE = 1.3;                  // MAPS noktaları bu kadar açılır
 export const CASTLE_HP = 20;
 export const REST = 9;              // iki dalga arası saniye
 export const SPOT = 1.05;           // ödeme alanının yarıçapı
-export const HERO = { range: 5.4, damage: 4, rate: 2.3, speed: 5.4, grip: 16, hp: 60, prices: [30, 60, 105, 170, 260] };
+export const HERO = { range: 5.6, damage: 4, rate: 2.3, speed: 6, grip: 16, hp: 100, magnet: 4.3, prices: [30, 60, 105, 170, 260] };
 export const BOSSES = { kolay: 'Kemik Bey', orta: 'Mezar Bekçisi', zor: 'Buz Kemik', usta: 'Kor Büyücü' };
 
 /** Yapılar: her düzey sıradaki fiyatla alınır, güç düzeyle artar */
@@ -22,25 +23,29 @@ export const BUILDS = {
 };
 export const powerAt = (level) => 1.5 ** (level - 1);
 
-/** Düşmanlar: can, hız, kaleye ve okçuya verdiği zarar, bıraktığı akçe */
+/** Düşmanlar: can, hız, kaleye verdiği zarar, bıraktığı akçe.
+ * hunt: okçuyu görünce yoldan çıkıp peşine düşme olasılığı; bite: yakın vuruşu; dart: uzaktan attığı; slam: yere vuruşu (önce yerde belirir) */
 export const FOES = {
-    er: { hp: 10, speed: 1.3, hit: 1, coins: 1, size: 0.42 },
-    hizli: { hp: 7, speed: 2.35, hit: 1, coins: 1, size: 0.4 },
-    kalkan: { hp: 24, speed: 1.05, hit: 1, coins: 2, size: 0.5, armor: 0.5 },
-    dev: { hp: 95, speed: 0.78, hit: 3, coins: 7, size: 0.8 },
-    sifaci: { hp: 26, speed: 1.05, hit: 1, coins: 3, size: 0.48, heal: 2.6 },
-    bey: { hp: 620, speed: 0.56, hit: 10, coins: 40, size: 1.2, call: 7 }
+    er: { hp: 10, speed: 1.45, hit: 1, coins: 1, size: 0.44, hunt: 0.22, bite: 9 },
+    hizli: { hp: 7, speed: 2.6, hit: 1, coins: 1, size: 0.42, hunt: 0.75, bite: 8 },
+    kalkan: { hp: 24, speed: 1.2, hit: 1, coins: 2, size: 0.52, armor: 0.5, bite: 12 },
+    nisanci: { hp: 14, speed: 1.15, hit: 1, coins: 2, size: 0.48, dart: { range: 7, bite: 11, every: 3.1, speed: 6.2 } },
+    dev: { hp: 95, speed: 0.92, hit: 3, coins: 7, size: 0.84, slam: { range: 3, r: 1.9, bite: 26, every: 4.2, time: 0.95 } },
+    sifaci: { hp: 26, speed: 1.2, hit: 1, coins: 3, size: 0.5, heal: 2.6 },
+    bey: { hp: 620, speed: 0.74, hit: 10, coins: 40, size: 1.28, call: 7, slam: { range: 4.6, r: 2.7, bite: 38, every: 4.6, time: 1.15 } }
 };
+const SIGHT = 4.4, LEASH = 7.5, CHASE = 5.5;     // görme uzaklığı, vazgeçme uzaklığı, en uzun kovalama (sn)
 /** Bir yenilik ilk kez çıktığı bölümde anlatılır (1..40) */
 export const NEWS = {
-    1: 'Parmağını sürükleyerek okçunu yürüt, kendisi ateş eder. Düşen akçeleri topla, işaretli yerde durup kule dik.',
-    2: 'Hızlı iskeletler geliyor. Onları yolun başında karşıla.',
+    1: 'Parmağını sürükleyerek okçunu yürüt, kendisi ateş eder. Akçeler yaklaşınca sana gelir, işaretli yerde durup kule dik.',
+    2: 'Kızıl iskeletler seni görünce peşine düşer. Silahını kaldırınca geri çekil.',
     3: 'Yeni yapı: Topçu Kulesi. Kalabalığı birden vurur.',
     4: 'Kalkanlılar oklara dayanıklı. Topçu kalkan dinlemez.',
     5: 'Son dalgada Kemik Bey var. Kuleleri büyütmeyi unutma.',
     6: 'Yeni yapı: Değirmen. Önünde biriken akçeyi uğrayıp topla.',
     7: 'Yeni yapı: Buz Kulesi. Yavaşlayan düşman daha çok ok yer.',
-    8: 'Devler geliyor. Kaleye varan her dev üç can götürür.',
+    8: 'Devler geliyor. Yerde kırmızı daire görünce içinden çık, yere vuracak.',
+    9: 'Büyücüler uzaktan ateş topu atar. Yana kayarak kurtul.',
     11: 'Yeni yapı: Kışla. Askerler yolu keser, kulelere zaman kazandırır.',
     12: 'Şifacılar yanındakileri iyileştirir, önce onları vur.',
     14: 'İki yoldan birden geliyorlar. Kulelerini paylaştır.',
@@ -115,11 +120,11 @@ const toPaths = (paths, x, z) => { let best = 99; for (const p of paths) for (co
 /** Yapı yerleri: kuleler yolun en çok göründüğü yerlere, değirmen ve eğitim alanı yoldan uzağa */
 function placePads(paths, kinds, rnd) {
     const spots = [];
-    for (let x = -6.8; x <= 6.81; x += 0.4) for (let z = 6; z <= 24.5; z += 0.5) {
+    for (let x = -8.4; x <= 8.41; x += 0.4) for (let z = 6; z <= 31.5; z += 0.5) {
         const near = Math.min(toPaths(paths, x, z - 1.05), toPaths(paths, x, z - 0.1)), free = toPaths(paths, x, z + 0.75);
         if (near < 2 || free < 1.7) continue;
         let seen = 0;
-        for (const p of paths) for (const q of p.list) if (dist(x, z - 1, q[0], q[1]) < 5.2) seen += 0.25;
+        for (const p of paths) for (const q of p.list) if (dist(x, z - 1, q[0], q[1]) < 5.4) seen += 0.25;
         spots.push({ x, z, near, seen: seen * (0.92 + rnd() * 0.16) });
     }
     const pads = [], apart = (s, d) => pads.every(p => Math.abs(p.x - s.x) > d || Math.abs(p.z - s.z) > d + 0.7);
@@ -130,14 +135,24 @@ function placePads(paths, kinds, rnd) {
             if (best) { pads.push({ id: pads.length, kind, x: best.x, z: best.z, open, level: 0, paid: 0 }); return; }
         }
     };
-    const away = (s) => Math.min(8, ...pads.filter(p => BUILDS[p.kind]?.range).map(p => dist(p.x, p.z, s.x, s.z)));
+    const away = (s) => Math.min(10, ...pads.filter(p => BUILDS[p.kind]?.range).map(p => dist(p.x, p.z, s.x, s.z)));
     for (const [kind, open] of kinds) {
         if (kind === 'egitim') take(kind, open, s => -dist(s.x, s.z, 0, 7) - Math.abs(3 - s.near) * 0.3);
-        else if (kind === 'degirmen') take(kind, open, s => -s.seen * 0.5 - dist(s.x, s.z, 0, 12) * 0.5);
-        else if (kind === 'kisla') take(kind, open, s => -Math.abs(s.near - 2.2) * 4 - Math.abs(s.z - 11) * 0.5 + away(s) * 0.4);
+        else if (kind === 'degirmen') take(kind, open, s => -s.seen * 0.5 - dist(s.x, s.z, 0, 14) * 0.5);
+        else if (kind === 'kisla') take(kind, open, s => -Math.abs(s.near - 2.2) * 4 - Math.abs(s.z - 13) * 0.5 + away(s) * 0.4);
         else take(kind, open, s => s.seen + away(s) * 0.8 + (s.z < 8 ? -2 : 0));
     }
     return pads;
+}
+
+/** Göletler: boş kalan yerlere, yola ve yapılara değmeden; okçu içinden geçemez */
+function placePonds(paths, pads, rnd) {
+    const ponds = [];
+    for (let i = 0; i < 500 && ponds.length < 4; i++) {
+        const r = 1.2 + rnd() * 1.1, x = (rnd() * 2 - 1) * (FIELD.x - 0.4), z = 7.5 + rnd() * 26;
+        if (toPaths(paths, x, z) > r + 2 && pads.every(p => dist(p.x, p.z - 0.3, x, z) > r + 2.3) && ponds.every(p => dist(p.x, p.z, x, z) > r + p.r + 4)) ponds.push({ x, z, r, turn: rnd() * 6.28 });
+    }
+    return ponds;
 }
 
 /** Bölümde hangi yapıların hangi dalgada açıldığı */
@@ -149,6 +164,7 @@ function roster(g) {
     if (g >= 11) list.push(['kisla', g === 11 ? 0 : 2]);
     if (g >= 16) list.push(['yildirim', g === 16 ? 0 : 2]);
     list.push(['okcu', 2]);
+    if (g >= 5) list.push(['okcu', 3]);
     if (g >= 9) list.push(['topcu', 3]);
     if (g >= 22) list.push(['yildirim', 3]);
     if (g >= 27) list.push(['buz', 4]);
@@ -159,11 +175,12 @@ function makeWaves(g, section, lanes, rnd) {
     const count = Math.min(8, 5 + Math.floor((section - 1) / 4) + Math.floor((g - 1) / 20)), waves = [], boss = section % 5 === 0;
     for (let w = 0; w < count; w++) {
         const size = Math.round((12 + w * 7.5) * (1 + g * 0.011)), groups = [], add = (kind, n, late, gap) => { if (n > 0) groups.push({ kind, n, path: groups.length % lanes, late, gap }); };
-        const fast = g >= 2 && w >= 1 && (w % 2 === 1 || g > 15), shield = g >= 4 && w >= 1 && (w % 2 === 0 || g > 12), big = g >= 8 && w >= 2, healer = g >= 12 && w >= 2;
+        const fast = g >= 2 && w >= 1 && (w % 2 === 1 || g > 15), shield = g >= 4 && w >= 1 && (w % 2 === 0 || g > 12), big = g >= 8 && w >= 2, caster = g >= 9 && w >= 1, healer = g >= 12 && w >= 2;
         const first = Math.round(size * (fast && shield ? 0.45 : fast || shield ? 0.62 : 1));
         if (lanes > 1 && first > 7) { add('er', Math.ceil(first / 2), 0, 0.42); add('er', Math.floor(first / 2), 1.2, 0.42); } else add('er', first, 0, 0.36);
         if (shield) add('kalkan', Math.max(2, Math.round(size * 0.2)), 3 + rnd() * 2, 0.6);
         if (fast) add('hizli', Math.round(size * 0.36), 5 + rnd() * 3, 0.26);
+        if (caster) add('nisanci', 1 + Math.floor((w + g / 8) / 2.4), 3.6 + rnd() * 2, 1.3);
         if (healer) add('sifaci', 1 + Math.floor((w + g / 10) / 4), 4.5, 1.6);
         if (big) add('dev', 1 + Math.floor((w - 2 + g / 14) / 2), 7 + rnd() * 2, 2.4);
         if (boss && w === count - 1) add('bey', 1, 8, 1);
@@ -175,8 +192,9 @@ function makeWaves(g, section, lanes, rnd) {
 /** Bölüm: tier dünyası, section 1..10; hard düşman canının çarpanı (castle-levels.js) */
 export function buildLevel(tier, section, hard = 1) {
     const g = TIERS.indexOf(tier) * PER_TIER + section, flip = g > MAPS.length ? -1 : 1, map = MAPS[(g - 1) % MAPS.length], rnd = rng(g * 977 + 5);
-    const paths = map.map(points => makePath(points.map(([x, z]) => [x * flip, z])));
-    return { tier, section, global: g, hard, paths, boss: section % 5 === 0, start: 24 + Math.min(20, g), pads: placePads(paths, roster(g), rnd), waves: makeWaves(g, section, paths.length, rnd) };
+    const paths = map.map(points => makePath(points.map(([x, z]) => [x * flip * WIDE, 4 + (z - 4) * WIDE])));
+    const pads = placePads(paths, roster(g), rnd);
+    return { tier, section, global: g, hard, paths, ponds: placePonds(paths, pads, rnd), boss: section % 5 === 0, start: 24 + Math.min(20, g), pads, waves: makeWaves(g, section, paths.length, rnd) };
 }
 /** Nesnenin iki adım arasındaki yeri; k: 0 önceki adım, 1 son adım */
 export function between(o, k, out) {
@@ -191,8 +209,8 @@ export class Run {
         this.level = level; this.rnd = rng(seed); this.events = [];
         this.time = 0; this.hp = CASTLE_HP; this.coins = level.start; this.kills = 0; this.over = false; this.won = false;
         this.wave = 0; this.rest = 14; this.queue = []; this.ids = 0;
-        this.foes = []; this.shots = []; this.drops = []; this.men = [];
-        this.hero = { x: 0, z: 6.5, dx: 0, dz: -1, vx: 0, vz: 0, ux: 0, uz: 0, moving: false, level: 0, hp: HERO.hp, hurt: 9, down: 0, next: 0, aim: null, shotAt: -9 };
+        this.foes = []; this.darts = []; this.warns = []; this.shots = []; this.drops = []; this.men = [];
+        this.hero = { x: 0, z: 6.5, dx: 0, dz: -1, vx: 0, vz: 0, ux: 0, uz: 0, moving: false, level: 0, hp: HERO.hp, max: HERO.hp, hurt: 9, down: 0, next: 0, aim: null, shotAt: -9 };
         this.pads = level.pads.map(p => ({ ...p, next: 0, stock: 0, stand: 0, shotAt: -9, builtAt: -9, aim: 0 }));
         this.pads.filter(p => p.kind === 'kisla').forEach(p => { p.post = this.nearest(p.x, p.z - 0.4); });
     }
@@ -229,7 +247,7 @@ export class Run {
     }
     spawn(kind, lane, off, s = 0) {
         const f = FOES[kind], grow = this.level.hard * (1 + (this.wave - 1) * 0.13), max = f.hp * grow;
-        const foe = { id: ++this.ids, kind, lane, off, s, hp: max, max, speed: f.speed * (0.94 + this.rnd() * 0.12), slow: 0, born: this.time, next: 0, x: 0, z: 0, dx: 0, dz: -1, busy: false, flash: 0 };
+        const foe = { id: ++this.ids, kind, lane, off, s, hp: max, max, speed: f.speed * (0.94 + this.rnd() * 0.12), slow: 0, born: this.time, next: 0, x: 0, z: 0, dx: 0, dz: -1, busy: false, flash: 0, mode: 'yol', hunter: this.level.global > 1 && this.rnd() < (f.hunt || 0), calm: 0, wait: 0 };
         this.place(foe);
         this.foes.push(foe);
         return foe;
@@ -275,7 +293,7 @@ export class Run {
         const dt = STEP;
         this.time += dt;
         // Ekran iki adım arasını çizebilsin diye önceki yerler saklanır
-        for (const list of [this.foes, this.men, this.drops, this.shots]) for (const o of list) { o.px = o.x; o.pz = o.z; o.py = o.y; }
+        for (const list of [this.foes, this.men, this.drops, this.shots, this.darts]) for (const o of list) { o.px = o.x; o.pz = o.z; o.py = o.y; }
         this.hero.px = this.hero.x; this.hero.pz = this.hero.z;
         if (this.wave < this.level.waves.length && !this.queue.length && !this.foes.length || this.wave === 0) {
             if (this.rest <= 0) { this.rest = REST; this.say('clear', { n: this.wave }); }
@@ -287,6 +305,7 @@ export class Run {
         this.stepPads(dt);
         this.stepMen(dt);
         this.stepFoes(dt);
+        this.stepThreats(dt);
         for (let i = this.shots.length - 1; i >= 0; i--) {
             const s = this.shots[i];
             if (s.target.hp > 0) { s.tx = s.target.x; s.tz = s.target.z; }
@@ -303,7 +322,7 @@ export class Run {
     stepHero(dt) {
         const h = this.hero;
         h.hurt += dt;
-        if (h.down > 0) { h.down -= dt; h.moving = false; if (h.down <= 0) { h.hp = HERO.hp; h.x = h.px = 0; h.z = h.pz = 5; h.ux = h.uz = 0; this.say('rise'); } return; }
+        if (h.down > 0) { h.down -= dt; h.moving = false; if (h.down <= 0) { h.hp = h.max; h.x = h.px = 0; h.z = h.pz = 5; h.ux = h.uz = 0; this.say('rise'); } return; }
         // Bir anda fırlamaz, bir anda çakılmaz: hız kısa sürede istenen yöne döner
         const grip = Math.min(1, HERO.grip * dt);
         h.ux += (h.vx - h.ux) * grip; h.uz += (h.vz - h.uz) * grip;
@@ -315,14 +334,15 @@ export class Run {
             if (pace > 0.15) { h.dx = h.ux / pace; h.dz = h.uz / pace; }
             // Dikili yapıların içinden geçilmez
             for (const p of this.pads) if (p.level && p.kind !== 'egitim') { const d = dist(h.x, h.z, p.x, p.z - 1.05); if (d < 0.95) { const k = d || 1; h.x = p.x + (h.x - p.x) / k * 0.95; h.z = p.z - 1.05 + (h.z - p.z + 1.05) / k * 0.95; } }
+            this.dry(h, 0.35, pace * HERO.speed * dt);
             h.x = Math.max(-FIELD.x, Math.min(FIELD.x, h.x)); h.z = Math.max(FIELD.top, Math.min(FIELD.bottom, h.z));
         }
-        if (h.hurt > 3 && h.hp < HERO.hp) h.hp = Math.min(HERO.hp, h.hp + 14 * dt);
+        if (h.hurt > 3.5 && h.hp < h.max) h.hp = Math.min(h.max, h.hp + h.max * 0.16 * dt);
         // Akçe toplama
         for (let i = this.drops.length - 1; i >= 0; i--) {
             const c = this.drops[i], d = dist(c.x, c.z, h.x, h.z);
-            if (this.time - c.born < 0.35 || (!c.pull && d > 2.1)) continue;
-            c.pull += dt * 16;
+            if (this.time - c.born < 0.35 || (!c.pull && d > HERO.magnet + h.level * 0.25)) continue;
+            c.pull += dt * 22;
             const go = Math.min(d, (3 + c.pull) * dt);
             c.x += (h.x - c.x) / (d || 1) * go; c.z += (h.z - c.z) / (d || 1) * go;
             if (d < 0.45) { this.coins += c.value; this.drops.splice(i, 1); this.say('coin', { n: c.value }); }
@@ -355,7 +375,7 @@ export class Run {
                 if (n > 0) { p.flow -= n; p.paid += n; this.coins -= n; this.say('pay', { pad: p }); }
                 if (p.paid >= price) {
                     p.paid = 0; p.flow = 0; p.level++; p.stand = -0.7; p.builtAt = this.time;
-                    if (p.kind === 'egitim') { h.level = p.level; h.hp = HERO.hp; }
+                    if (p.kind === 'egitim') { h.level = p.level; h.max = HERO.hp + p.level * 18; h.hp = h.max; }
                     this.say('build', { pad: p });
                 }
             }
@@ -364,7 +384,7 @@ export class Run {
             if (p.kind === 'degirmen') {
                 p.next -= dt;
                 if (p.next <= 0 && p.stock < b.stock + p.level * 4) { p.next = b.every / (0.55 + p.level * 0.45); p.stock++; }
-                if (here && p.stock) { this.coins += p.stock; this.say('coin', { n: p.stock, x: p.x, z: p.z }); p.stock = 0; }
+                if ((here || (h.down <= 0 && dist(h.x, h.z, p.x, p.z + 0.45) < HERO.magnet * 0.75)) && p.stock >= (here ? 1 : 3)) { this.coins += p.stock; this.say('coin', { n: p.stock, x: p.x, z: p.z }); p.stock = 0; }
                 continue;
             }
             if (p.kind === 'kisla') {
@@ -411,22 +431,85 @@ export class Run {
         for (const m of fallen) { this.pads[m.pad].next = 6; this.say('fall', { man: m }); }
         if (fallen.length) this.men = this.men.filter(m => m.hp > 0);
     }
-    stepFoes(dt) {
-        const h = this.hero, held = new Map();
-        for (const m of this.men) if (!m.moving) for (const f of this.foes) if (f.kind !== 'bey' && f.kind !== 'hizli' && dist(f.x, f.z, m.x, m.z) < 1.05) { const n = held.get(m) || 0; if (n < 3) { held.set(m, n + 1); f.by = m; } }
-        for (const f of this.foes) {
-            const spec = FOES[f.kind], by = f.by;
-            f.by = null; f.busy = Boolean(by);
-            f.slow = Math.max(0, f.slow - dt);
-            if (by) { by.hp -= spec.hit * 5 * this.level.hard ** 0.5 * dt; by.flash = 0.4; f.fx = by.x; f.fz = by.z; } else f.s += f.speed * (f.slow ? 0.48 : 1) * dt;
-            this.place(f);
-            // Okçuya değen düşman onu hırpalar
-            if (h.down <= 0 && dist(f.x, f.z, h.x, h.z) < 0.55 + spec.size * 0.5) { h.hp -= (6 + spec.hit * 4) * dt; if (h.hurt > 0.5) this.say('ouch'); h.hurt = 0; }
-            if (spec.heal) { f.next -= dt; if (f.next <= 0) { f.next = spec.heal; let any = false; for (const o of this.foes) if (o !== f && o.hp > 0 && o.hp < o.max && dist(o.x, o.z, f.x, f.z) < 2.6) { o.hp = Math.min(o.max, o.hp + o.max * 0.12 + 1); any = true; } if (any) { f.cast = this.time; this.say('heal', { x: f.x, z: f.z }); } } }
-            if (spec.call) { f.next += dt; if (f.next > spec.call && f.s > 3) { f.next = 0; f.cast = this.time; this.say('call', { x: f.x, z: f.z }); for (let i = 0; i < 4; i++) this.queue.unshift({ at: this.time, kind: 'er', lane: f.lane, off: 0, s: f.s + 0.8 }); this.queue.splice(0, 4).forEach((q, i) => this.spawn('er', q.lane, (i % 2 ? 1 : -1) * 0.5, q.s + (i > 1 ? 0.7 : 0))); } }
-            if (this.left(f) <= 0.05 && f.hp > 0) { f.hp = 0; this.hp -= spec.hit; this.say('breach', { foe: f, n: spec.hit }); }
+    /** Okçunun canını düşürür; güç bölümle hafifçe artar */
+    bite(damage, x, z, why) {
+        const h = this.hero;
+        if (h.down > 0 || this.over) return;
+        const g = this.level.global;
+        // İlk bölümler öğretirken nazik
+        h.hp -= damage * (g < 5 ? 0.5 + g * 0.08 : 0.85 + g * 0.012); h.hurt = 0;
+        this.say('bite', { x, z, why, hard: damage > 20 });
+        if (h.hp <= 0) { h.hp = 0; h.down = 4; h.vx = h.vz = h.ux = h.uz = 0; this.falls = (this.falls || 0) + 1; this.say('down', { x: h.x, z: h.z }); }
+    }
+    /** Göletin içine gireni kıyıya iter; tam karşıdan gelen takılmaz, kıyı boyunca kayar */
+    dry(o, r, step) {
+        for (const p of this.level.ponds) {
+            const d = dist(o.x, o.z, p.x, p.z) || 0.01, edge = p.r + r;
+            if (d >= edge) continue;
+            const nx = (o.x - p.x) / d, nz = (o.z - p.z) / d, into = nx * o.dx + nz * o.dz, side = -nz * o.dx + nx * o.dz >= 0 ? 1 : -1, slide = into < -0.3 ? step * 0.8 * side : 0;
+            o.x = p.x + nx * edge - nz * slide; o.z = p.z + nz * edge + nx * slide;
         }
-        if (h.down <= 0 && h.hp <= 0) { h.hp = 0; h.down = 4; h.vx = h.vz = 0; this.say('down', { x: h.x, z: h.z }); }
+    }
+    stepFoes(dt) {
+        const h = this.hero, held = new Map(), up = h.down <= 0;
+        for (const m of this.men) if (!m.moving) for (const f of this.foes) if (f.mode === 'yol' && f.kind !== 'bey' && f.kind !== 'hizli' && dist(f.x, f.z, m.x, m.z) < 1.05) { const n = held.get(m) || 0; if (n < 3) { held.set(m, n + 1); f.by = m; } }
+        for (const f of this.foes) {
+            const spec = FOES[f.kind], by = f.by, pace = f.speed * (f.slow ? 0.48 : 1), far = dist(f.x, f.z, h.x, h.z);
+            f.by = null; f.busy = Boolean(by);
+            f.slow = Math.max(0, f.slow - dt); f.calm = Math.max(0, f.calm - dt); f.wait = Math.max(0, f.wait - dt);
+            // Avcı okçuyu görünce yoldan çıkar; çok uzarsa ya da okçu uzaklaşırsa yoluna döner
+            if (f.mode === 'yol' && f.hunter && up && !by && !f.calm && far < SIGHT && f.s > 2 && this.left(f) > 5) { f.mode = 'av'; f.since = 0; this.say('spot', { foe: f }); }
+            if (f.mode === 'av') {
+                f.since += dt;
+                if (!up || far > LEASH || (f.since > CHASE && !f.swing)) { f.mode = 'don'; f.swing = 0; f.calm = 4; }
+                else if (f.swing) {
+                    // Silah kalkar, kısa süre sonra iner: o arada kaçan kurtulur
+                    f.busy = true; f.fx = h.x; f.fz = h.z; f.swing -= dt;
+                    if (f.swing <= 0) { f.swing = 0; f.wait = 0.75; if (far < 1.25) this.bite(spec.bite, f.x, f.z, 'kilic'); }
+                } else if (far < 0.95) { if (!f.wait) f.swing = 0.42; f.busy = true; f.fx = h.x; f.fz = h.z; }
+                else this.walk(f, h.x, h.z, pace * 1.12, dt);
+            } else if (f.mode === 'don') {
+                const p = along(this.level.paths[f.lane], f.s), x = p.x - p.dz * f.off, z = p.z + p.dx * f.off;
+                if (dist(f.x, f.z, x, z) < 0.25) f.mode = 'yol'; else this.walk(f, x, z, pace * 1.2, dt);
+            } else {
+                if (by) { by.hp -= spec.hit * 5 * this.level.hard ** 0.5 * dt; by.flash = 0.4; f.fx = by.x; f.fz = by.z; } else if (!f.root) f.s += pace * dt;
+                f.root = Math.max(0, (f.root || 0) - dt);
+                this.place(f);
+                // Yoldan geçene çok yaklaşan da darbe alır
+                if (up && spec.bite && !f.hunter && far < 0.6 + spec.size * 0.6 && !f.wait) { f.wait = 1.1; f.cast = this.time; this.bite(spec.bite * 0.7, f.x, f.z, 'kilic'); }
+            }
+            if (spec.dart && up && !by && !f.wait && far < spec.dart.range) { f.wait = spec.dart.every; f.root = 0.7; f.cast = this.time; f.throw = 0.5; }
+            if (f.throw) { f.throw -= dt; f.fx = h.x; f.fz = h.z; if (f.throw <= 0) { f.throw = 0; if (up) { const n = dist(h.x, h.z, f.x, f.z) || 1, v = spec.dart.speed; this.darts.push({ id: ++this.ids, x: f.x, z: f.z, y: 0.8, vx: (h.x - f.x) / n * v, vz: (h.z - f.z) / n * v, life: 1.7, bite: spec.dart.bite }); this.say('dart', { x: f.x, z: f.z }); } } }
+            if (spec.slam && up && !by && !f.wait && far < spec.slam.range) { const q = spec.slam; f.wait = q.every; f.root = q.time + 0.25; f.cast = this.time; f.slam = this.time; f.fx = h.x; f.fz = h.z; const n = Math.max(far, 0.01), reach = Math.min(far, q.range * 0.72); this.warns.push({ id: ++this.ids, x: f.x + (h.x - f.x) / n * reach, z: f.z + (h.z - f.z) / n * reach, r: q.r, t: 0, time: q.time, bite: q.bite, foe: f }); this.say('warn', { x: h.x, z: h.z }); }
+            if (spec.heal) { f.next -= dt; if (f.next <= 0) { f.next = spec.heal; let any = false; for (const o of this.foes) if (o !== f && o.hp > 0 && o.hp < o.max && dist(o.x, o.z, f.x, f.z) < 2.6) { o.hp = Math.min(o.max, o.hp + o.max * 0.12 + 1); any = true; } if (any) { f.cast = this.time; this.say('heal', { x: f.x, z: f.z }); } } }
+            if (spec.call) { f.next += dt; if (f.next > spec.call && f.s > 3) { f.next = 0; f.cast = this.time; this.say('call', { x: f.x, z: f.z }); for (let i = 0; i < 4; i++) this.spawn('er', f.lane, (i % 2 ? 1 : -1) * 0.5, f.s + (i > 1 ? 1.5 : 0.8)); } }
+            if (f.mode === 'yol' && this.left(f) <= 0.05 && f.hp > 0) { f.hp = 0; this.hp -= spec.hit; this.say('breach', { foe: f, n: spec.hit }); }
+        }
+    }
+    walk(f, x, z, pace, dt) {
+        const d = dist(f.x, f.z, x, z) || 1, go = Math.min(d, pace * dt);
+        f.dx = (x - f.x) / d; f.dz = (z - f.z) / d; f.x += f.dx * go; f.z += f.dz * go;
+        this.dry(f, 0.3, pace * dt);
+    }
+    /** Okçuya gelenler: ateş topları ve yerde beliren darbe alanları */
+    stepThreats(dt) {
+        const h = this.hero;
+        this.darts = this.darts.filter(d => {
+            d.x += d.vx * dt; d.z += d.vz * dt; d.life -= dt;
+            if (h.down <= 0 && dist(d.x, d.z, h.x, h.z) < 0.5) { this.bite(d.bite, d.x, d.z, 'ates'); return false; }
+            if (d.life <= 0) this.say('fizzle', { x: d.x, z: d.z });
+            return d.life > 0;
+        });
+        this.warns = this.warns.filter(w => {
+            w.t += dt;
+            // Vuracak olan yıkılırsa darbe de iptal olur
+            if (w.foe.hp <= 0) return false;
+            if (w.t < w.time) return true;
+            this.say('slam', { x: w.x, z: w.z, r: w.r });
+            if (dist(w.x, w.z, h.x, h.z) < w.r) this.bite(w.bite, w.x, w.z, 'yer');
+            for (const m of this.men) if (dist(w.x, w.z, m.x, m.z) < w.r) m.hp -= w.bite;
+            return false;
+        });
     }
     /** Ücretli destek: kese dolusu akçe ve kaleye can */
     aid() { const n = 30 + Math.round(this.level.global * 0.8) + this.wave * 6; this.coins += n; this.hp = Math.min(CASTLE_HP, this.hp + 5); return n; }
@@ -451,19 +534,20 @@ export function simulate(level, seed = 1, { slow = 0.3, idle = false } = {}) {
         think -= STEP;
         if (!idle && think <= 0) {
             think = slow;
-            const h = run.hero, pad = run.advice();
-            if (pad) goal = { x: pad.x, z: pad.z + 0.45, stay: true };
+            const h = run.hero, pad = run.advice(), danger = [...run.warns.filter(w => dist(w.x, w.z, h.x, h.z) < w.r + 0.6), ...run.darts.filter(d => dist(d.x + d.vx * 0.35, d.z + d.vz * 0.35, h.x, h.z) < 1.3), ...run.foes.filter(f => f.mode === 'av' && dist(f.x, f.z, h.x, h.z) < (h.hp < h.max * 0.5 ? 3.4 : 1.5))];
+            if (danger.length) { let x = 0, z = 0; for (const d of danger) { const n = dist(d.x, d.z, h.x, h.z) || 0.1; x += (h.x - d.x) / n / n; z += (h.z - d.z) / n / n; } const n = Math.hypot(x, z) || 1; goal = { x: h.x + x / n * 3, z: h.z + z / n * 3 - (h.z > 9 ? 0.8 : 0) }; }
+            else if (pad) goal = { x: pad.x, z: pad.z + 0.45, stay: true };
             else {
                 let drop = null, near = 99;
                 for (const c of run.drops) { const crowd = run.foes.some(f => dist(f.x, f.z, c.x, c.z) < 1.5), d = dist(c.x, c.z, h.x, h.z) + (crowd ? 12 : 0) - c.value * 0.3; if (d < near) { near = d; drop = c; } }
                 const mill = run.pads.find(p => p.stock >= 10), lead = run.foes.reduce((a, f) => !a || run.left(f) < run.left(a) ? f : a, null);
                 if (lead && run.left(lead) < 9) { const n = dist(lead.x, lead.z, h.x, h.z); goal = n < 3.2 ? { x: h.x * 2 - lead.x, z: h.z * 2 - lead.z } : n > 4.8 ? lead : null; }
-                else goal = drop && near < 25 ? drop : mill ? { x: mill.x, z: mill.z + 0.45 } : lead && dist(lead.x, lead.z, h.x, h.z) > 4.6 ? lead : null;
+                else goal = drop && near < 30 ? drop : mill ? { x: mill.x, z: mill.z + 0.45 } : lead && dist(lead.x, lead.z, h.x, h.z) > 4.6 ? lead : null;
             }
         }
         if (goal) { const dx = goal.x - run.hero.x, dz = goal.z - run.hero.z, d = Math.hypot(dx, dz); if (d < 0.35) run.steer(0, 0); else run.steer(dx / d, dz / d); } else run.steer(0, 0);
         run.step();
         run.events.length = 0;
     }
-    return { won: run.won, hp: run.hp, wave: run.wave, time: run.time, kills: run.kills, levels: run.pads.map(p => `${p.kind}${p.level}`).join(' ') };
+    return { won: run.won, hp: run.hp, wave: run.wave, time: run.time, kills: run.kills, falls: run.falls || 0, levels: run.pads.map(p => `${p.kind}${p.level}`).join(' ') };
 }

@@ -470,6 +470,29 @@ test('Kale Nöbeti: yollar, yapı yerleri ve bölümlerin dengesi', async () => 
     assert.deepEqual([20, 17, 16, 10, 9, 1].map(C.starsFor), [3, 3, 2, 2, 1, 1]);
 });
 
+test('Kale Nöbeti: düşmanlar okçuya saldırır, uyarıdan kaçan kurtulur, akçe uzaktan toplanır', async () => {
+    const C = await import('../castle-core.js'), fresh = (tier = 'orta') => { const run = new C.Run(C.buildLevel(tier, 5), 3); run.rest = 99; run.level.ponds.length = 0; return run; };
+    const go = (run, sec, each) => { const seen = []; for (let i = 0; i < sec * 30; i++) { each?.(run); run.step(); seen.push(...run.events); run.events.length = 0; } return seen; };
+    const meet = (kind, gap, setup) => { const run = fresh(); run.spawn(kind, 0, 0, 12); const f = run.foes[0]; f.hp = f.max = 1e6; setup?.(f); run.place(f); run.hero.x = run.hero.px = f.x; run.hero.z = run.hero.pz = f.z + gap; return run; };
+    // Avcı yoldan çıkıp vurur; okçu yere düşünce yoluna döner
+    const hunt = meet('hizli', 2, f => { f.hunter = true; }), seen = go(hunt, 12);
+    assert.ok(seen.some(e => e.type === 'spot') && seen.some(e => e.type === 'bite'));
+    go(hunt, 5, r => { r.hero.x = 9; r.hero.z = 5; r.foes.forEach(f => { f.hunter = false; }); });
+    assert.ok(hunt.foes.every(f => f.mode !== 'av'));
+    // Devin darbesi: duran vurulur, daireden çıkan kurtulur
+    assert.ok(go(meet('dev', 1.8), 2).some(e => e.type === 'bite' && e.why === 'yer'));
+    const dodge = meet('dev', 1.8), away = go(dodge, 1.2, r => r.warns.length && r.steer(0, 1));
+    assert.ok(away.some(e => e.type === 'slam') && !away.some(e => e.type === 'bite'));
+    // Büyücü uzaktan atar
+    assert.ok(go(meet('nisanci', 4), 4).some(e => e.type === 'bite' && e.why === 'ates'));
+    // Dört birim ötedeki akçe gelir, on birim ötedeki kalır
+    const rich = fresh(), h = rich.hero;
+    rich.drops.push({ x: h.x + 4, z: h.z, px: h.x + 4, pz: h.z, value: 1, born: -1, pull: 0 }, { x: h.x, z: h.z + 10, px: h.x, pz: h.z + 10, value: 1, born: -1, pull: 0 });
+    go(rich, 1.5);
+    assert.equal(rich.drops.length, 1);
+    // Göletler yola ve yapılara değmez
+    for (const tier of C.TIERS) for (let s = 1; s <= 10; s++) { const l = C.buildLevel(tier, s); for (const q of l.ponds) { assert.ok(l.pads.every(p => Math.hypot(p.x - q.x, p.z - q.z) > q.r + 1)); assert.ok(l.paths.every(p => p.list.every(([x, z]) => Math.hypot(x - q.x, z - q.z) > q.r + 1.4))); } }
+});
 test('Kale Nöbeti: 30 adımlık kurallar 60 Hz ekranda eşit aralıkla görünür, okçu yumuşak kalkıp durur', async () => {
     const C = await import('../castle-core.js'), run = new C.Run(C.buildLevel('kolay', 1)), h = run.hero, seen = [], spot = {};
     h.x = -4; h.z = 16; run.steer(1, 0);

@@ -1,7 +1,7 @@
 // Kale Nöbeti bölümlerinin düşman canı çarpanı (yüzde). scripts/castle-tune.mjs üretir, elle değiştirme.
 export const LEVELS = {
-    kolay: '63 59 67 58 54 47 64 79 62 65',
-    orta: '66 42 53 39 47 48 35 43 39 73',
-    zor: '48 58 49 59 64 44 49 75 54 48',
-    usta: '49 61 69 38 44 50 37 53 42 84'
+    kolay: '65 74 84 74 66 69 87 97 67 57',
+    orta: '77 62 46 37 37 47 44 51 38 83',
+    zor: '44 44 62 55 60 56 51 69 47 53',
+    usta: '61 56 57 47 46 54 39 47 40 89'
 };
