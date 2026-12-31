@@ -23,6 +23,7 @@
 #view-game[data-kind="nonogram"] { --sky: #3A5794; --ground: #111D3D; --btn: #4F75C6; --btn-d: #2C4A8C; }
 #view-game[data-kind="kelime"] { --sky: #355BB5; --ground: #14214F; --btn: #4C78DE; --btn-d: #2A4C9C; }
 #view-game[data-kind="squad"] { --sky: #2F7FC4; --ground: #123A66; --btn: #3E9BE0; --btn-d: #1D659C; }
+#view-game[data-kind="castle"] { --sky: #5E9A45; --ground: #1D3B1C; --btn: #5C9C46; --btn-d: #33632A; }
 #view-game[data-kind="rope"] { --sky: #D9744C; --ground: #47162A; --btn: #E88752; --btn-d: #98432A; }
 #view-game:is([data-kind="batak"], [data-kind="solitaire"]) { --sky: #1F8455; --ground: #06331F; --btn: #2FA36D; --btn-d: #146341; }
 #view-game[data-kind="chess"] { --sky: #22635A; --ground: #0B2522; --btn: #2E8377; --btn-d: #164C45; }
@@ -301,6 +302,27 @@
 .gm-lock-bar i { display: block; height: 100%; border-radius: 3px; background: var(--purple); }
 .gm-opened { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 14px 0 0; font-size: 16px; line-height: 21px; color: var(--label); }
 .gm-opened .material-symbols-rounded { font-size: 22px; color: var(--green); }
+
+/* Kale Nöbeti (game-castle.js); sahne kutusu ve hazırlık ekranı Takım Koşusu ile ortaktır */
+.ks-stage { background: #8CC152; }
+.ks-stage .sq-top { gap: 8px; }
+.ks-life { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 3px 11px 3px 8px; border-radius: 15px; background: rgba(12, 18, 36, 0.72); font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
+.ks-life .material-symbols-rounded { font-size: 20px; color: #9FD8FF; }
+.ks-life .sq-bar { height: 11px; border: 0; background: rgba(255, 255, 255, 0.2); }
+.ks-life .sq-bar i { transition: width 0.25s ease-out; }
+.is-weak .ks-life .sq-bar i { background: linear-gradient(180deg, #FF8A7A, #D9222F); }
+.ks-wave { flex: none; padding: 3px 11px; border-radius: 15px; background: rgba(12, 18, 36, 0.72); font-size: 15px; line-height: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ks-next { justify-self: center; padding: 3px 13px; border-radius: 14px; background: #FFD75A; color: #3A2300; font-size: 14px; line-height: 21px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ks-stage .sq-pops .is-gold { -webkit-text-stroke-color: #9A6200; color: #FFE27A; }
+.ks-stage .sq-start { background: linear-gradient(180deg, rgba(12, 18, 36, 0.66), rgba(12, 18, 36, 0) 26%, rgba(12, 18, 36, 0) 56%, rgba(12, 18, 36, 0.8)); }
+.ks-stage .sq-start[data-kind="paused"] { background: rgba(12, 18, 36, 0.62); }
+.ks-stage .sq-banner { font-size: 28px; line-height: 34px; }
+.ks-alarm { position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 5px rgba(255, 70, 56, 0.85), inset 0 0 46px rgba(255, 50, 40, 0.6); opacity: 0; pointer-events: none; transition: opacity 0.2s ease-out; }
+.ks-alarm.is-on { opacity: 1; }
+.ks-stick { position: absolute; top: -46px; left: -46px; width: 92px; height: 92px; border: 3px solid rgba(255, 255, 255, 0.6); border-radius: 50%; background: rgba(12, 18, 36, 0.2); pointer-events: none; }
+.ks-stick > i { position: absolute; top: 21px; left: 21px; width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); }
+.ks-tools { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 350px) { .ks-wave { font-size: 13px; padding: 3px 8px; } .ks-life { padding-right: 8px; } }
 
 /* Takım Koşusu (game-squad.js, squad-armory.js) */
 .sq-stage { position: relative; width: 100%; max-width: 440px; height: clamp(300px, calc(var(--app-vh, 100dvh) - 214px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 720px); border-radius: 24px; overflow: hidden; background: #2A2147; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.28), 0 14px 26px rgba(0, 0, 0, 0.3); color: #fff; touch-action: none; outline: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }

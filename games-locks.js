@@ -3,7 +3,7 @@
 import { GAMES } from "./games-list.js";
 
 // Önceki zorlukta gereken bölüm ya da kazanma sayısı
-export const NEED = { squad: 15, tubes: 10, rope: 10, bus: 10, nonogram: 10, sudoku: 3, mines: 3, memory: 3, kelime: 3, solitaire: 3, batak: 2, chess: 2, n2048: 1 };
+export const NEED = { squad: 15, castle: 8, tubes: 10, rope: 10, bus: 10, nonogram: 10, sudoku: 3, mines: 3, memory: 3, kelime: 3, solitaire: 3, batak: 2, chess: 2, n2048: 1 };
 const SPECIAL = { 'squad-sonsuz': { after: 'kolay', need: 10 } };
 const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
 

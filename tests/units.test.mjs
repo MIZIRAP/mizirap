@@ -438,3 +438,34 @@ test('finans analizi: ay değişimi, 5 satır önizleme ve özet kart parçalar�
     assert.match(FC.miniFlowHtml([100, 250, 400], [120, 200, 350], 30), /<svg class="fin-spark"/);
     assert.equal(FC.miniFlowHtml([0, 0], [0, 0], 30), '');
 });
+
+test('Kale Nöbeti: yollar, yapı yerleri ve bölümlerin dengesi', async () => {
+    const C = await import('../castle-core.js'), { LEVELS } = await import('../castle-levels.js');
+    for (const tier of C.TIERS) {
+        const list = LEVELS[tier].split(' ').map(Number);
+        assert.equal(list.length, C.PER_TIER);
+        list.forEach((hard, i) => {
+            const level = C.buildLevel(tier, i + 1, hard / 100), name = `${tier}#${i + 1}`;
+            for (const path of level.paths) assert.ok(Math.abs(path.list.at(-1)[0]) < 0.3 && path.list.at(-1)[1] < 2.6, `${name} yolu kapıya varmıyor`);
+            for (const p of level.pads) {
+                assert.ok(Math.abs(p.x) < C.FIELD.x && p.z + 0.45 < C.FIELD.bottom, `${name} alanı dışarıda`);
+                assert.ok(level.paths.every(path => path.list.every(([x, z]) => Math.hypot(x - p.x, z - p.z + 1.05) > 1.9)), `${name} kulesi yolun üstünde`);
+            }
+            level.pads.forEach((a, k) => level.pads.slice(k + 1).forEach(b => assert.ok(Math.abs(a.x - b.x) > 2.2 || Math.abs(a.z - b.z) > 2.2, `${name} alanları üst üste`)));
+            assert.equal(level.waves.at(-1).some(q => q.kind === 'bey'), level.boss);
+            const played = C.simulate(level, 3), idle = C.simulate(level, 3, { idle: true });
+            assert.ok(played.won, `${name} geçilemedi`);
+            assert.ok(!idle.won, `${name} hiçbir şey yapmadan geçildi`);
+        });
+    }
+    // Yarım ödeme yerinde bekler, akçe eksiye düşmez
+    const run = new C.Run(C.buildLevel('kolay', 1)), pad = run.pads.find(p => p.kind === 'okcu');
+    run.coins = 12; run.hero.x = pad.x; run.hero.z = pad.z + 0.45;
+    for (let i = 0; i < 60; i++) run.step();
+    assert.deepEqual([run.coins, pad.paid, pad.level], [0, 12, 0]);
+    run.coins = 10;
+    for (let i = 0; i < 60; i++) run.step();
+    assert.equal(pad.level, 1);
+    assert.equal(run.coins + pad.paid, 2);
+    assert.deepEqual([20, 17, 16, 10, 9, 1].map(C.starsFor), [3, 3, 2, 2, 1, 1]);
+});

@@ -38,7 +38,7 @@ const isCloth = {
 };
 const painted = new Map();
 /** Dekorun açık ve koyu yerlerini koruyup rengini tümüyle değiştirir (karlı çam gibi) */
-function repainted(name, from, to) {
+export function repainted(name, from, to) {
     const key = `${name}|${from}|${to}`, src = models().props[name];
     if (!painted.has(key)) {
         const g = new T.BufferGeometry(), a = new T.Color(from), b = new T.Color(to), col = new Float32Array(src.attributes.position.count * 3), c = src.attributes.color, light = (i) => (c.getX(i) + c.getY(i) * 1.6 + c.getZ(i) * 0.4) / 3, up = src.attributes.normal;
@@ -68,7 +68,7 @@ export function dressed(name, color, mesh) {
 }
 
 // ---------- Dokular ----------
-function canvas(w, h, draw, color = true) {
+export function canvas(w, h, draw, color = true) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     draw(c.getContext('2d'), w, h);
@@ -77,7 +77,7 @@ function canvas(w, h, draw, color = true) {
     return map;
 }
 /** Uç uca eklenince dikişi görünmeyen lekeli zemin */
-function ground([base, light, dark], size, blots, seed, more) {
+export function ground([base, light, dark], size, blots, seed, more) {
     let s = seed;
     const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
     const map = canvas(size, size, (g) => {
@@ -108,8 +108,8 @@ const pave = ([base, light, dark]) => (g, size, rnd) => {
     }
     g.globalAlpha = 1;
 };
-const glowMap = () => canvas(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.65)'); r.addColorStop(0.6, 'rgba(255,255,255,.16)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }, false);
-const smokeMap = () => canvas(64, 64, (g) => { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28, x = 32 + Math.cos(a) * 11 * (i % 3 ? 1 : 0.4), y = 32 + Math.sin(a) * 11 * (i % 3 ? 1 : 0.4), r = g.createRadialGradient(x, y, 0, x, y, 19); r.addColorStop(0, 'rgba(255,255,255,.4)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); } }, false);
+export const glowMap = () => canvas(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.65)'); r.addColorStop(0.6, 'rgba(255,255,255,.16)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }, false);
+export const smokeMap = () => canvas(64, 64, (g) => { for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28, x = 32 + Math.cos(a) * 11 * (i % 3 ? 1 : 0.4), y = 32 + Math.sin(a) * 11 * (i % 3 ? 1 : 0.4), r = g.createRadialGradient(x, y, 0, x, y, 19); r.addColorStop(0, 'rgba(255,255,255,.4)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); } }, false);
 
 // ---------- Yazılı yüzeyler ----------
 function board(w, h) {
@@ -156,7 +156,7 @@ function paintPlate(b, value, top, color) {
 
 // ---------- Çizici ----------
 let shared = null;              // tek çizici bütün bölümlerde kullanılır; telefon açık bağlam sayısını sınırlar
-function getRenderer() {
+export function getRenderer() {
     if (shared && !shared.getContext().isContextLost()) return shared;
     shared = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     shared.shadowMap.enabled = true;
@@ -165,7 +165,7 @@ function getRenderer() {
     shared.toneMappingExposure = 1.12;
     return shared;
 }
-const LEVELS = [{ ratio: 2, shadow: 1024 }, { ratio: 1.5, shadow: 1024 }, { ratio: 1.1, shadow: 512 }, { ratio: 0.8, shadow: 0 }];
+export const LEVELS = [{ ratio: 2, shadow: 1024 }, { ratio: 1.5, shadow: 1024 }, { ratio: 1.1, shadow: 512 }, { ratio: 0.8, shadow: 0 }];
 let quality = 0;                // yavaş telefonda düşer ve o oturumda düşük kalır
 
 export function createScene(stage, level, gear) {

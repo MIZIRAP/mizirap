@@ -26,6 +26,16 @@ export const GAMES = {
         },
         help: 'Takımın kendi koşar ve ateş eder. Parmağını sağa sola sürükleyerek yönlendir. Mavi kapı asker kazandırır, kırmızı azaltır. Hedef işaretli kapıya ateş ettikçe sayısı artar.\n\nMor kemerden geçince üç karttan birini seçersin; kartlar o koşu boyunca geçerlidir. Fıçıyı kırınca içindeki askerler, sandığı kırınca yeni bir silah sana katılır.\n\nDüşmanların huyu farklıdır: hançerci hızlı koşar, kalkanlının önce kalkanı kırılır, fıçıcı patlar, büyücü küre atar, çağırıcı iskelet çıkarır. Yer kırmızı yanınca o şeritten çık.\n\nHer koşuda ganimet toplarsın, kaybetsen de sende kalır. Cephanelikte silahlarını ve takımını geliştir. Bölüm geçtikçe yeni silahlar açılır: 4, 9, 15, 24 ve 36. bölümde.\n\nNe kadar çok askerle bitirirsen o kadar yıldız ve altın alırsın. Destek çağırmak altın ister ve en çok 2 yıldız verir.\n\nSonsuz Koşu her dalgada zorlaşır, her dördüncü dalganın sonunda dev çıkar. 2 dalga 1, 6 dalga 2, 12 dalga 3 yıldızdır.'
     },
+    castle: {
+        name: 'Kale Nöbeti', record: 'section', unit: 'bölüm', keys: /^(Arrow(Left|Right|Up|Down)|[wasdWASD]|Enter| )$/, load: () => import('./game-castle.js'),
+        levels: {
+            kolay: { name: 'Papatya Ovası', about: 'Kolay, 10 bölüm', total: 10, spec: { tier: 'kolay' } },
+            orta: { name: 'Balkabağı Bayırı', about: 'Orta, 10 bölüm', total: 10, spec: { tier: 'orta' } },
+            zor: { name: 'Ayaz Yaylası', about: 'Zor, 10 bölüm', total: 10, spec: { tier: 'zor' } },
+            usta: { name: 'Kor Vadisi', about: 'Usta, 10 bölüm', total: 10, spec: { tier: 'usta' } }
+        },
+        help: 'İskeletler yoldan kaleye yürüyor, onları kapıya varmadan durdur. Parmağını ekranda sürükleyerek okçunu yürüt; menzilindeki en yakın düşmana kendisi ateş eder. Bilgisayarda yön tuşları da olur.\n\nYıkılan düşman akçe bırakır, yanından geçince toplarsın. Kesik çizgili alanda durunca akçen oraya akar ve yapı dikilir. Aynı yerde yeniden durup düzeyini yükseltebilirsin. Sarı ok, akçenin yettiği yeri gösterir.\n\nOkçu Kulesi tek hedefi hızlı vurur. Topçu Kulesi kalabalığı birden vurur ve kalkanı deler. Buz Kulesi yavaşlatır, Yıldırım Kulesi düşmandan düşmana atlar. Kışla askerleri yolu keser, Değirmen önünde akçe biriktirir. Eğitim alanı okçunu güçlendirir.\n\nDalgalar arasında dokuz saniye var. "Dalgayı çağır" dersen kalan saniye kadar akçe kazanırsın. Kale bölümü en az 17 canla bitirirse 3, 10 canla 2 yıldız alırsın. Destek isteyince akçe gelir ve kale onarılır, ama o bölümde en çok 2 yıldız olur.'
+    },
     batak: {
         name: 'Batak', record: 'score', load: () => import('./game-batak.js'),
         levels: { ...prefixed('tek', 'Tek başına', batak(false)), ...prefixed('esli', 'Eşli', batak(true)) },
