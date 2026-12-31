@@ -3,7 +3,7 @@
 // describe (onay kartı metni) ve run(args, ctx) -> modele dönen metin.
 import { db } from "./firebase-config.js";
 import { collection, doc, addDoc, deleteDoc, getDoc, getDocs, setDoc, updateDoc, writeBatch, increment, serverTimestamp, Timestamp, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { calculateAgeFromDob, foldText, formatLocalDateYMD, parseDayNames, parseLocalDate, getLastActiveBookId, pickActiveBook, bookSummary, pickActiveMovie, movieSummary, toMillisSafe } from "./utils.js";
+import { DEFAULT_GOALS, calculateAgeFromDob, dayAverage, foldText, formatLocalDateYMD, parseDayNames, parseLocalDate, getLastActiveBookId, pickActiveBook, bookSummary, pickActiveMovie, movieSummary, toMillisSafe } from "./utils.js";
 import { prepareDayRemoval } from "./dashboard.js";
 import { aiEnsureWorkoutLoaded, aiGetSplits, aiCreateFullProgram, aiDeleteProgram, aiActivateProgram, aiStartWorkout, aiRenameProgram } from "./workout.js";
 import { logWorkout } from "./activeSession.js";
@@ -17,7 +17,8 @@ import { GROUPS } from "./ai-router.js";
 import { MEASURES, logMeasures, sleepFields, sleepText } from "./body-log.js";
 import { finishEstimate, finishMark, readingStats } from "./read-log.js";
 import { buildTask, byDue, dueText, leftText, remindersChanged, syncTaskReminders } from "./task-log.js";
-import { checkFoodArgs, referenceRows } from "./food-ref.js";
+import { checkFoodArgs, correctedLog, referenceRows, saneKcal, suspectLogs } from "./food-ref.js";
+import { bodyStats, daysBetween, evaluate } from "./ai-math.js";
 import { MEALS, dayKcal, dayLabel, readPlan, savePlanDays } from "./meal-plan.js";
 import { AREAS, KINDS, MOVES, PRESETS, PROGRAMS, moveList, defaultItem, cleanItems, totalSeconds, minutesText, amountText, physioAdvice, scaleItems } from "./stretch-data.js";
 
@@ -66,11 +67,11 @@ async function logsBetween(ctx, name, from, to) {
 }
 const logsOfDay = (ctx, name, date) => logsBetween(ctx, name, shiftDate(date, 0), shiftDate(date, 1));
 
-async function goalsOf(ctx) {
+export async function goalsOf(ctx) {
     const [cal, water] = await Promise.all(['calories', 'water'].map(id => getDoc(doc(ctx.userCol("settings"), id)).then(s => s.data() || {}).catch(() => ({}))));
     return {
-        kcal: num(cal.dailyCalorieGoal) || 2000, protein: num(cal.proteinGoal) || null, carbs: num(cal.karbGoal) || null,
-        fat: num(cal.yagGoal) || null, waterMl: num(water.dailyGoal) || 2000
+        kcal: num(cal.dailyCalorieGoal) || DEFAULT_GOALS.kcal, protein: num(cal.proteinGoal) || DEFAULT_GOALS.protein, carbs: num(cal.karbGoal) || DEFAULT_GOALS.karb,
+        fat: num(cal.yagGoal) || DEFAULT_GOALS.yag, waterMl: num(water.dailyGoal) || DEFAULT_GOALS.water
     };
 }
 
@@ -259,7 +260,7 @@ export async function learningContext(ctx) {
 /** Haftalık özet için: son günlerde İngilizce ve okuma */
 export async function learningWeek(ctx, from) {
     const [en, rd] = await Promise.all([learningDoc(ctx, 'english', 'progress'), learningDoc(ctx, 'reading', 'progress')]);
-    const days = Object.entries(en.days || {}).filter(([d]) => d >= from);
+    const days = Object.entries(en.days || {}).filter(([d, m]) => d >= from && num(m) > 0);
     return { englishMinutes: Math.round(days.reduce((n, [, m]) => n + num(m), 0)), englishDays: days.length, readingExercises: Object.values(rd.sessions || {}).filter(s => s.dateStr >= from).length };
 }
 
@@ -341,7 +342,7 @@ export const extraTools = {
             if (satFat > 0) totals.saturatedFat = satFat;
             if (sodium > 0) totals.sodium = sodium;
             return JSON.stringify({
-                date, goals, totals,
+                date, goals, totals, kalan: Object.fromEntries(['kcal', 'protein', 'carbs', 'fat', 'waterMl'].map(k => [k, round1(goals[k] - totals[k])])),
                 meals: orderedFoods.map(l => {
                     const ex = extraOf(l);
                     const amt = num(l.amount) ? ` (${num(l.amount)} ${l.unit || 'g'})` : '';
@@ -413,7 +414,7 @@ export const extraTools = {
         description: "Kayıtlı yemek planını okur. 'Bugün planda ne var' sorusunda ve planı değiştirmeden önce kullan.",
         async run(a, ctx) {
             const days = (await readPlan(ctx.uid)).filter(d => d.dateStr >= formatLocalDateYMD());
-            return days.length ? days.map(d => `${d.dateStr}: ${d.meals.map(m => `[${m.meal}] ${m.name} (${m.grams} g, ${m.kcal} kcal, P${m.protein} K${m.karb} Y${m.yag}${m.logged ? ', yendi' : ''})`).join(' + ')}`).join('\n') : "Kayıtlı yemek planı yok.";
+            return days.length ? days.map(d => `${d.dateStr}: ${d.meals.map(m => `[${m.meal}] ${m.name} (${m.grams} g, ${m.kcal} kcal, P${m.protein} K${m.karb} Y${m.yag}${m.logged ? ', yendi' : ''})`).join(' + ')} = ${Math.round(dayKcal(d))} kcal`).join('\n') : "Kayıtlı yemek planı yok.";
         }
     },
     save_meal_plan: {
@@ -438,6 +439,8 @@ export const extraTools = {
             shoppingItems: LIST("Planın malzemeleri, toplam miktarıyla (örn. 'Yumurta (14 adet)'). Kullanıcı istemediyse boş bırak.")
         },
         required: ["days"],
+        // Öğünün kalorisi makrolarından belirgin az yazıldıysa düzeltilir
+        prepare: a => ({ ...a, days: (Array.isArray(a.days) ? a.days : []).map(d => ({ ...d, meals: (Array.isArray(d?.meals) ? d.meals : []).map(m => ({ ...m, kcal: saneKcal(m) })) })) }),
         describe: a => {
             const days = Array.isArray(a.days) ? a.days : [];
             const items = Array.isArray(a.shoppingItems) ? a.shoppingItems : [];
@@ -467,7 +470,9 @@ export const extraTools = {
                     });
                 }
             }
-            return `${saved.length} günlük plan kaydedildi. Kalori ekranındaki takvim düğmesinden açılır.${added.length ? ` Alışveriş listesine ${added.length} ürün eklendi.` : names.length ? ' Malzemeler zaten listedeydi.' : ''}`;
+            const goal = (await goalsOf(ctx)).kcal, off = days.map(d => [d.dateStr, Math.round(dayKcal(d))]).filter(([, k]) => Math.abs(k - goal) > goal * 0.1);
+            const gap = off.length ? ` Günlük hedef ${goal} kcal; hedeften %10'dan çok sapan günler: ${off.map(([d, k]) => `${d} ${k} kcal`).join(', ')}. Bunu söyle ve düzeltmeyi öner.` : '';
+            return `${saved.length} günlük plan kaydedildi.${gap} Kalori ekranındaki takvim düğmesinden açılır.${added.length ? ` Alışveriş listesine ${added.length} ürün eklendi.` : names.length ? ' Malzemeler zaten listedeydi.' : ''}`;
         }
     },
     // ---------- Alanlar arası bağlantılar ----------
@@ -613,12 +618,9 @@ export const extraTools = {
             foods.forEach(l => { const d = at(l); d.kcal += num(l.kcal); d.protein += num(l.protein); d.carbs += carbsOf(l); d.fat += fatOf(l); });
             water.forEach(l => { at(l).waterMl += num(l.amount); });
             const rows = [...byDay.entries()].sort((x, y) => x[0].localeCompare(y[0]));
-            const avg = (key) => {
-                const list = rows.map(r => r[1][key]).filter(v => v > 0);
-                return list.length ? Math.round(list.reduce((n, v) => n + v, 0) / list.length) : 0;
-            };
+            const avg = (key) => Math.round(dayAverage(rows.map(([d, v]) => [d, v[key]]), today).mean);
             return JSON.stringify({
-                period: `${formatLocalDateYMD(from)} .. ${today}`, goals, note: "Ortalamalar yalnızca kayıt girilen günlerden",
+                period: `${formatLocalDateYMD(from)} .. ${today}`, goals, note: "Ortalamalar kayıt girilen günlerden; bugün bitmediği için ortalamada yok",
                 averages: { kcal: avg('kcal'), protein: avg('protein'), carbs: avg('carbs'), fat: avg('fat'), waterMl: avg('waterMl') },
                 days: rows.map(([d, v]) => `${d}: ${Math.round(v.kcal)} kcal, P${Math.round(v.protein)} K${Math.round(v.carbs)} Y${Math.round(v.fat)}, ${v.waterMl} ml`)
             });
@@ -666,6 +668,49 @@ export const extraTools = {
             const food = ctx.findByName(await ctx.readAll("foodLibrary"), a.name, 'kayıtlı besin');
             await deleteWithUndo([doc(ctx.userCol("foodLibrary"), food.id)], { label: 'Besin silindi' });
             return `'${food.name}' kayıtlı besinlerden silindi.`;
+        }
+    },
+    update_calorie_log: {
+        description: "Günlükteki bir öğünün miktarını, kalorisini ya da adını düzeltir ('biralar 33'lüktü', 'pilav 250 gramdı', 'o 300 kaloriydi'). Kalori yeni miktara göre uygulamada hesaplanır. Silip yeniden ekleme, bunu kullan.",
+        props: {
+            foodName: STR("Kayıttaki adı"), dateStr: DATE, newName: STR("Ad değişecekse yeni adı"),
+            amountText: STR("Doğru TOPLAM miktar, kullanıcının söylediği gibi (örn. \"2 tane 33'lük\", '250 gram')"), grams: NUM("Doğru toplam ağırlık (g/ml)"),
+            kcalPer100: NUM("Yiyecek değiştiyse 100 g/ml'sindeki kalori"), kcal: NUM("Yalnızca kullanıcı kaloriyi kendisi söylediyse")
+        },
+        required: ["foodName"], instant: true,
+        prepare: (a, { sources = [] } = {}) => ({ ...a, _told: sources.includes('kullanici') }),
+        describe: a => `✏️ Öğün Düzelt: ${a.foodName}${a.amountText ? `, ${a.amountText}` : ''}${datePart(a)}`,
+        async run(a, ctx) {
+            const date = dayOf(a, ctx), log = ctx.findByName(await logsOfDay(ctx, "calorieLogs", date), a.foodName, 'öğün');
+            const next = correctedLog(log, a);
+            if (!(next.kcal > 0 && next.kcal <= 6000)) throw new Error("Düzeltme için doğru miktarı ya da kaloriyi sor.");
+            if (next.name === log.name && next.kcal === Math.round(num(log.kcal)) && next.amount === Math.round(num(log.amount))) throw new Error("Kayıt zaten bu değerlerde. Doğru miktarı ya da kaloriyi sor.");
+            const old = Object.fromEntries(Object.keys(next).map(k => [k, log[k] ?? null])), ref = doc(ctx.userCol("calorieLogs"), log.id), diff = next.kcal - num(log.kcal);
+            const write = (data, change) => { const batch = writeBatch(db); batch.update(ref, data); batch.set(summaryOf(ctx, date), { caloriesConsumed: increment(change) }, { merge: true }); return batch.commit(); };
+            await write(next, diff);
+            offerUndo('Öğün düzeltildi', () => ctx.quietly(write(old, -diff)));
+            return `${next.name}: ${num(log.amount) || '?'} g, ${num(log.kcal)} kcal iken ${next.amount} g, ${next.kcal} kcal oldu (${date}).`;
+        }
+    },
+    get_suspect_meals: {
+        description: "Geçmiş öğün kayıtlarında kalorisi miktarına ya da makrolarına uymayanları bulur; hiçbir şeyi değiştirmez. 'Kalori kayıtlarımı kontrol et', 'yanlış girilen var mı' sorularında kullan. Düzeltme için kullanıcının onayından sonra update_calorie_log çağır.",
+        props: { days: NUM("Kaç gün geriye (varsayılan 30, en fazla 90)") },
+        async run(a, ctx) {
+            const days = Math.min(90, Math.max(1, Math.round(num(a.days)) || 30)), today = formatLocalDateYMD();
+            const logs = await logsBetween(ctx, "calorieLogs", shiftDate(today, 1 - days), shiftDate(today, 1)), bad = suspectLogs(logs);
+            if (!bad.length) return `Son ${days} günde ${logs.length} kayıt incelendi, belirgin tutarsızlık yok.`;
+            return `Son ${days} günde ${logs.length} kayıttan ${bad.length} tanesi şüpheli: ${bad.slice(0, 20).map(({ log, why }) => `${logDay(log)} ${foodLine(log)}: ${why}`).join(' ; ')}. Listele, doğru miktarı sor, onay gelince update_calorie_log ile düzelt.`;
+        }
+    },
+    get_calculation: {
+        description: "Dört işlem, yüzde ve iki tarih arası gün sayısını kesin hesaplar. Yanıtta toplama, çarpma, yüzde, bölüşme ya da 'kaç gün' hesabı gerekiyorsa kafadan yapma, bunu çağır.",
+        props: { expression: STR("İşlem (örn. '(1250*3+400)/2', '1800*%20'). Binlik ayırıcı yazma."), from: STR("Gün sayısı için ilk tarih (YYYY-MM-DD)"), to: STR("Gün sayısı için son tarih (YYYY-MM-DD)") },
+        async run(a) {
+            const out = [];
+            if (textOf(a.expression, 300)) out.push(`${textOf(a.expression, 300)} = ${evaluate(a.expression)}`);
+            if (a.from && a.to) out.push(`${a.from} ile ${a.to} arası ${daysBetween(a.from, a.to)} gün`);
+            if (!out.length) throw new Error("İşlem ya da iki tarih gerekli.");
+            return out.join(' ; ');
         }
     },
     delete_calorie_log: {
@@ -993,7 +1038,7 @@ export const extraTools = {
         async run(a, ctx) {
             const since = formatLocalDateYMD(shiftDate(formatLocalDateYMD(), -Math.min(365, Math.max(1, Math.round(num(a.days)) || 60))));
             const logs = (await getDocs(query(ctx.userCol("body_logs"), where("dateStr", ">=", since), orderBy("dateStr")))).docs.map(d => d.data());
-            return logs.length ? logs.map(l => `${l.dateStr}: ${[...Object.entries(MEASURES).filter(([k]) => l[k]).map(([k, m]) => `${m.label} ${l[k]} ${m.unit}`), l.sleepMin && `uyku ${sleepText(l.sleepMin)}`].filter(Boolean).join(', ')}`).join(' ; ') : "Bu aralıkta kilo, ölçü ya da uyku kaydı yok.";
+            return logs.length ? [...bodyStats(logs), ''].join('\n') + logs.map(l => `${l.dateStr}: ${[...Object.entries(MEASURES).filter(([k]) => l[k]).map(([k, m]) => `${m.label} ${l[k]} ${m.unit}`), l.sleepMin && `uyku ${sleepText(l.sleepMin)}`].filter(Boolean).join(', ')}`).join(' ; ') : "Bu aralıkta kilo, ölçü ya da uyku kaydı yok.";
         }
     },
     delete_book: {
@@ -1271,10 +1316,17 @@ export const extraTools = {
             if (w && h && age && p.gender) {
                 const tdee = C.calculateTDEE(w, h, age, g, act);
                 out.push(say('Günlük enerji', tdee));
-                if (p.goal) { const cal = C.calculateCalorie(tdee.value, p.goal, g), pro = C.calculateProtein(w, p.goal, act); out.push(say('Hedef kalori', cal), say('Protein', pro), `Makrolar: ${C.calculateMacro(cal.value, pro.value, cal.floored ? cal.text : '').text}`); }
+                if (p.goal) { const cal = C.calculateCalorie(tdee.value, p.goal, g), pro = C.calculateProtein(w, p.goal, act); 
+                    out.push(say('Hedef kalori', cal), say('Protein', pro), `Makrolar: ${C.calculateMacro(cal.value, pro.value, cal.floored ? cal.text : '').text}`);
+                    // Kalori ekranındaki hedef elle girilir; hesapla arasındaki fark gizli kalmasın
+                    const set = await goalsOf(ctx);
+                    if (Math.abs(set.kcal - cal.value) > 150) out.push(`Kalori ekranında ayarlı hedef ${set.kcal} kcal; hesaplanan ${cal.value} kcal ile ${Math.abs(set.kcal - cal.value)} kcal fark var. Farkı söyle, istenirse update_calorie_goal ile güncelle.`);
+                    if (Number(C.calculateBMI(w, h).value) < 18.5 && ['kilo_verme', 'lose'].includes(p.goal)) out.push('VKİ zayıf aralıkta olduğu için kilo verme hedefi uygun değil: açık önermeden bir uzmana danışmasını söyle.');
+                }
             }
-            if (p.waist && p.hip && p.gender) out.push(say('Bel-kalça oranı', C.calculateWHR(p.waist, p.hip, g)));
-            if (p.waist && p.neck && h && p.gender && (g === 'm' || p.hip)) out.push(say('Vücut yağı', C.calculateBodyFat(p.waist, p.neck, h, p.hip, g)));
+            const [waist, neck, hip] = [num(p.waist), num(p.neck), num(p.hip)];
+            if (waist && hip && p.gender) out.push(say('Bel-kalça oranı', C.calculateWHR(waist, hip, g)));
+            if (waist && neck && h && p.gender && (g === 'm' || hip)) out.push(say('Vücut yağı', C.calculateBodyFat(waist, neck, h, hip, g)));
             else if (p.gender) missing.push('vücut yağı için bel, boyun ve (kadınsa) kalça ölçüsü');
             if (age) out.push(say('En yüksek nabız', C.calculateHeartRate(age)));
             if (num(a.liftWeight) > 0 && num(a.liftReps) > 0) out.push(`Tahmini 1RM: ${calculateE1RM(num(a.liftWeight), num(a.liftReps), null)} kg`);

@@ -1,5 +1,5 @@
 // Aylık karnenin hesabı: iki ayın kayıtlarından karşılaştırmalı bölümler. DOM ve Firestore yok.
-import { formatLocalDateYMD, toCents, fromCents } from "./utils.js";
+import { dayAverage, formatLocalDateYMD, toCents, fromCents } from "./utils.js";
 import { sleepText } from "./body-log.js";
 import { byLabel, minutesText } from "./focus-log.js";
 import { dayDone } from "./quest-core.js";
@@ -56,10 +56,11 @@ export function composeReport(data, month, money, now = new Date()) {
     const lessons = split(Object.entries(data.english?.days || {}).map(([dateStr, n]) => ({ dateStr, n: num(n) }))), en = lessons.map(l => Math.round(sum(l.map(x => x.n))));
     add({ id: 'english', icon: 'translate', tone: 'green', view: 'view-english', title: 'İngilizce', value: minutesText(en[0]), a: en[0], b: en[1], aText: minutesText(en[0]), bText: minutesText(en[1]), note: lessons[0].length ? `${lessons[0].filter(x => x.n > 0).length} gün çalıştın` : '' });
 
-    const water = split(data.days, d => d.day).map(l => l.map(d => num(d.waterAmount)).filter(Boolean)), litre = water.map(l => Math.round(mean(l)));
-    add({ id: 'water', icon: 'water_drop', tone: 'blue', view: 'view-water', title: 'Su', value: `${one(litre[0] / 1000)} L`, a: litre[0], b: litre[1], aText: `${one(litre[0] / 1000)} L`, bText: `${one(litre[1] / 1000)} L`, note: water[0].length ? `${water[0].length} günün ortalaması` : '' });
-    const kcal = split(data.days, d => d.day).map(l => l.map(d => num(d.caloriesConsumed)).filter(v => v > 0)), avg = kcal.map(l => Math.round(mean(l)));
-    add({ id: 'kcal', icon: 'restaurant', tone: 'amber', view: 'view-calories', title: 'Kalori', value: `${whole(avg[0])} kcal`, a: avg[0], b: avg[1], aText: `${whole(avg[0])} kcal`, bText: `${whole(avg[1])} kcal`, note: kcal[0].length ? `Kayıt girdiğin ${kcal[0].length} günün ortalaması` : '' });
+    const today = formatLocalDateYMD(now), daily = (field) => split(data.days, d => d.day).map(l => dayAverage(l.map(d => [d.day, d[field]]), today));
+    const water = daily('waterAmount'), litre = water.map(l => Math.round(l.mean));
+    add({ id: 'water', icon: 'water_drop', tone: 'blue', view: 'view-water', title: 'Su', value: `${one(litre[0] / 1000)} L`, a: litre[0], b: litre[1], aText: `${one(litre[0] / 1000)} L`, bText: `${one(litre[1] / 1000)} L`, note: water[0].days ? `${water[0].days} günün ortalaması` : '' });
+    const kcal = daily('caloriesConsumed'), avg = kcal.map(l => Math.round(l.mean));
+    add({ id: 'kcal', icon: 'restaurant', tone: 'amber', view: 'view-calories', title: 'Kalori', value: `${whole(avg[0])} kcal`, a: avg[0], b: avg[1], aText: `${whole(avg[0])} kcal`, bText: `${whole(avg[1])} kcal`, note: kcal[0].days ? `Kayıt girdiğin ${kcal[0].days} günün ortalaması` : '' });
 
     const good = (m, ok) => Object.entries(data.quests?.[m] || {}).filter(([d, r]) => ok(`${m}-${d}`) && dayDone(r)).length, days = [good(w.month, w.has), good(w.prev, w.had)];
     add({ id: 'quests', icon: 'flag', tone: 'amber', view: 'view-quests', title: 'Günlük görevler', value: `${days[0]} gün`, a: days[0], b: days[1], aText: `${days[0]} gün`, bText: `${days[1]} gün`, note: 'En az 3 görevin bittiği günler' });

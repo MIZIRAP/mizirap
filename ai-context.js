@@ -1,7 +1,7 @@
 // Asistana her istekte verilen güncel durum: hedefler, bugünün toplamları, türler, hatırlananlar. Bir dakika saklanır; kayıt değişince yenilenir.
 import { db } from "./firebase-config.js";
 import { collection, doc, getDoc, getDocs, limit, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { buildProfileContextLine, formatLocalDateYMD, getFinanceCurrency, toMillisSafe } from "./utils.js";
+import { DEFAULT_GOALS, buildProfileContextLine, formatLocalDateYMD, getFinanceCurrency, toMillisSafe } from "./utils.js";
 import { formatAiMoney, readAll, toolContext } from "./ai-actions.js";
 import { AI_NOTES, bodyCareContext, learningContext } from "./ai-tools.js";
 import { CHALLENGE_CONFIGS, isChallengeFinished } from "./challenges.js";
@@ -60,13 +60,13 @@ export function formatTodayNutrition({ logs = [], summary = null, calorieSetting
     const sumCal = Math.round(pos(summary?.caloriesConsumed ?? summary?.consumedCalories));
     const totalCal = foods.length ? (Math.round(kcalLog) || sumCal) : sumCal;
     const calGoal = Math.round(pos(calorieSettings?.dailyCalorieGoal ?? summary?.caloriesGoal));
-    const pGoal = Math.round(pos(calorieSettings?.proteinGoal));
-    const cGoal = Math.round(pos(calorieSettings?.karbGoal));
-    const fGoal = Math.round(pos(calorieSettings?.yagGoal));
+    const pGoal = Math.round(pos(calorieSettings?.proteinGoal) || DEFAULT_GOALS.protein);
+    const cGoal = Math.round(pos(calorieSettings?.karbGoal) || DEFAULT_GOALS.karb);
+    const fGoal = Math.round(pos(calorieSettings?.yagGoal) || DEFAULT_GOALS.yag);
     const water = Math.round(pos(summary?.waterAmount));
 
     const calPart = calGoal > 0
-        ? `${totalCal} / ${calGoal} kcal (%${Math.round((totalCal / calGoal) * 100)} hedef)`
+        ? `${totalCal} / ${calGoal} kcal (%${Math.round((totalCal / calGoal) * 100)} hedef), ${calGoal >= totalCal ? `kalan ${calGoal - totalCal} kcal` : `hedef ${totalCal - calGoal} kcal aşıldı`}, ${pGoal > p ? `kalan protein ${Math.round(pGoal - p)} g` : 'protein hedefi tamam'}`
         : `${totalCal} kcal (hedef belirlenmemiş)`;
     const macroParts = [];
     if (foods.length || p || c || f) {

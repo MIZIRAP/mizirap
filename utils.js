@@ -23,6 +23,18 @@ export function foldText(value) {
     return (/[^\x00-\x7f]/.test(low) ? low.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i') : low).trim();
 }
 
+/** Hedef girilmemişken bütün ekranların ve asistanın kullandığı günlük değerler */
+export const DEFAULT_GOALS = { kcal: 2000, protein: 110, karb: 240, yag: 66, water: 2000 };
+
+/**
+ * Su ve kalorinin günlük ortalaması; bütün ekranlar ve asistan bunu kullanır. rows: [[gün, toplam]].
+ * Kayıt girilmeyen gün sayılmaz; bugün henüz bitmediği için başka gün varsa o da sayılmaz.
+ */
+export function dayAverage(rows, today = formatLocalDateYMD()) {
+    const kept = rows.map(([d, v]) => [d, Number(v) || 0]).filter(([, v]) => v > 0), full = kept.filter(([d]) => d !== today), list = full.length ? full : kept;
+    return { mean: list.length ? list.reduce((n, [, v]) => n + v, 0) / list.length : 0, days: list.length };
+}
+
 export const CURRENCY_SYMBOLS = { TRY: '₺', USD: '$', EUR: '€', GBP: '£' };
 
 // Finans ekranında seçilen para birimi (yoksa TRY)

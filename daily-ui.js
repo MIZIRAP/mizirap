@@ -1,5 +1,5 @@
 // Su ve kalori ekranlarının ortak parçaları: haftalık çubuklar, günlük kayıt satırı, +/− düğmeleri.
-import { escapeHtml, safeIcon, formatLocalDateYMD } from "./utils.js";
+import { dayAverage, escapeHtml, safeIcon, formatLocalDateYMD } from "./utils.js";
 import { swipeRow } from "./swipe.js";
 import { barsHtml } from "./trend.js";
 
@@ -18,7 +18,7 @@ export function startOfWeek(date = new Date()) {
 export const logDate = (log) => log.createdAt?.toDate ? log.createdAt.toDate() : null;
 export const isToday = (log) => { const d = logDate(log); return Boolean(d && d >= startOfDay()); };
 
-// Pazartesiden pazara yedi çubuk; ortalama yalnızca geçen günlere bölünür
+// Pazartesiden pazara yedi çubuk; ortalama kayıt girilen, bitmiş günlerden
 export function renderWeekBars(chart, average, { logs, field, goal, unit, color }) {
     if (!chart || !average) return;
     const monday = startOfWeek();
@@ -34,10 +34,10 @@ export function renderWeekBars(chart, average, { logs, field, goal, unit, color 
         label,
         amount: sums[formatLocalDateYMD(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i))] || 0
     }));
-    const total = days.reduce((sum, d) => sum + d.amount, 0), num = (v) => Math.round(v).toLocaleString('tr-TR');
-    average.textContent = `Ortalama ${num(total / (todayIndex + 1))} ${unit}`;
+    const num = (v) => Math.round(v).toLocaleString('tr-TR');
+    average.textContent = `Ortalama ${num(dayAverage(Object.entries(sums).filter(([d]) => d >= formatLocalDateYMD(monday))).mean)} ${unit}`;
     chart.innerHTML = `${barsHtml(days.map((d, i) => ({ label: d.label, v: d.amount, text: num(d.amount), on: i === todayIndex })), `Bu hafta, ${unit}`, goal, color)}
-        <p class="mzr-note">Kesik çizgi günlük hedefin: ${num(goal)} ${unit}</p>`;
+        <p class="mzr-note">Kesik çizgi günlük hedefin: ${num(goal)} ${unit}. Ortalama, kayıt girdiğin bitmiş günlerden hesaplanır.</p>`;
 }
 
 // Sola kaydırınca silme düğmesi çıkan kayıt satırı (onDelete yoksa kaymaz)

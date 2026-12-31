@@ -1,8 +1,8 @@
 // Asistanın çekirdek araçlarının işleyişi ve araçların ortak yardımcıları. Ek araçlar ai-tools.js dosyasındadır.
 import { db } from "./firebase-config.js";
 import { addDoc, collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { CURRENCY_SYMBOLS, bookSummary, calculateAgeFromDob, foldText, formatLocalDateYMD, formatMoney, getFinanceCurrency, getLastActiveBookId, getPendingSubscriptionOccurrences, getUpcomingSubscriptions, movieSummary, parseLocalDate, pickActiveBook, pickActiveMovie, resumedGeneratedMonth, toWaterGoalMl } from "./utils.js";
-import { extraTools, learningWeek, libraryName, monthBudgets } from "./ai-tools.js";
+import { CURRENCY_SYMBOLS, DEFAULT_GOALS, bookSummary, calculateAgeFromDob, dayAverage, foldText, formatLocalDateYMD, formatMoney, getFinanceCurrency, getLastActiveBookId, getPendingSubscriptionOccurrences, getUpcomingSubscriptions, movieSummary, parseLocalDate, pickActiveBook, pickActiveMovie, resumedGeneratedMonth, sumMoney, toWaterGoalMl } from "./utils.js";
+import { extraTools, goalsOf, learningWeek, libraryName, monthBudgets } from "./ai-tools.js";
 import { logMeasures } from "./body-log.js";
 import { budgetText } from "./budget.js";
 import { CHALLENGE_CONFIGS, generateDaySets, isChallengeFinished, withCompletedDay } from "./challenges.js";
@@ -178,10 +178,10 @@ export async function executeAiTool(funcCall) {
                 const catNames = new Map(categories.map(c => [c.id, c.name]));
                 const pmNames = new Map(methods.map(m => [m.id, m.name]));
                 const amountOf = (tx) => parseFloat(tx.amount) || 0;
-                const total = (list) => list.reduce((sum, tx) => sum + amountOf(tx), 0);
+                const total = (list) => sumMoney(list.map(tx => tx.amount));
                 const breakdown = (list, nameOf) => {
                     const sums = {};
-                    list.forEach(tx => { sums[nameOf(tx)] = (sums[nameOf(tx)] || 0) + amountOf(tx); });
+                    list.forEach(tx => { sums[nameOf(tx)] = sumMoney([sums[nameOf(tx)] || 0, amountOf(tx)]); });
                     return Object.entries(sums).sort((a, b) => b[1] - a[1]);
                 };
                 const catOf = (tx) => catNames.get(tx.categoryId) || 'Diğer';
@@ -210,8 +210,10 @@ export async function executeAiTool(funcCall) {
                 }
                 const prevExpense = total(prevTxs.filter(tx => tx.type === 'expense'));
                 if (prevExpense > 0) {
-                    const diff = pct(totalExpense - prevExpense, prevExpense);
-                    parts.push(`Önceki Ay (${prevMonth}): Gider ${formatAiMoney(prevExpense)} (${diff >= 0 ? '+' : ''}%${diff} değişim), Gelir ${formatAiMoney(total(prevTxs.filter(tx => tx.type === 'income')))}.`);
+                    // Süren ay, geçen ayın aynı günlerine kadar olan kısmıyla karşılaştırılır (Finans ekranı ve aylık karne gibi)
+                    const running = reqMonth === curYm, same = running ? total(prevTxs.filter(tx => tx.type === 'expense' && Number(String(tx.dateStr).slice(8, 10)) <= elapsedDays)) : prevExpense;
+                    const diff = same > 0 ? pct(totalExpense - same, same) : null;
+                    parts.push(`Önceki Ay (${prevMonth}): Gider ${formatAiMoney(prevExpense)}${running ? `, ilk ${elapsedDays} günde ${formatAiMoney(same)}` : ''}${diff === null ? '' : ` (bu ay ${running ? 'aynı günlere' : 'ona'} göre ${diff >= 0 ? '+' : '-'}%${Math.abs(diff)})`}, Gelir ${formatAiMoney(total(prevTxs.filter(tx => tx.type === 'income')))}.`);
                 }
                 if (totalExpense > 0) {
                     parts.push(`Kategori Dağılımı: ${breakdown(expenses, catOf).map(([k, v]) => `${k}: ${formatAiMoney(v)} (%${pct(v, totalExpense)})`).join(', ')}.`);
@@ -227,10 +229,12 @@ export async function executeAiTool(funcCall) {
             } else if (funcCall.name === "get_finance_transactions") {
                 const args = funcCall.args;
                 const monthArg = typeof args.month === 'string' ? args.month.trim() : '';
+                const fromDate = validDateStr(args.fromDate), toDate = validDateStr(args.toDate);
                 const maxRes = Math.min(30, Math.max(1, parseInt(args.maxResults, 10) || 15));
                 const [txs, categories, methods] = await Promise.all([
                     monthArg === 'all'
                         ? getDocs(query(userCol("finance_transactions"), orderBy("dateStr", "desc"), limit(1000))).then(snap => snap.docs.map(d => d.data()))
+                        : fromDate || toDate ? getDocs(query(userCol("finance_transactions"), where("dateStr", ">=", fromDate || '2000-01-01'), where("dateStr", "<=", toDate || formatLocalDateYMD()))).then(snap => snap.docs.map(d => d.data()))
                         : readMonthTxs(/^\d{4}-\d{2}$/.test(monthArg) ? monthArg : monthKey()),
                     readAll("finance_categories"),
                     readAll("finance_payment_methods")
@@ -245,7 +249,7 @@ export async function executeAiTool(funcCall) {
                     (!catFilter || foldText(catNames.get(tx.categoryId) || '').includes(catFilter)) &&
                     (!text || foldText(`${tx.title || ''} ${tx.note || ''}`).includes(text))
                 ).sort((a, b) => String(b.dateStr).localeCompare(String(a.dateStr)));
-                const total = (type) => matched.filter(tx => tx.type === type).reduce((sum, tx) => sum + (parseFloat(tx.amount) || 0), 0);
+                const total = (type) => sumMoney(matched.filter(tx => tx.type === type).map(tx => tx.amount));
 
                 if (matched.length === 0) {
                     message = "Bu kriterlere uyan finans işlemi bulunamadı.";
@@ -513,10 +517,10 @@ export async function executeAiTool(funcCall) {
                 const settingsRef = doc(db, "users", currentUid, "settings", "calories");
                 const docSnap = await getDoc(settingsRef);
                 const sumSnap = await getDoc(getDailySummaryRef(currentUid));
-                let goal = 2000, consumed = 0;
+                let goal = DEFAULT_GOALS.kcal, consumed = 0;
                 if (docSnap.exists() && docSnap.data().dailyCalorieGoal) goal = docSnap.data().dailyCalorieGoal;
                 if (sumSnap.exists() && sumSnap.data().caloriesConsumed) consumed = sumSnap.data().caloriesConsumed;
-                message = JSON.stringify({ dailyCalorieGoal: goal, caloriesConsumedToday: consumed });
+                message = JSON.stringify({ dailyCalorieGoal: goal, caloriesConsumedToday: consumed, remaining: goal - consumed });
             } else if (funcCall.name === "update_calorie_goal") {
                 const args = funcCall.args;
                 const updates = {};
@@ -545,14 +549,19 @@ export async function executeAiTool(funcCall) {
                     updates.yagGoal && `Yağ ${updates.yagGoal} g`
                 ].filter(Boolean);
                 message = `Beslenme hedefi güncellendi: ${parts.join(', ')}.`;
+                const g = await goalsOf(toolContext()).catch(() => null), macroKcal = g ? g.protein * 4 + g.carbs * 4 + g.fat * 9 : 0;
+                if (g && Math.abs(macroKcal - g.kcal) > g.kcal * 0.1) {
+                    const fat = Math.round(g.kcal * 0.25 / 9), carbs = Math.max(0, Math.round((g.kcal - fat * 9 - g.protein * 4) / 4));
+                    message += ` Uyarı: makro hedefleri (P${g.protein} K${g.carbs} Y${g.fat}) ${macroKcal} kcal ediyor, kalori hedefi ${g.kcal} kcal. Kısaca söyle ve P${g.protein} K${carbs} Y${fat} yapmayı öner.`;
+                }
             } else if (funcCall.name === "get_water_goal") {
                 const settingsRef = doc(db, "users", currentUid, "settings", "water");
                 const docSnap = await getDoc(settingsRef);
                 const sumSnap = await getDoc(getDailySummaryRef(currentUid));
-                let goal = 2000, consumed = 0;
+                let goal = DEFAULT_GOALS.water, consumed = 0;
                 if (docSnap.exists() && docSnap.data().dailyGoal) goal = docSnap.data().dailyGoal;
                 if (sumSnap.exists() && sumSnap.data().waterAmount) consumed = sumSnap.data().waterAmount;
-                message = JSON.stringify({ dailyWaterGoal: goal, waterConsumedToday: consumed });
+                message = JSON.stringify({ dailyWaterGoal: goal, waterConsumedToday: consumed, remaining: goal - consumed });
             } else if (funcCall.name === "update_water_goal") {
                 const newGoal = toWaterGoalMl(funcCall.args.waterGoal);
                 if (!newGoal) throw new Error("Su hedefi 500-10000 ml arasında olmalı (litre söylendiyse ml'ye çevir).");
@@ -744,28 +753,21 @@ export async function executeAiTool(funcCall) {
                     dayStrs.push(formatLocalDateYMD(d));
                 }
                 const startDateStr = dayStrs[0];
-                const [summarySnaps, workoutSnap, challengeSnap, financeSnap, stretchSnap, learning] = await Promise.all([
+                const [summarySnaps, workoutSnap, challengeSnap, financeSnap, stretchSnap, learning, goals, card] = await Promise.all([
                     Promise.all(dayStrs.map(ds => getDoc(doc(db, "users", currentUid, "summary", `daily-${ds}`)).catch(() => null))),
                     getDocs(query(collection(db, "users", currentUid, "workout_logs"), where("dateStr", ">=", startDateStr))).catch(() => null),
                     getDocs(collection(db, "users", currentUid, "challenges")).catch(() => null),
                     getDocs(query(collection(db, "users", currentUid, "finance_transactions"), where("dateStr", ">=", startDateStr), where("dateStr", "<=", dayStrs[6]))).catch(() => null),
                     getDocs(query(userCol("stretch_sessions"), where("dateStr", ">=", startDateStr))).catch(() => null),
                     learningWeek(toolContext(), startDateStr).catch(() => null),
+                    goalsOf(toolContext()),
+                    // Ana ekrandaki haftalık kartla aynı satırlar: uyku, kilo, okuma ve geçen haftayla fark
+                    import('./weekly.js').then(async W => W.composeWeek(await W.readWeek(currentUid, now), now, formatAiMoney)).catch(err => { console.warn('Haftalık kart okunamadı:', err); return null; }),
                     aiEnsureWorkoutLoaded().catch(() => null)
                 ]);
 
-                let calDays = 0, calSum = 0, waterDays = 0, waterSum = 0;
-                let latestCalGoal = null, latestWaterGoal = null;
-                summarySnaps.forEach(s => {
-                    if (!s || !s.exists()) return;
-                    const d = s.data();
-                    const c = Number(d.caloriesConsumed || d.consumedCalories || 0);
-                    const w = Number(d.waterAmount || 0);
-                    if (c > 0) { calDays++; calSum += c; }
-                    if (w > 0) { waterDays++; waterSum += w; }
-                    if (Number(d.caloriesGoal) > 0) latestCalGoal = Number(d.caloriesGoal);
-                    if (Number(d.waterGoal) > 0) latestWaterGoal = Number(d.waterGoal);
-                });
+                const daily = (valueOf) => dayAverage(summarySnaps.map((s, i) => [dayStrs[i], s?.exists() ? valueOf(s.data()) : 0]), dayStrs[6]);
+                const kcal = daily(d => d.caloriesConsumed || d.consumedCalories), water = daily(d => d.waterAmount);
 
                 const splits = aiGetSplits() || [];
                 const workouts = (workoutSnap?.docs || []).map(d => d.data()).filter(w => w.status === 'completed').map(w => {
@@ -788,27 +790,22 @@ export async function executeAiTool(funcCall) {
                     });
                 }
 
-                let weekIncome = 0, weekExpense = 0;
-                if (financeSnap) {
-                    financeSnap.forEach(d => {
-                        const t = d.data();
-                        const amt = Number(t.amount || 0);
-                        if (t.type === 'income') weekIncome += amt;
-                        else weekExpense += amt;
-                    });
-                }
+                const weekTxs = (financeSnap?.docs || []).map(d => d.data());
+                const [weekIncome, weekExpense] = ['income', 'expense'].map(type => sumMoney(weekTxs.filter(t => t.type === type).map(t => t.amount)));
 
                 message = JSON.stringify({
                     period: `${startDateStr} .. ${dayStrs[dayStrs.length - 1]}`,
+                    note: "Ortalamalar kayıt girilen bitmiş günlerden; bugün sayılmaz",
+                    summary: card?.rows.map(r => r.text) || [],
                     nutrition: {
-                        loggedDays: calDays,
-                        avgCalories: calDays ? Math.round(calSum / calDays) : 0,
-                        calorieGoal: latestCalGoal
+                        loggedDays: kcal.days,
+                        avgCalories: Math.round(kcal.mean),
+                        calorieGoal: goals.kcal
                     },
                     hydration: {
-                        loggedDays: waterDays,
-                        avgWaterMl: waterDays ? Math.round(waterSum / waterDays) : 0,
-                        waterGoalMl: latestWaterGoal
+                        loggedDays: water.days,
+                        avgWaterMl: Math.round(water.mean),
+                        waterGoalMl: goals.waterMl
                     },
                     workouts: { count: workouts.length, list: workouts.slice(0, 10) },
                     stretching: { count: stretchSnap?.size || 0, minutes: Math.round((stretchSnap?.docs || []).reduce((n, d) => n + Number(d.data().durationSeconds || 0), 0) / 60) },
@@ -817,7 +814,7 @@ export async function executeAiTool(funcCall) {
                     finance: {
                         income: Math.round(weekIncome),
                         expense: Math.round(weekExpense),
-                        net: Math.round(weekIncome - weekExpense)
+                        net: Math.round(sumMoney([weekIncome, -weekExpense]))
                     }
                 });
             } else if (funcCall.name === "get_meds_plan") {

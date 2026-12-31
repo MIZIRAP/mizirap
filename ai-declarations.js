@@ -42,6 +42,8 @@ export const aiTools = [{
                     type: { type: "STRING", description: "Filtre: 'expense' (gider) veya 'income' (gelir). Boşsa hepsi." },
                     categoryName: { type: "STRING", description: "Kategori adına göre filtre (opsiyonel, örn. 'Market', 'Yemek')" },
                     month: { type: "STRING", description: "Ay filtresi YYYY-MM (opsiyonel; boş bırakılırsa mevcut ay, 'all' verilirse son işlemler içinde aranır)" },
+                    fromDate: { type: "STRING", description: "Tarih aralığının ilk günü YYYY-MM-DD ('geçen hafta', 'son 10 gün' gibi isteklerde aya bakma, bunu ver)" },
+                    toDate: { type: "STRING", description: "Tarih aralığının son günü YYYY-MM-DD" },
                     maxResults: { type: "NUMBER", description: "Döndürülecek maksimum işlem sayısı (varsayılan 15, en fazla 30)" }
                 },
                 required: []

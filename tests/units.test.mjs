@@ -746,3 +746,35 @@ test('kalori denetimi: miktar cümleden, değer tablodan hesaplanır', async () 
     const { parseAndValidatePhotoCalories } = await import('../photoCaloriesCore.js');
     assert.equal(parseAndValidatePhotoCalories(JSON.stringify({ items: [{ name: 'Bira', grams: 1000, kcal: 200, protein: 2, karb: 10, yag: 0 }] })).totals.kcal, 430);
 });
+test('ortalama: kayıtsız gün ve bitmemiş bugün sayılmaz, bütün özetler aynı sonucu verir', async () => {
+    assert.deepEqual(U.dayAverage([['2026-12-30', 2000], ['2026-12-29', 0], ['2026-12-28', 1800], ['2026-12-31', 300]], '2026-12-31'), { mean: 1900, days: 2 });
+    assert.deepEqual(U.dayAverage([['2026-12-31', 300]], '2026-12-31'), { mean: 300, days: 1 });
+    assert.deepEqual(U.dayAverage([]), { mean: 0, days: 0 });
+    const now = at('2026-12-27'), days = [['2026-12-25', 2000], ['2026-12-26', 1800], ['2026-12-27', 300]].map(([day, caloriesConsumed]) => ({ day, caloriesConsumed, waterAmount: 1500 }));
+    const { composeWeek } = await import('../weekly.js'), { composeReport } = await import('../report-core.js');
+    const week = composeWeek({ days, cal: {}, water: {}, workouts: [], stretches: [], txs: [], english: { days: { '2026-12-26': 0 } }, reading: {}, body: [], pages: {} }, now, String);
+    assert.match(week.rows.find(r => r.view === 'view-calories').text, /^2 günün ortalaması 1\.900 kcal \(hedef 2\.000\)$/);
+    assert.equal(week.rows.some(r => r.view === 'view-english'), false);
+    assert.equal(composeReport({ days }, '2026-12', String, now).sections.find(s => s.id === 'kcal').a, 1900);
+});
+test('asistan hesabı: işlem, gün farkı, kilo ve uyku özeti', async () => {
+    const M = await import('../ai-math.js');
+    assert.deepEqual(['(1250*3+400)/2', '1800*%20', '1800*20%', '2^3^2', '-2+5', '7,5 x 2', '0.1+0.2', '10-4-3', '0.125*8'].map(M.evaluate), [2075, 360, 360, 512, 3, 15, 0.3, 3, 1]);
+    for (const bad of ['', '2+', 'alert(1)', '(2', '5/0', '2 3', '1.250*2']) assert.throws(() => M.evaluate(bad), undefined, bad);
+    assert.equal(M.daysBetween('2026-12-31', '2027-03-01'), 60);
+    assert.throws(() => M.daysBetween('2026-02-31', '2026-03-01'));
+    const s = M.bodyStats([{ dateStr: '2026-12-01', weight: 63, sleepMin: 400 }, { dateStr: '2026-12-29', weight: 61, sleepMin: 480 }]);
+    assert.match(s[0], /-2 kg, 28 gün, haftada ortalama -0\.5 kg/);
+    assert.match(s[1], /7 sa 20 dk \(2 gece\).* 1 gece/);
+});
+test('öğün düzeltme ve şüpheli kayıtlar', async () => {
+    const F = await import('../food-ref.js'), beer = { name: 'Bira', kcal: 200, amount: 1000, protein: 2, karb: 15, yag: 0 };
+    assert.deepEqual(F.correctedLog(beer, { amountText: "2 tane 33'lük" }), { name: 'Bira', kcal: 284, protein: 3.3, karb: 23.8, yag: 0, amount: 660 });
+    assert.equal(F.correctedLog(beer, { amountText: 'iki' }).kcal, 430);
+    assert.equal(F.correctedLog(beer, { kcal: 300, _told: true }).kcal, 300);
+    assert.equal(F.correctedLog(beer, { kcal: 300 }).kcal, 430);
+    assert.deepEqual(F.correctedLog({ name: 'Hamsili pilav', kcal: 360, amount: 200, protein: 10, karb: 40, yag: 12 }, { amountText: '300 gram' }), { name: 'Hamsili pilav', protein: 15, karb: 60, yag: 18, kcal: 540, amount: 300 });
+    assert.equal(F.correctedLog({ name: 'Bira', kcal: 225, amount: 500 }, { amountText: '1 litre' }).kcal, 450);
+    const bad = F.suspectLogs([beer, { name: 'Bira', kcal: 430, amount: 1000 }, { name: 'Bira', kcal: 86, amount: 200 }, { name: 'Kek', kcal: 100, amount: 100, protein: 5, karb: 50, yag: 20 }, { name: 'Elma', kcal: 95, amount: 180 }]);
+    assert.deepEqual(bad.map(b => [b.log.name, b.log.amount]), [['Bira', 1000], ['Bira', 200], ['Kek', 100]]);
+});

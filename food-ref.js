@@ -195,6 +195,39 @@ export function checkFoodArgs(args, { sources = [], photo = false } = {}) {
     return a;
 }
 
+/** Kayıtlı öğünün düzeltilmiş alanları. _told: kaloriyi kullanıcı söyledi */
+export function correctedLog(log, a) {
+    const name = String(a.newName || log.name || 'Öğün').trim().slice(0, 120), old = { kcal: num(log.kcal), protein: num(log.protein), karb: num(log.karb ?? log.carbs), yag: num(log.yag ?? log.fat), amount: num(log.amount) || 100 };
+    const said = parseAmount(a.amountText || ''), food = findFood(name), told = a._told && num(a.kcal) > 0;
+    // Kaydın kendi 100 g değeri makulse (ör. etiketten) korunur, değilse tablo geçer
+    const density = old.kcal / old.amount * 100;
+    const known = food && !(num(a.kcalPer100) > 0) && (name !== log.name || Math.abs(density - food.kcal) > food.kcal * 0.25);
+    const grams = said.grams || (a.amountText && food ? gramsFor(food, said, num(a.grams)) : num(a.grams)) || old.amount;
+    const k = grams / old.amount, scaled = Object.fromEntries(['protein', 'karb', 'yag'].map(m => [m, round1(old[m] * k)]));
+    if (told) return { name, ...scaled, kcal: Math.round(num(a.kcal)), amount: Math.round(grams) };
+    if (known) { const v = valuesOf(food, grams); return { name, kcal: v.kcal, protein: v.protein, karb: v.carbs, yag: v.fat, amount: Math.round(grams) }; }
+    const per = num(a.kcalPer100) > 0 && num(a.kcalPer100) <= 900 ? num(a.kcalPer100) : density;
+    return { name, ...scaled, kcal: Math.round(per * grams / 100), amount: Math.round(grams) };
+}
+
+/** Kalorisi miktarına, makrolarına ya da olağan boya uymayan kayıtlar: [{ log, why }] */
+export function suspectLogs(logs) {
+    return logs.map(log => {
+        const kcal = num(log.kcal), grams = num(log.amount), food = findFood(log.name || '');
+        const macros = Math.round(num(log.protein) * 4 + num(log.karb ?? log.carbs) * 4 + num(log.yag ?? log.fat) * 9);
+        if (!kcal || !grams) return null;
+        if (food) {
+            const right = Math.round(food.kcal * grams / 100);
+            if (Math.abs(kcal - right) > Math.max(40, right * 0.25)) return { log, why: `${grams} g için yaklaşık ${right} kcal olmalı` };
+            if (food.units.tek >= 150 && grams < food.units.tek * 0.5) return { log, why: `miktar küçük görünüyor, bir tanesi genelde ${food.units.tek} g/ml` };
+            return null;
+        }
+        if (kcal > grams * 9.2) return { log, why: `${grams} g bu kadar kalori içeremez` };
+        if (kcal < macros * 0.75 && macros - kcal > 40) return { log, why: `makroları ${macros} kcal ediyor` };
+        return null;
+    }).filter(Boolean);
+}
+
 /** Sohbette hangi kaynakların dayanağı var: kalori yazan kullanıcı, gönderilmiş fotoğraf, okunmuş kayıt */
 export function provenSources(messages) {
     const recent = messages.slice(-8), out = [];

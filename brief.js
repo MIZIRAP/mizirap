@@ -1,7 +1,7 @@
 // Ana ekrandaki sabah ve akşam özeti. Yalnızca kayıtlardan hesaplanır; Gemini'ye istek göndermez.
 import { db } from "./firebase-config.js";
 import { collection, doc, getDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml, formatLocalDateYMD, formatMoney, getFinanceCurrency, getNextSubscriptionDateStr, parseLocalDate, toMillisSafe } from "./utils.js";
+import { DEFAULT_GOALS, escapeHtml, formatLocalDateYMD, formatMoney, getFinanceCurrency, getNextSubscriptionDateStr, parseLocalDate, toMillisSafe } from "./utils.js";
 import { byDue, daysLeft, leftText } from "./task-log.js";
 import { backupAge } from "./backup-age.js";
 import { activeDrops, dropText } from "./price-watch.js";
@@ -70,7 +70,7 @@ export function composeBrief(data, now, money, buildDosesFn = null) {
     const today = formatLocalDateYMD(now);
     const from = dayStart(0, now).getTime();
     const sum = (list, isToday, field) => list.filter(l => (toMillisSafe(l.createdAt) >= from) === isToday).reduce((n, l) => n + num(l[field]), 0);
-    const goal = { kcal: num(data.cal.dailyCalorieGoal) || 2000, protein: num(data.cal.proteinGoal) || 110, water: num(data.wat.dailyGoal) || 2000 };
+    const goal = { kcal: num(data.cal.dailyCalorieGoal) || 2000, protein: num(data.cal.proteinGoal) || DEFAULT_GOALS.protein, water: num(data.wat.dailyGoal) || 2000 };
     const eaten = { kcal: sum(data.foods, !morning, 'kcal'), protein: sum(data.foods, !morning, 'protein'), water: sum(data.water, !morning, 'amount') };
     const rows = [];
     let tip = '';

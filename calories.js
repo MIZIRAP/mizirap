@@ -1,7 +1,7 @@
 import "./screens/calories.js";
 import { db } from "./firebase-config.js";
 import { collection, doc, getDoc, setDoc, onSnapshot, query, orderBy, where, serverTimestamp, writeBatch, increment } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
-import { escapeHtml, foldText, formatLocalDateYMD, settleSave, toMillisSafe } from "./utils.js";
+import { DEFAULT_GOALS, escapeHtml, foldText, formatLocalDateYMD, settleSave, toMillisSafe } from "./utils.js";
 import { registerFirestoreListener, unregisterFirestoreListener } from "./listenerManager.js";
 import { getDailySummaryRef, prepareDayRemoval } from "./dashboard.js";
 import { analyzeFoodPhotoWithGemini, computePhotoTotals, createSaveGuard, estimateBase64Bytes, PHOTO_MAX_BASE64_BYTES } from "./photoCaloriesCore.js";
@@ -11,7 +11,6 @@ import { deleteWithUndo } from "./undo.js";
 import { setValue } from "./motion.js";
 
 const RING = 314.159;
-const DEFAULT_GOALS = { kcal: 2000, protein: 110, karb: 240, yag: 66 };
 const MACROS = ['protein', 'karb', 'yag'];
 
 let currentUid = null;
