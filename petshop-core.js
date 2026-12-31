@@ -1,5 +1,5 @@
 // Pati Dükkânı'nın kuralları: gün, müşteriler, hayvanların istekleri, bakım, kazanç ve geliştirmeler. DOM yok; ekran, sahne ve testler ortak kullanır.
-// Kayıt: users/{uid}/games/progress içindeki petshop alanı { day, cash, up: { id: düzey }, rooms: { id: 0/1 }, book: { cins: bakım sayısı }, stay: [pansiyonda kalanlar], pups: [yuva arayanlar], album: [yuva bulanlar], homes: sayı }.
+// Kayıt: users/{uid}/games/progress içindeki petshop alanı { day, cash, up: { id: düzey }, rooms: { id: 0/1 }, book: { cins: bakım sayısı }, stay: [pansiyonda kalanlar], pups: [yuva arayanlar], album: [yuva bulanlar], homes: sayı, own: [alınan süsler], look: { bölüm: süs } }.
 
 export const STEP = 1 / 30;
 export const ROOM = { x: 4.1, top: -5.3 };
@@ -123,7 +123,25 @@ export const WEARS = { kurdele: 'Kurdele', fular: 'Fular', cicek: 'Çiçek' };
 export const FOODS = { kopek: 'Köpek maması', kedi: 'Kedi maması' };
 
 /** Cinsin geldiği ilk gün ve kabına konacak mama (0..1) */
-export const GUESTS = { golden: { from: 1, kind: 'kopek', meal: 0.74 }, tekir: { from: 1, kind: 'kedi', meal: 0.46 }, husky: { from: 2, kind: 'kopek', meal: 0.68 }, van: { from: 3, kind: 'kedi', meal: 0.52 } };
+export const GUESTS = { golden: { from: 1, kind: 'kopek', meal: 0.74 }, tekir: { from: 1, kind: 'kedi', meal: 0.46 }, husky: { from: 2, kind: 'kopek', meal: 0.68 }, van: { from: 3, kind: 'kedi', meal: 0.52 },
+    corgi: { from: 4, kind: 'kopek', meal: 0.56 }, siyam: { from: 5, kind: 'kedi', meal: 0.42 }, dalmacyali: { from: 7, kind: 'kopek', meal: 0.7 }, british: { from: 9, kind: 'kedi', meal: 0.56 }, pug: { from: 11, kind: 'kopek', meal: 0.48 }, ankara: { from: 13, kind: 'kedi', meal: 0.46 }, kanis: { from: 15, kind: 'kopek', meal: 0.54 }, iran: { from: 17, kind: 'kedi', meal: 0.5 }, kangal: { from: 20, kind: 'kopek', meal: 0.8 } };
+/** Süsler: her bölümün ilki dükkânla gelir. Alınan her süs bahşişi yüzde bir artırır */
+export const DECOR = {
+    duvar: { name: 'Duvar', items: { pati: ['Pati', 0], cizgi: ['Nane çizgi', 260], cicek: ['Çiçekli', 420], gece: ['Yıldızlı', 680] } },
+    zemin: { name: 'Zemin', items: { mese: ['Meşe', 0], ceviz: ['Ceviz', 300], nane: ['Nane dama', 480], seker: ['Şeker dama', 620] } },
+    kose: { name: 'Köşe', items: { saksi: ['Saksı', 0], ayicik: ['Dev ayıcık', 360], akvaryum: ['Akvaryum', 750], papagan: ['Papağan', 980] } },
+    isik: { name: 'Tavan', items: { flama: ['Flama', 0], ampul: ['Ampuller', 280], balon: ['Balonlar', 340], yildiz: ['Ay ve yıldız', 560] } },
+    onluk: { name: 'Önlük', items: { yesil: ['Yeşil', 0], mercan: ['Mercan', 150], mavi: ['Mavi', 150], mor: ['Mor', 220] } }
+};
+const priceOf = (slot, id) => DECOR[slot]?.items[id]?.[1];
+export const owns = (shop, slot, id) => priceOf(slot, id) === 0 || shop.own.includes(`${slot}.${id}`);
+/** Süs alır ya da eldekini takar; parası yetmezse null */
+export function decorate(shop, slot, id) {
+    const price = priceOf(slot, id); if (price === undefined) return null;
+    const mine = owns(shop, slot, id); if (!mine && shop.cash < price) return null;
+    return { ...shop, cash: shop.cash - (mine ? 0 : price), own: mine ? shop.own : [...shop.own, `${slot}.${id}`], look: { ...shop.look, [slot]: id } };
+}
+export const charm = (shop) => 1 + shop.own.length * 0.01;
 /** Bahçenin hayvanları; tavuklar dükkânındır */
 export const FARM = { koyun: { need: 'kirk' }, midilli: { need: 'nal' }, tavuk: { need: 'yumurta' } };
 export const FRIENDS = [...Object.keys(GUESTS), ...Object.keys(FARM)];
@@ -145,6 +163,7 @@ export const UPGRADES = {
 const whole = (v) => Math.max(0, Math.floor(Number(v) || 0));
 /** Kayıttan okunan dükkân; eksik ya da bozuk alanlar başlangıç değerini alır */
 export function shopOf(saved) {
+    const own = [...new Set(Array.isArray(saved?.own) ? saved.own : [])].filter(k => typeof k === 'string' && priceOf(...k.split('.')) > 0);
     return {
         day: Math.max(1, whole(saved?.day)), cash: whole(saved?.cash),
         up: Object.fromEntries(Object.entries(UPGRADES).map(([id, u]) => [id, Math.min(u.prices.length, whole(saved?.up?.[id]))])),
@@ -154,7 +173,8 @@ export function shopOf(saved) {
         stay: (Array.isArray(saved?.stay) ? saved.stay : []).filter(b => GUESTS[b?.breed]).slice(0, NOOKS.length).map(b => ({ breed: b.breed, mood: b.mood in MOODS ? b.mood : 'sakin', who: whole(b.who), tone: whole(b.tone) % 4, nights: Math.max(1, whole(b.nights)), slept: whole(b.slept), miss: whole(b.miss), pay: whole(b.pay) })),
         pups: (Array.isArray(saved?.pups) ? saved.pups : []).filter(p => GUESTS[p?.breed]).slice(0, PENS.length).map(p => ({ ...pupOf(p), trust: Math.min(TRUST, whole(p.trust)) })),
         album: (Array.isArray(saved?.album) ? saved.album : []).filter(p => GUESTS[p?.breed]).slice(-ALBUM).map(p => ({ ...pupOf(p), who: whole(p.who), day: whole(p.day), best: p.best ? 1 : 0 })),
-        homes: whole(saved?.homes)
+        homes: whole(saved?.homes), own,
+        look: Object.fromEntries(Object.entries(DECOR).map(([slot, d]) => { const id = saved?.look?.[slot]; return [slot, id in d.items && owns({ own }, slot, id) ? id : Object.keys(d.items)[0]]; }))
     };
 }
 const pupOf = (p) => ({ breed: p.breed, mood: p.mood in MOODS ? p.mood : 'sakin', name: PET_NAMES.includes(p.name) ? p.name : PET_NAMES[0], tone: whole(p.tone) % 4 });
@@ -581,13 +601,13 @@ export class Day {
     finish(g) {
         // Pansiyondan dönenin gecelik ücreti; kaçırılan istekler mutluluğu düşürür
         if (g.stay) { g.pay = (g.pay || 0) + g.stay.pay + g.stay.slept * NIGHT * (1 + this.shop.up.yatak * 0.2); g.quality *= Math.max(0.6, 1 - g.stay.miss * 0.12); }
-        const happy = Math.min(1, (0.3 + g.left * 0.85) * g.quality), tip = Math.round(g.pay * happy * (g.mood === 'oyuncu' ? 0.7 : 0.5)), pay = Math.round(g.pay);
+        const happy = Math.min(1, (0.3 + g.left * 0.85) * g.quality), tip = Math.round(g.pay * happy * (g.mood === 'oyuncu' ? 0.7 : 0.5) * charm(this.shop)), pay = Math.round(g.pay);
         g.pet.with = 'owner'; g.state = 'git'; g.stay = null; this.me.lead = null; g.happy = happy;
         this.earned += pay + tip; this.tips += tip; this.served++; this.joy += happy; this.book[g.pet.breed] = (this.book[g.pet.breed] || 0) + 1;
         this.say('paid', { guest: g, pay, tip, happy });
     }
     sell(s) {
-        const happy = Math.min(1, 0.3 + s.left * 0.85), price = GOODS[s.buys].price, tip = Math.round(price * happy * 0.3);
+        const happy = Math.min(1, 0.3 + s.left * 0.85), price = GOODS[s.buys].price, tip = Math.round(price * happy * 0.3 * charm(this.shop));
         s.state = 'git'; s.happy = happy; this.earned += price + tip; this.tips += tip; this.served++; this.sold++; this.joy += happy;
         this.say('sold', { shopper: s, pay: price, tip });
     }

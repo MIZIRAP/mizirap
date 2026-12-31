@@ -5,6 +5,12 @@ import { Rig, ball, limb, noise, pair, sculpt } from "./petshop-sculpt.js";
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), step = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
 const mixOf = (() => { const a = new T.Color(), b = new T.Color(); return (x, y, k) => { a.set(x).lerp(b.set(y), clamp(k)); return a.getHex(); }; })();
+/** Yuvarlak benek: g sıklık, r büyüklük; 1 beneğin içi */
+function spots(x, y, z, g, r) {
+    let best = 9; x *= g; y *= g; z *= g; const a = Math.floor(x), b = Math.floor(y), c = Math.floor(z), h = (n) => { const s = Math.sin(n) * 43758.5453; return s - Math.floor(s); };
+    for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) { const n = (a + i) * 127.1 + (b + j) * 311.7 + (c + k) * 74.7; best = Math.min(best, Math.hypot(a + i + h(n) - x, b + j + h(n + 5) - y, c + k + h(n + 9) - z) - h(n + 3) * 0.16); }
+    return step(r + 0.07, r - 0.03, best);
+}
 let shapes = null;
 const shape = () => shapes ||= { ball: new T.SphereGeometry(1, 14, 10), ring: new T.TorusGeometry(1, 0.17, 8, 24) };
 
@@ -21,9 +27,10 @@ function frame(o) {
     prims.push(ball(HEAD, 0, H, zh, head, head * 0.92, head * 0.94, { k: 0.06 }), ...pair(ball(HEAD, head * 0.42, H - head * 0.36, zh + head * 0.36, head * 0.52, head * 0.46, head * 0.5, { k: 0.05 }), 0));
     prims.push(limb(HEAD, [0, H - head * 0.3, zh + head * 0.6], [0, H - head * 0.34, zh + head * 0.6 + muzzle[0]], muzzle[1], muzzle[1] * 0.82, { k: 0.05 }), ...pair(ball(HEAD, muzzle[1] * 0.45, H - head * 0.42, zh + head * 0.6 + muzzle[0] * 0.8, muzzle[1] * 0.62, muzzle[1] * 0.52, muzzle[1] * 0.6, { k: 0.03 }), 0));
     prims.push(ball(JAW, 0, H - head * 0.3 - muzzle[1] * 0.85, zh + head * 0.55 + muzzle[0] * 0.55, muzzle[1] * 0.62, muzzle[1] * 0.42, muzzle[1] * 0.8, { k: 0.02 }));
-    if (o.ear === 'flop') prims.push(...pair(limb(EAR, [head * 0.78, H + head * 0.52, zh - head * 0.05], [head * 1.12, H - head * 0.42, zh + head * 0.12], head * 0.3, head * 0.38, { k: 0.03, flat: [0.55, 1, 1] })));
+    if (o.ear === 'button') prims.push(...pair(limb(EAR, [head * 0.56, H + head * 0.74, zh + head * 0.05], [head * 0.92, H + head * 0.42, zh + head * 0.36], head * 0.27, head * 0.17, { k: 0.02, flat: [1, 0.8, 1] })));
+    else if (o.ear === 'flop') prims.push(...pair(limb(EAR, [head * 0.78, H + head * 0.52, zh - head * 0.05], [head * 1.12, H - head * 0.42, zh + head * 0.12], head * 0.3, head * 0.38, { k: 0.03, flat: [0.55, 1, 1] })));
     else if (o.ear === 'side') prims.push(...pair(limb(EAR, [head * 0.75, H + head * 0.42, zh - head * 0.25], [head * 1.5, H + head * 0.2, zh - head * 0.1], head * 0.24, head * 0.17, { k: 0.02, flat: [1, 0.62, 1] })));
-    else prims.push(...pair(limb(EAR, [head * 0.5, H + head * 0.62, zh - head * 0.02], [head * (o.ear === 'cat' ? 0.78 : 0.62), H + head * (o.ear === 'cat' ? 1.34 : 1.42), zh - head * 0.05], head * 0.36, head * 0.09, { k: 0.03, flat: [1, 1, 0.55] })));
+    else prims.push(...pair(limb(EAR, [head * 0.5, H + head * 0.62, zh - head * 0.02], [head * (o.ear === 'cat' ? 0.78 : 0.62) * (o.big || 1), H + head * (o.ear === 'cat' ? 1.34 : 1.42) * (o.big || 1), zh - head * 0.05], head * 0.36 * (o.big || 1), head * 0.09, { k: 0.03, flat: [1, 1, 0.55] })));
     const yt = B + girth * 0.35, zt = zb - girth * 0.72, thick = o.tail.r, path = o.tail.path.map(([y, z]) => [0, yt + y, zt + z]);
     for (let i = 0; i < 3; i++) prims.push(limb(TAIL + i, i ? path[i - 1] : [0, yt - 0.02, zt + 0.06], path[i], thick[i], thick[i + 1], { k: 0.04 }));
     const paw = o.paw, knee = leg * 0.5;
@@ -95,6 +102,62 @@ export const BREEDS = {
             if (b === HEAD) { const x = Math.abs(p[0]) / f.head, y = (p[1] - f.H) / f.head; return mixOf(WHITE, RED, step(0.46, 0.62, y + noise(p[0] * 14, p[1] * 14, 3) * 0.12) * step(0.1, 0.24, x)); }
             return WHITE;
         } },
+    corgi: { hair: 0xE0893E, name: 'Corgi', kind: 'kopek', fur: 0.32, fluff: 0.005, size: 0.98,
+        body: { ...DOG, ear: 'prick', big: 1.16, leg: 0.135, long: 0.42, girth: 0.155, chest: 0.172, head: 0.172, muzzle: [0.085, 0.064], neck: 0.25, reach: 0.09, ruff: 1.02, paw: 0.045, collar: 0x2FA36D, tail: { r: [0.05, 0.055, 0.045, 0.03], path: [[0.02, -0.05], [0.05, -0.07], [0.07, -0.08]] } },
+        paint: (p, n, b, f) => {
+            const RED = 0xE08A3C, WHITE = 0xFDF8EF, wob = noise(p[0] * 9, p[1] * 9, p[2] * 9) * 0.025;
+            if (b >= FORE && b < EYES) return mixOf(WHITE, RED, step(f.leg * 0.7, f.leg * 1.1, p[1] + wob));
+            if (b === EAR || b === EAR + 1) return n[2] > 0.45 ? 0xF3C3B0 : RED;
+            if (b === HEAD || b === JAW) { const x = Math.abs(p[0]) / f.head, y = (p[1] - f.H) / f.head, z = (p[2] - f.zh) / f.head; return mixOf(RED, WHITE, Math.max(step(0.2, 0.08, x) * step(0.1, 0.5, z), step(0.0, -0.22, y - x * 0.2) * step(0.1, 0.5, z), step(0.95, 1.2, z))); }
+            if (b === NECK) return mixOf(RED, WHITE, step(0.1, 0.5, n[2]) + step(0.2, -0.2, n[1]));
+            return mixOf(WHITE, RED, step(f.B - 0.07, f.B - 0.02, p[1] + wob) * (b === CHEST ? 1 - step(0.45, 0.75, n[2]) : 1));
+        } },
+    dalmacyali: { hair: 0xF7F4EE, name: 'Dalmaçyalı', kind: 'kopek', fur: 0.12, fluff: 0, size: 1.06,
+        body: { ...DOG, leg: 0.32, long: 0.41, girth: 0.145, chest: 0.168, head: 0.17, muzzle: [0.11, 0.07], neck: 0.31, reach: 0.1, paw: 0.045, collar: 0xD9402E, tail: { r: [0.034, 0.03, 0.024, 0.014], path: [[0.02, -0.14], [0.1, -0.26], [0.22, -0.32]] } },
+        paint: (p, n, b, f) => {
+            const WHITE = 0xFAF7F1, INK = 0x2A2628; if (b === EAR || b === EAR + 1) return mixOf(INK, WHITE, step(0.35, 0.5, noise(p[1] * 30, p[2] * 30, 4)) * 0.8);
+            if (b === HEAD && p[2] > f.zh + f.head * 0.8 && Math.abs(p[0]) < f.head * 0.3) return WHITE;
+            return mixOf(WHITE, INK, spots(p[0], p[1], p[2], b >= FORE && b < EYES ? 14 : b === HEAD ? 13 : 9, 0.24));
+        } },
+    pug: { hair: 0xE6C594, name: 'Pug', kind: 'kopek', fur: 0.16, fluff: 0, size: 0.94,
+        body: { ...DOG, ear: 'button', eye: { x: 0.52, y: 0.06, z: 0.76, r: 0.25, color: 0x4A2A16 }, nose: [0.42, 0x141012], leg: 0.165, long: 0.3, girth: 0.158, chest: 0.17, head: 0.19, muzzle: [0.012, 0.084], neck: 0.22, reach: 0.075, paw: 0.043, collar: 0x2F6BD8, tail: { r: [0.034, 0.036, 0.034, 0.026], path: [[0.07, -0.035], [0.115, 0.03], [0.06, 0.05]] } },
+        paint: (p, n, b, f) => {
+            const FAWN = 0xE8C795, INK = 0x2C2322; if (b === EAR || b === EAR + 1) return INK;
+            if (b === JAW) return INK;
+            if (b === HEAD) { const x = Math.abs(p[0]) / f.head, y = (p[1] - f.H) / f.head, z = (p[2] - f.zh) / f.head, mask = step(0.42, 0.7, z) * step(0.16, -0.1, y - Math.max(0, 0.5 - Math.abs(x - 0.5)) * 0.4), line = z > 0.55 && y > 0.3 && y < 0.62 && x < 0.42 ? step(0.55, 0.9, Math.sin(y * 34 + x * 3)) * 0.45 : 0; return mixOf(FAWN, INK, Math.max(mask, line)); }
+            return mixOf(FAWN, 0xF6E3C2, step(-0.1, -0.8, n[1]));
+        } },
+    kanis: { hair: 0xF3D3B0, name: 'Kaniş', kind: 'kopek', fur: 0.4, fluff: 0.014, size: 1,
+        body: { ...DOG, eye: { x: 0.44, y: 0.0, z: 0.93, r: 0.22, color: 0x3A2014 }, leg: 0.28, long: 0.31, girth: 0.118, chest: 0.135, head: 0.15, muzzle: [0.115, 0.052], neck: 0.3, reach: 0.09, paw: 0.042, collar: 0xE8637A, tail: { r: [0.024, 0.022, 0.03, 0.075], path: [[0.07, -0.03], [0.15, -0.05], [0.23, -0.06]] },
+            more: ({ B, H, zh, zf, zb, head: h, girth: g, chest: c }) => [ball(HEAD, 0, H + h * 0.92, zh - h * 0.22, h * 0.92, h * 0.72, h * 0.84, { k: 0.02 }), ...pair(ball(EAR, h * 1.12, H - h * 0.28, zh + h * 0.02, h * 0.44, h * 0.72, h * 0.5, { k: 0.03 })), ball(CHEST, 0, B + 0.01, zf - 0.02, c * 1.22, c * 1.24, c * 1.15, { k: 0.05 }), ball(NECK, 0, B + 0.13, zf + 0.05, c * 0.98, c * 0.85, c * 0.9, { k: 0.05 }), ...pair(ball(FORE + 2, g * 0.62, 0.095, zf + 0.004, 0.072, 0.068, 0.074, { k: 0.015 })), ...pair(ball(HIND + 2, g * 0.66, 0.1, zb - 0.015, 0.074, 0.07, 0.076, { k: 0.015 }))] },
+        paint: (p, n) => mixOf(0xE9BE94, 0xFBE6CE, step(-0.5, 0.7, n[1]) * 0.7 + noise(p[0] * 22, p[1] * 22, p[2] * 22) * 0.4) },
+    kangal: { hair: 0xDDBB88, name: 'Kangal', kind: 'kopek', fur: 0.3, fluff: 0.006, size: 1.1,
+        body: { ...DOG, leg: 0.33, long: 0.48, girth: 0.185, chest: 0.212, head: 0.205, muzzle: [0.115, 0.094], neck: 0.29, reach: 0.1, ruff: 1.06, paw: 0.058, collar: 0x7A4E2C, tail: { r: [0.05, 0.058, 0.054, 0.032], path: [[0.12, -0.08], [0.24, -0.02], [0.24, 0.1]] } },
+        paint: (p, n, b, f) => {
+            const FAWN = 0xDDB982, INK = 0x2E2624; if (b === EAR || b === EAR + 1) return 0x3A2E2A;
+            if (b === HEAD || b === JAW) { const z = (p[2] - f.zh) / f.head, y = (p[1] - f.H) / f.head, x = Math.abs(p[0]) / f.head; return mixOf(FAWN, INK, Math.max(step(0.72, 1.0, z), step(0.18, 0.08, Math.hypot(x - 0.42, y - 0.12) - 0.08) * 0.7, b === JAW ? 1 : 0)); }
+            if (b >= TAIL && b <= TAIL + 2) return mixOf(FAWN, INK, b === TAIL + 2 ? step(f.B + 0.36, f.B + 0.3, p[1]) * step(-0.2, 0.05, p[2] - f.zb) : 0);
+            if (b >= FORE) return mixOf(0xF3E3C6, FAWN, step(0.03, 0.2, p[1]));
+            return mixOf(FAWN, 0xF6E8CE, Math.max(step(-0.1, -0.85, n[1]), b === CHEST || b === NECK ? step(0.5, 0.9, n[2]) * 0.8 : 0));
+        } },
+    siyam: { hair: 0xF1E3CC, name: 'Siyam', kind: 'kedi', fur: 0.14, fluff: 0, size: 0.9,
+        body: { ...CAT, big: 1.12, eye: { ...CAT.eye, color: 0x3F9BF2 }, nose: [0.42, 0x4A3430], leg: 0.24, long: 0.34, girth: 0.112, chest: 0.115, head: 0.162, muzzle: [0.035, 0.056], neck: 0.25, reach: 0.09, paw: 0.038, collar: 0xF2A92C, tail: { r: [0.028, 0.027, 0.024, 0.018], path: [[0.05, -0.13], [0.2, -0.19], [0.36, -0.15]] } },
+        paint: (p, n, b, f) => {
+            const CREAM = 0xF5E8D2, DARK = 0x4C372E; if ((b >= TAIL && b <= TAIL + 2) || b === EAR || b === EAR + 1) return n[2] > 0.5 && b <= EAR + 1 ? 0x8A6A5C : DARK;
+            if (b >= FORE && b < EYES) return mixOf(DARK, CREAM, step(0.05, f.leg * 0.85, p[1]));
+            if (b === HEAD || b === JAW) return mixOf(DARK, CREAM, step(0.5, 1.05, Math.hypot(p[0] / f.head, (p[1] - f.H + f.head * 0.12) / f.head, (p[2] - f.zh - f.head * 0.9) / f.head * 0.9)));
+            return mixOf(CREAM, 0xD9C0A0, step(0.4, 1, n[1]) * 0.7);
+        } },
+    british: { hair: 0x8493A8, name: 'British', kind: 'kedi', fur: 0.26, fluff: 0.004, size: 0.94,
+        body: { ...CAT, eye: { ...CAT.eye, r: 0.27, color: 0xF09A2A, slit: 0.4 }, nose: [0.4, 0x5A6272], leg: 0.18, long: 0.33, girth: 0.152, chest: 0.16, head: 0.192, muzzle: [0.018, 0.074], neck: 0.22, reach: 0.08, ruff: 1.0, paw: 0.047, collar: 0xD9402E, tail: { r: [0.045, 0.052, 0.05, 0.042], path: [[0.05, -0.1], [0.15, -0.15], [0.26, -0.13]] } },
+        paint: (p, n, b) => (b === EAR || b === EAR + 1) && n[2] > 0.5 ? 0xB9A0A8 : mixOf(0x74839A, 0x97A5B8, step(0.2, -0.8, n[1]) * 0.8 + (b === HEAD && p[2] > 0.4 ? 0.2 : 0)) },
+    iran: { hair: 0xF0B878, name: 'İran', kind: 'kedi', fur: 0.44, fluff: 0.011, size: 0.95,
+        body: { ...CAT, big: 0.9, eye: { ...CAT.eye, y: 0.0, r: 0.27, color: 0xE07A24, slit: 0.4 }, nose: [0.36, 0xD9808A], leg: 0.165, long: 0.34, girth: 0.158, chest: 0.168, head: 0.19, muzzle: [0.03, 0.06], neck: 0.22, reach: 0.085, ruff: 1.3, paw: 0.05, collar: 0x8A4BE0, tail: { r: [0.055, 0.09, 0.1, 0.07], path: [[0.04, -0.11], [0.13, -0.2], [0.27, -0.21]] },
+            more: ({ H, zh, head: h }) => pair(ball(HEAD, h * 0.72, H - h * 0.28, zh + h * 0.05, h * 0.42, h * 0.46, h * 0.42, { k: 0.05 }), 0) },
+        paint: (p, n, b, f) => { const OR = 0xE9A258, PALE = 0xFCEBD0; if (b === EAR || b === EAR + 1) return n[2] > 0.5 ? 0xF3C3B0 : OR; if (b === HEAD || b === JAW) return mixOf(OR, PALE, step(0.05, -0.3, (p[1] - f.H) / f.head) * step(0, 0.5, (p[2] - f.zh) / f.head)); return mixOf(OR, PALE, Math.max(step(0.1, -0.7, n[1]), b === NECK || b === CHEST ? step(0.15, 0.7, n[2]) : 0, b >= FORE ? step(0.1, 0.03, p[1]) : 0)); } },
+    ankara: { hair: 0xFFFDF8, name: 'Ankara', kind: 'kedi', fur: 0.3, fluff: 0.004, size: 0.92,
+        body: { ...CAT, big: 1.08, eye: { ...CAT.eye, color: 0x59B86A }, leg: 0.23, long: 0.35, girth: 0.118, chest: 0.126, head: 0.165, muzzle: [0.03, 0.055], neck: 0.25, reach: 0.09, ruff: 1.22, paw: 0.04, collar: 0x3FA9F0, tail: { r: [0.035, 0.075, 0.1, 0.06], path: [[0.07, -0.12], [0.22, -0.18], [0.39, -0.12]] } },
+        paint: (p, n, b) => (b === EAR || b === EAR + 1) && n[2] > 0.5 ? 0xF6BFB8 : mixOf(0xE9E7EC, 0xFFFFFF, step(-0.6, 0.4, n[1])) },
     // Çiftlik: yünü bakım verisindeki uzamış tüydür, kırkılınca altından pembe teni çıkar
     koyun: { hair: 0xF4EBD6, name: 'Koyun', kind: 'koyun', fur: 0.16, fluff: 0, size: 1.2, wool: 1,
         body: { ear: 'side', eye: { x: 0.56, y: 0.1, z: 0.66, r: 0.21, color: 0xE0A93A, slit: 0.62, tall: 0.3 }, nose: [0.4, 0x2A1E1E], leg: 0.21, long: 0.36, girth: 0.165, chest: 0.165, head: 0.142, muzzle: [0.085, 0.074], neck: 0.23, reach: 0.15, paw: 0.034, hoof: 1.12, collar: 0x3F8FD8, tail: { r: [0.045, 0.045, 0.036, 0.024], path: [[-0.02, -0.05], [-0.07, -0.08], [-0.12, -0.085]] },
@@ -277,9 +340,9 @@ export const PEOPLE = {
     zeynep: { hair: 'topuz', colors: [0xF2C6A4, 0x8A4A24, 0x9A6BDE, 0x2F3A56, 0xF6E6C8] }
 };
 const people = new Map();
-function personShape(name) {
-    if (people.has(name)) return people.get(name);
-    const { hair, colors, apron } = PEOPLE[name], { ball: b } = shape(), k = 0.03;
+function personShape(name, own) {
+    const key = `${name}${own ?? ''}`; if (people.has(key)) return people.get(key);
+    const { hair, colors, apron: usual } = PEOPLE[name], apron = own ?? usual, { ball: b } = shape(), k = 0.03;
     const prims = [
         limb(0, [0, 0.42, 0], [0, 0.5, 0], 0.125, 0.125, { tag: PANTS, k: 0.05 }), limb(1, [0, 0.53, 0], [0, 0.73, 0], 0.137, 0.118, { tag: TOP, k: 0.05 }),
         limb(2, [0, 0.8, 0], [0, 0.92, 0.005], 0.05, 0.05, { tag: SKIN, k }), ball(2, 0, 1.05, 0.01, 0.2, 0.19, 0.185, { tag: SKIN, k: 0.02 }), ball(2, 0, 0.965, 0.045, 0.135, 0.095, 0.13, { tag: SKIN, k: 0.05 }), ball(2, 0, 1.015, 0.2, 0.024, 0.02, 0.024, { tag: SKIN, k: 0.02 }),
@@ -300,11 +363,11 @@ function personShape(name) {
         if (tag === SHOE && p[1] < 0.022) return 0x3A3432;
         return colors[(tag || SKIN) - 1];
     };
-    people.set(name, sculpt({ prims, paint, extras, cell: 0.033 }));
-    return people.get(name);
+    people.set(key, sculpt({ prims, paint, extras, cell: 0.033 }));
+    return people.get(key);
 }
 export class Person {
-    constructor(scene, name, scale = 1.12) { this.name = name; this.rig = new Rig(scene, personShape(name), joinsOf, { fur: 0.03, scale }); this.t = Math.random() * 9; this.gait = 0; this.pace = 0; this.blink = 2; this.size = scale; }
+    constructor(scene, name, scale = 1.12, apron) { this.name = name; this.rig = new Rig(scene, personShape(name, apron), joinsOf, { fur: 0.03, scale }); this.t = Math.random() * 9; this.gait = 0; this.pace = 0; this.blink = 2; this.size = scale; }
     get mesh() { return this.rig.mesh; }
     /** act: dur, tut (tasma tutar), bak (eğilip bakım yapar), tasi (kutu taşır), sevin, bekle */
     update(dt, { act = 'dur', speed = 0 } = {}) {

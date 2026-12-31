@@ -1,8 +1,8 @@
 // Pati Dükkânı'nın ekranı: gün hazırlığı ve geliştirmeler, göstergeler, istek balonları, yıkama ve mama bakımı, gün sonu.
 // Kurallar petshop-core.js, sahne petshop-scene.js, hayvanlar petshop-pets.js dosyasındadır. Dükkânın kaydını games.js tutar.
-import { ACHES, ALBUM, COOP, Day, FOODS, FRIENDS, GUESTS, MEAL_ROOM, MOODS, NOOKS, PENS, REMEDIES, ROOMS, STEP, STEPS, THROWS, TRUST, UPGRADES, WEARS, WISHES, buy, buyRoom, mealOf, nextRoom, shopOf } from "./petshop-core.js";
+import { ACHES, ALBUM, COOP, DECOR, Day, FOODS, FRIENDS, GUESTS, MEAL_ROOM, MOODS, NOOKS, PENS, REMEDIES, ROOMS, STEP, STEPS, THROWS, TRUST, UPGRADES, WEARS, WISHES, buy, buyRoom, decorate, mealOf, nextRoom, owns, shopOf } from "./petshop-core.js";
 import { BREEDS } from "./petshop-pets.js";
-import { OWNERS, createScene, warm } from "./petshop-scene.js";
+import { OWNERS, createScene, sculptLater, warm } from "./petshop-scene.js";
 import { fx } from "./game-sound.js";
 
 export const prepare = warm;
@@ -11,6 +11,10 @@ const KEYS = { ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0], Ar
 const DEAD = 6, PULL = 46;
 const NEED_ICON = { yika: 'shower', besle: 'restaurant', tara: 'content_cut', bak: 'stethoscope', oyna: 'sports_baseball', kal: 'luggage', kirk: 'content_cut', nal: 'brush' }, GOOD_ICON = { mama: 'restaurant', oyuncak: 'sports_baseball', tasma: 'pets' }, STEP_ICON = { tara: 'waves', kes: 'content_cut', su: 'shower', kopuk: 'soap', durula: 'water_drop', kurut: 'air', kirp: 'content_cut', firca: 'brush', kazi: 'construction', sil: 'brush', yagla: 'opacity' };
 const UP_ICON = { kuvet: 'shower', minder: 'chair', ayakkabi: 'steps', mama: 'restaurant', tarak: 'content_cut', raf: 'inventory_2', canta: 'stethoscope', yatak: 'bedtime', makas: 'content_cut' }, ROOM_ICON = { kuafor: 'content_cut', magaza: 'storefront', veteriner: 'stethoscope', pansiyon: 'bedtime', yuva: 'home', bahce: 'agriculture' }, VOICE = { kedi: 'meow', koyun: 'baa', midilli: 'neigh', tavuk: 'cluck' };
+/** Küçük cinsin sesi ince, irisinin kalındır */
+const PITCH = { pug: 1.3, corgi: 1.2, kanis: 1.25, dalmacyali: 0.95, husky: 0.9, kangal: 0.62, siyam: 1.25, ankara: 1.1, british: 0.86, iran: 0.92 };
+/** Süs düğmelerindeki renk örnekleri */
+const SWATCH = { pati: '#FBEFD9,#EFB078', cizgi: '#F6FBF5,#8FCDBA', cicek: '#FDEBEC,#EE8CA4', gece: '#4A5A94,#F7E3A0', mese: '#E2B482,#C08B57', ceviz: '#9A6A4C,#744A32', nane: '#A9DCCB,#FBF6E8', seker: '#F6B3BF,#FFF6F0', saksi: '#5DA84C,#EF7F68', ayicik: '#C98F58,#F0D3A8', akvaryum: '#7FD0EC,#F28A2E', papagan: '#E0353A,#2F6BD8', flama: '#EF7F68,#F6C04E', ampul: '#FFE08A,#FFB3A0', balon: '#5FA8E0,#A98BE0', yildiz: '#FFD75A,#FFF0B8', yesil: '#2FA38E,#2FA38E', mercan: '#EF6F5C,#EF6F5C', mavi: '#3F86DC,#3F86DC', mor: '#8F5CD0,#8F5CD0' };
 /** Bir cinsle kaçıncı bakımda dostluk yıldızı gelir */
 const FRIEND = [5, 20, 50];
 const moodName = (id) => MOODS[id]?.name || 'Sakin';
@@ -31,10 +35,10 @@ const NEWS = {
     3: 'Bugün Van kedisi geliyor. Artık hayvanların huyu da var: ürkek olanı önce sev.',
     4: 'Balondaki halka müşterinin sabrını gösterir. Kırmızıya dönmeden yetiş.'
 };
-const NOTES = ['Güler yüz ve temiz tüy: müşteriler böyle geri gelir.', 'Mamayı çizgiye denk getirirsen bahşiş artar.', 'Önce sabrı azalan müşteriye git.', 'Bakımı biten hayvanı hemen sahibine götür.', 'Ürkek hayvanı önce sev, sonra bakıma başla.', 'Obur olana mamayı biraz fazla koy.', 'Uykucu hayvan ağır yürür, arkanda kalırsa bekle.', 'Oyuncu hayvan yerinde duramaz ama bahşişi boldur.', 'Hatıra defterinde bütün dostlarını görebilirsin.', 'Çiftçiler sabırlıdır, bahçeye boş kalınca in.'];
+const NOTES = ['Güler yüz ve temiz tüy: müşteriler böyle geri gelir.', 'Mamayı çizgiye denk getirirsen bahşiş artar.', 'Önce sabrı azalan müşteriye git.', 'Bakımı biten hayvanı hemen sahibine götür.', 'Ürkek hayvanı önce sev, sonra bakıma başla.', 'Obur olana mamayı biraz fazla koy.', 'Uykucu hayvan ağır yürür, arkanda kalırsa bekle.', 'Oyuncu hayvan yerinde duramaz ama bahşişi boldur.', 'Hatıra defterinde bütün dostlarını görebilirsin.', 'Çiftçiler sabırlıdır, bahçeye boş kalınca in.', 'Aldığın her süs bahşişi yüzde bir artırır.'];
 
 export function mount(root, { pet: store, onChange, onEnd }) {
-    let shop = shopOf(store.read()), stopped = false, run = null, scene = null, raf = 0, last = 0, stock = 0, mode = 'ready', drag = null, brush = null, slow = 0, frames = 0, endTimer = 0, scrubAt = 0, part = 0, opened = null, page = 'dost', turning = 0;
+    let shop = shopOf(store.read()), stopped = false, run = null, scene = null, raf = 0, last = 0, stock = 0, mode = 'ready', drag = null, brush = null, slow = 0, frames = 0, endTimer = 0, scrubAt = 0, part = 0, opened = null, page = 'dost', turning = 0, slot = 'duvar', tried = null, chirp = 4;
     const held = new Set(), bubbles = new Map();
     root.innerHTML = `
         <div class="sq-stage ps-stage" tabindex="-1">
@@ -61,9 +65,14 @@ export function mount(root, { pet: store, onChange, onEnd }) {
                 <div class="sq-foot">
                     <p class="sq-news" aria-live="polite"></p>
                     <div class="ps-ups"></div>
-                    <div class="sq-row"><button type="button" class="ps-open" data-key="book" aria-label="Hatıra defteri">${icon('menu_book')}</button><button type="button" class="sq-go" data-key="go">${icon('play_arrow')}<span></span></button></div>
+                    <div class="sq-row"><button type="button" class="ps-open" data-key="book" aria-label="Hatıra defteri">${icon('menu_book')}</button><button type="button" class="ps-open" data-key="decor" aria-label="Dükkânı süsle">${icon('format_paint')}</button><button type="button" class="sq-go" data-key="go">${icon('play_arrow')}<span></span></button></div>
                 </div>
             </div>
+            <section class="ps-decor hidden" aria-label="Dükkânı süsle">
+                <header><p aria-live="polite"></p><button type="button" data-key="undecor" aria-label="Süslemeyi kapat">${icon('close')}</button></header>
+                <nav>${Object.entries(DECOR).map(([id, d]) => `<button type="button" data-slot="${id}">${d.name}</button>`).join('')}</nav>
+                <div class="ps-items"></div>
+            </section>
             <section class="ps-book hidden" aria-label="Hatıra defteri">
                 <header><button type="button" data-page="dost">Dostlar</button><button type="button" data-page="yuva">Yuvalar</button><button type="button" data-key="shut" aria-label="Defteri kapat">${icon('close')}</button></header>
                 <div class="ps-pages"></div>
@@ -79,7 +88,7 @@ export function mount(root, { pet: store, onChange, onEnd }) {
         pops.appendChild(el); setTimeout(() => el.remove(), 850);
     };
     const announce = (text, tone = '') => { banner.className = 'sq-banner'; void banner.offsetWidth; banner.textContent = text; banner.className = `sq-banner is-on ${tone}`; };
-    const voice = (g) => fx(VOICE[BREEDS[g.pet.breed].kind] || 'bark');
+    const voice = (g) => fx(VOICE[BREEDS[g.pet.breed].kind] || 'bark', PITCH[g.pet.breed] || 1);
 
     // ---------- Hazırlık ekranı ----------
     const paintUps = () => {
@@ -105,8 +114,28 @@ export function mount(root, { pet: store, onChange, onEnd }) {
         turning = setTimeout(next, 30);
     };
     const shutBook = () => { clearTimeout(turning); if (!book.classList.contains('hidden')) { book.classList.add('hidden'); $('[data-key="book"]').focus({ preventScroll: true }); } };
+    // ---------- Süsleme: dokununca denenir, beğenilirse alınır ----------
+    const decor = $('.ps-decor');
+    const showDecor = (id = slot) => {
+        slot = id; mode = 'decor'; scene.look(id); stage.classList.add('is-decor'); start.classList.add('hidden'); decor.classList.remove('hidden'); paintTools();
+        decor.querySelectorAll('[data-slot]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.slot === slot)));
+        const price = tried && DECOR[slot].items[tried][1];
+        $('.ps-decor p').textContent = tried ? shop.cash < price ? `${price - shop.cash} ₺ daha gerek` : 'Beğendiysen bir daha dokun' : `Kasada ${shop.cash} ₺`;
+        $('.ps-items').innerHTML = Object.entries(DECOR[slot].items).map(([k, [name, cost]]) => {
+            const mine = owns(shop, slot, k), on = tried ? tried === k : shop.look[slot] === k, [a, b] = SWATCH[k].split(',');
+            return `<button type="button" data-item="${k}" aria-pressed="${on}"><i style="background: linear-gradient(135deg, ${a} 50%, ${b} 50%)"></i><span><b>${name}</b><em class="${mine ? 'is-mine' : shop.cash < cost ? 'is-far' : ''}">${mine ? shop.look[slot] === k ? 'Kullanılıyor' : 'Senin' : tried === k && shop.cash >= cost ? `Al, ${cost} ₺` : `${cost} ₺`}</em></span></button>`;
+        }).join('');
+    };
+    const tryItem = (k) => {
+        const mine = owns(shop, slot, k);
+        // Eldeki süs hemen takılır; yenisi önce denenir, ikinci dokunuşta alınır
+        if (!mine && tried !== k) { tried = k; scene.style({ ...shop.look, [slot]: k }); fx('select'); }
+        else { const next = decorate(shop, slot, k); if (!next) { fx('no'); return; } if (!mine) { announce('Çok yakıştı', 'is-gold'); scene.sparkle(); } fx(mine ? 'place' : 'win'); shop = next; tried = null; store.save(shop); scene.style(shop.look); }
+        showDecor(); $(`[data-item="${k}"]`).focus({ preventScroll: true });
+    };
+    const shutDecor = () => { tried = null; stage.classList.remove('is-decor'); decor.classList.add('hidden'); scene.style(shop.look); run = new Day(shop, seed, OWNERS.length); scene.use(run); showStart('ready'); $('[data-key="decor"]').focus({ preventScroll: true }); };
     const showStart = (kind) => {
-        book.classList.add('hidden'); $('.ps-open').classList.toggle('hidden', kind !== 'ready');
+        book.classList.add('hidden'); root.querySelectorAll('.ps-open').forEach(b => b.classList.toggle('hidden', kind !== 'ready'));
         mode = kind; letGo(); start.classList.remove('hidden'); start.dataset.kind = kind;
         const paused = kind === 'paused', fresh = Object.keys(GUESTS).filter(b => GUESTS[b].from === shop.day && shop.day > 1);
         $('.sq-pick b').textContent = `${shop.day}. gün`;
@@ -287,6 +316,8 @@ export function mount(root, { pet: store, onChange, onEnd }) {
             }
             stock += dt; while (stock >= STEP && !run.over) { run.step(); stock -= STEP; }
             events();
+            // Bahçede arada kuş sesi
+            if (run.me.z > 19.5 && !run.care && (chirp -= dt) < 0) { chirp = 4 + Math.random() * 6; fx('bird'); }
         }
         scene.draw(mode === 'paused' ? 0 : dt, mode, mode === 'play' ? stock / STEP : 1);
         paintHud();
@@ -317,9 +348,13 @@ export function mount(root, { pet: store, onChange, onEnd }) {
     };
     stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = (e) => { if (drag?.id !== e.pointerId) return; if (drag.pour) { drag = null; pour(false); } else letGo(); };
     root.onclick = (e) => {
-        const { key, food, up, wear, room, cure, look, page: leaf } = e.target.closest('[data-key], [data-look], [data-page], [data-cure], [data-food], [data-up], [data-wear], [data-room]')?.dataset || {};
+        const { key, food, up, wear, room, cure, look, page: leaf, slot: tab, item } = e.target.closest('[data-key], [data-look], [data-page], [data-slot], [data-item], [data-cure], [data-food], [data-up], [data-wear], [data-room]')?.dataset || {};
         if (key === 'go' && (mode === 'ready' || mode === 'paused')) { fx('start'); begin(); }
         else if (key === 'book' && mode === 'ready') { fx('select'); showBook(page); book.querySelector(`[data-page="${page}"]`).focus({ preventScroll: true }); }
+        else if (key === 'decor' && mode === 'ready') { fx('select'); showDecor(); $('.ps-decor [aria-pressed="true"]').focus({ preventScroll: true }); }
+        else if (key === 'undecor') { fx('select'); shutDecor(); }
+        else if (tab) { fx('select'); tried = null; scene.style(shop.look); showDecor(tab); }
+        else if (item) tryItem(item);
         else if (key === 'shut') { fx('select'); shutBook(); }
         else if (leaf) { fx('select'); showBook(leaf); }
         else if (look && mode === 'play') run.browse(Number(look));
@@ -344,7 +379,7 @@ export function mount(root, { pet: store, onChange, onEnd }) {
     const seed = 1 + Math.floor(Math.random() * 1e6);
 
     /** Bölüm eklenince oda yeniden kurulur */
-    const open = () => { scene?.dispose(); run = new Day(shop, seed, OWNERS.length); scene = createScene(stage, run); stage.prepend(scene.canvas); scene.size(); scene.draw(0, 'ready'); };
+    const open = () => { scene?.dispose(); run = new Day(shop, seed, OWNERS.length); scene = createScene(stage, run); stage.prepend(scene.canvas); scene.size(); scene.draw(0, 'ready'); sculptLater([...new Set([...run.guests, ...run.pups].map(g => g.pet.breed).concat(run.plan.map(p => p.breed).filter(Boolean)))], () => !stopped); };
     open();
     onChange({ done: true }, `${shop.day}. gün`);
     showStart('ready');
@@ -353,6 +388,7 @@ export function mount(root, { pet: store, onChange, onEnd }) {
     return {
         press(key) {
             const k = key.length === 1 ? key.toLowerCase() : key;
+            if (mode === 'decor') { if (k === 'Enter' || k === ' ') document.activeElement?.closest?.('.ps-decor button')?.click(); return; }
             if (!book.classList.contains('hidden')) { if (k === 'Enter' || k === ' ') document.activeElement?.closest?.('.ps-book button')?.click(); return; }
             if (run.care?.state === 'aile' && mode === 'play') { if (k === 'ArrowLeft' || k === 'a') run.browse(-1); else if (k === 'ArrowRight' || k === 'd') run.browse(1); else if (k === 'Enter' || k === ' ') (document.activeElement?.closest?.('.ps-match button') || $('[data-key="offer"]')).click(); return; }
             if (mode === 'ready' || mode === 'paused') { if (k === 'Enter' || k === ' ') { fx('start'); begin(); } return; }

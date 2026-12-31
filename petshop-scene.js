@@ -13,7 +13,10 @@ const FUR = Object.fromEntries(Object.entries(BREEDS).map(([id, b]) => [id, b.ha
 const photos = new Map();
 export const OWNERS = Object.keys(PEOPLE).filter(n => n !== 'bakici' && n !== 'cirak');
 /** Gövdeler oyundan önce sırayla yontulur; aralarda ekran donmaz */
-export async function warm() { for (const b of FRIENDS) { petShape(b); await new Promise(r => setTimeout(r)); } }
+export async function warm() { for (const b of FRIENDS.slice(0, 4)) { petShape(b); await new Promise(r => setTimeout(r)); } }
+/** Günün gelecek cinsleri sabah ekranında, teker teker yontulur */
+export const sculptLater = (list, alive) => { const next = () => { const b = list.shift(); if (!b || !alive()) return; petShape(b); setTimeout(next, 90); }; setTimeout(next, 500); };
+const APRONS = { yesil: 0x2FA38E, mercan: 0xEF6F5C, mavi: 0x3F86DC, mor: 0x8F5CD0 };
 
 const C = { cream: 0xF6E9D2, mint: 0x8FCFBE, deep: 0x3E9C8C, wood: 0xB97F4C, dark: 0x7A4E2C, pale: 0xE2B987, white: 0xFBF8F2, coral: 0xEF7F68, sun: 0xF6C04E, blue: 0x5FA8E0, lilac: 0xA98BE0, leaf: 0x5DA84C, steel: 0xB9C4CC };
 /** Köşeleri yumuşak kutu; merkezi ortada */
@@ -50,7 +53,7 @@ export function createScene(stage, day) {
     const wood = keep(woodTexture(['#D3A06B', '#E2B482', '#B8814E'], { w: 512, h: 512, seed: 21, rings: 60, knots: 3 }));
     const planks = paintOn(1024, 1024, (g) => { const im = wood.image; for (let i = 0; i < 8; i++) for (let k = -1; k < 3; k++) { const y = k * 512 + (i * 197) % 512; g.save(); g.translate(i * 128, y); g.rotate(Math.PI / 2); g.scale(1, -1); g.drawImage(im, 0, (i * 97 + k * 53) % 380, 512, 128, 0, 0, 512, 128); g.restore(); g.fillStyle = `rgba(${(i + k) % 2 ? '90,50,20' : '255,225,180'},${0.05 + (i * 3 + k + 3) % 4 * 0.03})`; g.fillRect(i * 128, y, 128, 512); g.fillStyle = 'rgba(70,38,16,.5)'; g.fillRect(i * 128, y, 128, 3); } g.fillStyle = 'rgba(70,38,16,.45)'; for (let i = 0; i < 8; i++) g.fillRect(i * 128, 0, 3, 1024); });
     planks.wrapS = planks.wrapT = T.RepeatWrapping; planks.repeat.set(1.6, 2.2 * LONG / 12.6);
-    add(new T.PlaneGeometry(9.2, LONG).rotateX(-Math.PI / 2), std({ map: planks, roughness: 0.48 }), 0, 0, MID, false);
+    const ground = add(new T.PlaneGeometry(9.2, LONG).rotateX(-Math.PI / 2), std({ map: planks, roughness: 0.48 }), 0, 0, MID, false).material, paper = [];
     const pattern = paintOn(512, 512, (g) => { g.fillStyle = '#FBEFD9'; g.fillRect(0, 0, 512, 512); g.fillStyle = 'rgba(239,176,120,.26)'; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const a = x * 128 + (y % 2) * 64 + 32, b = y * 128 + 64; for (const [i, k, r, s] of [[0, 8, 15, 12], [-19, -8, 7, 9], [-7, -19, 7, 9], [8, -19, 7, 9], [20, -8, 7, 9]]) for (const o of [0, -512]) { g.beginPath(); g.ellipse(a + i + o, b + k, r, s, 0, 0, 7); g.fill(); } } });
     pattern.wrapS = pattern.wrapT = T.RepeatWrapping;
     const wall = (w, x, z, turn, cut) => {
@@ -59,7 +62,7 @@ export function createScene(stage, day) {
         const s = new T.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, 3); s.lineTo(-w / 2, 3);
         for (const [a, b, c, d] of cut) { const o = new T.Shape(); o.moveTo(a, b); o.lineTo(a, d); o.lineTo(c, d); o.lineTo(c, b); s.holes.push(o); }
         const g = new T.ExtrudeGeometry(s, { depth: 0.16, bevelEnabled: false }), uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / 3);
-        const m = add(g, std({ map, roughness: 0.9 }), x, 0, z); m.rotation.y = turn; return m;
+        const m = add(g, std({ map, roughness: 0.9 }), x, 0, z); m.rotation.y = turn; paper.push({ mat: m.material, wide: w / 2.6 }); return m;
     };
     wall(9.2, 0, -6.3, 0, [[0.85, 0, 2.15, 2.25], [-3.7, 1.15, -1.4, 2.5]]); wall(LONG, -4.6, MID, Math.PI / 2, []); wall(LONG, 4.6, MID, -Math.PI / 2, []);
     kit(k => {
@@ -77,7 +80,7 @@ export function createScene(stage, day) {
     // Tabela ve flamalar
     const sign = paintOn(768, 160, (g) => { g.fillStyle = '#3E9C8C'; g.beginPath(); g.roundRect(4, 4, 760, 152, 60); g.fill(); g.lineWidth = 8; g.strokeStyle = '#FFF3DC'; g.beginPath(); g.roundRect(16, 16, 736, 128, 50); g.stroke(); g.fillStyle = '#FFF3DC'; g.font = '900 74px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PATİ DÜKKÂNI', 384, 84); });
     add(new T.PlaneGeometry(2.7, 0.56), std({ map: sign, transparent: true, roughness: 0.6 }), 1.5, 2.72, -6, false);
-    kit(k => { const tri = flat(new T.ConeGeometry(0.16, 0.26, 3, 1)); for (let i = 0; i < 13; i++) { const x = -4 + i * 0.36; k.add(tri, [C.coral, C.sun, C.mint, C.blue, C.lilac][i % 5], x, 2.72 - Math.sin(i / 12 * Math.PI) * 0.2, -5.98, { s: [1, 1, 0.12], r: [Math.PI, 0, 0] }); } }, painted, 0, 0, 0, false);
+    const flags = kit(k => { const tri = flat(new T.ConeGeometry(0.16, 0.26, 3, 1)); for (let i = 0; i < 13; i++) { const x = -4 + i * 0.36; k.add(tri, [C.coral, C.sun, C.mint, C.blue, C.lilac][i % 5], x, 2.72 - Math.sin(i / 12 * Math.PI) * 0.2, -5.98, { s: [1, 1, 0.12], r: [Math.PI, 0, 0] }); } }, painted, 0, 0, 0, false);
 
     // ---------- Eşyalar ----------
     kit(k => {
@@ -97,8 +100,7 @@ export function createScene(stage, day) {
         for (const [i, s] of SEATS.entries()) { k.add(soft(0.6, 0.12, 1.5, 0.05), C.wood, 4.02, 0.42, s.z + 0.1); for (const z of [-0.6, 0.6]) k.add(soft(0.5, 0.38, 0.09, 0.03), C.dark, 4.02, 0.19, s.z + 0.1 + z); k.add(soft(0.54, 0.13, 1.36, 0.06), [C.coral, C.sun, C.blue, C.lilac, C.mint][i], 4.02, 0.53, s.z + 0.1).add(soft(0.12, 0.44, 1.36, 0.06), [0xF5998A, 0xF9D079, 0x86BFEA, 0xC4AEF0, 0xB6E2D6][i], 4.28, 0.8, s.z + 0.1); }
         // Köşe saksısı ve tırmalama direği
         const TZ = IN - 0.1;
-        k.add(tube(0.27, 0.2, 0.42), C.coral, 4, 0.21, -4.95).add(tube(0.29, 0.29, 0.08), 0xF59A84, 4, 0.42, -4.95);
-        const leaf = orb(1); for (let i = 0; i < 11; i++) { const a = i * 2.4, r = 0.1 + i * 0.022, y = 0.68 + i * 0.075; k.add(leaf, i % 2 ? C.leaf : 0x7CC05E, 4 + Math.cos(a) * r, y, -4.95 + Math.sin(a) * r, { s: [0.2, 0.055, 0.11], r: [0, -a, 0.65 - i * 0.03] }); }
+        const leaf = orb(1);
         k.add(soft(0.62, 0.08, 0.62, 0.03), C.lilac, -4, 0.04, TZ).add(tube(0.09, 0.09, 1.05), 0xE6CFA4, -4, 0.58, TZ); for (let i = 0; i < 9; i++) k.add(tube(0.095, 0.095, 0.022), 0xC9AA76, -4, 0.18 + i * 0.11, TZ); k.add(tube(0.3, 0.3, 0.1), C.lilac, -4, 1.12, TZ).add(orb(0.06), C.coral, -3.75, 0.82, TZ + 0.02);
         // Ön kenarda çiçeklikler, oyuncak sepeti
         const FZ = B + 0.65; if (!rooms.bahce) for (const x of [-2.3, 0, 2.3]) { k.add(soft(1.9, 0.3, 0.36, 0.05), C.wood, x, 0.15, FZ); for (let i = 0; i < 9; i++) { const a = x - 0.8 + i * 0.2; k.add(leaf, i % 2 ? C.leaf : 0x7CC05E, a, 0.36, FZ + (i % 3 - 1) * 0.07, { s: [0.12, 0.1, 0.12] }); if (i % 2) k.add(orb(0.05), [C.coral, C.sun, C.lilac, C.white][(i >> 1) % 4], a, 0.49, FZ + (i % 3 - 1) * 0.08); } }
@@ -318,7 +320,35 @@ export function createScene(stage, day) {
     for (const t of Object.values(tools)) t.visible = false;
 
     // ---------- Canlılar ----------
-    const keeper = new Person(scene, 'bakici', 1.14), owners = new Map(), pets = new Map();
+    // Süsler: seçilen parça ilk kullanıldığında kurulur, ötekiler gizlenir
+    const bits = { 'isik.flama': flags }, papers = { pati: pattern }, floors = { mese: planks, ceviz: planks }, CX = 4, CZ = -4.95;
+    const PAPER = {
+        cizgi: (g) => { for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#D6EFE6' : '#F6FBF5'; g.fillRect(i * 32, 0, 32, 512); if (i % 2) { g.fillStyle = 'rgba(94,176,156,.55)'; g.fillRect(i * 32 + 3, 0, 2, 512); g.fillRect(i * 32 + 27, 0, 2, 512); } } },
+        cicek: (g) => { g.fillStyle = '#FDEBEC'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 18; i++) { const x = (i % 3) * 171 + (Math.floor(i / 3) % 2) * 85 + 42, y = Math.floor(i / 3) * 85 + 42, c = ['#EE8CA4', '#F2B45A', '#B79AE8'][i % 3]; g.strokeStyle = '#8FBF7A'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 10, y + 18, x + 2, y + 34); g.stroke(); g.fillStyle = '#8FBF7A'; g.beginPath(); g.ellipse(x + 12, y + 22, 9, 4, -0.6, 0, 7); g.fill(); g.fillStyle = c; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(x + Math.cos(k * 1.257) * 9, y + Math.sin(k * 1.257) * 9, 7.5, 0, 7); g.fill(); } g.fillStyle = '#FFF3C4'; g.beginPath(); g.arc(x, y, 5.5, 0, 7); g.fill(); } },
+        gece: (g) => { g.fillStyle = '#4A5A94'; g.fillRect(0, 0, 512, 512); const star = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < 10; i++) { const q = i % 2 ? r * 0.45 : r, a = i * 0.628 - 1.57; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.fill(); }; for (let i = 0; i < 34; i++) star((i * 0.618 * 512) % 480 + 16, (i * 0.7549 * 512) % 480 + 16, 5 + i % 4 * 4, i % 3 ? '#F7E3A0' : '#C9D4F6'); g.fillStyle = '#F7E3A0'; for (const [x, y] of [[120, 130], [380, 380]]) { g.beginPath(); g.arc(x, y, 34, 0, 7); g.fill(); g.fillStyle = '#4A5A94'; g.beginPath(); g.arc(x + 15, y - 8, 30, 0, 7); g.fill(); g.fillStyle = '#F7E3A0'; } }
+    };
+    const tiles = (a, b) => (g) => { for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = (x + y) % 2 ? a : b; g.fillRect(x * 128, y * 128, 128, 128); g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(x * 128 + 5, y * 128 + 5, 118, 8); g.strokeStyle = 'rgba(110,80,60,.28)'; g.lineWidth = 3; g.strokeRect(x * 128, y * 128, 128, 128); } }, TILE = { nane: tiles('#A9DCCB', '#FBF6E8'), seker: tiles('#F6B3BF', '#FFF6F0') };
+    const BITS = {
+        'kose.saksi': (k) => { k.add(tube(0.27, 0.2, 0.42), C.coral, CX, 0.21, CZ).add(tube(0.29, 0.29, 0.08), 0xF59A84, CX, 0.42, CZ); for (let i = 0; i < 11; i++) { const a = i * 2.4, r = 0.1 + i * 0.022, y = 0.68 + i * 0.075; k.add(orb(1), i % 2 ? C.leaf : 0x7CC05E, CX + Math.cos(a) * r, y, CZ + Math.sin(a) * r, { s: [0.2, 0.055, 0.11], r: [0, -a, 0.65 - i * 0.03] }); } },
+        'kose.ayicik': (k) => { const F = 0xC98F58, P = 0xF0D3A8, y = 0.02, z = CZ + 0.05, x = CX - 0.02; k.add(orb(1), F, x, y + 0.36, z, { s: [0.33, 0.37, 0.29] }).add(orb(1), P, x, y + 0.34, z + 0.13, { s: [0.22, 0.26, 0.19] }).add(orb(0.27), F, x, y + 0.9, z + 0.03).add(orb(1), P, x, y + 0.84, z + 0.24, { s: [0.13, 0.1, 0.09] }).add(orb(0.035), 0x2A1C16, x, y + 0.88, z + 0.33); for (const s of [-1, 1]) k.add(orb(0.1), F, x + s * 0.21, y + 1.12, z).add(orb(0.06), P, x + s * 0.21, y + 1.12, z + 0.06).add(orb(0.034), 0x2A1C16, x + s * 0.1, y + 0.96, z + 0.27).add(orb(1), F, x + s * 0.33, y + 0.46, z + 0.12, { s: [0.1, 0.22, 0.11], r: [-0.7, 0, s * 0.5] }).add(orb(1), F, x + s * 0.2, y + 0.13, z + 0.3, { s: [0.13, 0.13, 0.22] }).add(orb(1), P, x + s * 0.2, y + 0.14, z + 0.49, { s: [0.085, 0.085, 0.04] }).add(orb(1), 0xE0353A, x + s * 0.1, y + 0.66, z + 0.25, { s: [0.1, 0.07, 0.04], r: [0, 0, s * 0.3] }); k.add(orb(0.04), 0xF0605A, x, y + 0.66, z + 0.28); },
+        'kose.akvaryum': (k) => { k.add(soft(1.02, 0.52, 0.66, 0.04), C.wood, CX - 0.05, 0.26, CZ).add(soft(0.96, 0.52, 0.56, 0.03), 0x7FD0EC, CX - 0.05, 0.8, CZ).add(soft(0.97, 0.1, 0.57, 0.02), 0xF0DCA6, CX - 0.05, 0.59, CZ).add(soft(1, 0.04, 0.6, 0.015), C.white, CX - 0.05, 0.55, CZ).add(soft(0.86, 0.02, 0.46, 0.005), 0xB6EAF8, CX - 0.05, 1.065, CZ); for (const [a, b] of [[-0.49, -0.29], [0.49, -0.29], [-0.49, 0.29], [0.49, 0.29]]) k.add(soft(0.035, 0.56, 0.035, 0.01), C.white, CX - 0.05 + a, 0.82, CZ + b); for (const [x, y, c, s] of [[-0.25, 0.86, 0xF28A2E, 1], [0.16, 0.76, 0xF2C32E, -1], [0.02, 0.95, 0xE8455F, 1]]) k.add(orb(1), c, CX - 0.05 + x, y, CZ + 0.285, { s: [0.085, 0.055, 0.02] }).add(new T.ConeGeometry(0.05, 0.07, 4), c, CX - 0.05 + x - s * 0.1, y, CZ + 0.285, { s: [1, 1, 0.3], r: [0, 0, s * -Math.PI / 2] }).add(orb(0.012), 0x1A1010, CX - 0.05 + x + s * 0.05, y + 0.012, CZ + 0.304); for (let i = 0; i < 7; i++) k.add(orb(1), i % 2 ? 0x3FA35A : 0x62BF5E, CX - 0.45 + i * 0.13, 0.7 + i % 3 * 0.04, CZ + 0.283, { s: [0.018, 0.09 + i % 3 * 0.035, 0.01], r: [0, 0, (i % 3 - 1) * 0.25] }); for (const [x, z, c] of [[-0.2, 0.05, 0xF28A2E], [0.15, -0.08, 0xE8455F], [0.25, 0.12, 0xF2C32E]]) k.add(orb(1), c, CX - 0.05 + x, 1.072, CZ + z, { s: [0.08, 0.008, 0.035], r: [0, x * 6, 0] }); },
+        'kose.papagan': (k) => { const y = 1.02; k.add(tube(0.3, 0.34, 0.06), C.wood, CX, 0.03, CZ).add(tube(0.03, 0.035, 0.98), C.wood, CX, 0.5, CZ).add(tube(0.028, 0.028, 0.62), 0xD9A766, CX, y - 0.02, CZ, { r: [0, 0, Math.PI / 2] }).add(tube(0.09, 0.07, 0.07), C.steel, CX + 0.3, y + 0.03, CZ).add(tube(0.08, 0.06, 0.03), 0xF2C32E, CX + 0.3, y + 0.06, CZ); k.add(orb(1), 0xE0353A, CX - 0.06, y + 0.2, CZ, { s: [0.13, 0.21, 0.13], r: [0.2, 0, 0] }).add(orb(0.115), 0xE0353A, CX - 0.06, y + 0.44, CZ + 0.05).add(orb(1), 0xFDF6EA, CX - 0.06, y + 0.44, CZ + 0.12, { s: [0.095, 0.07, 0.06] }).add(orb(1), 0x2A2628, CX - 0.06, y + 0.41, CZ + 0.18, { s: [0.035, 0.055, 0.04] }).add(orb(1), 0xE0353A, CX - 0.06, y - 0.16, CZ - 0.1, { s: [0.05, 0.27, 0.03], r: [0.25, 0, 0] }).add(orb(1), 0x2F6BD8, CX - 0.06, y - 0.2, CZ - 0.12, { s: [0.035, 0.27, 0.025], r: [0.25, 0, 0.1] }); for (const s of [-1, 1]) k.add(orb(1), 0x2F6BD8, CX - 0.06 + s * 0.125, y + 0.17, CZ - 0.02, { s: [0.04, 0.19, 0.1], r: [0.25, 0, s * 0.12] }).add(orb(1), 0xF2C32E, CX - 0.06 + s * 0.13, y + 0.26, CZ, { s: [0.042, 0.07, 0.09] }).add(orb(0.02), 0x120E0E, CX - 0.06 + s * 0.07, y + 0.48, CZ + 0.15).add(orb(1), 0x8A8A90, CX - 0.06 + s * 0.05, y, CZ + 0.02, { s: [0.025, 0.03, 0.045] }); },
+        'isik.ampul': (k) => { for (let i = 0; i < 22; i++) { const u = i / 21, x = -4.1 + i * 0.2, y = 2.76 - Math.abs(Math.sin(u * Math.PI * 3)) * 0.22; k.add(orb(0.018), 0x4A3A30, x + 0.1, y + 0.03, -5.96); if (i % 2) k.add(orb(0.085), [0xFFE08A, 0xFFB3A0, 0xA8E8D8, 0xFFD0E0][(i >> 1) % 4], x, y - 0.06, -5.94, { s: [1, 1.25, 1] }).add(tube(0.03, 0.03, 0.04), 0x4A3A30, x, y + 0.03, -5.95); } },
+        'isik.balon': (k) => { for (const [cx, n] of [[-3.9, 5], [0.35, 4], [2.75, 4]]) for (let i = 0; i < n; i++) { const c = [C.coral, C.sun, C.blue, C.lilac, C.mint][(i + n) % 5], x = cx + (i % 3 - 1) * 0.26, y = 2.2 + (i >> 1) * 0.24 + i % 2 * 0.1; k.add(orb(1), c, x, y, -5.8 + i % 2 * 0.12, { s: [0.17, 0.21, 0.17] }).add(orb(0.035), 0xFFFFFF, x - 0.07, y + 0.09, -5.65 + i % 2 * 0.12).add(tube(0.006, 0.006, 0.9), C.white, (x + cx) / 2, y - 0.62, -5.85, { r: [0, 0, (x - cx) * -0.9] }); } },
+        'isik.yildiz': (k) => { const s = new T.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.07 : 0.155, a = i * 0.628 + 1.571; if (i) s.lineTo(Math.cos(a) * r, Math.sin(a) * r); else s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } const star = new T.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 1 }); for (let i = 0; i < 9; i++) { const x = -4 + i * 0.5, y = 2.42 + (i * 0.618) % 1 * 0.35; k.add(tube(0.005, 0.005, 2.95 - y), C.white, x, (2.95 + y) / 2, -5.94).add(star, i % 3 ? 0xFFD75A : 0xFFF0B8, x, y, -5.95, { r: [0, 0, (i % 3 - 1) * 0.2], s: 0.8 + i % 2 * 0.35 }); } k.add(new T.TorusGeometry(0.19, 0.075, 10, 22, 3.6), 0xFFE08A, 3.2, 2.55, -5.9, { r: [0, 0, 0.9] }); }
+    };
+    let keeper = null, apron = null, focus = '';
+    /** Seçilen süsleri takar; önizlemede de kullanılır */
+    const style = (look) => {
+        if (!(look.duvar in papers)) { papers[look.duvar] = paintOn(512, 512, PAPER[look.duvar]); papers[look.duvar].wrapS = papers[look.duvar].wrapT = T.RepeatWrapping; }
+        for (const p of paper) { if (p.id === look.duvar) continue; p.id = look.duvar; p.mat.map = keep(papers[look.duvar].clone()); p.mat.map.repeat.set(p.wide, 1); p.mat.map.needsUpdate = true; }
+        if (!(look.zemin in floors)) { const m = floors[look.zemin] = paintOn(512, 512, TILE[look.zemin]); m.wrapS = m.wrapT = T.RepeatWrapping; m.repeat.set(9.2 / 2.6, LONG / 2.6); }
+        ground.map = floors[look.zemin]; ground.color.set(look.zemin === 'ceviz' ? 0xA8755A : 0xFFFFFF); ground.roughness = look.zemin in TILE ? 0.3 : 0.48;
+        for (const slot of ['kose', 'isik']) { const id = `${slot}.${look[slot]}`; bits[id] ||= kit(BITS[id], id === 'kose.akvaryum' ? glossy : painted, 0, 0, 0, slot === 'kose'); for (const k in bits) if (k.startsWith(slot)) bits[k].visible = k === id; }
+        if (apron !== look.onluk) { apron = look.onluk; keeper?.dispose(); keeper = new Person(scene, 'bakici', 1.14, APRONS[apron]); }
+    };
+    style(day.shop.look);
+    const owners = new Map(), pets = new Map();
     const parts = [], point = new T.Vector3(), eye = new T.Vector3(), aim = new T.Vector3(0, 0.5, 0), from = new T.Vector3(0, 14, 10), right = new T.Vector3(), up = new T.Vector3();
     let now = 0, view = { w: 1, h: 1, back: 17 }, quality = 0, tool = null, screen = null, bowl = 0, swing = 0, first = true, fall = 0;
     const few = (n) => calm.matches ? Math.ceil(n / 3) : quality > 1 ? Math.ceil(n * 0.6) : n;
@@ -353,6 +383,7 @@ export function createScene(stage, day) {
         canvas: renderer.domElement,
         /** Geliştirme alınınca gün yeniden kurulur */
         use(next) { run = next; },
+        style, look(slot) { focus = slot; },
         lower() { if (quality < DETAIL.length - 1) { quality++; api.size(); } },
         size() {
             const w = stage.clientWidth, h = stage.clientHeight, q = DETAIL[quality];
@@ -450,6 +481,7 @@ export function createScene(stage, day) {
             const s = perch(need); burst('star', s.x, s.y + 0.5, s.z + 0.3, 8, 1.7, { s: 0.15, color: 0xE8B040, life: 0.6 });
             if (need === 'yika' && step === 2) { pet.shake = 1.1; burst('drop', s.x, 0.8, s.z, 46, 2.6, { g: 9, s: 0.03, life: 0.9 }); }
         },
+        sparkle() { burst('star', 1.2, 2, -4.6, 22, 2.4, { s: 0.26, color: 0xFFE08A, life: 0.8 }); api.hearts(2.6, 1.6, -3.4, 5); },
         treasure() { burst('star', 0, 1.5, 0, 30, 3, { s: 0.35, color: 0xFFE08A }); for (let i = 0; i < 5; i++) api.hearts(-2 + i, 0.8, 0.5, 3); },
         /** mode: ready, play, over */
         draw(dt, mode, mid = 1) {
@@ -459,6 +491,7 @@ export function createScene(stage, day) {
             // Kamera: dükkân görünüşü ya da bakım yakın çekimi
             const [mx, mz] = between(h, mid);
             if (c?.need === 'oyna') { const wide = Math.max(1, 0.62 / camera.aspect); eye.set(yard.x, 4.5 * wide, yard.z + 5.9 * wide); point.set(yard.x, 0.1, yard.z - 0.35); }
+            else if (mode === 'decor') { const wide = Math.max(1, 0.62 / camera.aspect); const [ex, ey, ez, ax, ay] = { kose: [2.1, 4.0, 3.0, 3.3, 0.02], isik: [0.1, 3.7, 4.2, 0.1, 1.05], onluk: [2.3, 2.9, 1.7, 2.35, -0.15] }[focus] || [1.35, 5.4, 5.6, 1.2, -0.2]; eye.set(ex, ey, ez * wide); point.set(ax, ay, -3); }
             else if (c?.need === 'yumurta') { const far = Math.max(3.4, 1.28 / (Math.tan(20 * Math.PI / 180) * camera.aspect)); eye.set(COOP.x, 1.95, COOP.z + 0.45 + far); point.set(COOP.x, view.h < 430 ? 0.72 : 0.9, COOP.z + 0.4); }
             else if (c?.need === 'nal') { const s = perch('nal'), wide = Math.max(1, 0.62 / camera.aspect), away = c.state === 'poz' ? 2.1 : view.h < 430 ? 1.95 : 1.42; eye.set(s.x + 0.2, 1.2, s.z + 0.82 + away * wide); point.set(s.x + 0.07, 0.8, s.z + 0.5); }
             else if (c?.guest?.pup) { const s = penSpot(c.guest), wide = Math.max(1, 0.62 / camera.aspect); eye.set(s.x + 0.28, 1.5 * wide, s.z + 3.1 * wide); point.set(s.x, 0.3, s.z); }
@@ -473,8 +506,9 @@ export function createScene(stage, day) {
             waterMap.offset.set(t * 0.02, Math.sin(t * 0.5) * 0.04); beam.material.opacity = 0.3 + Math.sin(t * 0.3) * 0.04;
 
             // Bakıcı
-            keeper.mesh.position.set(mx, 0, mz); keeper.mesh.rotation.y = face(keeper, ready ? 0 : Math.atan2(h.dx, h.dz), Math.min(1, dt * 13)); keeper.mesh.visible = !c || c.need === 'oyna';
-            keeper.update(dt, { speed: h.pace, act: mode === 'over' ? 'sevin' : run.box ? 'tasi' : h.lead ? 'tut' : 'dur' }); if (!c) blob(mx, 0, mz, 0.95);
+            const [kx, kz] = mode === 'decor' ? [focus === 'kose' ? 1.9 : 2.5, -3.8] : [mx, mz];
+            keeper.mesh.position.set(kx, 0, kz); keeper.mesh.rotation.y = face(keeper, ready || mode === 'decor' ? 0 : Math.atan2(h.dx, h.dz), Math.min(1, dt * 13)); keeper.mesh.visible = !c || c.need === 'oyna';
+            keeper.update(dt, { speed: h.pace, act: mode === 'over' ? 'sevin' : run.box ? 'tasi' : h.lead ? 'tut' : 'dur' }); if (!c) blob(kx, 0, kz, 0.95);
             const ky = keeper.mesh.rotation.y; carton.visible = Boolean(run.box) && !c; carton.position.set(mx + Math.sin(ky) * 0.42, 0.78, mz + Math.cos(ky) * 0.42); carton.rotation.y = ky;
             // Müşteriler ve hayvanları
             const live = new Set();
