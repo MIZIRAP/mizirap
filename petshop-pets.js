@@ -1,5 +1,6 @@
 // Pati Dükkânı'nın hayvanları ve insanları: ölçüler, tüy desenleri, duruş ve yürüyüşler. Gövdeyi petshop-sculpt.js yontar.
 import * as T from "./assets/vendor/three-lite.js";
+import { Kit } from "./game-light.js";
 import { Rig, ball, limb, noise, pair, sculpt } from "./petshop-sculpt.js";
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), step = (a, b, v) => { const k = clamp((v - a) / (b - a)); return k * k * (3 - 2 * k); };
@@ -41,16 +42,16 @@ function frame(o) {
     extras.push({ geo: b, bone: HEAD, at: [0, H - head * 0.3 + muzzle[1] * 0.42, tip - muzzle[1] * 0.12], s: [muzzle[1] * o.nose[0], muzzle[1] * o.nose[0] * 0.72, muzzle[1] * 0.42], color: o.nose[1] });
     if (o.tongue) extras.push({ geo: b, bone: JAW, at: [0, H - head * 0.3 - muzzle[1] * 0.62, tip - muzzle[1] * 0.5], s: [muzzle[1] * 0.36, muzzle[1] * 0.12, muzzle[1] * 0.55], r: [0.35, 0, 0], color: 0xE8707C });
     extras.push({ geo: ring, bone: NECK, at: [0, B + o.neck * 0.44, zf + o.reach * 0.45], s: [chest * (o.ruff ? 1.16 : 1.04), chest * (o.ruff ? 1.1 : 1), chest * 1.1], r: [1.12, 0, 0], color: o.collar }, { geo: b, bone: NECK, at: [0, B + o.neck * 0.28, zf + o.reach * 0.45 + chest * 0.98], s: [0.032, 0.032, 0.014], color: 0xF2B632 });
-    return { prims, joints, extras, B, H, zf, zb, zh, head, girth, tip, leg, muzzle };
+    return { prims, joints, extras, B, H, zf, zb, zh, head, girth, chest, tip, leg, muzzle };
 }
 
 const DOG = { ear: 'flop', eye: { x: 0.42, y: 0.12, z: 0.76, r: 0.2, color: 0x5A3216 }, nose: [0.62, 0x1A1416], tongue: true };
 const CAT = { ear: 'cat', eye: { x: 0.44, y: 0.06, z: 0.74, r: 0.25, color: 0x7DBB3C, slit: 0.26 }, nose: [0.46, 0xD9808A], tongue: false };
 export const BREEDS = {
-    golden: { name: 'Golden', kind: 'kopek', fur: 0.36, fluff: 0.007, size: 1.02,
+    golden: { hair: 0xE8B060, name: 'Golden', kind: 'kopek', fur: 0.36, fluff: 0.007, size: 1.02,
         body: { ...DOG, leg: 0.27, long: 0.4, girth: 0.165, chest: 0.18, head: 0.185, muzzle: [0.1, 0.078], neck: 0.27, reach: 0.09, ruff: 1.02, paw: 0.05, collar: 0xD9402E, tail: { r: [0.045, 0.062, 0.058, 0.022], path: [[0.03, -0.13], [0.09, -0.25], [0.18, -0.34]] } },
         paint: (p, n, b, f) => { const low = step(0.05, -0.75, n[1]), back = n[2] < 0 ? -n[2] : 0; let c = mixOf(0xDD9A46, 0xF4D49A, low * 0.85); if (b >= TAIL && b <= TAIL + 2) c = mixOf(0xE2A552, 0xF7DDAA, step(0.3, -0.5, n[1])); if (b === EAR || b === EAR + 1) c = 0xC47F34; if (b >= FORE) c = mixOf(0xE6AE60, 0xF7DDAA, back * 0.8 + step(0.09, 0.02, p[1]) * 0.5); if (b === HEAD || b === JAW) c = mixOf(0xE2A24E, 0xF6DBA8, step(f.zh + f.head * 0.5, f.tip, p[2]) * 0.8); if ((b === NECK || b === CHEST) && n[2] > 0.3) c = mixOf(c, 0xF8E2B6, n[2] * 0.9); return c; } },
-    husky: { name: 'Husky', kind: 'kopek', fur: 0.34, fluff: 0.006, size: 1,
+    husky: { hair: 0x5A6474, name: 'Husky', kind: 'kopek', fur: 0.34, fluff: 0.006, size: 1,
         body: { ...DOG, ear: 'prick', eye: { ...DOG.eye, r: 0.19, color: 0x6CC4F2 }, leg: 0.28, long: 0.39, girth: 0.155, chest: 0.175, head: 0.18, muzzle: [0.095, 0.07], neck: 0.27, reach: 0.09, ruff: 1.04, paw: 0.048, collar: 0x2F6BD8, tail: { r: [0.05, 0.075, 0.075, 0.04], path: [[0.1, -0.09], [0.22, -0.06], [0.27, 0.05]] } },
         paint: (p, n, b, f) => {
             const DARK = 0x3E4654, WHITE = 0xF6F4EF, wob = noise(p[0] * 9, p[1] * 9, p[2] * 9) * 0.03;
@@ -64,7 +65,7 @@ export const BREEDS = {
             }
             return mixOf(WHITE, DARK, step(f.B - 0.03, f.B + 0.045, p[1] + wob) * (n[2] > 0.5 && b !== HIP ? 1 - (n[2] - 0.5) * 2 : 1));
         } },
-    tekir: { name: 'Tekir', kind: 'kedi', fur: 0.3, fluff: 0, size: 0.86,
+    tekir: { hair: 0xA8845C, name: 'Tekir', kind: 'kedi', fur: 0.3, fluff: 0, size: 0.86,
         body: { ...CAT, leg: 0.22, long: 0.34, girth: 0.128, chest: 0.128, head: 0.175, muzzle: [0.025, 0.06], neck: 0.23, reach: 0.09, paw: 0.041, collar: 0x2FA36D, tail: { r: [0.036, 0.04, 0.04, 0.034], path: [[0.06, -0.11], [0.19, -0.16], [0.33, -0.13]] } },
         paint: (p, n, b, f) => {
             const BASE = 0xB08A60, LINE = 0x4A3526, PALE = 0xF3E8D8, low = step(-0.35, -0.85, n[1]);
@@ -79,7 +80,7 @@ export const BREEDS = {
             } else if (b === EAR || b === EAR + 1) return n[2] > 0.5 ? 0xE3B5A4 : 0x8A684A;
             return mixOf(mixOf(BASE, LINE, line * 0.92), PALE, low * 0.8);
         } },
-    van: { name: 'Van Kedisi', kind: 'kedi', fur: 0.2, fluff: 0.006, size: 0.9,
+    van: { hair: 0xF6EFE4, name: 'Van Kedisi', kind: 'kedi', fur: 0.2, fluff: 0.006, size: 0.9,
         body: { ...CAT, eye: { ...CAT.eye, color: [0x3FA9F0, 0xF0A428] }, leg: 0.21, long: 0.34, girth: 0.138, chest: 0.142, head: 0.178, muzzle: [0.025, 0.06], neck: 0.23, reach: 0.09, ruff: 1.08, paw: 0.042, collar: 0x8A4BE0, tail: { r: [0.04, 0.066, 0.075, 0.045], path: [[0.05, -0.11], [0.17, -0.18], [0.31, -0.17]] } },
         paint: (p, n, b, f) => {
             const WHITE = 0xFBF8F2, RED = 0xD98A4A;
@@ -139,8 +140,29 @@ export class Pet {
         r.set(EYES, 0, 0, 0, 0, 0, shut ? -f.head * 0.3 : 0, shut ? 0.55 : 1);
         r.ease(JAW, k, joy || (!this.cat && !eat && Math.sin(t * 0.4) > 0) ? 0.32 + Math.sin(t * 11) * 0.05 : eat * (0.2 + Math.sin(t * 13) * 0.2));
         r.apply();
+        if (this.item) { this.item.matrix.copy(r.bones[this.bone]); this.item.matrixWorldNeedsUpdate = true; }
     }
-    dispose() { this.rig.dispose(); }
+    /** Süs takar: kurdele ve çiçek başa, fular boyna oturur; kemikle birlikte hareket eder */
+    wear(id, tone = 0) {
+        this.item?.geometry.dispose(); this.item?.material.dispose(); this.item?.removeFromParent(); this.item = null;
+        if (!id) return;
+        const { f } = this, geometry = wearShape(id, tone, f), item = this.item = new T.Mesh(geometry, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
+        item.castShadow = true; item.matrixAutoUpdate = false; item.frustumCulled = false; this.bone = id === 'fular' ? NECK : HEAD; this.rig.mesh.add(item); item.matrix.copy(this.rig.bones[this.bone]);
+    }
+    dispose() { this.wear(null); this.rig.dispose(); }
+}
+const WEAR_TONES = [0xE8455F, 0x3F8FD8, 0xF2A92C, 0x9A5BD6];
+/** Süsler hayvanın kendi ölçüsünde, dinlenme duruşundaki yerinde kurulur */
+function wearShape(id, tone, f) {
+    const k = new Kit(), { ball: b } = shape(), c = WEAR_TONES[tone % 4], h = f.head, pale = new T.Color(c).lerp(new T.Color(0xffffff), 0.35);
+    if (id === 'kurdele') { const x = h * 0.42, y = f.H + h * 0.8, z = f.zh + h * 0.22; for (const s of [-1, 1]) k.add(b, c, x + s * h * 0.27, y + h * 0.05, z, { s: [h * 0.27, h * 0.19, h * 0.1], r: [0, 0, s * 0.35] }).add(b, pale, x + s * h * 0.27, y + h * 0.05, z + h * 0.05, { s: [h * 0.15, h * 0.09, h * 0.07], r: [0, 0, s * 0.35] }); return k.add(b, pale, x, y, z + h * 0.05, { s: h * 0.11 }).build(); }
+    if (id === 'cicek') { const x = h * 0.56, y = f.H + h * 0.72, z = f.zh + h * 0.56; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; k.add(b, i % 2 ? c : pale, x + Math.cos(a) * h * 0.17, y + Math.sin(a) * h * 0.17, z, { s: [h * 0.13, h * 0.13, h * 0.06] }); } return k.add(b, 0xFFD75A, x, y, z + h * 0.04, { s: h * 0.1 }).build(); }
+    // Fular: boynu saran halka ve göğse inen üçgen
+    const y = f.B + (f.H - f.B) * 0.42, z = f.zf + 0.05, r = f.chest;
+    k.add(shape().ring, c, 0, y, z, { s: [r * 1.14, r * 1.08, r * 2], r: [1.12, 0, 0] });
+    const cloth = new T.ConeGeometry(1, 1, 4, 1); k.add(cloth, c, 0, y - r * 0.62, z + r * 0.98, { s: [r * 0.78, r * 1.15, r * 0.14], r: [Math.PI - 0.2, 0, 0] });
+    for (const [px, py] of [[-0.22, -0.4], [0.2, -0.42], [0, -0.72]]) k.add(b, 0xffffff, px * r, y + py * r, z + r * (1.13 + (py + 0.4) * 0.2), { s: [r * 0.07, r * 0.07, r * 0.03] });
+    return k.build();
 }
 
 // ---------- İnsanlar ----------
@@ -192,19 +214,19 @@ function personShape(name) {
 export class Person {
     constructor(scene, name, scale = 1.12) { this.name = name; this.rig = new Rig(scene, personShape(name), joinsOf, { fur: 0.03, scale }); this.t = Math.random() * 9; this.gait = 0; this.pace = 0; this.blink = 2; this.size = scale; }
     get mesh() { return this.rig.mesh; }
-    /** act: dur, tut (tasma tutar), bak (eğilip bakım yapar), sevin, bekle */
+    /** act: dur, tut (tasma tutar), bak (eğilip bakım yapar), tasi (kutu taşır), sevin, bekle */
     update(dt, { act = 'dur', speed = 0 } = {}) {
         const { rig: r } = this, t = this.t += dt, k = Math.min(1, dt * 12), k2 = Math.min(1, dt * 24);
         this.pace += (speed - this.pace) * Math.min(1, dt * 10);
         const go = clamp(this.pace / 1.6), run = clamp((this.pace - 2) / 2);
         this.gait += this.pace / (0.5 * this.size * (1 + run * 0.55)) * dt * Math.PI * 0.5;
-        const g = this.gait, a = Math.sin(g), joy = act === 'sevin' ? 1 : 0, work = act === 'bak' ? 1 : 0, wait = act === 'bekle' ? 1 : 0, hop = joy * Math.abs(Math.sin(t * 6)) * 0.07, sway = Math.sin(t * 1.6);
+        const g = this.gait, a = Math.sin(g), joy = act === 'sevin' ? 1 : 0, work = act === 'bak' ? 1 : 0, wait = act === 'bekle' ? 1 : 0, box = act === 'tasi' ? 1 : 0, hop = joy * Math.abs(Math.sin(t * 6)) * 0.07, sway = Math.sin(t * 1.6);
         r.ease(0, k2, run * 0.1, a * 0.09 * go, 0, 0, Math.abs(Math.cos(g)) * 0.028 * go + hop + sway * 0.003);
         r.ease(1, k, work * 0.42 + run * 0.08, -a * 0.16 * go, sway * 0.015);
         r.ease(2, k, work * -0.05 + wait * Math.sin(t * 0.8) * 0.06, a * 0.05 * go + wait * Math.sin(t * 0.55) * 0.35, sway * 0.03 + joy * Math.sin(t * 6) * 0.12);
         const scrub = Math.sin(t * 9) * 0.3 * work, swing = 0.7 + run * 0.3;
-        r.ease(3, k2, a * swing * go - work * (1.15 + scrub) - (act === 'tut') * 0.35, 0, joy * (2.2 + sway * 0.2) - 0.12 * (1 - joy)); r.ease(4, k2, -a * swing * go - work * (1.15 - scrub), 0, -joy * (2.2 - sway * 0.2) + 0.12 * (1 - joy));
-        r.ease(5, k2, -0.25 - go * 0.5 - work * 0.35 - (act === 'tut') * 0.6); r.ease(6, k2, -0.25 - go * 0.5 - work * 0.35);
+        r.ease(3, k2, a * swing * go * (1 - box) - box * 0.75 - work * (1.15 + scrub) - (act === 'tut') * 0.35, 0, joy * (2.2 + sway * 0.2) - 0.12 * (1 - joy)); r.ease(4, k2, -a * swing * go * (1 - box) - box * 0.75 - work * (1.15 - scrub), 0, -joy * (2.2 - sway * 0.2) + 0.12 * (1 - joy));
+        r.ease(5, k2, -0.25 - box * 0.75 - go * 0.5 - work * 0.35 - (act === 'tut') * 0.6); r.ease(6, k2, -0.25 - box * 0.75 - go * 0.5 - work * 0.35);
         for (const [i, m] of [[0, 1], [1, -1]]) { r.ease(7 + i, k2, -a * m * (0.62 + run * 0.3) * go); r.ease(9 + i, k2, Math.max(0, Math.sin(g + (i ? Math.PI : 0) - 0.9)) * (0.8 + run * 0.6) * go); }
         this.blink -= dt; if (this.blink < -0.12) this.blink = 1.6 + Math.random() * 3.4;
         r.set(11, 0, 0, 0, 0, 0, this.blink < 0 ? -0.05 : 0);

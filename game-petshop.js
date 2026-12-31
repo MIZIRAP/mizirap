@@ -1,6 +1,6 @@
 // Pati Dükkânı'nın ekranı: gün hazırlığı ve geliştirmeler, göstergeler, istek balonları, yıkama ve mama bakımı, gün sonu.
 // Kurallar petshop-core.js, sahne petshop-scene.js, hayvanlar petshop-pets.js dosyasındadır. Dükkânın kaydını games.js tutar.
-import { Day, FOODS, GUESTS, MEAL_ROOM, STEP, UPGRADES, WASH, buy, shopOf } from "./petshop-core.js";
+import { Day, FOODS, GUESTS, MEAL_ROOM, ROOMS, STEP, STEPS, UPGRADES, WEARS, buy, buyRoom, nextRoom, shopOf } from "./petshop-core.js";
 import { BREEDS } from "./petshop-pets.js";
 import { OWNERS, createScene, warm } from "./petshop-scene.js";
 import { fx } from "./game-sound.js";
@@ -9,8 +9,13 @@ export const prepare = warm;
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
 const KEYS = { ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0], ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1] };
 const DEAD = 6, PULL = 46;
-const NEED_ICON = { yika: 'shower', besle: 'restaurant' }, STEP_ICON = { su: 'shower', kopuk: 'soap', durula: 'water_drop', kurut: 'air' };
-const UP_ICON = { kuvet: 'shower', minder: 'chair', ayakkabi: 'steps', mama: 'restaurant' };
+const NEED_ICON = { yika: 'shower', besle: 'restaurant', tara: 'content_cut' }, GOOD_ICON = { mama: 'restaurant', oyuncak: 'sports_baseball', tasma: 'pets' }, STEP_ICON = { tara: 'waves', kes: 'content_cut', su: 'shower', kopuk: 'soap', durula: 'water_drop', kurut: 'air' };
+const UP_ICON = { kuvet: 'shower', minder: 'chair', ayakkabi: 'steps', mama: 'restaurant', tarak: 'content_cut', raf: 'inventory_2' }, ROOM_ICON = { kuafor: 'content_cut', magaza: 'storefront' };
+/** Yeni açılan bölümün anlatımı */
+const OPENED = {
+    kuafor: 'Tüyü karışanları kuaför masasına götür: tara, kes, süsle.',
+    magaza: 'Depodan kutu al, rafa diz. Ödeme için kasanın arkasına geç.'
+};
 const NEWS = {
     1: 'Parmağını sürükleyerek yürü. Müşterinin yanına gidip hayvanı al, istediği yere götür.',
     2: 'Bugün Husky de geliyor. Bazı hayvanlar hem yıkama hem mama ister.',
@@ -20,7 +25,7 @@ const NEWS = {
 const NOTES = ['Güler yüz ve temiz tüy: müşteriler böyle geri gelir.', 'Mamayı çizgiye denk getirirsen bahşiş artar.', 'Önce sabrı azalan müşteriye git.', 'Bakımı biten hayvanı hemen sahibine götür.'];
 
 export function mount(root, { pet: store, onChange, onEnd }) {
-    let shop = shopOf(store.read()), stopped = false, run = null, scene = null, raf = 0, last = 0, stock = 0, mode = 'ready', drag = null, brush = null, slow = 0, frames = 0, endTimer = 0, scrubAt = 0, part = 0;
+    let shop = shopOf(store.read()), stopped = false, run = null, scene = null, raf = 0, last = 0, stock = 0, mode = 'ready', drag = null, brush = null, slow = 0, frames = 0, endTimer = 0, scrubAt = 0, part = 0, opened = null;
     const held = new Set(), bubbles = new Map();
     root.innerHTML = `
         <div class="sq-stage ps-stage" tabindex="-1">
@@ -31,8 +36,9 @@ export function mount(root, { pet: store, onChange, onEnd }) {
             <p class="sq-banner" aria-live="polite"></p>
             <div class="ps-care hidden">
                 <p class="ps-tell" aria-live="polite"></p>
-                <div class="ps-wash"><ol>${WASH.map(s => `<li>${icon(STEP_ICON[s.id])}<span>${s.name}</span></li>`).join('')}</ol><span class="ps-bar"><i></i></span></div>
+                <div class="ps-wash"><ol></ol><span class="ps-bar"><i></i></span></div>
                 <div class="ps-foods">${Object.entries(FOODS).map(([id, name]) => `<button type="button" data-food="${id}">${name}</button>`).join('')}</div>
+                <div class="ps-wears">${Object.entries(WEARS).map(([id, name]) => `<button type="button" data-wear="${id}">${name}</button>`).join('')}</div>
                 <div class="ps-pour"><span class="ps-meter"><i></i><em></em></span><button type="button" data-key="pour">Basılı tut, dök</button></div>
             </div>
             <div class="sq-start ps-start">
@@ -58,7 +64,8 @@ export function mount(root, { pet: store, onChange, onEnd }) {
 
     // ---------- Hazırlık ekranı ----------
     const paintUps = () => {
-        $('.ps-ups').innerHTML = Object.entries(UPGRADES).map(([id, u]) => {
+        const room = nextRoom(shop), r = ROOMS[room];
+        $('.ps-ups').innerHTML = (room ? `<button type="button" class="ps-room" data-room="${room}" ${shop.cash < r.price ? 'aria-disabled="true"' : ''}>${icon(ROOM_ICON[room])}<span><b>${r.name}</b><small>${r.about}</small></span><em>${r.price} ₺</em></button>` : '') + Object.entries(UPGRADES).filter(([, u]) => !u.room || shop.rooms[u.room]).map(([id, u]) => {
             const level = shop.up[id], price = u.prices[level], full = price === undefined;
             return `<button type="button" data-up="${id}" ${full || shop.cash < price ? 'aria-disabled="true"' : ''} aria-label="${u.name}, ${u.about}. ${full ? 'Tamamlandı' : `Düzey ${level + 1}, ${price} lira`}">${icon(UP_ICON[id])}<span><b>${u.name}</b><small>${u.about}</small><i>${u.prices.map((_, i) => `<i class="${i < level ? 'is-on' : ''}"></i>`).join('')}</i></span><em>${full ? icon('check') : `${price} ₺`}</em></button>`;
         }).join('');
@@ -68,7 +75,7 @@ export function mount(root, { pet: store, onChange, onEnd }) {
         const paused = kind === 'paused', fresh = Object.keys(GUESTS).filter(b => GUESTS[b].from === shop.day && shop.day > 1);
         $('.sq-pick b').textContent = `${shop.day}. gün`;
         $('.sq-pick small').textContent = `${run.total} müşteri bekleniyor, kasada ${shop.cash} ₺`;
-        $('.sq-news').textContent = paused ? 'Dükkân bekliyor. Yarım kalan gün kaydedilmez.' : NEWS[shop.day] || (fresh.length ? `Bugün ilk kez ${BREEDS[fresh[0]].name} geliyor.` : NOTES[shop.day % NOTES.length]);
+        $('.sq-news').textContent = paused ? 'Dükkân bekliyor. Yarım kalan gün kaydedilmez.' : opened ? OPENED[opened] : NEWS[shop.day] || (fresh.length ? `Bugün ilk kez ${BREEDS[fresh[0]].name} geliyor.` : NOTES[shop.day % NOTES.length]);
         $('.ps-ups').classList.toggle('hidden', paused || (shop.day === 1 && !shop.cash));
         $('.sq-go > span:last-child').textContent = paused ? 'Sürdür' : 'Dükkânı aç';
         paintUps(); paintTools();
@@ -81,9 +88,16 @@ export function mount(root, { pet: store, onChange, onEnd }) {
         set('cash', shop.cash + run.earned, (v, old) => { $('.ps-cash > span:last-child').textContent = `${v} ₺`; if (v > old) { purse.classList.remove('is-up'); void purse.offsetWidth; purse.classList.add('is-up'); } });
         paintCare(); paintBubbles(); paintTools();
     };
+    /** Balon sahibinin üstünde durur; sahibi ekranın dışındaysa kenarda yönünü gösterir */
+    let above = 0, below = 0;       // kenardaki balonlar üst üste binmesin diye yan yana dizilir
+    const pin = (el, g, up) => {
+        const [sx, y] = scene.toScreen(g.x, up, g.z), h = stage.clientHeight, x = Math.min(stage.clientWidth - 34, sx) - (y < 88 ? above++ : y > h + 40 ? below++ : 0) * 66;
+        el.style.translate = `${Math.max(34, x).toFixed(1)}px ${Math.max(88, Math.min(h - 18, y)).toFixed(1)}px`;
+        el.style.setProperty('--left', `${Math.round(g.left * 100)}%`); el.classList.toggle('is-low', g.left < 0.34); el.classList.toggle('is-away', y < 40 || y > h + 40);
+    };
     // İstek balonları: ne istediği ve sabrı
     const paintBubbles = () => {
-        const seen = new Set();
+        const seen = new Set(); above = below = 0;
         if (mode === 'play' && !run.care) for (const g of run.guests) {
             const mine = g.pet.with === 'me';
             if (g.state !== 'bekle' && !mine) continue;
@@ -91,9 +105,15 @@ export function mount(root, { pet: store, onChange, onEnd }) {
             let el = bubbles.get(g.id);
             if (!el) { el = document.createElement('b'); layer.appendChild(el); bubbles.set(g.id, el); }
             const key = g.needs.join() + mine; if (el.dataset.key !== key) { el.dataset.key = key; el.innerHTML = g.needs.length ? g.needs.map(n => icon(NEED_ICON[n])).join('') : icon('favorite'); el.classList.toggle('is-done', !g.needs.length); }
-            const [x, y] = scene.toScreen(g.x, 1.95, g.z);
-            el.style.translate = `${Math.max(34, Math.min(stage.clientWidth - 34, x)).toFixed(1)}px ${Math.max(84, y).toFixed(1)}px`;
-            el.style.setProperty('--left', `${Math.round(g.left * 100)}%`); el.classList.toggle('is-low', g.left < 0.34);
+            pin(el, g, 1.95);
+        }
+        if (mode === 'play' && !run.care) for (const s of run.shoppers) {
+            if (s.state !== 'raf' && !(s.state === 'kasa' && s.there)) continue;
+            seen.add(s.id);
+            const pay = s.state === 'kasa', name = pay ? 'payments' : GOOD_ICON[s.buys];
+            let el = bubbles.get(s.id); if (!el) { el = document.createElement('b'); layer.appendChild(el); bubbles.set(s.id, el); }
+            if (el.dataset.key !== name) { el.dataset.key = name; el.innerHTML = icon(name); el.classList.toggle('is-pay', pay); }
+            pin(el, s, 1.95);
         }
         for (const [id, el] of bubbles) if (!seen.has(id)) { el.remove(); bubbles.delete(id); }
     };
@@ -101,14 +121,15 @@ export function mount(root, { pet: store, onChange, onEnd }) {
         const c = run.care, open = Boolean(c) && mode === 'play';
         set('care', open, v => { care.classList.toggle('hidden', !v); });
         if (!c) return;
-        const name = BREEDS[c.guest.pet.breed].name, wash = c.need === 'yika';
-        set('kind', `${c.state}|${c.step}|${name}`, () => {
+        const name = BREEDS[c.guest.pet.breed].name, steps = STEPS[c.need], wash = c.state === 'firca';
+        set('steps', c.need, () => { if (steps) $('.ps-wash ol').innerHTML = steps.map(s => `<li>${icon(STEP_ICON[s.id])}<span>${s.name}</span></li>`).join(''); });
+        set('kind', `${c.need}|${c.state}|${c.step}|${c.guest.id}`, () => {
             care.dataset.state = c.state;
-            $('.ps-tell').textContent = wash ? WASH[c.step]?.text || '' : c.state === 'sec' ? `${name} hangi mamayı yer?` : c.state === 'dok' ? 'Sarı aralığa gelince bırak' : 'Afiyet olsun';
+            $('.ps-tell').textContent = wash ? steps[c.step].text : c.state === 'sus' ? `Sahibi ${WEARS[c.guest.wish].toLocaleLowerCase('tr')} istiyor` : c.state === 'sec' ? `${name} hangi mamayı yer?` : c.state === 'dok' ? 'Sarı aralığa gelince bırak' : c.state === 'poz' ? `${name} aynaya bakıyor` : 'Afiyet olsun';
             care.querySelectorAll('li').forEach((li, i) => { li.classList.toggle('is-on', i === c.step); li.classList.toggle('is-done', i < c.step); });
-            if (!wash) { const m = GUESTS[c.guest.pet.breed].meal, em = $('.ps-meter em'); em.style.left = `${(m - MEAL_ROOM) * 100}%`; em.style.width = `${MEAL_ROOM * 200}%`; }
+            if (c.need === 'besle') { const m = GUESTS[c.guest.pet.breed].meal, em = $('.ps-meter em'); em.style.left = `${(m - MEAL_ROOM) * 100}%`; em.style.width = `${MEAL_ROOM * 200}%`; }
         });
-        if (wash) set('part', Math.min(100, Math.round(part / WASH[c.step].done * 100)), v => { $('.ps-bar i').style.width = `${v}%`; }); else set('pour', Math.round(c.pour * 100), v => { $('.ps-meter i').style.width = `${v}%`; });
+        if (wash) set('part', Math.min(100, Math.round(part / steps[c.step].done * 100)), v => { $('.ps-bar i').style.width = `${v}%`; }); else if (c.need === 'besle') set('pour', Math.round(c.pour * 100), v => { $('.ps-meter i').style.width = `${v}%`; });
     };
 
     // ---------- Oyunun bildirdikleri ----------
@@ -119,18 +140,23 @@ export function mount(root, { pet: store, onChange, onEnd }) {
             else if (e.type === 'wait') voice(g);
             else if (e.type === 'take') { fx('pick'); scene.hearts(g.pet.x, 0.7, g.pet.z, 2); }
             else if (e.type === 'care') { letGo(); part = 0; fx(e.need === 'yika' ? 'splash' : 'pick'); }
-            else if (e.type === 'step') { scene.stepDone(e.step, run.care?.guest.id ?? washed); part = 0; fx('good'); if (e.step === 2) fx('splash'); }
+            else if (e.type === 'step') { scene.stepDone(e.need, e.step, e.id); part = 0; fx('good'); if (e.need === 'yika' && e.step === 2) fx('splash'); }
+            else if (e.type === 'shopper') { scene.shopper(e.shopper); fx('door'); }
+            else if (e.type === 'grab') fx('pick');
+            else if (e.type === 'box') fx('plug');
+            else if (e.type === 'fill') { scene.filled(); fx('place'); if (e.n) float(`${e.n} ürün`, run.me.x, 1.7, run.me.z, 'gold'); }
+            else if (e.type === 'sold') { scene.sold(e.shopper); fx('coins', 2); float(`+${e.pay + e.tip} ₺`, e.shopper.x, 1.5, e.shopper.z, 'gold'); }
             else if (e.type === 'pick') fx('select');
-            else if (e.type === 'wrong') { fx('no'); $('.ps-tell').textContent = 'Bu mama ona göre değil, ötekini dene'; }
+            else if (e.type === 'wrong') { fx('no'); $('.ps-tell').textContent = run.care?.need === 'tara' ? `Bu değil, ${WEARS[run.care.guest.wish].toLocaleLowerCase('tr')} istemişti` : 'Bu mama ona göre değil, ötekini dene'; }
             else if (e.type === 'serve') { fx('munch'); announce(e.q > 0.95 ? 'Tam kararında' : e.q > 0.7 ? 'Güzel' : 'Biraz fazla oldu', e.q > 0.7 ? 'is-gold' : ''); }
             else if (e.type === 'ready') { scene.happy(g.id); voice(g); if (e.need === 'yika') announce('Mis gibi oldu', 'is-gold'); }
+            else if (e.type === 'wear') { scene.dressed(g); fx('power'); voice(g); announce('Çok yakıştı', 'is-gold'); }
             else if (e.type === 'paid') { scene.paid(g); fx('coins', 3); float(`+${e.pay + e.tip} ₺`, g.x - 0.5, 1.5, g.z, 'gold'); }
             else if (e.type === 'lost') { scene.angry(g); fx('bad'); announce('Bir müşteri beklemekten sıkıldı', 'is-red'); }
             else if (e.type === 'over') finish();
         }
         run.events.length = 0;
     };
-    let washed = 0;         // son yıkanan müşteri; son adım bitince bakım kapanmış olur
     const finish = () => {
         mode = 'over'; letGo();
         const day = shop.day, { stars, earned, tips, served, lost, total } = run, won = served > 0;
@@ -142,9 +168,9 @@ export function mount(root, { pet: store, onChange, onEnd }) {
     // ---------- Bakım ----------
     const rub = (dt) => {
         const c = run.care;
-        if (c?.need !== 'yika' || !brush) return;
-        washed = c.guest.id; part = scene.rub(brush.x, brush.y, dt);
-        if ((scrubAt -= dt) < 0) { scrubAt = 0.16; fx(WASH[c.step].id === 'kopuk' ? 'scrub' : WASH[c.step].id === 'kurut' ? 'blow' : 'spray'); }
+        if (c?.state !== 'firca' || !brush) return;
+        const id = STEPS[c.need][c.step].id; part = scene.rub(brush.x, brush.y, dt);
+        if ((scrubAt -= dt) < 0) { scrubAt = 0.16; fx({ kopuk: 'scrub', kurut: 'blow', tara: 'comb', kes: 'snip' }[id] || 'spray'); }
         if (run.wash(part)) part = 0;
     };
     const pour = (on) => { const c = run.care; if (c?.state !== 'dok') return; if (on) c.pouring = true; else if (c.pouring) { c.pouring = false; if (run.serve() === null) { $('.ps-tell').textContent = 'Biraz daha koy'; } } };
@@ -161,7 +187,7 @@ export function mount(root, { pet: store, onChange, onEnd }) {
         if (mode === 'play') {
             const c = run.care;
             if (c) {
-                if (held.size && c.need === 'yika') { let x = 0, y = 0; for (const k of held) { x += KEYS[k]?.[0] || 0; y += KEYS[k]?.[1] || 0; } brush ||= { x: stage.clientWidth / 2, y: stage.clientHeight * 0.45, keys: true }; brush.x = Math.max(20, Math.min(stage.clientWidth - 20, brush.x + x * dt * 260)); brush.y = Math.max(60, Math.min(stage.clientHeight - 60, brush.y + y * dt * 260)); }
+                if (held.size && c.state === 'firca') { let x = 0, y = 0; for (const k of held) { x += KEYS[k]?.[0] || 0; y += KEYS[k]?.[1] || 0; } brush ||= { x: stage.clientWidth / 2, y: stage.clientHeight * 0.45, keys: true }; brush.x = Math.max(20, Math.min(stage.clientWidth - 20, brush.x + x * dt * 260)); brush.y = Math.max(60, Math.min(stage.clientHeight - 60, brush.y + y * dt * 260)); }
                 rub(dt);
                 if (run.care?.pouring) { run.pour(dt); if ((scrubAt -= dt) < 0) { scrubAt = 0.09; fx('pour'); } if (run.care.pour >= 1) pour(false); }
                 run.eat(dt);
@@ -198,10 +224,16 @@ export function mount(root, { pet: store, onChange, onEnd }) {
     };
     stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = (e) => { if (drag?.id !== e.pointerId) return; if (drag.pour) { drag = null; pour(false); } else letGo(); };
     root.onclick = (e) => {
-        const { key, food, up } = e.target.closest('[data-key], [data-food], [data-up]')?.dataset || {};
+        const { key, food, up, wear, room } = e.target.closest('[data-key], [data-food], [data-up], [data-wear], [data-room]')?.dataset || {};
         if (key === 'go' && (mode === 'ready' || mode === 'paused')) { fx('start'); begin(); }
         else if (key === 'pause' && mode === 'play') showStart('paused');
         else if (food && mode === 'play') run.pick(food);
+        else if (wear && mode === 'play') run.dress(wear);
+        else if (room && mode === 'ready') {
+            const next = buyRoom(shop, room);
+            if (!next) { fx('no'); return; }
+            shop = next; opened = room; store.save(shop); fx('win'); open(); announce(`${ROOMS[room].name} açıldı`, 'is-gold'); showStart('ready'); $('.sq-go').focus({ preventScroll: true });
+        }
         else if (up && mode === 'ready') {
             const next = buy(shop, up);
             if (!next) { fx('no'); return; }
@@ -211,8 +243,9 @@ export function mount(root, { pet: store, onChange, onEnd }) {
     const watch = new ResizeObserver(() => { if (scene && !stopped) { scene.size(); scene.draw(0, mode); } });
     const seed = 1 + Math.floor(Math.random() * 1e6);
 
-    run = new Day(shop, seed, OWNERS.length);
-    scene = createScene(stage, run); stage.prepend(scene.canvas); scene.size(); scene.draw(0, 'ready');
+    /** Bölüm eklenince oda yeniden kurulur */
+    const open = () => { scene?.dispose(); run = new Day(shop, seed, OWNERS.length); scene = createScene(stage, run); stage.prepend(scene.canvas); scene.size(); scene.draw(0, 'ready'); };
+    open();
     onChange({ done: true }, `${shop.day}. gün`);
     showStart('ready');
     watch.observe(stage); window.addEventListener('keyup', onKeyUp); window.addEventListener('blur', letGo);
@@ -222,7 +255,7 @@ export function mount(root, { pet: store, onChange, onEnd }) {
             const k = key.length === 1 ? key.toLowerCase() : key;
             if (mode === 'ready' || mode === 'paused') { if (k === 'Enter' || k === ' ') { fx('start'); begin(); } return; }
             if (mode !== 'play') return;
-            if (k === ' ' || k === 'Enter') { const f = document.activeElement?.dataset?.food; if (f) run.pick(f); else pour(true); } else if (KEYS[k]) { held.add(k); if (!run.care) byKeys(); }
+            if (k === ' ' || k === 'Enter') { const { food, wear } = document.activeElement?.dataset || {}; if (food) run.pick(food); else if (wear) run.dress(wear); else pour(true); } else if (KEYS[k]) { held.add(k); if (!run.care) byKeys(); }
         },
         stop() { stopped = true; cancelAnimationFrame(raf); clearTimeout(endTimer); watch.disconnect(); window.removeEventListener('keyup', onKeyUp); window.removeEventListener('blur', letGo); scene?.dispose(); scene = null; }
     };

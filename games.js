@@ -113,9 +113,9 @@ async function openArmory(onChange) {
 }
 
 // ---------- Pati Dükkânı'nın kaydı (alanları petshop-core.js shopOf okur) ----------
-function savePetshop({ day, cash, up, book }) {
+function savePetshop({ day, cash, up, rooms, book }) {
     if (!currentUid || !loaded) return;
-    const petshop = { day, cash, up, book };
+    const petshop = { day, cash, up, rooms, book };
     progress = { ...progress, petshop };
     setDoc(progressDoc(), { petshop, updatedAt: serverTimestamp() }, { merge: true }).catch(err => {
         console.error('Dükkân kaydedilemedi:', err);

@@ -1,22 +1,41 @@
 // Pati Dükkânı'nın kuralları: gün, müşteriler, hayvanların istekleri, bakım, kazanç ve geliştirmeler. DOM yok; ekran, sahne ve testler ortak kullanır.
-// Kayıt: users/{uid}/games/progress içindeki petshop alanı { day, cash, up: { id: düzey }, book: { cins: bakım sayısı } }.
+// Kayıt: users/{uid}/games/progress içindeki petshop alanı { day, cash, up: { id: düzey }, rooms: { id: 0/1 }, book: { cins: bakım sayısı } }.
 
 export const STEP = 1 / 30;
-export const ROOM = { x: 4.1, top: -5.3, bottom: 4.7 };
+export const ROOM = { x: 4.1, top: -5.3 };
+/** Dükkâna eklenen bölümler. Her biri odayı aşağı doğru uzatır; sırayla açılır. */
+export const ROOMS = {
+    kuafor: { name: 'Kuaför masası', about: 'Tarama, kesim ve süs, bir de yeni bekleme yeri', price: 260 },
+    magaza: { name: 'Mağaza', about: 'Raf, depo ve kasa; alışverişe gelen müşteriler', price: 650, after: 'kuafor' }
+};
+export const bottomOf = (rooms) => rooms.magaza ? 11.4 : rooms.kuafor ? 7.9 : 4.7;
 export const DOOR = { x: 1.5, z: -6 };
 /** Bekleme yerleri: sahibin durduğu yer; hayvanı hemen solunda oturur */
-export const SEATS = [{ x: 3.35, z: -3.1 }, { x: 3.35, z: -0.6 }, { x: 3.35, z: 1.9 }];
+export const SEATS = [{ x: 3.35, z: -3.1 }, { x: 3.35, z: -0.6 }, { x: 3.35, z: 1.9 }, { x: 3.35, z: 4.4 }];
 /** Bakım yerleri: x, z gövde merkezi; w, d içinden geçilmeyen alan; stand bakıcının durduğu yer */
 export const STATIONS = {
     yika: { x: -2.75, z: -1.7, w: 2.1, d: 1.5, stand: [-2.75, -0.45] },
-    besle: { x: -2.85, z: 1.9, w: 1.9, d: 1.1, stand: [-2.85, 2.95] }
+    besle: { x: -2.85, z: 1.9, w: 1.9, d: 1.1, stand: [-2.85, 2.95] },
+    tara: { x: -2.8, z: 5.3, w: 1.9, d: 1.1, stand: [-2.8, 6.35], room: 'kuafor' }
 };
-export const BLOCKS = [...Object.values(STATIONS), { x: -2.6, z: -4.9, w: 3.2, d: 0.9 }, { x: 4, z: -4.9, w: 0.9, d: 1 }];
+/** Mağaza: raf ve önü, depo, kasa; serve bakıcının, queue müşterinin yeri */
+export const STORE = {
+    raf: { x: -2.6, z: 8.6, w: 3, d: 1.2, front: [[-3.4, 9.75], [-2.1, 9.75]], fill: [-1.2, 9.75] },
+    depo: { x: 3.75, z: 6.5, w: 0.9, d: 1.1 },
+    kasa: { x: 3.1, z: 9.1, w: 1.9, d: 0.75, serve: [3.1, 8.25], queue: [[2.7, 10.05], [3.7, 10.15], [1.8, 10.3]] }
+};
+const FIXED = [{ x: -2.6, z: -4.9, w: 3.2, d: 0.9 }, { x: 4, z: -4.9, w: 0.9, d: 1 }];
+export const blocksOf = (rooms) => [...FIXED, ...Object.values(STATIONS).filter(s => !s.room || rooms[s.room]), ...(rooms.magaza ? Object.values(STORE) : [])];
 
 export const NEEDS = {
     yika: { name: 'Yıkama', pay: 24 },
-    besle: { name: 'Mama', pay: 12 }
+    besle: { name: 'Mama', pay: 12 },
+    tara: { name: 'Kuaför', pay: 30 }
 };
+/** Raftaki ürünler ve satış fiyatı */
+export const GOODS = { mama: { name: 'Mama', price: 18 }, oyuncak: { name: 'Oyuncak', price: 24 }, tasma: { name: 'Tasma', price: 30 } };
+export const CRATE = 6;             // depodan bir seferde taşınan ürün
+export const shelfRoom = (shop) => 3 + shop.up.raf;
 /** Yıkamanın adımları: hangi alet, ne yapıldığı, bitti sayılan pay */
 export const WASH = [
     { id: 'su', name: 'Islat', text: 'Duşu üstünde gezdir', done: 0.9 },
@@ -24,6 +43,13 @@ export const WASH = [
     { id: 'durula', name: 'Durula', text: 'Köpüğü ve çamuru akıt', done: 0.92 },
     { id: 'kurut', name: 'Kurut', text: 'Sıcak havayla kurut', done: 0.88 }
 ];
+/** Kuaförün adımları; ardından süs takılır */
+export const GROOM = [
+    { id: 'tara', name: 'Tara', text: 'Dolaşan tüyleri tara', done: 0.88 },
+    { id: 'kes', name: 'Kes', text: 'Uzayan tüyleri kısalt', done: 0.9 }
+];
+export const STEPS = { yika: WASH, tara: GROOM };
+export const WEARS = { kurdele: 'Kurdele', fular: 'Fular', cicek: 'Çiçek' };
 export const FOODS = { kopek: 'Köpek maması', kedi: 'Kedi maması' };
 
 /** Cinsin geldiği ilk gün ve kabına konacak mama (0..1) */
@@ -31,10 +57,12 @@ export const GUESTS = { golden: { from: 1, kind: 'kopek', meal: 0.74 }, tekir: {
 export const MEAL_ROOM = 0.13;      // istenen miktardan bu kadar sapma kusursuz sayılmaya yakın
 
 export const UPGRADES = {
-    kuvet: { name: 'Geniş duş', about: 'Yıkarken daha geniş alan temizlenir', prices: [120, 320, 700] },
-    minder: { name: 'Rahat minder', about: 'Müşteriler daha sabırlı bekler', prices: [90, 260, 560] },
-    ayakkabi: { name: 'Hafif ayakkabı', about: 'Dükkânda daha hızlı yürürsün', prices: [80, 240, 520] },
-    mama: { name: 'Taze mama', about: 'Mama verdiğin her hayvan için kazancın artar', prices: [110, 300, 640] }
+    kuvet: { name: 'Geniş duş', about: 'Yıkama kısalır', prices: [120, 320, 700] },
+    minder: { name: 'Rahat minder', about: 'Sabır artar', prices: [90, 260, 560] },
+    ayakkabi: { name: 'Hafif ayakkabı', about: 'Hızlı yürürsün', prices: [80, 240, 520] },
+    mama: { name: 'Taze mama', about: 'Mama kazancı artar', prices: [110, 300, 640] },
+    tarak: { name: 'Usta tarak', about: 'Kuaför kısalır', prices: [130, 330, 680], room: 'kuafor' },
+    raf: { name: 'Büyük raf', about: 'Rafa çok ürün sığar', prices: [120, 280, 560], room: 'magaza' }
 };
 const whole = (v) => Math.max(0, Math.floor(Number(v) || 0));
 /** Kayıttan okunan dükkân; eksik ya da bozuk alanlar başlangıç değerini alır */
@@ -42,38 +70,52 @@ export function shopOf(saved) {
     return {
         day: Math.max(1, whole(saved?.day)), cash: whole(saved?.cash),
         up: Object.fromEntries(Object.entries(UPGRADES).map(([id, u]) => [id, Math.min(u.prices.length, whole(saved?.up?.[id]))])),
+        rooms: Object.fromEntries(Object.keys(ROOMS).map(id => [id, whole(saved?.rooms?.[id]) ? 1 : 0])),
         book: Object.fromEntries(Object.keys(GUESTS).map(id => [id, whole(saved?.book?.[id])]))
     };
 }
 /** Alınabiliyorsa yeni dükkân, alınamıyorsa null */
 export function buy(shop, id) {
-    const level = shop.up[id], price = UPGRADES[id]?.prices[level];
-    return price === undefined || shop.cash < price ? null : { ...shop, cash: shop.cash - price, up: { ...shop.up, [id]: level + 1 } };
+    const level = shop.up[id], u = UPGRADES[id], price = u?.prices[level];
+    return price === undefined || (u.room && !shop.rooms[u.room]) || shop.cash < price ? null : { ...shop, cash: shop.cash - price, up: { ...shop.up, [id]: level + 1 } };
 }
-export const brush = (shop) => 1 + shop.up.kuvet * 0.22;
+export const nextRoom = (shop) => Object.keys(ROOMS).find(id => !shop.rooms[id]);
+/** Bölümler sırayla açılır */
+export function buyRoom(shop, id) {
+    return id !== nextRoom(shop) || shop.cash < ROOMS[id].price ? null : { ...shop, cash: shop.cash - ROOMS[id].price, rooms: { ...shop.rooms, [id]: 1 } };
+}
+export const brush = (shop, need = 'yika') => 1 + shop.up[need === 'tara' ? 'tarak' : 'kuvet'] * 0.22;
 
 const dist = (a, b, c, d) => Math.hypot(a - c, b - d);
 export function rng(seed) { let s = (seed % 2147483646 + 2147483646) % 2147483646 + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
 /** Günün müşterileri: ne zaman, hangi cins, ne istiyor */
-export function planDay(day, rnd) {
-    const count = Math.min(12, 3 + Math.ceil(day * 0.7)), open = Object.keys(GUESTS).filter(b => GUESTS[b].from <= day), fresh = open.find(b => GUESTS[b].from === day && day > 1), list = [];
+export function planDay(day, rnd, rooms = {}) {
+    const count = Math.min(rooms.magaza ? 8 : rooms.kuafor ? 9 : 10, 3 + Math.ceil(day * 0.7)), open = Object.keys(GUESTS).filter(b => GUESTS[b].from <= day), fresh = open.find(b => GUESTS[b].from === day && day > 1), list = [];
     let at = 1.2, last = null;
     for (let i = 0; i < count; i++) {
         let breed = i === 0 && fresh ? fresh : open[Math.floor(rnd() * open.length)];
         if (breed === last) breed = open[(open.indexOf(breed) + 1) % open.length];
         last = breed;
-        const r = rnd(), both = day > 1 && r < Math.min(0.45, 0.12 + day * 0.05), needs = both ? ['yika', 'besle'] : i === 0 && day === 1 ? ['yika'] : i === 1 && day === 1 ? ['besle'] : r < 0.68 ? ['yika'] : ['besle'];
+        const can = rooms.kuafor ? ['yika', 'tara', 'yika', 'besle', 'tara'] : ['yika', 'yika', 'besle'], first = day === 1 ? ['yika', 'besle'][i] : undefined;
+        const needs = [first || can[Math.floor(rnd() * can.length)]];
+        if (day > 1 && rnd() < Math.min(0.45, 0.12 + day * 0.05)) needs.push(can.find(n => n !== needs[0] && (n !== 'yika' || rnd() < 0.6)) || 'besle');
         list.push({ at, breed, needs, dirt: 0.75 + rnd() * 0.25 });
-        at += Math.max(9, 24 - day * 1.15) * (0.8 + rnd() * 0.4);
+        at += (Math.max(13, 24 - day * 0.8) + (rooms.kuafor ? 2 : 0) + (rooms.magaza ? 4 : 0)) * (0.8 + rnd() * 0.4);
     }
-    return list;
+    // Alışverişe gelenler hayvanlı müşterilerin arasına serpilir
+    if (rooms.magaza) { const kinds = Object.keys(GOODS), n = Math.min(5, 1 + Math.floor(day / 4)); for (let i = 0; i < n; i++) list.push({ at: 6 + (i + rnd() * 0.7) / n * at, buys: kinds[Math.floor(rnd() * kinds.length)] }); }
+    return list.sort((a, b) => a.at - b.at);
 }
-export const starsFor = (happy, lost) => happy >= 0.72 && !lost ? 3 : happy >= 0.5 && lost < 2 ? 2 : 1;
+export const starsFor = (happy, lost) => happy >= 0.72 && !lost ? 3 : happy >= 0.5 && lost < 3 ? 2 : 1;
 
 export class Day {
     constructor(shop, seed = 1, people = 6) {
-        this.shop = shop; this.rnd = rng(seed * 7919 + shop.day * 31); this.plan = planDay(shop.day, this.rnd); this.total = this.plan.length; this.people = people;
+        this.shop = shop; this.rnd = rng(seed * 7919 + shop.day * 31); this.plan = planDay(shop.day, this.rnd, shop.rooms);
+        this.seats = SEATS.slice(0, shop.rooms.kuafor ? 4 : 3); this.blocks = blocksOf(shop.rooms); this.bottom = bottomOf(shop.rooms); this.open = Object.keys(STATIONS).filter(n => !STATIONS[n].room || shop.rooms[STATIONS[n].room]);
+        // Raf her sabah yarı dolu açılır
+        this.shoppers = []; this.stock = Object.fromEntries(Object.keys(GOODS).map(k => [k, Math.ceil(shelfRoom(shop) / 2)])); this.box = 0; this.sold = 0;
+        this.total = this.plan.length; this.people = people;
         this.time = 0; this.ids = 0; this.guests = []; this.events = []; this.care = null; this.over = false;
         this.earned = 0; this.tips = 0; this.served = 0; this.lost = 0; this.joy = 0; this.book = {};
         this.me = { x: 0, z: 1, px: 0, pz: 1, dx: 0, dz: 1, vx: 0, vz: 0, ux: 0, uz: 0, pace: 0, lead: null };
@@ -81,25 +123,28 @@ export class Day {
     }
     say(type, more) { this.events.push({ type, ...more }); }
     steer(x, z) { this.me.ux = x; this.me.uz = z; }
-    get patience() { return (58 - Math.min(24, this.shop.day * 1.6)) * (1 + this.shop.up.minder * 0.18); }
+    get patience() { return (62 - Math.min(16, this.shop.day * 1.2) + (this.shop.rooms.magaza ? 8 : 0)) * (1 + this.shop.up.minder * 0.18); }
     get speed() { return 3.3 * (1 + this.shop.up.ayakkabi * 0.13); }
     step(dt = STEP) {
         if (this.over) return;
         // Bakım sırasında bekleyenlerin sabrı daha yavaş tükenir
         const slow = this.care ? 0.6 : 1;
         this.time += dt * slow;
-        for (const o of [this.me, ...this.guests, ...this.guests.map(g => g.pet)]) { o.px = o.x; o.pz = o.z; }
-        this.stepMe(dt); this.arrive(); this.stepGuests(dt, slow); this.touch();
-        if (!this.plan.length && !this.guests.length) { this.over = true; this.say('over', { won: this.served > 0 }); }
+        for (const o of [this.me, ...this.shoppers, ...this.guests, ...this.guests.map(g => g.pet)]) { o.px = o.x; o.pz = o.z; }
+        this.stepMe(dt); this.arrive(); this.stepGuests(dt, slow); this.stepShoppers(dt, slow); this.touch();
+        if (!this.plan.length && !this.guests.length && !this.shoppers.length) { this.over = true; this.say('over', { won: this.served > 0 }); }
     }
     arrive() {
-        const next = this.plan[0], seat = SEATS.findIndex((_, i) => !this.guests.some(g => g.seat === i && g.state !== 'git'));
-        if (!next || next.at > this.time || seat < 0) return;
-        this.plan.shift();
-        const { x, z } = DOOR, used = this.guests.map(g => g.who); let who = Math.floor(this.rnd() * this.people);
-        while (used.includes(who)) who = (who + 1) % this.people;
-        const g = { id: ++this.ids, who, seat, state: 'gel', x, z, px: x, pz: z, dx: 0, dz: 1, pace: 0, left: 1, needs: [...next.needs], asked: next.needs.length, quality: 1 };
-        g.pet = { id: g.id, breed: next.breed, dirt: next.needs.includes('yika') ? next.dirt : 0, x: x - 0.6, z: z - 0.5, px: x - 0.6, pz: z - 0.5, dx: 0, dz: 1, pace: 0, with: 'owner' };
+        // Yer yoksa hayvanlı müşteri bekler, arkasındaki alışverişçi yine girebilir
+        const seat = this.seats.findIndex((_, i) => !this.guests.some(g => g.seat === i && g.state !== 'git')), room = this.shoppers.filter(s => s.state !== 'git').length < 3;
+        const next = this.plan.find(p => p.at <= this.time && (p.buys ? room : seat >= 0));
+        if (!next) return;
+        this.plan.splice(this.plan.indexOf(next), 1);
+        const { x, z } = DOOR, used = [...this.guests, ...this.shoppers].map(g => g.who); let who = Math.floor(this.rnd() * this.people);
+        for (let i = 0; i < this.people && used.includes(who); i++) who = (who + 1) % this.people;
+        if (next.buys) { const s = { id: ++this.ids, who, buys: next.buys, state: 'gel', x, z, px: x, pz: z, dx: 0, dz: 1, pace: 0, left: 1, has: false }; this.shoppers.push(s); this.say('shopper', { shopper: s }); return; }
+        const wears = Object.keys(WEARS), g = { id: ++this.ids, who, seat, wish: wears[Math.floor(this.rnd() * wears.length)], state: 'gel', x, z, px: x, pz: z, dx: 0, dz: 1, pace: 0, left: 1, needs: [...next.needs], asked: next.needs.length, quality: 1 };
+        g.pet = { id: g.id, breed: next.breed, dirt: next.needs.includes('yika') ? next.dirt : 0, shag: next.needs.includes('tara') ? 1 : 0, wear: null, tone: Math.floor(this.rnd() * 4), x: x - 0.6, z: z - 0.5, px: x - 0.6, pz: z - 0.5, dx: 0, dz: 1, pace: 0, with: 'owner' };
         this.guests.push(g);
         this.say('come', { guest: g });
     }
@@ -110,8 +155,8 @@ export class Day {
         h.vx += (h.ux * top - h.vx) * k; h.vz += (h.uz * top - h.vz) * k; h.pace = Math.hypot(h.vx, h.vz);
         if (h.pace < 0.05) { h.pace = 0; return; }
         h.dx = h.vx / h.pace; h.dz = h.vz / h.pace;
-        h.x = Math.max(-ROOM.x, Math.min(ROOM.x, h.x + h.vx * dt)); h.z = Math.max(ROOM.top, Math.min(ROOM.bottom, h.z + h.vz * dt));
-        for (const b of BLOCKS) this.push(h, b, 0.3);
+        h.x = Math.max(-ROOM.x, Math.min(ROOM.x, h.x + h.vx * dt)); h.z = Math.max(ROOM.top, Math.min(this.bottom, h.z + h.vz * dt));
+        for (const b of this.blocks) this.push(h, b, 0.3);
         for (const g of this.guests) if (g.state === 'bekle') { const d = dist(h.x, h.z, g.x, g.z) || 0.01; if (d < 0.6) { h.x = g.x + (h.x - g.x) / d * 0.6; h.z = g.z + (h.z - g.z) / d * 0.6; } }
         const last = this.trail.at(-1);
         if (!last || dist(last[0], last[1], h.x, h.z) > 0.12) { this.trail.push([h.x, h.z]); if (this.trail.length > 60) this.trail.shift(); }
@@ -130,7 +175,7 @@ export class Day {
     }
     stepGuests(dt, slow) {
         for (const g of this.guests) {
-            const s = SEATS[g.seat], p = g.pet;
+            const s = this.seats[g.seat], p = g.pet;
             if (g.state === 'gel') {
                 // Önce sıranın hizasına, sonra yerine yürür
                 if (g.z < s.z - 0.05 && Math.abs(g.x - DOOR.x) < 0.6) this.go(g, DOOR.x + 0.1, s.z, 2.1, dt);
@@ -141,12 +186,35 @@ export class Day {
                 if (g.left <= 0 && p.with === 'owner') { g.left = 0; g.state = 'git'; this.lost++; this.say('lost', { guest: g }); }
                 g.left = Math.max(0, g.left);
             } else if (g.state === 'git') {
-                if (Math.abs(g.x - DOOR.x) > 0.15 && g.z > DOOR.z + 0.7) this.go(g, DOOR.x, g.z, 2.4, dt); else if (this.go(g, DOOR.x, DOOR.z, 2.4, dt)) g.gone = true;
+                this.leave(g, dt);
             }
             this.stepPet(g, p, dt);
         }
         this.guests = this.guests.filter(g => !g.gone);
     }
+    leave(o, dt) { if (Math.abs(o.x - DOOR.x) > 0.15 && o.z > DOOR.z + 0.7) this.go(o, DOOR.x, o.z, 2.4, dt); else if (this.go(o, DOOR.x, DOOR.z, 2.4, dt)) o.gone = true; }
+    /** Alışverişe gelenler: rafa gider, ürün varsa alır, kasada bekler */
+    stepShoppers(dt, slow) {
+        const { raf, kasa } = STORE, line = this.shoppers.filter(s => s.state === 'kasa');
+        for (const s of this.shoppers) {
+            if (s.state === 'gel') {
+                const [x, z] = raf.front[s.id % 2];
+                if (s.z < z - 0.05 && Math.abs(s.x - DOOR.x) < 0.6) this.go(s, DOOR.x, z, 2.3, dt); else if (this.go(s, x, z, 2.3, dt)) { s.state = 'raf'; s.pace = 0; s.dx = 0; s.dz = -1; s.look = 0.9; }
+            } else if (s.state === 'raf') {
+                s.pace = 0; s.look -= dt;
+                if (s.look <= 0 && this.stock[s.buys] > 0) { this.stock[s.buys]--; s.has = true; s.state = 'kasa'; s.left = Math.min(1, s.left + 0.25); this.say('grab', { shopper: s }); }
+            } else if (s.state === 'kasa') {
+                const [x, z] = kasa.queue[Math.min(2, line.indexOf(s))];
+                s.there = this.go(s, x, z, 2.3, dt); if (s.there) { s.pace = 0; s.dx = 0.1; s.dz = -1; }
+            } else this.leave(s, dt);
+            if (s.state === 'raf' || (s.state === 'kasa' && s.there)) {
+                s.left = Math.max(0, s.left - dt * slow / this.patience * 0.6);
+                if (!s.left) { if (s.has) { this.stock[s.buys] = Math.min(shelfRoom(this.shop), this.stock[s.buys] + 1); s.has = false; } s.state = 'git'; this.lost++; this.say('lost', { guest: s }); }
+            }
+        }
+        this.shoppers = this.shoppers.filter(s => !s.gone);
+    }
+    get missing() { const top = shelfRoom(this.shop); return Object.values(this.stock).reduce((n, v) => n + top - v, 0); }
     stepPet(g, p, dt) {
         if (p.with === 'station') { p.pace = 0; return; }
         if (p.with === 'me') {
@@ -172,6 +240,17 @@ export class Day {
             for (const need of g.needs) { const [x, z] = STATIONS[need].stand; if (dist(h.x, h.z, x, z) < 0.62) { this.begin(g, need); return; } }
             return;
         }
+        if (this.shop.rooms.magaza) {
+            const { raf, depo, kasa } = STORE;
+            if (this.box) {
+                // Kutudaki ürünler en az olandan başlayarak rafa dizilir
+                if (dist(h.x, h.z, ...raf.fill) < 0.75 || (h.z > raf.z && h.z < raf.z + 1.5 && h.x < raf.x + raf.w / 2)) { const top = shelfRoom(this.shop); let n = 0; while (this.box) { const low = Object.keys(GOODS).sort((a, b) => this.stock[a] - this.stock[b])[0]; if (this.stock[low] >= top) break; this.stock[low]++; this.box--; n++; } this.box = 0; this.say('fill', { n }); }
+                return;
+            }
+            const buyer = this.shoppers.filter(s => s.state === 'kasa' && s.there)[0];
+            if (buyer && dist(h.x, h.z, ...kasa.serve) < 0.8) { this.sell(buyer); return; }
+            if (this.missing && dist(h.x, h.z, depo.x, depo.z) < 1.2) { this.box = Math.min(CRATE, this.missing); this.say('box', {}); return; }
+        }
         const near = this.guests.filter(g => g.state === 'bekle' && g.pet.with === 'owner').map(g => [dist(h.x, h.z, g.x - 0.4, g.z), g]).sort((a, b) => a[0] - b[0])[0];
         if (near && near[0] < 1.05) { const g = near[1]; g.pet.with = 'me'; h.lead = g; this.trail.length = 0; this.trail.push([h.x, h.z]); this.say('take', { guest: g }); }
     }
@@ -179,16 +258,25 @@ export class Day {
         const s = STATIONS[need], p = g.pet;
         p.with = 'station'; p.x = p.px = s.x; p.z = p.pz = s.z; p.pace = 0;
         [this.me.x, this.me.z] = s.stand; this.me.dx = 0; this.me.dz = -1; this.me.pace = 0;
-        this.care = { need, guest: g, step: 0, pour: 0, food: null, state: need === 'yika' ? 'yika' : 'sec', faults: 0 };
+        this.care = { need, guest: g, step: 0, pour: 0, food: null, state: need === 'besle' ? 'sec' : 'firca', faults: 0 };
         this.say('care', { need, guest: g });
     }
     /** Ekran o adımda temizlenen payı (0..1) bildirir; adım bitince true */
     wash(part) {
+        const c = this.care, steps = STEPS[c?.need];
+        if (c?.state !== 'firca' || part < steps[c.step].done) return false;
+        this.say('step', { need: c.need, step: c.step, id: c.guest.id });
+        if (c.need === 'yika' && c.step === 2) c.guest.pet.dirt = 0;
+        if (++c.step === steps.length) { if (c.need === 'yika') this.done(1); else { c.guest.pet.shag = 0; c.state = 'sus'; } }
+        return true;
+    }
+    /** Süs: sahibinin istediği takılınca bakım biter */
+    dress(id) {
         const c = this.care;
-        if (c?.state !== 'yika' || part < WASH[c.step].done) return false;
-        this.say('step', { step: c.step });
-        if (c.step === 2) c.guest.pet.dirt = 0;
-        if (++c.step === WASH.length) this.done(1);
+        if (c?.state !== 'sus') return false;
+        if (id !== c.guest.wish) { c.faults++; this.say('wrong', {}); return false; }
+        // Bitince hayvan aynanın karşısında bir an poz verir
+        c.guest.pet.wear = id; c.state = 'poz'; c.left = 1.5; c.quality = Math.max(0.7, 1 - c.faults * 0.12); this.say('wear', { guest: c.guest });
         return true;
     }
     pick(food) {
@@ -209,8 +297,8 @@ export class Day {
         c.state = 'ye'; c.left = 2.6; c.quality = q; this.say('serve', { q });
         return q;
     }
-    /** Hayvan yerken geçen süre */
-    eat(dt) { const c = this.care; if (c?.state === 'ye' && (c.left -= dt) <= 0) this.done(c.quality); }
+    /** Hayvan yerken ya da poz verirken geçen süre */
+    eat(dt) { const c = this.care; if ((c?.state === 'ye' || c?.state === 'poz') && (c.left -= dt) <= 0) this.done(c.quality); }
     done(q) {
         const { guest: g, need } = this.care, s = STATIONS[need], p = g.pet;
         g.quality *= q; g.needs = g.needs.filter(n => n !== need);
@@ -226,6 +314,11 @@ export class Day {
         this.earned += pay + tip; this.tips += tip; this.served++; this.joy += happy; this.book[g.pet.breed] = (this.book[g.pet.breed] || 0) + 1;
         this.say('paid', { guest: g, pay, tip, happy });
     }
+    sell(s) {
+        const happy = Math.min(1, 0.3 + s.left * 0.85), price = GOODS[s.buys].price, tip = Math.round(price * happy * 0.3);
+        s.state = 'git'; s.happy = happy; this.earned += price + tip; this.tips += tip; this.served++; this.sold++; this.joy += happy;
+        this.say('sold', { shopper: s, pay: price, tip });
+    }
     get happy() { return this.total ? this.joy / this.total : 0; }
     get stars() { return this.served ? starsFor(this.happy, this.lost) : 0; }
     /** Gün bitince kaydedilecek dükkân */
@@ -235,8 +328,14 @@ export class Day {
         const h = this.me;
         if (this.care) return null;
         if (h.lead) { const g = h.lead; if (!g.needs.length) return { x: g.x - 0.4, z: g.z }; const [x, z] = STATIONS[g.needs[0]].stand; return { x, z }; }
-        const g = this.guests.filter(q => q.state === 'bekle' && q.pet.with === 'owner').sort((a, b) => a.left - b.left)[0];
-        return g ? { x: g.x - 0.4, z: g.z } : null;
+        const { raf, depo, kasa } = STORE;
+        if (this.box) return { x: raf.fill[0], z: raf.fill[1], low: true };
+        const jobs = this.guests.filter(q => q.state === 'bekle' && q.pet.with === 'owner').map(g => ({ left: g.left, x: g.x - 0.4, z: g.z }));
+        if (this.shop.rooms.magaza) {
+            for (const s of this.shoppers) { if (s.state === 'kasa' && s.there) jobs.push({ left: s.left - 0.1, x: kasa.serve[0], z: kasa.serve[1], low: true }); else if (s.state === 'raf' && !this.stock[s.buys]) jobs.push({ left: s.left, x: depo.x - 0.85, z: depo.z, low: true }); }
+            if (!jobs.length && this.missing > 3) jobs.push({ left: 1, x: depo.x - 0.85, z: depo.z, low: true });
+        }
+        return jobs.sort((a, b) => a.left - b.left)[0] || null;
     }
 }
 
@@ -247,16 +346,17 @@ export function simulate(shop, seed = 1, { washing = 17, lazy = 1 } = {}) {
         const c = d.care;
         if (c) {
             work += STEP;
-            if (c.state === 'yika' && work > washing * lazy / WASH.length / brush(shop) ** 0.7) { work = 0; d.wash(1); }
+            if (c.state === 'firca' && work > washing * lazy / WASH.length / brush(shop, c.need) ** 0.7) { work = 0; d.wash(1); }
+            else if (c.state === 'sus' && work > 1.4 * lazy) { work = 0; d.dress(c.guest.wish); }
             else if (c.state === 'sec' && work > 1.2 * lazy) { work = 0; d.pick(GUESTS[c.guest.pet.breed].kind); }
             else if (c.state === 'dok') { d.pour(STEP); if (c.pour >= GUESTS[c.guest.pet.breed].meal - 0.04 + 0.08 * (lazy - 1)) d.serve(); }
-            else if (c.state === 'ye') d.eat(STEP);
+            else d.eat(STEP);
         } else {
             work = 0;
             const g = d.advice(), h = d.me;
-            if (g) { let x = g.x - h.x, z = g.z - h.z; const n = Math.hypot(x, z) || 1; if (n < 0.1) d.steer(0, 0); else { x /= n; z /= n; for (const b of BLOCKS) { const bx = h.x - b.x, bz = h.z - b.z; if (Math.abs(bx) < b.w / 2 + 0.45 && Math.abs(bz) < b.d / 2 + 0.45 && n > 0.7) x += 0.9; } const m = Math.hypot(x, z) || 1; d.steer(x / m / lazy, z / m / lazy); } } else d.steer(0, 0);
+            if (g) { let x = g.x - h.x, z = g.z - h.z; const n = Math.hypot(x, z) || 1; if (n < 0.1) d.steer(0, 0); else { x /= n; z /= n; for (const b of d.blocks) { const bx = h.x - b.x, bz = h.z - b.z; if (Math.abs(bx) < b.w / 2 + 0.45 && Math.abs(bz) < b.d / 2 + 0.45 && n > 0.7) { if (b.x < 0) x += 0.9; else z += b.z > h.z ? -0.9 : 0.9; } } const m = Math.hypot(x, z) || 1; d.steer(x / m / lazy, z / m / lazy); } } else d.steer(0, 0);
         }
         d.step(); d.events.length = 0;
     }
-    return { time: d.time, served: d.served, lost: d.lost, total: d.total, happy: d.happy, stars: d.stars, earned: d.earned, stuck: limit < 0, shop: d.result() };
+    return { time: d.time, served: d.served, lost: d.lost, total: d.total, happy: d.happy, stars: d.stars, earned: d.earned, sold: d.sold, stuck: limit < 0, shop: d.result() };
 }

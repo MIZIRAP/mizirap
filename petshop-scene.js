@@ -1,13 +1,14 @@
 // Pati Dükkânı'nın sahnesi: oda, küvet, mama köşesi, müşteriler, bakım yakın çekimi ve etkiler. Kurallar petshop-core.js dosyasındadır.
 import * as T from "./assets/vendor/three-lite.js";
-import { DOOR, GUESTS, SEATS, STATIONS, WASH, brush } from "./petshop-core.js";
-import { PEOPLE, Person, Pet, petShape } from "./petshop-pets.js";
+import { DOOR, GUESTS, STATIONS, STEPS, STORE, brush, shelfRoom } from "./petshop-core.js";
+import { BREEDS, PEOPLE, Person, Pet, petShape } from "./petshop-pets.js";
 import { Kit, blobMaterial, flat, grainTexture, studio, woodTexture } from "./game-light.js";
 import { fresh } from "./squad-models.js";
 import { LEVELS as DETAIL, canvas, getRenderer, glowMap, smokeMap } from "./squad-scene.js";
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const HALF_WIDTH = 3.6;
+const FUR = Object.fromEntries(Object.entries(BREEDS).map(([id, b]) => [id, b.hair]));
 export const OWNERS = Object.keys(PEOPLE).filter(n => n !== 'bakici');
 /** Gövdeler oyundan önce sırayla yontulur; aralarda ekran donmaz */
 export async function warm() { for (const b of Object.keys(GUESTS)) { petShape(b); await new Promise(r => setTimeout(r)); } }
@@ -24,6 +25,7 @@ const tube = (r1, r2, h, n = 20) => new T.CylinderGeometry(r1, r2, h, n), orb = 
 
 export function createScene(stage, day) {
     let run = day;
+    const { rooms } = day.shop, B = day.bottom, END = B + 1.6, LONG = END + 6.3, MID = (END - 6.3) / 2, SEATS = day.seats;
     const renderer = getRenderer(), scene = new T.Scene(), camera = new T.PerspectiveCamera(40, 1, 0.3, 80), trash = [], keep = (x) => { trash.push(x); return x; };
     scene.background = new T.Color(0xBFE3EA);
     studio(renderer, scene, { name: 'petshop', intensity: 0.34, wall: 0xF6E6CE, floor: 0xC99B6B });
@@ -37,11 +39,16 @@ export function createScene(stage, day) {
     const kit = (fill, mat = painted, x = 0, y = 0, z = 0, shadow = true) => { const k = new Kit(); fill(k); return add(k.build(), mat, x, y, z, shadow); };
     const paintOn = (w, h, draw) => { const m = keep(canvas(w, h, draw)); m.anisotropy = 4; return m; };
 
+    const dummy = new T.Object3D(), tint = new T.Color(), white = new T.Color(1, 1, 1), quad = keep(new T.PlaneGeometry(1, 1));
+    const many = (geo, mat, count, order = 0, color = false) => { const m = new T.InstancedMesh(geo, mat, count); m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.renderOrder = order; if (color) for (let i = 0; i < count; i++) m.setColorAt(i, white); m.count = 0; scene.add(m); trash.push(m); return m; };
+    const put = (mesh, color) => { if (mesh.count >= mesh.instanceMatrix.count) return; dummy.updateMatrix(); mesh.setMatrixAt(mesh.count, dummy.matrix); if (color !== undefined && mesh.instanceColor) mesh.setColorAt(mesh.count, tint.set(color)); mesh.count++; };
+    const kitOf = (fill) => { const k = new Kit(); fill(k); return keep(k.build()); };
+
     // ---------- Oda ----------
     const wood = keep(woodTexture(['#D3A06B', '#E2B482', '#B8814E'], { w: 512, h: 512, seed: 21, rings: 60, knots: 3 }));
     const planks = paintOn(1024, 1024, (g) => { const im = wood.image; for (let i = 0; i < 8; i++) for (let k = -1; k < 3; k++) { const y = k * 512 + (i * 197) % 512; g.save(); g.translate(i * 128, y); g.rotate(Math.PI / 2); g.scale(1, -1); g.drawImage(im, 0, (i * 97 + k * 53) % 380, 512, 128, 0, 0, 512, 128); g.restore(); g.fillStyle = `rgba(${(i + k) % 2 ? '90,50,20' : '255,225,180'},${0.05 + (i * 3 + k + 3) % 4 * 0.03})`; g.fillRect(i * 128, y, 128, 512); g.fillStyle = 'rgba(70,38,16,.5)'; g.fillRect(i * 128, y, 128, 3); } g.fillStyle = 'rgba(70,38,16,.45)'; for (let i = 0; i < 8; i++) g.fillRect(i * 128, 0, 3, 1024); });
-    planks.wrapS = planks.wrapT = T.RepeatWrapping; planks.repeat.set(1.6, 2.2);
-    add(new T.PlaneGeometry(9.2, 12.6).rotateX(-Math.PI / 2), std({ map: planks, roughness: 0.48 }), 0, 0, 0, false);
+    planks.wrapS = planks.wrapT = T.RepeatWrapping; planks.repeat.set(1.6, 2.2 * LONG / 12.6);
+    add(new T.PlaneGeometry(9.2, LONG).rotateX(-Math.PI / 2), std({ map: planks, roughness: 0.48 }), 0, 0, MID, false);
     const pattern = paintOn(512, 512, (g) => { g.fillStyle = '#FBEFD9'; g.fillRect(0, 0, 512, 512); g.fillStyle = 'rgba(239,176,120,.26)'; for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const a = x * 128 + (y % 2) * 64 + 32, b = y * 128 + 64; for (const [i, k, r, s] of [[0, 8, 15, 12], [-19, -8, 7, 9], [-7, -19, 7, 9], [8, -19, 7, 9], [20, -8, 7, 9]]) for (const o of [0, -512]) { g.beginPath(); g.ellipse(a + i + o, b + k, r, s, 0, 0, 7); g.fill(); } } });
     pattern.wrapS = pattern.wrapT = T.RepeatWrapping;
     const wall = (w, x, z, turn, cut) => {
@@ -52,10 +59,10 @@ export function createScene(stage, day) {
         const g = new T.ExtrudeGeometry(s, { depth: 0.16, bevelEnabled: false }), uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / 3);
         const m = add(g, std({ map, roughness: 0.9 }), x, 0, z); m.rotation.y = turn; return m;
     };
-    wall(9.2, 0, -6.3, 0, [[0.85, 0, 2.15, 2.25], [-3.7, 1.15, -1.4, 2.5]]); wall(12.6, -4.6, 0, Math.PI / 2, []); wall(12.6, 4.6, 0, -Math.PI / 2, []);
+    wall(9.2, 0, -6.3, 0, [[0.85, 0, 2.15, 2.25], [-3.7, 1.15, -1.4, 2.5]]); wall(LONG, -4.6, MID, Math.PI / 2, []); wall(LONG, 4.6, MID, -Math.PI / 2, []);
     kit(k => {
         for (const [x, w] of [[-1.87, 5.4], [3.4, 2.36]]) { k.add(soft(w, 0.92, 0.07, 0.02), C.mint, x, 0.46, -6.1).add(soft(w, 0.08, 0.13, 0.03), C.white, x, 0.95, -6.09).add(soft(w, 0.14, 0.11, 0.03), C.white, x, 0.07, -6.08); for (let i = 0; i < w / 0.36 - 0.5; i++) k.add(soft(0.03, 0.72, 0.03, 0.01), 0x7BBFAD, x - w / 2 + 0.25 + i * 0.36, 0.5, -6.06); }
-        for (const s of [-1, 1]) k.add(soft(0.07, 0.92, 12, 0.02), C.mint, s * 4.4, 0.46, 0).add(soft(0.13, 0.08, 12, 0.03), C.white, s * 4.39, 0.95, 0).add(soft(0.11, 0.14, 12, 0.03), C.white, s * 4.38, 0.07, 0);
+        for (const s of [-1, 1]) k.add(soft(0.07, 0.92, LONG - 0.4, 0.02), C.mint, s * 4.4, 0.46, MID).add(soft(0.13, 0.08, LONG - 0.4, 0.03), C.white, s * 4.39, 0.95, MID).add(soft(0.11, 0.14, LONG - 0.4, 0.03), C.white, s * 4.38, 0.07, MID);
         k.add(soft(9.3, 0.14, 0.24, 0.04), C.white, 0, 3, -6.2);
         // Pencere ve kapı çerçevesi
         k.add(soft(2.56, 0.12, 0.26, 0.03), C.white, -2.55, 1.12, -6.12).add(soft(2.5, 0.1, 0.2, 0.03), C.white, -2.55, 2.53, -6.14); for (const x of [-3.72, -2.55, -1.38]) k.add(soft(x === -2.55 ? 0.06 : 0.1, 1.45, 0.18, 0.03), C.white, x, 1.82, -6.14); k.add(soft(2.36, 0.05, 0.1, 0.02), C.white, -2.55, 1.9, -6.14);
@@ -78,21 +85,22 @@ export function createScene(stage, day) {
         const tones = [C.coral, C.blue, C.sun, C.lilac, C.leaf, C.mint];
         for (let i = 0; i < 9; i++) { const x = -3.95 + i * 0.34, c = tones[i % 6]; if (i % 3 === 0) k.add(tube(0.11, 0.11, 0.26), c, x, 1.11, -5.05).add(tube(0.113, 0.113, 0.1), C.white, x, 1.11, -5.05); else if (i % 3 === 1) k.add(soft(0.26, 0.38, 0.17, 0.05), c, x, 1.17, -5.05).add(soft(0.18, 0.15, 0.18, 0.02), C.white, x, 1.19, -5.045); else k.add(tube(0.05, 0.08, 0.25), c, x, 1.1, -5.05).add(tube(0.035, 0.035, 0.08), C.white, x, 1.26, -5.05); }
         // Oturma sırası ve minderler
-        for (const [i, s] of SEATS.entries()) { k.add(soft(0.6, 0.12, 1.5, 0.05), C.wood, 4.02, 0.42, s.z + 0.1); for (const z of [-0.6, 0.6]) k.add(soft(0.5, 0.38, 0.09, 0.03), C.dark, 4.02, 0.19, s.z + 0.1 + z); k.add(soft(0.54, 0.13, 1.36, 0.06), [C.coral, C.sun, C.blue][i], 4.02, 0.53, s.z + 0.1).add(soft(0.12, 0.44, 1.36, 0.06), [0xF5998A, 0xF9D079, 0x86BFEA][i], 4.28, 0.8, s.z + 0.1); }
+        for (const [i, s] of SEATS.entries()) { k.add(soft(0.6, 0.12, 1.5, 0.05), C.wood, 4.02, 0.42, s.z + 0.1); for (const z of [-0.6, 0.6]) k.add(soft(0.5, 0.38, 0.09, 0.03), C.dark, 4.02, 0.19, s.z + 0.1 + z); k.add(soft(0.54, 0.13, 1.36, 0.06), [C.coral, C.sun, C.blue, C.lilac][i], 4.02, 0.53, s.z + 0.1).add(soft(0.12, 0.44, 1.36, 0.06), [0xF5998A, 0xF9D079, 0x86BFEA, 0xC4AEF0][i], 4.28, 0.8, s.z + 0.1); }
         // Köşe saksısı ve tırmalama direği
+        const TZ = B - 0.1;
         k.add(tube(0.27, 0.2, 0.42), C.coral, 4, 0.21, -4.95).add(tube(0.29, 0.29, 0.08), 0xF59A84, 4, 0.42, -4.95);
         const leaf = orb(1); for (let i = 0; i < 11; i++) { const a = i * 2.4, r = 0.1 + i * 0.022, y = 0.68 + i * 0.075; k.add(leaf, i % 2 ? C.leaf : 0x7CC05E, 4 + Math.cos(a) * r, y, -4.95 + Math.sin(a) * r, { s: [0.2, 0.055, 0.11], r: [0, -a, 0.65 - i * 0.03] }); }
-        k.add(soft(0.62, 0.08, 0.62, 0.03), C.lilac, -4, 0.04, 4.6).add(tube(0.09, 0.09, 1.05), 0xE6CFA4, -4, 0.58, 4.6); for (let i = 0; i < 9; i++) k.add(tube(0.095, 0.095, 0.022), 0xC9AA76, -4, 0.18 + i * 0.11, 4.6); k.add(tube(0.3, 0.3, 0.1), C.lilac, -4, 1.12, 4.6).add(orb(0.06), C.coral, -3.75, 0.82, 4.62);
+        k.add(soft(0.62, 0.08, 0.62, 0.03), C.lilac, -4, 0.04, TZ).add(tube(0.09, 0.09, 1.05), 0xE6CFA4, -4, 0.58, TZ); for (let i = 0; i < 9; i++) k.add(tube(0.095, 0.095, 0.022), 0xC9AA76, -4, 0.18 + i * 0.11, TZ); k.add(tube(0.3, 0.3, 0.1), C.lilac, -4, 1.12, TZ).add(orb(0.06), C.coral, -3.75, 0.82, TZ + 0.02);
         // Ön kenarda çiçeklikler, oyuncak sepeti
-        for (const x of [-2.3, 0, 2.3]) { k.add(soft(1.9, 0.3, 0.36, 0.05), C.wood, x, 0.15, 5.35); for (let i = 0; i < 9; i++) { const a = x - 0.8 + i * 0.2; k.add(leaf, i % 2 ? C.leaf : 0x7CC05E, a, 0.36, 5.35 + (i % 3 - 1) * 0.07, { s: [0.12, 0.1, 0.12] }); if (i % 2) k.add(orb(0.05), [C.coral, C.sun, C.lilac, C.white][(i >> 1) % 4], a, 0.49, 5.35 + (i % 3 - 1) * 0.08); } }
-        k.add(tube(0.36, 0.28, 0.34), 0xD9A766, 3.7, 0.17, 4.1).add(tube(0.38, 0.38, 0.05), 0xB98348, 3.7, 0.34, 4.1).add(orb(0.13), C.coral, 3.6, 0.42, 4.05).add(orb(0.11), C.blue, 3.82, 0.41, 4.16).add(orb(0.1), C.leaf, 3.7, 0.42, 4.28);
-        k.add(tube(0.035, 0.035, 0.26), C.white, 3.84, 0.47, 3.98, { r: [0, 0, 0.9] }).add(orb(0.05), C.white, 3.73, 0.56, 3.98).add(orb(0.05), C.white, 3.96, 0.4, 3.98).add(orb(0.12), C.lilac, 2.95, 0.12, 4.25);
+        const FZ = B + 0.65; for (const x of [-2.3, 0, 2.3]) { k.add(soft(1.9, 0.3, 0.36, 0.05), C.wood, x, 0.15, FZ); for (let i = 0; i < 9; i++) { const a = x - 0.8 + i * 0.2; k.add(leaf, i % 2 ? C.leaf : 0x7CC05E, a, 0.36, FZ + (i % 3 - 1) * 0.07, { s: [0.12, 0.1, 0.12] }); if (i % 2) k.add(orb(0.05), [C.coral, C.sun, C.lilac, C.white][(i >> 1) % 4], a, 0.49, FZ + (i % 3 - 1) * 0.08); } }
+        const BZ = B - 0.6; k.add(tube(0.36, 0.28, 0.34), 0xD9A766, 3.7, 0.17, BZ + 0.00).add(tube(0.38, 0.38, 0.05), 0xB98348, 3.7, 0.34, BZ + 0.00).add(orb(0.13), C.coral, 3.6, 0.42, BZ + -0.05).add(orb(0.11), C.blue, 3.82, 0.41, BZ + 0.06).add(orb(0.1), C.leaf, 3.7, 0.42, BZ + 0.18);
+        k.add(tube(0.035, 0.035, 0.26), C.white, 3.84, 0.47, BZ + -0.12, { r: [0, 0, 0.9] }).add(orb(0.05), C.white, 3.73, 0.56, BZ + -0.12).add(orb(0.05), C.white, 3.96, 0.4, BZ + -0.12).add(orb(0.12), C.lilac, 2.95, 0.12, BZ + 0.15);
         // Duvardaki resimler
         for (const [i, z] of [-2.9, -0.2, 2.6].entries()) k.add(soft(0.05, 0.7, 0.7, 0.02), C.wood, -4.42, 1.75, z).add(soft(0.03, 0.56, 0.56, 0.01), [0xFCE7C4, 0xD8EEF7, 0xFBD9D2][i], -4.385, 1.75, z).add(orb(1), [C.coral, C.blue, C.deep][i], -4.37, 1.68, z, { s: [0.012, 0.1, 0.13] }).add(orb(1), [C.coral, C.blue, C.deep][i], -4.37, 1.84, z - 0.12, { s: [0.012, 0.055, 0.042] }).add(orb(1), [C.coral, C.blue, C.deep][i], -4.37, 1.88, z, { s: [0.012, 0.055, 0.042] }).add(orb(1), [C.coral, C.blue, C.deep][i], -4.37, 1.84, z + 0.12, { s: [0.012, 0.055, 0.042] });
     });
     const rug = (r, a, b, x, z) => { const m = add(new T.CircleGeometry(r, 48).rotateX(-Math.PI / 2), std({ map: paintOn(256, 256, (g) => { g.fillStyle = a; g.fillRect(0, 0, 256, 256); g.strokeStyle = b; g.lineWidth = 10; for (const q of [116, 94]) { g.beginPath(); g.arc(128, 128, q, 0, 7); g.stroke(); } g.fillStyle = b; for (const [i, k, u, v] of [[0, 16, 34, 27], [-42, -14, 14, 19], [-16, -38, 14, 19], [16, -38, 14, 19], [42, -14, 14, 19]]) { g.beginPath(); g.ellipse(128 + i, 128 + k, u, v, 0, 0, 7); g.fill(); } }), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), x, 0.008, z, false); return m; };
     rug(1.35, '#F2B8A6', '#FBE6D8', 0.55, 0.6);
-    for (const [i, s] of SEATS.entries()) rug(0.42, ['#EF9484', '#F3CB74', '#8FC2EA'][i], '#FFF4E2', s.x - 0.72, s.z + 0.25);
+    for (const [i, s] of SEATS.entries()) rug(0.42, ['#EF9484', '#F3CB74', '#8FC2EA', '#C4AEF0'][i], '#FFF4E2', s.x - 0.72, s.z + 0.25);
 
     // Küvet
     const tub = STATIONS.yika, meal = STATIONS.besle;
@@ -117,6 +125,40 @@ export function createScene(stage, day) {
         k.add(tube(0.3, 0.36, 0.16, 28), C.coral, 0.5, 0.22, 0.02).add(tube(0.255, 0.255, 0.02, 28), 0xA9432F, 0.5, 0.3, 0.02);
         k.add(tube(0.2, 0.24, 0.13, 24), C.blue, 0.74, 0.2, -0.38).add(tube(0.17, 0.17, 0.02, 24), 0xBDE8F6, 0.74, 0.265, -0.38);
     }, glossy, meal.x, 0, meal.z);
+    // Kuaför masası, ayna, alet askısı
+    const desk = STATIONS.tara, floorSign = (text, color, x, z) => add(new T.PlaneGeometry(1.9, 0.5).rotateX(-Math.PI / 2), std({ map: paintOn(512, 134, (g) => { g.fillStyle = color; g.beginPath(); g.roundRect(3, 3, 506, 128, 44); g.fill(); g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.roundRect(13, 13, 486, 108, 36); g.stroke(); g.fillStyle = '#fff'; g.font = '900 66px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 71); }), transparent: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), x, 0.009, z, false);
+    if (rooms.kuafor) {
+        floorSign('KUAFÖR', '#A98BE0', desk.x + 2.2, desk.z + 0.1);
+        kit(k => {
+            k.add(soft(1.8, 0.12, 0.98, 0.05), C.lilac, 0, 0.6, 0).add(soft(1.66, 0.05, 0.84, 0.02), 0xD9CBF5, 0, 0.67, 0).add(tube(0.11, 0.15, 0.56), C.steel, 0, 0.29, 0).add(tube(0.45, 0.5, 0.06), C.steel, 0, 0.03, 0);
+            // Boy aynası ve ışıkları
+            k.add(soft(1.7, 1.5, 0.1, 0.05), C.white, 0, 1.35, -0.78).add(soft(1.46, 1.26, 0.04, 0.02), 0xBFE0EA, 0, 1.35, -0.72); for (const x of [-0.78, 0.78]) for (let i = 0; i < 4; i++) k.add(orb(0.05), 0xFFF3C8, x, 0.88 + i * 0.32, -0.71);
+            k.add(soft(1.7, 0.06, 0.24, 0.02), C.wood, 0, 0.62, -0.72).add(tube(0.05, 0.06, 0.2), C.coral, -0.62, 0.75, -0.72).add(tube(0.05, 0.06, 0.16), C.blue, -0.44, 0.73, -0.72).add(tube(0.06, 0.06, 0.14), C.sun, 0.6, 0.72, -0.72).add(soft(0.03, 0.2, 0.02, 0.005), C.steel, 0.58, 0.84, -0.72, { r: [0, 0, 0.15] });
+        }, painted, desk.x, 0, desk.z);
+    }
+    // Mağaza: raf, depo, kasa
+    const shop = STORE, goods = rooms.magaza && {
+        mama: many(kitOf(k => k.add(soft(0.26, 0.36, 0.16, 0.05), C.coral, 0, 0.18, 0).add(soft(0.18, 0.16, 0.17, 0.02), C.white, 0, 0.19, 0).add(orb(0.05), C.wood, 0, 0.19, 0.07, { s: [1, 0.8, 0.4] })), painted, 16), oyuncak: many(kitOf(k => { k.add(tube(0.05, 0.05, 0.24), C.white, 0, 0.1, 0, { r: [0, 0, Math.PI / 2] }); for (const [x, y] of [[-0.13, 0.05], [-0.13, 0.15], [0.13, 0.05], [0.13, 0.15]]) k.add(orb(0.065), C.white, x, y, 0); k.add(orb(0.085), C.blue, 0, 0.27, 0).add(new T.TorusGeometry(0.086, 0.014, 6, 18), C.sun, 0, 0.27, 0); }), painted, 16),
+        tasma: many(kitOf(k => { k.add(new T.TorusGeometry(0.13, 0.034, 8, 22), C.lilac, 0, 0.17, 0).add(orb(0.045), C.sun, 0, 0.03, 0.02, { s: [1, 1, 0.5] }); }), painted, 16)
+    };
+    if (rooms.magaza) {
+        floorSign('MAĞAZA', '#EF7F68', 0.45, 7.75);
+        const { raf, depo, kasa } = shop;
+        kit(k => {
+            // Basamaklı tezgâh: üstten bakınca bütün ürünler görünür; her basamak bir ürün
+            for (let i = 0; i < 3; i++) k.add(soft(2.94, 0.3 + i * 0.32, 0.42, 0.03), C.pale, 0, 0.15 + i * 0.16, 0.38 - i * 0.4).add(soft(3, 0.06, 0.46, 0.02), C.wood, 0, 0.31 + i * 0.32, 0.38 - i * 0.4).add(soft(2.9, 0.13, 0.03, 0.012), [C.coral, C.blue, C.lilac][i], 0, 0.2 + i * 0.32, 0.6 - i * 0.4);
+            for (const x of [-1.5, 1.5]) k.add(soft(0.08, 0.46, 1.24, 0.03), C.wood, x, 0.23, 0).add(soft(0.08, 0.6, 0.84, 0.03), C.wood, x, 0.6, -0.2).add(tube(0.03, 0.03, 1.5), C.wood, x, 1.1, -0.52);
+            for (let i = 0; i < 10; i++) k.add(soft(0.31, 0.05, 0.62, 0.02), i % 2 ? C.white : C.coral, -1.4 + i * 0.311, 1.84, -0.42, { r: [0.32, 0, 0] });
+        }, painted, raf.x, 0, raf.z);
+        kit(k => { for (const [x, y, z, r, s] of [[0, 0.3, 0.12, 0.1, 0.6], [0.02, 0.84, 0.08, -0.12, 0.48], [-0.05, 0.22, -0.42, 0.3, 0.44]]) k.add(soft(s * 1.25, s, s, 0.03), 0xD3A269, x, y, z, { r: [0, r, 0] }).add(soft(s * 1.27, s * 0.12, s * 0.16, 0.01), 0xF1DDB4, x, y + s * 0.46, z, { r: [0, r, 0] }).add(orb(s * 0.12), C.dark, x + Math.sin(r) * s * 0.5, y, z + Math.cos(r) * s * 0.5, { s: [1, 0.8, 0.12] }); }, painted, depo.x, 0, depo.z);
+        kit(k => {
+            k.add(soft(1.9, 0.86, 0.66, 0.06), C.coral, 0, 0.43, 0).add(soft(2, 0.09, 0.78, 0.03), C.white, 0, 0.89, 0); for (let i = 0; i < 6; i++) k.add(soft(0.05, 0.66, 0.03, 0.01), 0xF7A996, -0.75 + i * 0.3, 0.42, 0.33);
+            k.add(soft(0.5, 0.16, 0.36, 0.04), C.deep, -0.45, 1.01, 0).add(soft(0.42, 0.24, 0.06, 0.02), 0x2E4A50, -0.45, 1.2, -0.08, { r: [0.35, 0, 0] }).add(soft(0.34, 0.16, 0.02, 0.01), 0xA8F0DC, -0.45, 1.21, -0.12, { r: [0.35, 0, 0] });
+            k.add(tube(0.1, 0.12, 0.2), C.sun, 0.62, 1.03, 0).add(orb(0.07), C.leaf, 0.58, 1.18, 0).add(orb(0.07), 0x7CC05E, 0.67, 1.17, 0.03);
+        }, painted, kasa.x, 0, kasa.z);
+    }
+    const carton = kit(k => { k.add(soft(0.5, 0.34, 0.38, 0.03), 0xD3A269, 0, 0, 0).add(soft(0.08, 0.35, 0.39, 0.01), 0xF1DDB4, 0, 0, 0); });
+    carton.visible = false;
     const label = (color, eye, cat) => paintOn(256, 320, (g) => { g.fillStyle = color; g.fillRect(0, 0, 256, 320); g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(0, 0, 256, 34); g.fillStyle = '#FFF6E6'; g.beginPath(); g.ellipse(128, 168, 88, 96, 0, 0, 7); g.fill(); g.fillStyle = eye; if (cat) { g.beginPath(); g.moveTo(70, 160); g.lineTo(74, 96); g.lineTo(110, 124); g.moveTo(186, 160); g.lineTo(182, 96); g.lineTo(146, 124); g.fill(); } else for (const s of [-1, 1]) { g.beginPath(); g.ellipse(128 + s * 58, 164, 19, 40, s * -0.2, 0, 7); g.fill(); } g.beginPath(); g.ellipse(128, 172, 56, 50, 0, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(128, 192, 26, 20, 0, 0, 7); g.fill(); g.fillStyle = '#2A1A14'; for (const [x, y, r] of [[106, 162, 8], [150, 162, 8], [128, 184, 9]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } });
     const bags = Object.fromEntries([['kopek', '#E8833A', '#C98A4E', false, -0.62], ['kedi', '#4D8FD6', '#8A93A0', true, -0.12]].map(([id, color, eye, cat, x]) => { const m = add(soft(0.44, 0.62, 0.24, 0.07), std({ map: label(color, eye, cat), roughness: 0.55 }), meal.x + x, 0.44, meal.z - 0.36); const uv = m.geometry.attributes.uv, p = m.geometry.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 0.44 + 0.5, p.getY(i) / 0.62 + 0.5); return [id, { m, home: [meal.x + x, 0.44, meal.z - 0.36] }]; }));
     const kibble = kit(k => { const o = new T.IcosahedronGeometry(0.034, 0); for (let i = 0; i < 70; i++) { const a = i * 2.4, r = Math.sqrt(i / 70) * 0.23; k.add(o, i % 3 ? 0xA8682E : 0xC98A44, Math.cos(a) * r, (1 - (r / 0.25) ** 2) * 0.13 + (i % 4) * 0.006, Math.sin(a) * r, { r: [i, i * 2, 0] }); } }, painted, meal.x + 0.5, 0.29, meal.z + 0.02);
@@ -124,9 +166,6 @@ export function createScene(stage, day) {
     // Pencereden vuran ışık ve temas gölgeleri
     const beam = add(new T.PlaneGeometry(2.4, 3.4).rotateX(-Math.PI / 2), plain({ map: paintOn(128, 192, (g) => { const f = g.createLinearGradient(0, 0, 0, 192); f.addColorStop(0, 'rgba(255,226,160,.9)'); f.addColorStop(1, 'rgba(255,226,160,0)'); g.fillStyle = f; for (const x of [6, 67]) for (const y of [6, 98]) g.fillRect(x, y, 55, 86); }), transparent: true, opacity: 0.34, blending: T.AdditiveBlending, depthWrite: false }), -1.55, 0.014, -2.9, false);
     beam.rotation.y = 0.32;
-    const dummy = new T.Object3D(), tint = new T.Color(), white = new T.Color(1, 1, 1), quad = keep(new T.PlaneGeometry(1, 1));
-    const many = (geo, mat, count, order = 0, color = false) => { const m = new T.InstancedMesh(geo, mat, count); m.frustumCulled = false; m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.renderOrder = order; if (color) for (let i = 0; i < count; i++) m.setColorAt(i, white); m.count = 0; scene.add(m); trash.push(m); return m; };
-    const put = (mesh, color) => { if (mesh.count >= mesh.instanceMatrix.count) return; dummy.updateMatrix(); mesh.setMatrixAt(mesh.count, dummy.matrix); if (color !== undefined && mesh.instanceColor) mesh.setColorAt(mesh.count, tint.set(color)); mesh.count++; };
     const blobMat = keep(blobMaterial(0.36)); keep(blobMat.map);
     const blobs = many(keep(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), blobMat, 24, 1), sprite = (draw, more) => plain({ map: paintOn(64, 64, draw), transparent: true, depthWrite: false, toneMapped: false, ...more });
     const heartPath = (g) => { g.beginPath(); g.moveTo(32, 54); g.bezierCurveTo(2, 34, 8, 8, 24, 10); g.bezierCurveTo(30, 11, 32, 17, 32, 20); g.bezierCurveTo(32, 17, 34, 11, 40, 10); g.bezierCurveTo(56, 8, 62, 34, 32, 54); };
@@ -134,7 +173,7 @@ export function createScene(stage, day) {
         heart: many(quad, sprite((g) => { heartPath(g); g.fillStyle = '#FF5C7A'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke(); }), 40, 6), star: many(quad, sprite((g) => { g.translate(32, 32); g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 7 : 30, a = i * 0.785; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); }, { blending: T.AdditiveBlending }), 50, 6, true),
         bubble: many(quad, sprite((g) => { const f = g.createRadialGradient(26, 24, 4, 32, 32, 30); f.addColorStop(0, 'rgba(255,255,255,.5)'); f.addColorStop(0.6, 'rgba(220,244,255,.12)'); f.addColorStop(0.92, 'rgba(255,255,255,.75)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(22, 20, 6, 4, -0.7, 0, 7); g.fill(); }), 70, 5),
         smoke: many(quad, plain({ map: keep(smokeMap()), transparent: true, depthWrite: false }), 40, 4, true), glow: many(quad, plain({ map: keep(glowMap()), transparent: true, depthWrite: false, blending: T.AdditiveBlending }), 24, 5, true),
-        drop: many(keep(orb(1)), std({ color: 0xBDEBFA, roughness: 0.05, transparent: true, opacity: 0.85 }), 130, 3), crumb: many(keep(new T.IcosahedronGeometry(0.03, 0)), std({ color: 0xB07434 }), 60), coin: many(keep(tube(0.09, 0.09, 0.025)), std({ color: 0xFFC93D, roughness: 0.25, metalness: 0.4, emissive: 0x7A4E00 }), 30)
+        drop: many(keep(orb(1)), std({ color: 0xBDEBFA, roughness: 0.05, transparent: true, opacity: 0.85 }), 130, 3), tuft: many(keep(new T.IcosahedronGeometry(1, 1)), std({ color: 0xffffff, roughness: 1 }), 70, 0, true), crumb: many(keep(new T.IcosahedronGeometry(0.03, 0)), std({ color: 0xB07434 }), 60), coin: many(keep(tube(0.09, 0.09, 0.025)), std({ color: 0xFFC93D, roughness: 0.25, metalness: 0.4, emissive: 0x7A4E00 }), 30)
     };
     const leash = many(keep(new T.BoxGeometry(1, 1, 1)), std({ color: 0xD9402E, roughness: 0.7 }), 12), ringGeo = keep(new T.RingGeometry(0.4, 0.5, 40).rotateX(-Math.PI / 2)), spot = new T.Mesh(ringGeo, plain({ color: 0xFFD75A, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false })), arrow = new T.Mesh(keep(new T.ConeGeometry(0.16, 0.3, 4)), std({ color: 0xFFD75A, emissive: 0xA87400 }));
     spot.renderOrder = 2; arrow.rotation.x = Math.PI; scene.add(spot, arrow);
@@ -142,6 +181,8 @@ export function createScene(stage, day) {
     // ---------- Aletler ----------
     const tools = {
         su: kit(k => { k.add(tube(0.03, 0.035, 0.42), C.steel, 0, 0.22, 0.16, { r: [0.6, 0, 0] }).add(tube(0.15, 0.09, 0.09), C.white, 0, 0, 0).add(tube(0.13, 0.13, 0.02), C.blue, 0, -0.05, 0); }, glossy),
+        tara: kit(k => { k.add(soft(0.42, 0.07, 0.13, 0.03), C.coral, 0, 0.04, 0).add(tube(0.028, 0.034, 0.3), C.coral, 0.3, 0.09, 0, { r: [0, 0, -1.3] }); for (let i = 0; i < 9; i++) k.add(tube(0.008, 0.005, 0.13, 6), C.steel, -0.18 + i * 0.045, -0.05, 0); }, glossy),
+        kes: kit(k => { for (const s of [-1, 1]) k.add(soft(0.05, 0.4, 0.025, 0.012), C.steel, s * 0.045, -0.12, 0, { r: [0, 0, s * 0.2] }).add(new T.TorusGeometry(0.075, 0.022, 8, 18), C.lilac, s * 0.1, 0.17, 0); k.add(orb(0.028), C.sun, 0, 0.03, 0.02); }, glossy),
         kopuk: kit(k => { k.add(soft(0.34, 0.17, 0.24, 0.07), C.sun, 0, 0, 0).add(soft(0.34, 0.06, 0.24, 0.03), C.leaf, 0, 0.1, 0); for (const [x, z, r] of [[-0.1, 0.06, 0.05], [0.09, 0.08, 0.06], [0.02, -0.07, 0.05], [0.14, -0.05, 0.04]]) k.add(orb(r), C.white, x, -0.09, z); }, painted),
         kurut: kit(k => { k.add(tube(0.11, 0.13, 0.34), C.coral, 0, 0, 0).add(tube(0.075, 0.09, 0.14), C.white, 0, -0.22, 0).add(tube(0.045, 0.05, 0.28), 0xF59A84, 0, 0.1, 0.2, { r: [1.25, 0, 0] }); }, glossy)
     };
@@ -160,7 +201,7 @@ export function createScene(stage, day) {
     const blob = (x, y, z, s) => { dummy.position.set(x, y + 0.018, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(s, 1, s); put(blobs); };
 
     /** Bakım yerindeki hayvanın duruşu */
-    const perch = (need) => need === 'yika' ? { x: tub.x, y: 0.31, z: tub.z + 0.05, turn: 0.95 } : { x: meal.x - 0.16, y: 0.14, z: meal.z + 0.04, turn: Math.PI / 2 };
+    const perch = (need) => need === 'tara' ? { x: desk.x, y: 0.7, z: desk.z + 0.05, turn: 0.95 } : need === 'yika' ? { x: tub.x, y: 0.31, z: tub.z + 0.05, turn: 0.95 } : { x: meal.x - 0.16, y: 0.14, z: meal.z + 0.04, turn: Math.PI / 2 };
     /** Hayvanın yüzey noktalarının ekrandaki yeri; fırça buna göre boyar */
     const spots = (pet) => {
         const r = pet.rig, p = r.mesh.geometry.attributes.position, b = r.mesh.geometry.attributes.aBone; r.mesh.updateMatrixWorld();
@@ -184,44 +225,48 @@ export function createScene(stage, day) {
             camera.updateProjectionMatrix();
         },
         toScreen(x, y, z) { point.set(x, y, z).project(camera); return [(point.x + 1) / 2 * view.w, (1 - point.y) / 2 * view.h]; },
-        come(g) { const o = new Person(scene, OWNERS[g.who % OWNERS.length], 1.1 + (g.who % 3) * 0.03), p = new Pet(scene, g.pet.breed, { care: true }); p.rig.fill(g.pet.dirt, 0, 0); owners.set(g.id, o); pets.set(g.id, p); swing = 1.6; },
+        come(g) { const o = new Person(scene, OWNERS[g.who % OWNERS.length], 1.1 + (g.who % 3) * 0.03), p = new Pet(scene, g.pet.breed, { care: true }); p.rig.fill(g.pet.dirt, 0, 0, g.pet.shag, p.face); owners.set(g.id, o); pets.set(g.id, p); swing = 1.6; },
+        shopper(g) { owners.set(g.id, new Person(scene, OWNERS[g.who % OWNERS.length], 1.1 + (g.who % 3) * 0.03)); swing = 1.6; },
+        sold(g) { burst('coin', g.x, 1.1, g.z - 0.5, 8, 1.4, { g: 6, s: 1, life: 0.9, to: run.me }); api.hearts(g.x, 1.5, g.z, 3); },
+        filled() { const { raf } = shop; burst('star', raf.x, 1.3, raf.z + 0.6, 8, 1.4, { s: 0.2, color: 0xE8B040, life: 0.5 }); },
+        dressed(g) { const p = pets.get(g.id); if (!p) return; p.wear(g.pet.wear, g.pet.tone); const { x, y, z } = p.mesh.position; burst('star', x, y + 0.8, z + 0.2, 8, 1.4, { s: 0.15, color: 0xE8B040, life: 0.6 }); },
         hearts(x, y, z, n = 6) { for (let i = 0; i < few(n); i++) spawn('heart', x + (Math.random() - 0.5) * 0.5, y + Math.random() * 0.2, z + 0.1, { vy: 0.7 + Math.random() * 0.5, vx: (Math.random() - 0.5) * 0.4, life: 1.1 + Math.random() * 0.4, s: 0.2 + Math.random() * 0.1, a: 0 }); },
         paid(g) { const h = run.me; burst('coin', g.x - 0.3, 1.1, g.z, 9, 1.5, { g: 6, s: 1, life: 0.9, to: h }); api.hearts(g.pet.x, 0.8, g.pet.z, 7); burst('star', g.x - 0.3, 1.2, g.z, 6, 1.6, { s: 0.22, color: 0xFFE08A, life: 0.5 }); },
         angry(g) { burst('smoke', g.x, 1.5, g.z, 4, 0.5, { s: 0.35, color: 0x8A8A92 }); },
         /** Fırça: ekrandaki noktanın çevresini o adımın işiyle boyar; temizlenen payı döndürür */
         rub(px, py, dt) {
             const pet = subject(), c = run.care;
-            if (!pet || c.state !== 'yika') return 0;
-            const id = WASH[c.step].id, r = Math.min(view.w, 460) * 0.15 * brush(run.shop), at = spots(pet), a = pet.rig.care.array, f = pet.face; let hit = false;
+            if (!pet || c.state !== 'firca') return 0;
+            const id = STEPS[c.need][c.step].id, r = Math.min(view.w, 460) * 0.15 * brush(run.shop, c.need), at = spots(pet), a = pet.rig.care.array, f = pet.face; let hit = false;
             for (let i = 0; i < pet.rig.soft; i++) {
                 const d = Math.hypot(at[i * 2] - px, at[i * 2 + 1] - py);
                 if (d > r) continue;
                 hit = true;
                 const v = 255 * dt * 5.5 * (1 - (d / r) ** 2 * 0.7), k = i * 4;
-                if (id === 'su') a[k + 2] = Math.min(255, a[k + 2] + v); else if (id === 'kopuk') { a[k + 1] = Math.min(255 * f[i], a[k + 1] + v); a[k] = Math.max(a[k] > 80 ? 80 : 0, a[k] - v * 0.5); } else if (id === 'durula') { a[k + 1] = Math.max(0, a[k + 1] - v); a[k] = Math.max(0, a[k] - v); } else a[k + 2] = Math.max(0, a[k + 2] - v);
+                if (id === 'su') a[k + 2] = Math.min(255, a[k + 2] + v); else if (id === 'kopuk') { a[k + 1] = Math.min(255 * f[i], a[k + 1] + v); a[k] = Math.max(a[k] > 80 ? 80 : 0, a[k] - v * 0.5); } else if (id === 'durula') { a[k + 1] = Math.max(0, a[k + 1] - v); a[k] = Math.max(0, a[k] - v); } else if (id === 'tara') { if (a[k + 3] > 128) a[k + 3] = Math.max(128 * Math.min(1, f[i]), a[k + 3] - v * 0.6); } else if (id === 'kes') a[k + 3] = Math.max(0, a[k + 3] - v * 0.6); else a[k + 2] = Math.max(0, a[k + 2] - v);
             }
             if (hit) pet.rig.care.needsUpdate = true;
             point.set(px / view.w * 2 - 1, 1 - py / view.h * 2, 0.5).unproject(camera).sub(camera.position).normalize();
-            const s = perch('yika'), depth = Math.hypot(camera.position.x - s.x, camera.position.y - 0.7, camera.position.z - s.z) - 0.55;
+            const s = perch(c.need), depth = Math.hypot(camera.position.x - s.x, camera.position.y - s.y - 0.4, camera.position.z - s.z) - 0.55;
             tool = { id, x: camera.position.x + point.x * depth, y: camera.position.y + point.y * depth, z: camera.position.z + point.z * depth, hit, age: 0 };
             return api.part();
         },
         /** O adımın ne kadarı bitti (0..1) */
         part() {
             const pet = subject(), c = run.care;
-            if (!pet || c.state !== 'yika') return 0;
-            const id = WASH[c.step].id, a = pet.rig.care.array, f = pet.face; let sum = 0, all = 0;
-            for (let i = 0; i < pet.rig.soft; i += 2) { const k = i * 4, w = id === 'kopuk' ? f[i] : 1; if (w < 0.3) continue; all += w; sum += id === 'su' ? a[k + 2] / 255 : id === 'kopuk' ? a[k + 1] / 255 : id === 'durula' ? w - Math.max(a[k], a[k + 1]) / 255 : 1 - a[k + 2] / 255; }
+            if (!pet || c.state !== 'firca') return 0;
+            const id = STEPS[c.need][c.step].id, a = pet.rig.care.array, f = pet.face; let sum = 0, all = 0;
+            for (let i = 0; i < pet.rig.soft; i += 2) { const k = i * 4, w = id === 'kopuk' || id === 'tara' || id === 'kes' ? f[i] : 1; if (w < 0.3) continue; all += w; sum += id === 'su' ? a[k + 2] / 255 : id === 'kopuk' ? a[k + 1] / 255 : id === 'durula' ? w - Math.max(a[k], a[k + 1]) / 255 : id === 'tara' ? w * Math.min(1, 2 - a[k + 3] / 127.5 / w) : id === 'kes' ? w - Math.min(w, a[k + 3] / 128) : 1 - a[k + 2] / 255; }
             return all ? sum / all : 0;
         },
         /** Adım bitti: kalan yerler tamamlanır, ışıltı saçılır */
-        stepDone(step, id) {
+        stepDone(need, step, id) {
             const pet = pets.get(id); if (!pet) return;
             const a = pet.rig.care.array, f = pet.face;
-            for (let i = 0; i < pet.rig.soft; i++) { const k = i * 4; if (step === 0) a[k + 2] = 255; else if (step === 1) a[k + 1] = 255 * f[i]; else if (step === 2) a[k] = a[k + 1] = 0; else a[k + 2] = 0; }
+            for (let i = 0; i < pet.rig.soft; i++) { const k = i * 4; if (need === 'tara') a[k + 3] = step ? 0 : 128 * f[i]; else if (step === 0) a[k + 2] = 255; else if (step === 1) a[k + 1] = 255 * f[i]; else if (step === 2) a[k] = a[k + 1] = 0; else a[k + 2] = 0; }
             pet.rig.care.needsUpdate = true; tool = null;
-            const s = perch('yika'); burst('star', s.x, 0.8, s.z + 0.3, 8, 1.7, { s: 0.15, color: 0xE8B040, life: 0.6 });
-            if (step === 2) { pet.shake = 1.1; burst('drop', s.x, 0.8, s.z, 46, 2.6, { g: 9, s: 0.03, life: 0.9 }); }
+            const s = perch(need); burst('star', s.x, s.y + 0.5, s.z + 0.3, 8, 1.7, { s: 0.15, color: 0xE8B040, life: 0.6 });
+            if (need === 'yika' && step === 2) { pet.shake = 1.1; burst('drop', s.x, 0.8, s.z, 46, 2.6, { g: 9, s: 0.03, life: 0.9 }); }
         },
         treasure() { burst('star', 0, 1.5, 0, 30, 3, { s: 0.35, color: 0xFFE08A }); for (let i = 0; i < 5; i++) api.hearts(-2 + i, 0.8, 0.5, 3); },
         /** mode: ready, play, over */
@@ -230,18 +275,31 @@ export function createScene(stage, day) {
             for (const m of [blobs, leash, ...Object.values(kinds)]) m.count = 0;
             // Kamera: dükkân görünüşü ya da bakım yakın çekimi
             const [mx, mz] = between(h, mid);
-            if (c) { const s = STATIONS[c.need], w = c.need === 'yika', wide = Math.max(1, 0.62 / camera.aspect), z = (w ? 2.85 : 3.3) * wide; eye.set(s.x + (w ? 0.45 : 0.25), (w ? 1.75 : 1.6) * wide ** 0.6, s.z + z); point.set(s.x + (w ? 0.02 : 0.08), w ? 0.42 : 0.24, s.z); }
-            else { const x = ready ? Math.sin(t * 0.25) * 0.7 : mx * 0.3, z = (ready ? 0 : mz * 0.14) - 0.75; eye.set(x, view.back * 0.8 + 0.2, view.back * 0.6 + z); point.set(x, 0.2, z); }
+            if (c) { const s = STATIONS[c.need], w = c.need !== 'besle', high = c.need === 'tara' ? 0.36 : 0, wide = Math.max(1, 0.62 / camera.aspect), z = (w ? 2.85 : 3.3) * wide; eye.set(s.x + (w ? 0.45 : 0.25), (w ? 1.75 : 1.6) * wide ** 0.6 + high, s.z + z); point.set(s.x + (w ? 0.02 : 0.08), (w ? 0.42 : 0.24) + high, s.z); }
+            else { const x = ready ? Math.sin(t * 0.25) * 0.7 : mx * 0.3, z = Math.max(-0.75, Math.min(B - 5.45, ready ? -0.75 + (B - 4.7) * (0.5 - Math.cos(t * 0.3) * 0.5) : mz - 0.6)); eye.set(x, view.back * 0.8 + 0.2, view.back * 0.6 + z); point.set(x, 0.2, z); }
             const e = first ? 1 : 1 - Math.exp(-dt * (c ? 4.6 : 4)); from.lerp(eye, e); aim.lerp(point, e); first = false;
             camera.position.copy(from); camera.lookAt(aim); right.set(1, 0, 0).applyQuaternion(camera.quaternion); up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+            sun.position.set(-4.5, 10, 5.5 + aim.z); sun.target.position.set(0, 0, aim.z);
             swing = Math.max(0, swing - dt); door.rotation.y = Math.sin(Math.min(1, swing / 0.8) * Math.PI / 2) * 1.35;
             waterMap.offset.set(t * 0.02, Math.sin(t * 0.5) * 0.04); beam.material.opacity = 0.3 + Math.sin(t * 0.3) * 0.04;
 
             // Bakıcı
             keeper.mesh.position.set(mx, 0, mz); keeper.mesh.rotation.y = face(keeper, ready ? 0 : Math.atan2(h.dx, h.dz), Math.min(1, dt * 13)); keeper.mesh.visible = !c;
-            keeper.update(dt, { speed: h.pace, act: mode === 'over' ? 'sevin' : h.lead ? 'tut' : 'dur' }); if (!c) blob(mx, 0, mz, 0.95);
+            keeper.update(dt, { speed: h.pace, act: mode === 'over' ? 'sevin' : run.box ? 'tasi' : h.lead ? 'tut' : 'dur' }); if (!c) blob(mx, 0, mz, 0.95);
+            const ky = keeper.mesh.rotation.y; carton.visible = Boolean(run.box) && !c; carton.position.set(mx + Math.sin(ky) * 0.42, 0.78, mz + Math.cos(ky) * 0.42); carton.rotation.y = ky;
             // Müşteriler ve hayvanları
             const live = new Set();
+            if (goods) {
+                for (const m of Object.values(goods)) m.count = 0;
+                const { raf } = shop, top = shelfRoom(run.shop);
+                Object.keys(goods).forEach((id, row) => { for (let i = 0; i < run.stock[id]; i++) { dummy.position.set(raf.x + 1.3 - 2.6 * (i + 0.5) / top, 0.35 + row * 0.32, raf.z + 0.38 - row * 0.4); dummy.rotation.set(0, (i % 2 - 0.5) * 0.24, 0); dummy.scale.setScalar(1.2); put(goods[id]); } });
+                for (const s of run.shoppers) {
+                    live.add(s.id); const o = owners.get(s.id); if (!o) continue;
+                    const [x, z] = between(s, mid); o.mesh.position.set(x, 0, z); o.mesh.rotation.y = face(o, Math.atan2(s.dx, s.dz), Math.min(1, dt * 9)); o.update(dt, { speed: s.pace, act: s.has ? 'tut' : s.pace ? 'dur' : 'bekle' }); blob(x, 0, z, 0.9);
+                    if (s.has) { const y = o.mesh.rotation.y; dummy.position.set(x + Math.cos(y) * 0.26 + Math.sin(y) * 0.3, 0.6, z - Math.sin(y) * 0.26 + Math.cos(y) * 0.3); dummy.rotation.set(0, y, 0); dummy.scale.setScalar(0.95); put(goods[s.buys]); }
+                }
+                for (const m of Object.values(goods)) { m.visible = m.count > 0; if (m.count) fresh(m.instanceMatrix, m.count * 16); }
+            }
             for (const g of run.guests) {
                 live.add(g.id);
                 const o = owners.get(g.id), p = pets.get(g.id), q = g.pet; if (!o || !p) continue;
@@ -253,20 +311,21 @@ export function createScene(stage, day) {
                 if (p.hop < 1) { p.hop = Math.min(1, p.hop + dt * 2.6); const k = p.hop, s = k * k * (3 - 2 * k); p.mesh.position.set(p.hx + (tx - p.hx) * s, p.hy + (ty - p.hy) * s + Math.sin(k * Math.PI) * 0.55, p.hz + (tz - p.hz) * s); if (p.hop >= 1 && at && c.need === 'yika') burst('drop', tx, 0.55, tz, 22, 1.7, { g: 8, s: 0.028, life: 0.7 }); } else p.mesh.position.set(tx, ty, tz);
                 p.mesh.rotation.y = face(p, at ? at.turn : Math.atan2(q.dx, q.dz), Math.min(1, dt * 10));
                 p.shake = Math.max(0, (p.shake || 0) - dt); p.joy = Math.max(0, (p.joy || 0) - dt);
-                const act = p.shake ? 'silkelen' : p.joy ? 'sevin' : at ? c.need === 'yika' ? 'yikan' : c.state === 'ye' ? 'ye' : 'dur' : q.with === 'owner' && g.state === 'bekle' && !q.pace ? 'otur' : 'dur';
-                p.update(dt, { act, speed: at ? 0 : q.pace, nod: at && c.need === 'besle' && c.state !== 'ye' ? 0.35 : 0, look: at && c.need === 'yika' ? Math.sin(t * 0.6) * 0.35 : 0 });
+                const act = p.shake ? 'silkelen' : p.joy || (at && c.state === 'poz') ? 'sevin' : at ? c.need !== 'besle' ? 'yikan' : c.state === 'ye' ? 'ye' : 'dur' : q.with === 'owner' && g.state === 'bekle' && !q.pace ? 'otur' : 'dur';
+                p.update(dt, { act, speed: at ? 0 : q.pace, nod: at && c.need === 'besle' && c.state !== 'ye' ? 0.35 : 0, look: at && c.need !== 'besle' ? Math.sin(t * 0.6) * 0.35 : 0 });
                 if (!at) blob(p.mesh.position.x, 0, p.mesh.position.z, 0.85 * p.size);
                 // Tasma ipi: ortası hafif sarkan kısa parçalar
                 if (!at && !(p.hop < 1)) { const by = q.with === 'me' ? keeper : g.state === 'bekle' ? null : o; if (by) { const a = by.mesh.position, ry = by.mesh.rotation.y, A = [a.x + Math.cos(ry) * 0.3 + Math.sin(ry) * 0.16, 0.72, a.z - Math.sin(ry) * 0.3 + Math.cos(ry) * 0.16], B = [p.mesh.position.x + Math.sin(p.turn) * 0.16, p.f.B * p.size + 0.1, p.mesh.position.z + Math.cos(p.turn) * 0.16]; let u = A; for (let i = 1; i <= 6; i++) { const k = i / 6, v = [0, 1, 2].map(n => A[n] + (B[n] - A[n]) * k - (n === 1 ? Math.sin(k * Math.PI) * 0.16 : 0)); dummy.position.set((u[0] + v[0]) / 2, (u[1] + v[1]) / 2, (u[2] + v[2]) / 2); dummy.scale.set(0.022, 0.022, Math.hypot(v[0] - u[0], v[1] - u[1], v[2] - u[2]) * 1.06); dummy.lookAt(...v); put(leash); u = v; } } }
                 if (q.dirt > 0.4 && q.pace > 0.5 && Math.random() < dt * 3) spawn('smoke', p.mesh.position.x, 0.1, p.mesh.position.z, { vy: 0.2, life: 0.5, s: 0.16, color: 0x8A6A48 });
             }
-            for (const [id, o] of owners) if (!live.has(id)) { o.dispose(); pets.get(id).dispose(); owners.delete(id); pets.delete(id); }
+            for (const [id, o] of owners) if (!live.has(id)) { o.dispose(); pets.get(id)?.dispose(); owners.delete(id); pets.delete(id); }
 
             // Aletler ve bakım etkileri
             for (const m of Object.values(tools)) m.visible = false;
-            if (tool && c?.state === 'yika' && (tool.age += dt) < 0.25) {
-                const m = tools[tool.id], s = perch('yika'); m.visible = true;
-                const shower = tool.id === 'su' || tool.id === 'durula'; m.position.set(tool.x, tool.y + (shower ? 0.34 : tool.id === 'kurut' ? 0.3 : 0), tool.z + (shower ? 0.1 : 0)); m.rotation.set(shower ? -0.35 : tool.id === 'kurut' ? -0.5 : 0.7, 0, tool.id === 'kopuk' ? Math.sin(t * 22) * 0.18 : 0);
+            if (tool && c?.state === 'firca' && (tool.age += dt) < 0.25) {
+                const m = tools[tool.id], s = perch(c.need), hair = tool.id === 'tara' || tool.id === 'kes'; m.visible = true;
+                const shower = tool.id === 'su' || tool.id === 'durula'; m.position.set(tool.x, tool.y + (shower ? 0.34 : tool.id === 'kurut' ? 0.3 : 0), tool.z + (shower ? 0.1 : 0)); m.rotation.set(shower ? -0.35 : tool.id === 'kurut' ? -0.5 : 0.7, 0, tool.id === 'kopuk' ? Math.sin(t * 22) * 0.18 : tool.id === 'kes' ? 0.5 + Math.sin(t * 26) * 0.16 : 0);
+                if (dt && hair && tool.hit && Math.random() < (tool.id === 'kes' ? 0.7 : 0.35)) spawn('tuft', tool.x + (Math.random() - 0.5) * 0.25, tool.y - 0.05, tool.z, { vx: (Math.random() - 0.5) * 0.9, vy: 0.5 + Math.random() * 0.5, vz: 0.3, g: 2.6, life: 1.3, s: 0.014 + Math.random() * 0.016, color: FUR[c.guest.pet.breed] });
                 if (dt && shower) for (let i = 0; i < few(4); i++) spawn('drop', m.position.x + (Math.random() - 0.5) * 0.2, m.position.y - 0.06, m.position.z + (Math.random() - 0.5) * 0.16, { vy: -2.4, vz: -0.9, vx: (Math.random() - 0.5) * 0.4, g: 5, s: 0.02, long: 2.4, life: 0.34 });
                 if (dt && tool.id === 'kopuk' && tool.hit && Math.random() < 0.4) spawn('bubble', tool.x + (Math.random() - 0.5) * 0.3, tool.y, tool.z, { vy: 0.35 + Math.random() * 0.4, vx: (Math.random() - 0.5) * 0.4, life: 1.5, s: 0.06 + Math.random() * 0.12 });
                 if (dt && tool.id === 'kurut') { if (Math.random() < 0.5) spawn('smoke', m.position.x, m.position.y - 0.28, m.position.z, { vy: -0.7, vz: -0.8, vx: (Math.random() - 0.5) * 0.5, life: 0.4, s: 0.22, color: 0xFFF6E4 }); if (tool.hit && Math.random() < 0.12) spawn('star', tool.x, tool.y - 0.1, tool.z, { vy: 0.4, life: 0.5, s: 0.16, color: 0xFFF2B0 }); }
@@ -283,7 +342,7 @@ export function createScene(stage, day) {
 
             // Nereye gidileceği
             const goal = mode === 'play' ? run.advice() : null; spot.visible = arrow.visible = Boolean(goal);
-            if (goal) { spot.position.set(goal.x, 0.02, goal.z); spot.scale.setScalar(1 + Math.sin(t * 5) * 0.08); arrow.position.set(goal.x, (h.lead && h.lead.needs.length ? 1.15 : 2.15) + Math.sin(t * 5) * 0.08, goal.z); arrow.rotation.y = t * 2; }
+            if (goal) { spot.position.set(goal.x, 0.02, goal.z); spot.scale.setScalar(1 + Math.sin(t * 5) * 0.08); arrow.position.set(goal.x, (goal.low || (h.lead && h.lead.needs.length) ? 1.15 : 2.15) + Math.sin(t * 5) * 0.08, goal.z); arrow.rotation.y = t * 2; }
 
             // Parçacıklar
             for (let i = parts.length - 1; i >= 0; i--) {
@@ -293,8 +352,8 @@ export function createScene(stage, day) {
                 if (q.g && q.y < 0.03) { q.y = 0.03; q.vy *= -0.3; q.vx *= 0.6; q.vz *= 0.6; }
                 const k = q.life / q.all, s = q.s * (q.kind === 'smoke' ? 1.7 - k : q.kind === 'bubble' ? Math.min(1, (1 - k) * 5) * (k < 0.05 ? 1.4 : 1) : Math.min(1, k * 3));
                 dummy.position.set(q.x, q.y, q.z);
-                if (q.kind === 'drop') { dummy.rotation.set(0, 0, 0); dummy.scale.set(s, s * (q.long || 1.2), s); } else if (q.kind === 'coin' || q.kind === 'crumb') { dummy.rotation.set(q.a + t * 6, q.a, 1.2); dummy.scale.setScalar(s); } else { dummy.quaternion.copy(camera.quaternion); if (q.kind === 'star') dummy.rotateZ(q.a + t * 2); dummy.scale.setScalar(s); }
-                put(kinds[q.kind], q.kind === 'smoke' || q.kind === 'star' ? q.color : undefined);
+                if (q.kind === 'drop') { dummy.rotation.set(0, 0, 0); dummy.scale.set(s, s * (q.long || 1.2), s); } else if (q.kind === 'tuft') { dummy.rotation.set(q.a + t * 2, q.a, 0); dummy.scale.set(s * 2.6, s * 0.6, s); } else if (q.kind === 'coin' || q.kind === 'crumb') { dummy.rotation.set(q.a + t * 6, q.a, 1.2); dummy.scale.setScalar(s); } else { dummy.quaternion.copy(camera.quaternion); if (q.kind === 'star') dummy.rotateZ(q.a + t * 2); dummy.scale.setScalar(s); }
+                put(kinds[q.kind], q.kind === 'smoke' || q.kind === 'star' || q.kind === 'tuft' ? q.color : undefined);
             }
             for (const m of [blobs, leash, ...Object.values(kinds)]) { m.visible = m.count > 0; if (m.count) { fresh(m.instanceMatrix, m.count * 16); if (m.instanceColor) fresh(m.instanceColor, m.count * 3); } }
             renderer.render(scene, camera);

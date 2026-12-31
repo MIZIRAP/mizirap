@@ -104,26 +104,26 @@ export function sculpt({ prims, paint, extras = [], cell = 0.028, fluff = 0 }) {
 }
 
 // ---------- Kemikle oynayan gövde ----------
-// aBone: iki kemik ve ilkinin payı; pay 2 ise parça parlak ve sert (göz, burun). aCare: çamur, köpük, ıslaklık
-const HEAD = `attribute vec3 aBone; attribute vec4 aCare; uniform mat4 uBones[${BONES}]; varying vec3 vCare; varying vec3 vRest; varying float vHard;
+// aBone: iki kemik ve ilkinin payı; pay 2 ise parça parlak ve sert (göz, burun). aCare: çamur, köpük, ıslaklık, uzamış ve dolaşmış tüy
+const HEAD = `attribute vec3 aBone; attribute vec4 aCare; uniform mat4 uBones[${BONES}]; varying vec4 vCare; varying vec3 vRest; varying float vHard;
 float bump3(vec3 p) { return sin(p.x * 61. + sin(p.y * 47.) * 1.7) * sin(p.y * 53. + sin(p.z * 59.) * 1.6) * sin(p.z * 57. + 1.3); }`;
-const POSE = 'mat4 pose = uBones[int(aBone.x)]; if (aBone.z < 1.) pose = pose * aBone.z + uBones[int(aBone.y)] * (1. - aBone.z); float foamy = aCare.y * (.75 + .5 * bump3(position * .72)); vec3 grown = position + normal * (foamy * .05 - aCare.z * .006) * step(aBone.z, 1.5);';
+const POSE = 'mat4 pose = uBones[int(aBone.x)]; if (aBone.z < 1.) pose = pose * aBone.z + uBones[int(aBone.y)] * (1. - aBone.z); float foamy = aCare.y * (.75 + .5 * bump3(position * .72)); float tuft = aCare.w * (.35 + .65 * pow(abs(bump3(position * .62 + .3)), .55)); vec3 grown = position + (normal * (foamy * .05 - aCare.z * .006 + tuft * .062) - vec3(0., tuft * .026, 0.)) * step(aBone.z, 1.5);';
 function skin(material, uniforms, depth) {
     material.onBeforeCompile = (s) => {
         s.uniforms.uBones = uniforms.bones; s.uniforms.uFur = uniforms.fur;
         s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${HEAD}`);
         if (depth) { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `${POSE} vec3 transformed = (pose * vec4(grown, 1.)).xyz;`); return; }
-        s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `${POSE} vec3 objectNormal = normalize(mat3(pose) * normal + vec3(bump3(position), bump3(position.yzx), bump3(position.zxy)) * foamy * .55); vCare = aCare.xyz; vRest = position; vHard = step(1.5, aBone.z);`)
+        s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', `${POSE} vec3 objectNormal = normalize(mat3(pose) * normal + vec3(bump3(position), bump3(position.yzx), bump3(position.zxy)) * (foamy * .55 + aCare.w * .75)); vCare = aCare; vRest = position; vHard = step(1.5, aBone.z);`)
             .replace('#include <begin_vertex>', 'vec3 transformed = (pose * vec4(grown, 1.)).xyz;');
         s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vCare; varying vec3 vRest; varying float vHard; uniform float uFur;
+varying vec4 vCare; varying vec3 vRest; varying float vHard; uniform float uFur;
 float h3(vec3 p) { p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float n3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`)
             .replace('#include <color_fragment>', `#include <color_fragment>
 float soft = 1. - vHard; vec3 rp = vRest;
 // İnce tüy çizgileri, çamur lekesi, ıslak koyuluk, köpük
 float strand = n3(rp * vec3(150., 34., 60.)) * .6 + n3(rp * vec3(60., 40., 150.)) * .4;
-diffuseColor.rgb *= 1. + (strand - .5) * uFur * soft;
+diffuseColor.rgb *= 1. + (strand - .5) * (uFur + vCare.w * .75) * soft; diffuseColor.rgb *= 1. - vCare.w * .2 * n3(rp * 24.) * soft;
 float grime = clamp(vCare.x * 1.7 * smoothstep(.25, .62, n3(rp * 13.) * .7 + n3(rp * 31.) * .3 + vCare.x * .18), 0., 1.) * soft;
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .075, .035) * (.8 + strand * .5), grime * .9);
 diffuseColor.rgb *= 1. - vCare.z * .34 * soft;
@@ -167,7 +167,7 @@ export class Rig {
             if (up >= 0) this.bones[i].multiplyMatrices(this.bones[up], OUT); else this.bones[i].copy(OUT);
         }
     }
-    /** Bütün gövdenin bakım durumu (0..1): çamur, köpük, ıslaklık */
-    fill(mud, foam, wet) { const a = this.care.array; for (let i = 0; i < a.length; i += 4) { a[i] = mud * 255; a[i + 1] = foam * 255; a[i + 2] = wet * 255; } this.care.needsUpdate = true; }
+    /** Bütün gövdenin bakım durumu (0..1): çamur, köpük, ıslaklık, uzamış tüy. face: yüzü açık bırakan pay */
+    fill(mud, foam, wet, shag = 0, face = null) { const a = this.care.array; for (let i = 0; i < a.length; i += 4) { a[i] = mud * 255; a[i + 1] = foam * 255; a[i + 2] = wet * 255; a[i + 3] = shag * 255 * (face ? face[i >> 2] : 1); } this.care.needsUpdate = true; }
     dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.customDepthMaterial.dispose(); }
 }
