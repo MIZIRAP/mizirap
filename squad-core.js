@@ -7,7 +7,7 @@ export const STEP = 1 / 60;
 export const PER_TIER = 30;
 export const MAX_MEN = 400;
 export const TIERS = ['kolay', 'orta', 'zor', 'usta'];
-const STEER = 9;                // yana en çok hız
+export const STEER = 9;                // yana en çok hız
 const VIEW = 17;                // düşmanın uyanma uzaklığı
 
 // ---------- Silahlar ----------

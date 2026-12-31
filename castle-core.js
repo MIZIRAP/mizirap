@@ -4,11 +4,11 @@
 export const TIERS = ['kolay', 'orta', 'zor', 'usta'];
 export const PER_TIER = 10;
 export const STEP = 1 / 30;
-export const FIELD = { x: 8.2, top: 3.4, bottom: 27.5 };
+export const FIELD = { x: 7.1, top: 3.4, bottom: 27.5 };
 export const CASTLE_HP = 20;
 export const REST = 9;              // iki dalga arası saniye
 export const SPOT = 1.05;           // ödeme alanının yarıçapı
-export const HERO = { range: 5.4, damage: 4, rate: 2.3, speed: 5.4, hp: 60, prices: [30, 60, 105, 170, 260] };
+export const HERO = { range: 5.4, damage: 4, rate: 2.3, speed: 5.4, grip: 16, hp: 60, prices: [30, 60, 105, 170, 260] };
 export const BOSSES = { kolay: 'Kemik Bey', orta: 'Mezar Bekçisi', zor: 'Buz Kemik', usta: 'Kor Büyücü' };
 
 /** Yapılar: her düzey sıradaki fiyatla alınır, güç düzeyle artar */
@@ -178,6 +178,12 @@ export function buildLevel(tier, section, hard = 1) {
     const paths = map.map(points => makePath(points.map(([x, z]) => [x * flip, z])));
     return { tier, section, global: g, hard, paths, boss: section % 5 === 0, start: 24 + Math.min(20, g), pads: placePads(paths, roster(g), rnd), waves: makeWaves(g, section, paths.length, rnd) };
 }
+/** Nesnenin iki adım arasındaki yeri; k: 0 önceki adım, 1 son adım */
+export function between(o, k, out) {
+    const fresh = o.px === undefined;
+    out.x = fresh ? o.x : o.px + (o.x - o.px) * k; out.z = fresh ? o.z : o.pz + (o.z - o.pz) * k; out.y = o.y === undefined ? 0 : o.py === undefined ? o.y : o.py + (o.y - o.py) * k;
+    return out;
+}
 export const starsFor = (hp) => hp >= CASTLE_HP * 0.85 ? 3 : hp >= CASTLE_HP * 0.5 ? 2 : 1;
 
 export class Run {
@@ -186,7 +192,7 @@ export class Run {
         this.time = 0; this.hp = CASTLE_HP; this.coins = level.start; this.kills = 0; this.over = false; this.won = false;
         this.wave = 0; this.rest = 14; this.queue = []; this.ids = 0;
         this.foes = []; this.shots = []; this.drops = []; this.men = [];
-        this.hero = { x: 0, z: 6.5, dx: 0, dz: -1, vx: 0, vz: 0, moving: false, level: 0, hp: HERO.hp, hurt: 9, down: 0, next: 0, aim: null, shotAt: -9 };
+        this.hero = { x: 0, z: 6.5, dx: 0, dz: -1, vx: 0, vz: 0, ux: 0, uz: 0, moving: false, level: 0, hp: HERO.hp, hurt: 9, down: 0, next: 0, aim: null, shotAt: -9 };
         this.pads = level.pads.map(p => ({ ...p, next: 0, stock: 0, stand: 0, shotAt: -9, builtAt: -9, aim: 0 }));
         this.pads.filter(p => p.kind === 'kisla').forEach(p => { p.post = this.nearest(p.x, p.z - 0.4); });
     }
@@ -268,6 +274,9 @@ export class Run {
         if (this.over) return;
         const dt = STEP;
         this.time += dt;
+        // Ekran iki adım arasını çizebilsin diye önceki yerler saklanır
+        for (const list of [this.foes, this.men, this.drops, this.shots]) for (const o of list) { o.px = o.x; o.pz = o.z; o.py = o.y; }
+        this.hero.px = this.hero.x; this.hero.pz = this.hero.z;
         if (this.wave < this.level.waves.length && !this.queue.length && !this.foes.length || this.wave === 0) {
             if (this.rest <= 0) { this.rest = REST; this.say('clear', { n: this.wave }); }
             this.rest -= dt;
@@ -294,12 +303,16 @@ export class Run {
     stepHero(dt) {
         const h = this.hero;
         h.hurt += dt;
-        if (h.down > 0) { h.down -= dt; h.moving = false; if (h.down <= 0) { h.hp = HERO.hp; h.x = 0; h.z = 5; this.say('rise'); } return; }
-        const pace = Math.hypot(h.vx, h.vz);
-        h.moving = pace > 0.12;
+        if (h.down > 0) { h.down -= dt; h.moving = false; if (h.down <= 0) { h.hp = HERO.hp; h.x = h.px = 0; h.z = h.pz = 5; h.ux = h.uz = 0; this.say('rise'); } return; }
+        // Bir anda fırlamaz, bir anda çakılmaz: hız kısa sürede istenen yöne döner
+        const grip = Math.min(1, HERO.grip * dt);
+        h.ux += (h.vx - h.ux) * grip; h.uz += (h.vz - h.uz) * grip;
+        const pace = Math.hypot(h.ux, h.uz);
+        h.pace = pace; h.moving = pace > 0.06;
+        if (!h.moving) h.ux = h.uz = 0;
         if (h.moving) {
-            h.x += h.vx * HERO.speed * dt; h.z += h.vz * HERO.speed * dt;
-            h.dx = h.vx / pace; h.dz = h.vz / pace;
+            h.x += h.ux * HERO.speed * dt; h.z += h.uz * HERO.speed * dt;
+            if (pace > 0.15) { h.dx = h.ux / pace; h.dz = h.uz / pace; }
             // Dikili yapıların içinden geçilmez
             for (const p of this.pads) if (p.level && p.kind !== 'egitim') { const d = dist(h.x, h.z, p.x, p.z - 1.05); if (d < 0.95) { const k = d || 1; h.x = p.x + (h.x - p.x) / k * 0.95; h.z = p.z - 1.05 + (h.z - p.z + 1.05) / k * 0.95; } }
             h.x = Math.max(-FIELD.x, Math.min(FIELD.x, h.x)); h.z = Math.max(FIELD.top, Math.min(FIELD.bottom, h.z));

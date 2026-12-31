@@ -1,8 +1,8 @@
 // Kale Nöbeti'nin sahnesi: dünya, kale, yapılar, kalabalıklar, mermiler ve etkiler. Kurallar castle-core.js dosyasındadır.
 // Kuleler burada parça parça kurulur; karakterler ve çevre KayKit modelleridir (Kay Lousberg, CC0, squad-models.js).
 import * as T from "./assets/vendor/three-lite.js";
-import { BUILDS, FOES, HERO, along, rng } from "./castle-core.js";
-import { Crowd, frameOf, models } from "./squad-models.js";
+import { BUILDS, FOES, HERO, along, between, rng } from "./castle-core.js";
+import { Crowd, Motion, frameOf, fresh, gaitOf, models } from "./squad-models.js";
 import { Kit, blobMaterial, flat, grainTexture, studio, tuftGeometry, weather } from "./game-light.js";
 import { LEVELS as DETAIL, dressed, getRenderer, glowMap, ground, repainted, smokeMap } from "./squad-scene.js";
 
@@ -117,6 +117,7 @@ function paintPad(b, pad, price, rich) {
     b.map.needsUpdate = true;
 }
 
+const MODEL = { er: 'minion', hizli: 'rogue', kalkan: 'warrior', dev: 'warrior', sifaci: 'sorcerer', bey: 'warrior' };
 let quality = 0;                // yavaş telefonda düşer ve o oturumda düşük kalır
 
 export function createScene(stage, level) {
@@ -166,7 +167,7 @@ export function createScene(stage, level) {
     const size = (name) => { const g = props[name]; g.computeBoundingBox(); const q = g.boundingBox; return { x: Math.max(-q.min.x, q.max.x), y: q.max.y, z: Math.max(-q.min.z, q.max.z) }; };
     const decor = new Map(), plant = (list, x, z, side = 0) => { const [name, a, b] = list[Math.floor(rnd() * list.length)], s = a + (b - a) * rnd(), { x: x0, y: y0, z: z0 } = size(name), wide = Math.max(x0, z0) * s, tall = y0 * s; x += side * wide; if (offPath(x, z) < wide + 1.7 || (side && z > 4 && level.paths.some(p => p.list.some(q => Math.abs(q[0] - x) < wide + 1 && q[1] < z && z - q[1] < wide + tall * 0.75)))) return; if (!decor.has(name)) decor.set(name, []); decor.get(name).push([x, z, rnd() * 6.28, s]); };
     // Kenarda sık, içeride seyrek; oyunu örtmesin diye alt kenarda alçak
-    for (let i = 0; i < 420 && decor.size < 99; i++) { const x = (rnd() * 2 - 1) * 9.6, z = 1 + rnd() * 29; if ((Math.abs(x) > 6.6 || rnd() < 0.2) && offPath(x, z) > 2.1 && offPad(x, z) > 2.3 && !level.pads.some(p => Math.abs(p.x - x) < 1.9 && z > p.z && z - p.z < 3.6) && !(Math.abs(x) < 4.6 && z < 5)) { let free = true; for (const l of decor.values()) for (const q of l) if (Math.hypot(q[0] - x, q[1] - z) < 1.25) free = false; if (free) plant(land.near, x, z); } }
+    for (let i = 0; i < 420 && decor.size < 99; i++) { const x = (rnd() * 2 - 1) * 9.6, z = 1 + rnd() * 29; if ((Math.abs(x) > 7.9 || (Math.abs(x) < 6.6 && rnd() < 0.2)) && offPath(x, z) > 2.1 && offPad(x, z) > 2.3 && !level.pads.some(p => Math.abs(p.x - x) < 1.9 && z > p.z && z - p.z < 3.6) && !(Math.abs(x) < 4.6 && z < 5)) { let free = true; for (const l of decor.values()) for (const q of l) if (Math.hypot(q[0] - x, q[1] - z) < 1.25) free = false; if (free) plant(land.near, x, z); } }
     for (const side of [-1, 1]) for (let z = -6; z < 36; z += 2.7) plant(land.far, side * (9.6 + rnd() * 1.4), z, side);
     for (let x = -15; x < 16; x += 3.1) { plant(land.far, x, -6.5 - rnd() * 3); if (offPath(x, 34) > 3.4) plant(land.near, x, 33.5 + rnd() * 2); }
     for (const [name, list] of decor) { const m = many(land.repaint?.[name] ? repainted(name, ...land.repaint[name]) : props[name], painted, list.length, { shadow: true }); m.receiveShadow = true; for (const [x, z, turn, s] of list) put(m, pose(x, 0, z, turn, s)); }
@@ -226,6 +227,7 @@ export function createScene(stage, level) {
     guide.castShadow = marker.castShadow = true; scene.add(guide, marker);
     const reach = new T.Mesh(keep(new T.RingGeometry(0.985, 1, 72).rotateX(-Math.PI / 2)), plain({ color: 0xffffff, transparent: true, opacity: 0.42, depthWrite: false })); reach.scale.setScalar(HERO.range); reach.renderOrder = 2; scene.add(reach);
 
+    const spotA = {}, spotB = {}, heroMove = new Motion();
     let now = 0, shake = 0, view = { w: 1, h: 1, back: 16 }, lookX = 0, lookZ = 9, glide = 0, doorHit = 0;
     const bits = [], puffs = [], flares = [], waves = [], bolts = [], dying = [], point = new T.Vector3();
     const few = (n) => calm.matches ? Math.ceil(n / 3) : quality > 1 ? Math.ceil(n * 0.6) : n;
@@ -275,14 +277,15 @@ export function createScene(stage, level) {
         rise() { wave(0, 5, 2.4, 0x7FD0FF, 0.6); flare(0, 0.7, 5, 3.4, 0x7FD0FF, 0.4, 0.9); },
         treasure() { scatter('coin', 0, 2, 3, 30, 5); for (let k = 0; k < 3; k++) wave(0, 3, 3 + k * 2, 0xFFD88A, 0.6 + k * 0.2); },
         /** mode: 'ready' tanıtım gezintisi, 'play' oyun, 'won' kutlama */
-        draw(run, dt, mode, hint) {
+        draw(run, dt, mode, hint, mid = 1) {
             now += dt;
-            const t = now, h = run.hero, tour = mode === 'ready';
+            // Kurallar saniyede 30 adım işler; çizim iki adımın arasını gösterir ki 60 ve 120 Hz ekranda da akıcı olsun
+            const t = now, real = run.hero, h = { ...real, ...between(real, mid, spotA) }, tour = mode === 'ready';
             for (const m of [blobs, clouds, glows, smokes, rings, beams, bars, arrows, balls, shards, coins, bones, skulls, chips]) m.count = 0;
             shake = Math.max(0, shake - dt * 1.8); doorHit = Math.max(0, doorHit - dt * 3);
             // Kamera okçuyu izler; başlamadan önce yol boyunca ağır ağır gezer
             glide += dt;
-            const toX = tour ? 0 : mode === 'won' ? 0 : Math.max(-2.6, Math.min(2.6, h.x * 0.5)), toZ = tour ? 9.5 - Math.cos(glide * 0.22) * 5.2 : mode === 'won' ? 5.5 : Math.max(5.2, Math.min(23, h.z - 0.6)), ease = Math.min(1, dt * (tour ? 1.6 : 4.2));
+            const toX = tour ? 0 : mode === 'won' ? 0 : h.x - Math.max(-3.7, Math.min(3.7, h.x * 0.55)), toZ = tour ? 9.5 - Math.cos(glide * 0.22) * 5.2 : mode === 'won' ? 5.5 : Math.max(5.2, Math.min(23, h.z - 0.6)), ease = Math.min(1, dt * (tour ? 1.6 : 4.2));
             if (!dt && glide === 0) { lookX = toX; lookZ = toZ; }
             lookX += (toX - lookX) * ease; lookZ += (toZ - lookZ) * ease;
             const b = view.back, jolt = () => (Math.random() - 0.5) * shake * 0.22;
@@ -326,9 +329,9 @@ export function createScene(stage, level) {
             hero.begin();
             const aiming = h.aim && run.time - h.shotAt < 0.7 && !run.over, yaw = aiming ? Math.atan2(h.aim.x - h.x, h.aim.z - h.z) : Math.atan2(h.dx, h.dz);
             api.yaw = api.yaw === undefined ? yaw : api.yaw + Math.atan2(Math.sin(yaw - api.yaw), Math.cos(yaw - api.yaw)) * Math.min(1, dt * 14);
-            const clip = h.down > 0 ? 'die' : mode === 'won' ? 'cheer' : h.moving ? 'run' : aiming ? 'stand' : 'idle', flashing = h.hurt < 0.12;
+            const clip = h.down > 0 ? 'die' : mode === 'won' ? 'cheer' : h.moving && mode === 'play' ? 'run' : aiming ? 'stand' : 'idle', step = gaitOf('ranger', (h.pace || 0) * HERO.speed, 0.62).rate, flashing = h.hurt < 0.12;
             blob(h.x, h.z, 1.15);
-            hero.add(pose(h.x, 0, h.z, mode === 'won' ? 0 : api.yaw, 0.62), frameOf(hero.clips[clip], h.down > 0 ? 4 - h.down : t * (h.moving ? 1.75 : 1)), flashing ? 0.16 : 0, 1, flashing ? 0.6 : 1, flashing ? 0.6 : 1);
+            hero.add(pose(h.x, 0, h.z, mode === 'won' ? 0 : api.yaw, 0.62), heroMove.go(hero.clips, clip, clip === 'run' ? Math.max(0.8, step) : 1, dt, clip === 'die' ? 0.08 : 0.15).at(), flashing ? 0.16 : 0, 1, flashing ? 0.6 : 1, flashing ? 0.6 : 1);
             hero.end();
             reach.visible = !tour && h.down <= 0 && mode === 'play'; reach.position.set(h.x, 0.06, h.z);
             if (h.hp < HERO.hp && h.down <= 0) hpBar(h.x, 1.75, h.z, 1.1, h.hp / HERO.hp, 0x5BE07A);
@@ -340,30 +343,33 @@ export function createScene(stage, level) {
 
             // Askerler ve düşmanlar
             men.begin();
-            for (const m of run.men) { blob(m.x, m.z, 0.85); men.add(pose(m.x, 0, m.z, Math.atan2(m.dx, m.dz), 0.46), frameOf(m.moving ? men.clips.run : m.foe ? men.clips.stand : men.clips.idle, t * 1.1 + m.id * 0.3), 0); if (m.hp < m.max * 0.98) hpBar(m.x, 1.35, m.z, 0.7, Math.max(0, m.hp / m.max), 0x6FB6FF); }
+            for (const m of run.men) { const { x, z } = between(m, mid, spotB), want = Math.atan2(m.dx, m.dz); m.turn = m.turn === undefined ? want : m.turn + Math.atan2(Math.sin(want - m.turn), Math.cos(want - m.turn)) * Math.min(1, dt * 10); m.move ||= new Motion(); blob(x, z, 0.85); men.add(pose(x, 0, z, m.turn, 0.46), m.move.go(men.clips, m.moving ? 'run' : m.foe ? 'stand' : 'idle', m.moving ? gaitOf('knight', 2.6, 0.46).rate : 1.1, dt).at(m.id * 0.3), 0); if (m.hp < m.max * 0.98) hpBar(x, 1.35, z, 0.7, Math.max(0, m.hp / m.max), 0x6FB6FF); }
             for (const c of Object.values(cast)) c.begin();
             for (let i = dying.length - 1; i >= 0; i--) { const q = dying[i]; q.t += dt; if (q.t > 1.3) { dying.splice(i, 1); continue; } const sink = Math.max(0, q.t - 0.8) * 1.2; if (q.kind === 'asker') men.add(pose(q.x, -sink, q.z, q.turn, 0.46), frameOf(men.clips.die, q.t), 0); else cast[q.kind].add(pose(q.x, -sink, q.z, q.turn, FOES[q.kind].size), frameOf(cast[q.kind].clips.die, q.t), 0); }
             men.end();
             for (const f of run.foes) {
-                const c = cast[f.kind], spec = FOES[f.kind], slow = f.slow > 0, fast = spec.speed > 2, calling = f.cast && run.time - f.cast < 0.9;
+                const c = cast[f.kind], spec = FOES[f.kind], slow = f.slow > 0, { x, z } = between(f, mid, spotB), calling = f.cast && run.time - f.cast < 0.9;
                 f.flash = Math.max(0, f.flash - dt * 7);
                 f.turn = f.turn === undefined ? Math.atan2(f.dx, f.dz) : f.turn; const want = f.busy ? Math.atan2(f.fx - f.x, f.fz - f.z) : Math.atan2(f.dx, f.dz); f.turn += Math.atan2(Math.sin(want - f.turn), Math.cos(want - f.turn)) * Math.min(1, dt * 9);
-                const clip2 = calling && (c.clips.cast || c.clips.taunt) || (f.busy ? c.clips.bite : fast ? c.clips.run : c.clips.walk);
-                blob(f.x, f.z, spec.size * 1.9);
-                c.add(pose(f.x, 0, f.z, f.turn, spec.size), frameOf(clip2, calling ? run.time - f.cast : t * (f.busy ? 1.3 : slow ? 0.5 : 1.1) + f.id * 0.31), f.flash * 0.7, slow ? 0.55 : 1, slow ? 0.85 : 1, slow ? 1.5 : 1);
-                if (f.hp < f.max && (f.kind === 'dev' || f.kind === 'bey' || f.kind === 'kalkan')) hpBar(f.x, spec.size * (f.kind === 'bey' ? 2.9 : 2.7), f.z, f.kind === 'bey' ? 2.2 : 0.55 + spec.size * 0.6, f.hp / f.max, 0xFF5A4A);
-                if (f.kind === 'sifaci') glow(f.x, 0.8, f.z, 1.5, 0x5BE07A, 0.45);
-                if (f.kind === 'bey') glow(f.x, 1.2, f.z, 4.4, COLD ? 0x7FD8FF : 0xFFA23A, 0.4);
+                // Adım gerçek hıza uyar; yavaşlayınca klip değil çalma hızı değişir
+                f.gait ||= gaitOf(MODEL[f.kind], f.speed, spec.size); f.move ||= new Motion();
+                const clip2 = calling ? (c.clips.cast ? 'cast' : 'taunt') : f.busy ? 'bite' : f.gait.clip;
+                blob(x, z, spec.size * 1.9);
+                c.add(pose(x, 0, z, f.turn, spec.size), f.move.go(c.clips, clip2, calling ? 1 : f.busy ? 1.3 : f.gait.rate * (slow ? 0.48 : 1), run.over ? 0 : dt).at(f.id * 0.31), f.flash * 0.7, slow ? 0.55 : 1, slow ? 0.85 : 1, slow ? 1.5 : 1);
+                if (f.hp < f.max && (f.kind === 'dev' || f.kind === 'bey' || f.kind === 'kalkan')) hpBar(x, spec.size * (f.kind === 'bey' ? 2.9 : 2.7), z, f.kind === 'bey' ? 2.2 : 0.55 + spec.size * 0.6, f.hp / f.max, 0xFF5A4A);
+                if (f.kind === 'sifaci') glow(x, 0.8, z, 1.5, 0x5BE07A, 0.45);
+                if (f.kind === 'bey') glow(x, 1.2, z, 4.4, COLD ? 0x7FD8FF : 0xFFA23A, 0.4);
             }
             for (const c of Object.values(cast)) c.end();
 
             // Mermiler ve yerdeki akçeler
             for (const s of run.shots) {
-                if (s.kind === 'ok') { put(arrows, pose(s.x, s.y, s.z, Math.atan2(s.tx - s.fx, s.tz - s.fz), 0.85, Math.PI / 2)); glow(s.x, s.y, s.z, 0.45, s.hero ? 0xFFE9A8 : 0xBFFFB0, 0.6); }
-                else if (s.kind === 'top') { put(balls, pose(s.x, s.y, s.z)); if (Math.random() < 0.5) puff(s.x, s.y, s.z, 1, 0x8A8480, 0.4); }
-                else { put(shards, pose(s.x, s.y, s.z, t * 6, 1, t * 5)); glow(s.x, s.y, s.z, 1.1, 0x7FE4FF, 0.9); }
+                const { x, y, z } = between(s, mid, spotB);
+                if (s.kind === 'ok') { put(arrows, pose(x, y, z, Math.atan2(s.tx - s.fx, s.tz - s.fz), 0.85, Math.PI / 2)); glow(x, y, z, 0.45, s.hero ? 0xFFE9A8 : 0xBFFFB0, 0.6); }
+                else if (s.kind === 'top') { put(balls, pose(x, y, z)); if (Math.random() < 0.5) puff(x, y, z, 1, 0x8A8480, 0.4); }
+                else { put(shards, pose(x, y, z, t * 6, 1, t * 5)); glow(x, y, z, 1.1, 0x7FE4FF, 0.9); }
             }
-            for (const c of run.drops) { const age = Math.min(1, (run.time - c.born) * 3); put(coins, pose(c.x, 0.3 + Math.sin(age * Math.PI) * 0.7 + Math.sin(t * 3 + c.x * 4) * 0.04, c.z, t * 2.6 + c.x, 1.25 + Math.min(1, c.value * 0.12), Math.PI / 2)); }
+            for (const c of run.drops) { const { x, z } = between(c, mid, spotB), age = Math.min(1, (run.time - c.born) * 3); put(coins, pose(x, 0.3 + Math.sin(age * Math.PI) * 0.7 + Math.sin(t * 3 + c.born * 4) * 0.04, z, t * 2.6 + c.born, 1.25 + Math.min(1, c.value * 0.12), Math.PI / 2)); }
             // Geçici etkiler
             for (let i = bits.length - 1; i >= 0; i--) { const q = bits[i]; q.life -= dt; if (q.life <= 0) { bits.splice(i, 1); continue; } q.vy -= 12 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.a += q.spin * dt; if (q.y < 0.08) { q.y = 0.08; q.vy *= -0.4; q.vx *= 0.6; q.vz *= 0.6; } const s = q.size * Math.min(1, q.life * 3), m = pose(q.x, q.y, q.z, q.a, q.kind === 'coin' ? s * 1.3 : q.kind === 'chip' ? s : s * 0.55, q.a * 0.7); if (q.kind === 'chip') put(chips, m, q.color); else put(q.kind === 'bone' ? bones : q.kind === 'skull' ? skulls : coins, m); }
             for (let i = puffs.length - 1; i >= 0; i--) { const q = puffs[i]; q.life -= dt * 1.3; if (q.life <= 0) { puffs.splice(i, 1); continue; } q.y += q.vy * dt; const s = q.s * (1.5 - q.life * 0.6) * Math.min(1, q.life * 2.4); face(smokes, q.x, q.y, q.z, s, s, q.color); }
@@ -375,7 +381,7 @@ export function createScene(stage, level) {
                 let from = q.a;
                 for (let k = 1; k <= 4; k++) { const to = k === 4 ? q.b : q.a.map((v, n) => v + (q.b[n] - v) * k / 4 + (Math.random() - 0.5) * 0.4), len = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]); if (beams.count < 60) { dummy.position.set((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2); dummy.scale.set(0.09, 0.09, len); dummy.lookAt(...to); dummy.updateMatrix(); beams.setMatrixAt(beams.count, dummy.matrix); beams.setColorAt(beams.count++, tint.set(0xE6D0FF)); } from = to; }
             }
-            for (const m of [blobs, clouds, glows, smokes, rings, beams, bars, arrows, balls, shards, coins, bones, skulls, chips]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+            for (const m of [blobs, clouds, glows, smokes, rings, beams, bars, arrows, balls, shards, coins, bones, skulls, chips]) { m.visible = m.count > 0; if (m.count) { fresh(m.instanceMatrix, m.count * 16); if (m.instanceColor) fresh(m.instanceColor, m.count * 3); } }
             renderer.render(scene, camera);
         },
         fallen(m) { dying.push({ kind: 'asker', x: m.x, z: m.z, turn: Math.atan2(m.dx, m.dz), t: 0 }); },
@@ -388,5 +394,7 @@ export function createScene(stage, level) {
             renderer.domElement.remove();
         }
     };
+    // Bütün malzemeler şimdi derlenir; ilk patlamada ya da ilk kulede oyun takılmasın
+    dressHero(0); marker.visible = guide.visible = true; renderer.compile(scene, camera);
     return api;
 }

@@ -10,6 +10,7 @@ export const prepare = loadModels;      // modeller ilk açılışta iner
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
 const wish = {};                // tier -> oynanacak bölüm (eski bölüm yeniden oynanırken)
 const KEYS = { ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0], ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1] };
+const DEAD = 6;                 // bu kadar piksellik titreme yürütmez
 const PULL = 46;                // parmak bu kadar piksel gidince tam hız
 
 export const levelOf = (tier, section) => buildLevel(tier, section, Number(LEVELS[tier].split(' ')[section - 1]) / 100);
@@ -170,7 +171,7 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
             events();
             if (run.time > tipAt) { tip = run.advice(); tipAt = run.time + 0.4; }
         }
-        scene.draw(run, mode === 'paused' ? 0 : dt, mode === 'over' ? (run.won ? 'won' : 'lost') : mode === 'ready' ? 'ready' : 'play', tip);
+        scene.draw(run, mode === 'paused' ? 0 : dt, mode === 'over' ? (run.won ? 'won' : 'lost') : mode === 'ready' ? 'ready' : 'play', tip, mode === 'play' ? stock / STEP : 1);
         paintHud();
     };
 
@@ -198,9 +199,11 @@ export function mount(root, { spec, section, hint: coins, onChange, onEnd }) {
         if (far > PULL * 1.5) { const over = 1 - PULL * 1.5 / far; drag.x += dx * over; drag.y += dy * over; dx = e.clientX - drag.x; dy = e.clientY - drag.y; stick.style.translate = `${drag.x - drag.left}px ${drag.y - drag.top}px`; }
         const n = Math.max(1, Math.hypot(dx, dy) / PULL);
         knob.style.translate = `${dx / n}px ${dy / n}px`;
-        if (far < 7) run.steer(0, 0); else run.steer(dx / PULL, dy / PULL);
+        // Ölü bölgeden çıkınca hız sıfırdan başlar, birden sıçramaz
+        const q = Math.hypot(dx, dy), push = Math.max(0, Math.min(1, (q - DEAD) / (PULL - DEAD)));
+        run.steer(dx / (q || 1) * push, dy / (q || 1) * push);
     };
-    stage.onpointerup = stage.onpointercancel = (e) => { if (drag?.id === e.pointerId) letGo(); };
+    stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = (e) => { if (drag?.id === e.pointerId) letGo(); };
     root.onclick = (e) => {
         const step = Number(e.target.closest('[data-step]')?.dataset.step), key = e.target.closest('[data-key]')?.dataset.key;
         if (step && mode === 'ready') { at = Math.max(1, Math.min(open, at + step)); wish[tier] = at; fx('tap'); load(); }

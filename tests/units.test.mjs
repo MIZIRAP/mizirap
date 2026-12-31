@@ -469,3 +469,34 @@ test('Kale Nöbeti: yollar, yapı yerleri ve bölümlerin dengesi', async () => 
     assert.equal(run.coins + pad.paid, 2);
     assert.deepEqual([20, 17, 16, 10, 9, 1].map(C.starsFor), [3, 3, 2, 2, 1, 1]);
 });
+
+test('Kale Nöbeti: 30 adımlık kurallar 60 Hz ekranda eşit aralıkla görünür, okçu yumuşak kalkıp durur', async () => {
+    const C = await import('../castle-core.js'), run = new C.Run(C.buildLevel('kolay', 1)), h = run.hero, seen = [], spot = {};
+    h.x = -4; h.z = 16; run.steer(1, 0);
+    let stock = 0;
+    for (let i = 0; i < 60; i++) { stock += 1 / 60; while (stock >= C.STEP - 1e-9) { run.step(); stock -= C.STEP; } if (i > 30) seen.push(C.between(h, stock / C.STEP, spot).x); }
+    const gaps = seen.slice(1).map((x, i) => x - seen[i]);
+    assert.ok(Math.max(...gaps) - Math.min(...gaps) < 0.01, `kareler eşit değil: ${Math.min(...gaps).toFixed(3)}..${Math.max(...gaps).toFixed(3)}`);
+    // Parmak kalkınca kısa mesafede durur
+    const from = h.x; run.steer(0, 0);
+    for (let i = 0; i < 15; i++) run.step();
+    assert.ok(!h.moving && h.x - from > 0.05 && h.x - from < 0.6, `durma yolu ${(h.x - from).toFixed(2)}`);
+    // Yeni doğan nesnenin önceki yeri yoktur, olduğu yerde çizilir
+    assert.equal(C.between({ x: 3, z: 4 }, 0.5, {}).x, 3);
+});
+test('kalabalık animasyonu: hız adıma uyar, klip değişince poz atlamaz', async () => {
+    const { Motion, gaitOf } = await import('../squad-models.js');
+    assert.equal(gaitOf('minion', 1.3, 0.42).clip, 'run');
+    assert.equal(gaitOf('warrior', 0.78, 0.8).clip, 'walk');
+    assert.ok(Math.abs(gaitOf('ranger~4', 4.36, 1).rate - 1) < 0.01);
+    const clips = { walk: [0, 24, 1.6, 0], run: [25, 12, 0.8, 0], bite: [83, 16, 1.067, 0] }, m = new Motion();
+    for (let i = 0; i < 10; i++) m.go(clips, 'walk', 1, 1 / 60);
+    const last = m.at().a, next = m.go(clips, 'bite', 1, 1 / 60).at();
+    assert.ok(next.mix > 0.9 && Math.abs(next.b - last) < 0.6, 'geçişin ilk karesi eski pozdan başlamalı');
+    for (let i = 0; i < 20; i++) m.go(clips, 'bite', 1, 1 / 60);
+    assert.equal(m.at().mix, 0);
+    // Hız değişince adım yerinden sürer
+    const n = new Motion(); for (let i = 0; i < 30; i++) n.go(clips, 'walk', 1, 1 / 60);
+    const a = n.at().a, b = n.go(clips, 'walk', 0.48, 1 / 60).at().a;
+    assert.ok(Math.abs(b - a) < 0.3);
+});

@@ -1,6 +1,6 @@
 // Takım Koşusu'nun ekranı: hazırlık, göstergeler, kart seçimi, dokunma ve bölüm sonu. Kurallar squad-core.js, sahne squad-scene.js,
 // kalıcı gelişim squad-gear.js, ayarlanmış bölümler squad-levels.js dosyasındadır.
-import { BOSSES, CARDS, NEWS, PER_TIER, ROAD, Run, STEP, TIERS, WEAPONS, buildLevel, endlessLevel, expectedGear, gearPower, radiusOf, starsFor, winLoot } from "./squad-core.js";
+import { BOSSES, CARDS, NEWS, PER_TIER, ROAD, Run, STEER, STEP, TIERS, WEAPONS, buildLevel, endlessLevel, expectedGear, gearPower, radiusOf, starsFor, winLoot } from "./squad-core.js";
 import { affordable, nextWeapon } from "./squad-gear.js";
 import { LEVELS } from "./squad-levels.js";
 import { loadModels } from "./squad-models.js";
@@ -65,6 +65,7 @@ export function mount(root, { spec, section, best, hint: coins, shop, onChange, 
     // ---------- Hazırlık ekranı ----------
     const showStart = (kind) => {
         mode = kind;
+        letGo();
         start.classList.remove('hidden');
         start.dataset.kind = kind;
         const paused = kind === 'paused', need = gearPower(expectedGear(level.global)), have = gearPower(gear);
@@ -121,6 +122,7 @@ export function mount(root, { spec, section, best, hint: coins, shop, onChange, 
         stage.prepend(scene.canvas);
         scene.build(run);
         scene.size();
+        scene.warm();
         helps = 0; stock = 0; party = false;
         bossBox.classList.add('hidden');
         stage.classList.remove('is-boss');
@@ -246,6 +248,7 @@ export function mount(root, { spec, section, best, hint: coins, shop, onChange, 
         // Yavaş telefonda görüntü ayrıntısı adım adım düşürülür
         if (mode !== 'paused') { frames++; if (dt > 0.024) slow++; if (frames === 75) { if (slow > 34) scene.lower(); frames = slow = 0; } }
         if (mode === 'play') {
+            if (held) run.want += held * STEER * 0.8 * dt;
             stock += dt;
             while (stock >= STEP && !run.over && !run.choice) { run.step(); stock -= STEP; }
             events();
@@ -255,7 +258,8 @@ export function mount(root, { spec, section, best, hint: coins, shop, onChange, 
     };
 
     // ---------- Dokunma ve düğmeler ----------
-    let drag = null;
+    let drag = null, held = 0;
+    const onKeyUp = (e) => { if ({ ArrowLeft: -1, ArrowRight: 1 }[e.key] === held) held = 0; }, letGo = () => { held = 0; drag = null; };
     const begin = () => { start.classList.add('hidden'); scene.front(false); mode = 'play'; last = performance.now(); stock = 0; paintTools(); };
     stage.onpointerdown = (e) => {
         if (e.button || e.target.closest('button') || mode === 'card') return;
@@ -271,7 +275,7 @@ export function mount(root, { spec, section, best, hint: coins, shop, onChange, 
         const room = ROAD - radiusOf(run.men) * 0.75;
         if (Math.abs(run.want) > room) { run.want = Math.sign(run.want) * room; drag.from = run.want; drag.x = e.clientX; }
     };
-    stage.onpointerup = stage.onpointercancel = (e) => { if (drag?.id === e.pointerId) drag = null; };
+    stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = (e) => { if (drag?.id === e.pointerId) drag = null; };
     root.onclick = (e) => {
         const step = Number(e.target.closest('[data-step]')?.dataset.step), key = e.target.closest('[data-key]')?.dataset.key, card = e.target.closest('[data-card]')?.dataset.card;
         if (card) take(card);
@@ -291,6 +295,8 @@ export function mount(root, { spec, section, best, hint: coins, shop, onChange, 
 
     load();
     watch.observe(stage);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', letGo);
     raf = requestAnimationFrame(frame);
     return {
         press(key) {
@@ -298,7 +304,9 @@ export function mount(root, { spec, section, best, hint: coins, shop, onChange, 
             if ('123'.includes(key)) return;
             const ready = mode === 'ready' || mode === 'paused';
             if (ready) begin();
-            if (key !== ' ' && key !== 'Enter' && mode === 'play') run.want += key === 'ArrowLeft' ? -0.9 : 0.9;
+            // Tuş basılı kaldıkça takım o yana gider; kısa dokunuş da boşa gitmez
+            const way = { ArrowLeft: -1, ArrowRight: 1 }[key];
+            if (way && mode === 'play' && held !== way) { held = way; run.want = run.x + way * 0.5; }
         },
         stop() {
             stopped = true;
@@ -306,6 +314,8 @@ export function mount(root, { spec, section, best, hint: coins, shop, onChange, 
             cancelAnimationFrame(raf);
             clearTimeout(endTimer);
             watch.disconnect();
+            window.removeEventListener('keyup', onKeyUp);
+            window.removeEventListener('blur', letGo);
             scene?.dispose();
             scene = null;
         }

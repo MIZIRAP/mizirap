@@ -2,7 +2,7 @@
 import * as T from "./assets/vendor/three-lite.js";
 import { FOES, ROAD, SPEED, WEAPONS } from "./squad-core.js";
 import { blobMaterial, skyTexture, studio, tuftGeometry, weather } from "./game-light.js";
-import { Crowd, frameOf, models } from "./squad-models.js";
+import { Crowd, Motion, frameOf, fresh, gaitOf, models } from "./squad-models.js";
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const SHOWN = 54;               // ekranda çizilen en çok asker
@@ -231,7 +231,7 @@ export function createScene(stage, level, gear) {
             for (let k = first; k < first + Math.ceil((46 + behind) / long); k++) if (hash(k * 1.3 + side) > 0.12) put(mesh, side * (ROAD + 0.28) + (turned ? s : 0), 0, -k * long, turned ? 0 : Math.PI / 2, s);
             if (world.lamp) { const f = Math.floor((z0 - behind) / 8); for (let k = f; k < f + 6 + behind / 8; k++) { put(scenery.get(world.lamp), side * (ROAD + 0.75), world.lamp === 'torch' ? 0.55 : -0.1, -k * 8, side > 0 ? -Math.PI / 2 : Math.PI / 2, world.lamp === 'torch' ? 0.75 : 0.52); glow(side * (ROAD + (world.lamp === 'torch' ? 0.75 : 0.35)), world.lamp === 'torch' ? 1.05 : 1.2, k * 8, 1.5 + Math.sin(now * 9 + k * 2 + side) * 0.12, 0xFF8A2E, 0.75); } }
         }
-        for (const m of scenery.values()) m.instanceMatrix.needsUpdate = true;
+        for (const m of scenery.values()) fresh(m.instanceMatrix, m.count * 16);
     };
 
     // ---------- Işıltılar ----------
@@ -337,6 +337,7 @@ export function createScene(stage, level, gear) {
     });
 
     // ---------- Geçici etkiler ----------
+    const march = new Motion();
     let now = 0, shake = 0, look = 0, front = 1, punch = 0;
     const bits = [], puffs = [], flares = [], rings = [], bolts = [], dying = [], spots = Array.from({ length: SHOWN }, () => ({ x: 0, z: 0, on: false }));
     const few = (n) => calm.matches ? Math.ceil(n / 3) : quality > 1 ? Math.ceil(n * 0.6) : n;
@@ -411,7 +412,9 @@ export function createScene(stage, level, gear) {
 
             // Takım
             ensureHero(run.weapon);
-            const n = Math.min(SHOWN, run.men), spread = n > 1 ? run.r / Math.sqrt(n) : 0, clips = hero.clips, ease = Math.min(1, dt * 11), clip = party ? clips.cheer : api.facing ? clips.idle : still ? clips.stand : clips.run, pace = still || party ? 1 : 1.28;
+            const n = Math.min(SHOWN, run.men), spread = n > 1 ? run.r / Math.sqrt(n) : 0, clips = hero.clips, ease = Math.min(1, dt * 11), clip = party ? 'cheer' : api.facing ? 'idle' : still ? 'stand' : 'run';
+            // Tam uyan adım bu boyda titrek görünür; kaymayı azaltan en hızlı doğal tempo kullanılır
+            march.go(clips, clip, clip === 'run' ? Math.min(2.1, gaitOf('ranger', SPEED, HERO).rate) : 1, dt, 0.18);
             hero.begin();
             for (let i = 0; i < SHOWN; i++) {
                 const s = spots[i];
@@ -421,7 +424,7 @@ export function createScene(stage, level, gear) {
                 s.x += (tx - s.x) * ease; s.z += (tz - s.z) * ease; s.pop = Math.max(0, (s.pop || 0) - dt * 4);
                 const turn = party ? 0 : api.facing ? Math.PI + Math.sin(i * 5) * 0.25 : Math.PI + (tx - s.x) * -0.9, chill = run.chill > 0;
                 blob(s.x, z0 + s.z, 0.72);
-                hero.add(pose(s.x, 0, -(z0 + s.z), turn, HERO * (1 + Math.sin(s.pop * Math.PI) * 0.25)), frameOf(clip, t * pace + i * 0.37), s.pop * 0.35, chill ? 0.6 : 1, chill ? 0.85 : 1, 1);
+                hero.add(pose(s.x, 0, -(z0 + s.z), turn, HERO * (1 + Math.sin(s.pop * Math.PI) * 0.25)), march.at(i * 0.37), s.pop * 0.35, chill ? 0.6 : 1, chill ? 0.85 : 1, 1);
             }
             // Düşen askerler ve yıkılan iskeletler
             for (const c of Object.values(cast)) c.begin();
@@ -439,10 +442,12 @@ export function createScene(stage, level, gear) {
                 if (far > 34) continue;
                 const rising = f.rise && run.time - f.born < 1.1, biting = far < run.r + 1.3, casting = f.cast && run.time - f.cast < 0.8 && c.clips.cast, walk = f.awake || f.rise;
                 f.flash = Math.max(0, (f.flash || 0) - dt * 7);
-                const clip2 = rising ? c.clips.rise : casting ? c.clips.cast : biting ? c.clips.bite : speed > 2 ? c.clips.run : c.clips.walk, time = rising ? (run.time - f.born) * 2 : casting ? run.time - f.cast : t * (speed > 2 ? 1.15 : 1) * (f.slow > 0 ? 0.5 : 1) + f.id * 0.31;
-                const cold = f.slow > 0, z = -f.z + (walk && !still ? extra * speed : 0), s = BONE * SIZE[f.kind], hot = f.burn > 0;
+                const s = BONE * SIZE[f.kind];
+                f.gait ||= gaitOf({ minion: 'minion', bomber: 'minion', rogue: 'rogue', sorcerer: 'sorcerer', summoner: 'sorcerer' }[f.kind] || 'warrior', speed, s); f.move ||= new Motion();
+                const clip2 = rising ? 'rise' : casting ? 'cast' : biting ? 'bite' : f.gait.clip;
+                const cold = f.slow > 0, z = -f.z + (walk && !still ? extra * speed : 0), hot = f.burn > 0;
                 blob(f.x, -z, s * 2);
-                c.add(pose(f.x, 0, z, clampTurn((run.x - f.x) * 0.12), s), frameOf(clip2, walk ? time : f.id * 0.31), f.flash * 0.75, cold ? 0.55 : 1, cold ? 0.85 : hot ? 0.75 : 1, cold ? 1.5 : hot ? 0.6 : 1);
+                c.add(pose(f.x, 0, z, clampTurn((run.x - f.x) * 0.12), s), f.move.go(c.clips, clip2, rising ? 2 : casting || biting ? 1 : f.gait.rate * (f.slow > 0 ? 0.5 : 1), walk || biting || casting ? dt : 0).at(f.id * 0.31), f.flash * 0.75, cold ? 0.55 : 1, cold ? 0.85 : hot ? 0.75 : 1, cold ? 1.5 : hot ? 0.6 : 1);
                 if (f.kind === 'bomber') { put(kegs, f.x, 0.88 + Math.sin(t * 9 + f.id) * 0.03, z, t * 0.6, 0.27); glow(f.x, 1.5, -z, 0.5 + Math.random() * 0.25, 0xFFB03A); }
                 if (hot) glow(f.x, 0.6, -z, 0.9 + Math.random() * 0.2, 0xFF6A1E, 0.8);
                 if (f.kind === 'elite') glow(f.x, 0.9, -z, 3.2, 0xFFC23A, 0.45);
@@ -526,9 +531,11 @@ export function createScene(stage, level, gear) {
                 let [x, z] = p.a;
                 for (let k = 1; k <= 4 && beams.count < 60; k++) { const q = k / 4, nx = p.a[0] + (p.b[0] - p.a[0]) * q + (k < 4 ? (Math.random() - 0.5) * 0.4 : 0), nz = p.a[1] + (p.b[1] - p.a[1]) * q + (k < 4 ? (Math.random() - 0.5) * 0.4 : 0), len = Math.hypot(nx - x, nz - z); beams.setColorAt(beams.count, tint.set(0xD9B8FF)); put(beams, (x + nx) / 2, 0.65, -(z + nz) / 2, Math.atan2(nx - x, -(nz - z)), [0.06, 0.06, len]); x = nx; z = nz; }
             }
-            for (const m of [blobs, tufts, glows, smokes, ring, beams, arrows, axes, waves, orbs, shards, coins, bones, skulls, chips]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+            for (const m of [blobs, tufts, glows, smokes, ring, beams, arrows, axes, waves, orbs, shards, coins, bones, skulls, chips]) { m.visible = m.count > 0; if (m.count) { fresh(m.instanceMatrix, m.count * 16); if (m.instanceColor) fresh(m.instanceColor, m.count * 3); } }
             renderer.render(scene, camera);
         },
+        /** Malzemeler oyun başlamadan derlenir; ilk patlamada takılma olmasın */
+        warm() { renderer.compile(scene, camera); },
         pop(item) { const th = things.get(item); if (th) th.pop = 1; },
         dispose() {
             things.clear();
