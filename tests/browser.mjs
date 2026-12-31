@@ -63,7 +63,7 @@ for (const [width, height] of [[390, 844], [320, 568]]) {
         const out = await page.evaluate(async (i) => {
             const { closeSheet, openSheet } = await import('./sheet.js');
             openSheet(i);
-            await new Promise(r => setTimeout(r, 380));
+            await new Promise(r => setTimeout(r, 600));     // pencere 460 ms'de yerine oturur
             const r = document.querySelector(`#${CSS.escape(i)} .mzr-sheet`)?.getBoundingClientRect();
             closeSheet(i);
             await new Promise(d => setTimeout(d, 320));
