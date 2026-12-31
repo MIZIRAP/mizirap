@@ -153,7 +153,7 @@ mountScreen(/* html */`
 
                     <button type="button" class="logout-trigger w-full min-h-[52px] bg-red-soft text-red font-headline-sm text-body-lg py-3.5 rounded-[32px] transition active:scale-[0.98] hover:bg-red-soft hover:text-red flex items-center justify-center gap-2">
                         <span class="material-symbols-rounded" style="font-variation-settings: 'FILL' 0;">logout</span>
-                        Çıkış Yap
+                        Çıkış yap
                     </button>
                 </div>
             </div>
@@ -306,30 +306,30 @@ mountScreen(/* html */`
                             <div class="flex gap-4">
                                 <div class="space-y-2 flex-1">
                                     <label for="profile-neck" class="text-h2 font-bold text-ink">Boyun (cm)</label>
-                                    <input id="profile-neck" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Örn: 38" />
+                                    <input id="profile-neck" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Örn. 38" />
                                     <p id="profile-neck-error" class="hidden text-[11px] text-red mt-1 ml-2 font-medium">20-60 cm arası olmalı</p>
                                 </div>
                                 <div class="space-y-2 flex-1">
                                     <label for="profile-waist" class="text-h2 font-bold text-ink">Bel (cm)</label>
-                                    <input id="profile-waist" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Örn: 80" />
+                                    <input id="profile-waist" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Örn. 80" />
                                     <p id="profile-waist-error" class="hidden text-[11px] text-red mt-1 ml-2 font-medium">40-200 cm arası olmalı</p>
                                 </div>
                             </div>
                             <div class="flex gap-4">
                                 <div class="space-y-2 flex-1">
                                     <label for="profile-hip" class="text-h2 font-bold text-ink">Kalça (cm)</label>
-                                    <input id="profile-hip" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Örn: 100" />
+                                    <input id="profile-hip" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Örn. 100" />
                                     <p id="profile-hip-error" class="hidden text-[11px] text-red mt-1 ml-2 font-medium">40-200 cm arası olmalı</p>
                                 </div>
                                 <div class="space-y-2 flex-1">
                                     <label for="profile-wrist" class="text-h2 font-bold text-ink">Bilek (cm)</label>
-                                    <input id="profile-wrist" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Örn: 17" />
+                                    <input id="profile-wrist" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Örn. 17" />
                                     <p id="profile-wrist-error" class="hidden text-[11px] text-red mt-1 ml-2 font-medium">10-25 cm arası olmalı</p>
                                 </div>
                             </div>
                             <div class="space-y-2">
                                 <label for="profile-resting-hr" class="text-h2 font-bold text-ink">Dinlenik Nabız</label>
-                                <input id="profile-resting-hr" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Örn: 60" />
+                                <input id="profile-resting-hr" type="number" class="w-full bg-fill text-ink font-body-lg text-body-lg rounded-[32px] px-4 py-3 border-0 focus:ring-2 focus:ring-blue transition-shadow placeholder-outline-variant shadow-neo-inset border-none" placeholder="Örn. 60" />
                                 <p id="profile-resting-hr-error" class="hidden text-[11px] text-red mt-1 ml-2 font-medium">30-200 bpm olmalı</p>
                             </div>
                         </div>
@@ -563,7 +563,7 @@ mountScreen(/* html */`
         <div id="profile-unsaved-content" class="mzr-sheet">
             <div class="mzr-grab"></div>
             <div class="mzr-head">
-                <h2 id="profile-unsaved-modal-title">Kaydedilmemiş değişiklikler</h2>
+                <h2 id="profile-unsaved-modal-title">Kaydedilmemiş Değişiklikler</h2>
                 <button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button>
             </div>
             <div class="mzr-body">
@@ -571,7 +571,7 @@ mountScreen(/* html */`
             </div>
             <div class="mzr-foot">
                 <button type="button" id="profile-unsaved-leave-btn" class="mzr-btn mzr-danger-soft">Çık</button>
-                <button type="button" id="profile-unsaved-stay-btn" class="mzr-btn mzr-primary">Burada Kal</button>
+                <button type="button" id="profile-unsaved-stay-btn" class="mzr-btn mzr-primary">Burada kal</button>
             </div>
         </div>
     </div>

@@ -25,12 +25,12 @@ mountScreen(/* html */`
             <button type="submit" aria-label="Listeye ekle" class="flex items-center justify-center w-10 h-10 shrink-0 rounded-full bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);">
                 <span class="material-symbols-rounded text-green text-[16px]">add</span>
             </button>
-            <input id="shopping-input" type="text" placeholder="Ürün ekle" class="bg-transparent border-none outline-none font-[400] text-[14px] leading-[18px] text-ink w-full focus:ring-0 px-3 h-[36px]">
+            <input id="shopping-input" type="text" aria-label="Ürün ekle" placeholder="Ürün ekle" class="bg-transparent border-none outline-none font-[400] text-[14px] leading-[18px] text-ink w-full focus:ring-0 px-3 h-[36px]">
         </form>
     </section>
 
     <!-- Empty Hint (Shown only after load when list is empty) -->
-    <div id="shopping-empty-hint" class="hidden p-5 rounded-2xl bg-page text-center text-xs font-medium text-ink-2" style="box-shadow: var(--inset);">Alışveriş listen boş. Yukarıdan ilk ürününü ekle.</div>
+    <div id="shopping-empty-hint" class="hidden py-4 text-center text-sm text-ink-2">Alışveriş listen boş. Yukarıdan ilk ürününü ekle.</div>
 
     <!-- History Log -->
     <section class="flex flex-col gap-4">

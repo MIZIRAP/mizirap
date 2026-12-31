@@ -685,7 +685,7 @@ function updateSubscriptionToggleVisibility() {
         incQuickRow.classList.toggle('flex', !isExpense);
     }
     if (titleInput) {
-        titleInput.placeholder = isExpense ? 'Örn: Market, Kahve' : 'Örn: Maaş, Ek Gelir, Freelance';
+        titleInput.placeholder = isExpense ? 'Örn. Market, Kahve' : 'Örn. Maaş, Ek Gelir, Freelance';
     }
 
     if ((isNewFinanceTx || editingSubId) && isExpense) {
@@ -778,10 +778,9 @@ function renderMonthCarousel() {
 
         for (let y = startYear; y <= endYear; y++) {
             for (let m = 0; m < 12; m++) {
-                // Change min-w-full to min-w-[120px] to allow swiping to see parts of adjacent months
                 html += `
-                <div class="min-w-[120px] shrink-0 flex justify-center items-center py-3 snap-center month-snap-item cursor-pointer" data-year="${y}" data-month="${m}">
-                    <button class="month-btn whitespace-nowrap px-6 py-2 rounded-full bg-page text-xs font-bold text-ink-2 transition-all" style="box-shadow: var(--raised);">
+                <div class="shrink-0 flex justify-center items-center py-3 snap-center month-snap-item cursor-pointer" data-year="${y}" data-month="${m}">
+                    <button type="button" class="month-btn mzr-chip whitespace-nowrap">
                         ${MONTH_NAMES[m]}${y !== currentYear ? ' ' + y : ''}
                     </button>
                 </div>
@@ -872,9 +871,8 @@ function updateMonthStyles() {
     items.forEach(item => {
         const btn = item.querySelector('.month-btn');
         const selected = Number(item.dataset.year) === targetY && Number(item.dataset.month) === targetM;
-        btn.classList.toggle('text-blue', selected);
-        btn.classList.toggle('text-ink-2', !selected);
-        btn.style.boxShadow = selected ? "var(--inset)" : "var(--raised)";
+        btn.classList.toggle('is-on', selected);
+        btn.setAttribute('aria-pressed', String(selected));
     });
 }
 

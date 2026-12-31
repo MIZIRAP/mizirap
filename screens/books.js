@@ -61,8 +61,8 @@ mountScreen(/* html */`
             <div class="mzr-body">
                 <div id="book-add-file" class="lib-file is-field"></div>
                 <div class="mzr-field">
-                    <label class="mzr-label" for="book-add-title">Kitap Adı</label>
-                    <input id="book-add-title" type="text" class="mzr-input" placeholder="Örn: Suç ve Ceza">
+                    <label class="mzr-label" for="book-add-title">Kitap adı</label>
+                    <input id="book-add-title" type="text" class="mzr-input" placeholder="Örn. Suç ve Ceza">
                 </div>
                 <div class="mzr-cols" style="grid-template-columns: 2fr 1fr">
                     <div class="mzr-field">
@@ -99,8 +99,8 @@ mountScreen(/* html */`
             </div>
             <div class="mzr-body">
                 <div class="mzr-field">
-                    <label class="mzr-label" for="book-edit-title">Kitap Adı</label>
-                    <input id="book-edit-title" type="text" class="mzr-input" placeholder="Örn: Suç ve Ceza">
+                    <label class="mzr-label" for="book-edit-title">Kitap adı</label>
+                    <input id="book-edit-title" type="text" class="mzr-input" placeholder="Örn. Suç ve Ceza">
                 </div>
                 <div class="mzr-cols" style="grid-template-columns: 2fr 1fr">
                     <div class="mzr-field">

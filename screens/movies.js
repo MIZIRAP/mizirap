@@ -36,8 +36,8 @@ mountScreen(/* html */`
             </div>
             <div class="mzr-body">
                 <div class="mzr-field">
-                    <label class="mzr-label" for="movie-add-title">İçerik Adı</label>
-                    <input id="movie-add-title" type="text" class="mzr-input" placeholder="Örn: Inception">
+                    <label class="mzr-label" for="movie-add-title">İçerik adı</label>
+                    <input id="movie-add-title" type="text" class="mzr-input" placeholder="Örn. Inception">
                 </div>
                 <div class="mzr-field">
                     <span class="mzr-label">Tür</span>
@@ -49,21 +49,21 @@ mountScreen(/* html */`
                 <div id="movie-add-series-fields" class="mzr-stack" style="display: none;">
                     <div class="mzr-cols" style="--n:2">
                         <div class="mzr-field">
-                            <label class="mzr-label" for="movie-add-total-season">Toplam Sezon</label>
+                            <label class="mzr-label" for="movie-add-total-season">Toplam sezon</label>
                             <input id="movie-add-total-season" type="number" class="mzr-input" placeholder="1" inputmode="numeric" min="1" value="1">
                         </div>
                         <div class="mzr-field">
-                            <label class="mzr-label" for="movie-add-total-episode">Toplam Bölüm</label>
+                            <label class="mzr-label" for="movie-add-total-episode">Toplam bölüm</label>
                             <input id="movie-add-total-episode" type="number" class="mzr-input" placeholder="1" inputmode="numeric" min="1" value="10">
                         </div>
                     </div>
                     <div class="mzr-cols" style="--n:2">
                         <div class="mzr-field">
-                            <label class="mzr-label" for="movie-add-season">Şu Anki Sezon</label>
+                            <label class="mzr-label" for="movie-add-season">Şu anki sezon</label>
                             <input id="movie-add-season" type="number" class="mzr-input" placeholder="1" inputmode="numeric" min="1" value="1">
                         </div>
                         <div class="mzr-field">
-                            <label class="mzr-label" for="movie-add-episode">Şu Anki Bölüm</label>
+                            <label class="mzr-label" for="movie-add-episode">Şu anki bölüm</label>
                             <input id="movie-add-episode" type="number" class="mzr-input" placeholder="1" inputmode="numeric" min="1" value="1">
                         </div>
                     </div>
@@ -93,8 +93,8 @@ mountScreen(/* html */`
             </div>
             <div class="mzr-body">
                 <div class="mzr-field">
-                    <label class="mzr-label" for="movie-edit-title">İçerik Adı</label>
-                    <input id="movie-edit-title" type="text" class="mzr-input" placeholder="Örn: Inception">
+                    <label class="mzr-label" for="movie-edit-title">İçerik adı</label>
+                    <input id="movie-edit-title" type="text" class="mzr-input" placeholder="Örn. Inception">
                 </div>
                 <div class="mzr-field">
                     <span class="mzr-label">Tür</span>
@@ -106,21 +106,21 @@ mountScreen(/* html */`
                 <div id="movie-edit-series-fields" class="mzr-stack" style="display: none;">
                     <div class="mzr-cols" style="--n:2">
                         <div class="mzr-field">
-                            <label class="mzr-label" for="movie-edit-total-season">Toplam Sezon</label>
+                            <label class="mzr-label" for="movie-edit-total-season">Toplam sezon</label>
                             <input id="movie-edit-total-season" type="number" class="mzr-input" placeholder="1" inputmode="numeric" min="1" value="1">
                         </div>
                         <div class="mzr-field">
-                            <label class="mzr-label" for="movie-edit-total-episode">Toplam Bölüm</label>
+                            <label class="mzr-label" for="movie-edit-total-episode">Toplam bölüm</label>
                             <input id="movie-edit-total-episode" type="number" class="mzr-input" placeholder="1" inputmode="numeric" min="1" value="10">
                         </div>
                     </div>
                     <div class="mzr-cols" style="--n:2">
                         <div class="mzr-field">
-                            <label class="mzr-label" for="movie-edit-season">Şu Anki Sezon</label>
+                            <label class="mzr-label" for="movie-edit-season">Şu anki sezon</label>
                             <input id="movie-edit-season" type="number" class="mzr-input" placeholder="1" inputmode="numeric" min="1" value="1">
                         </div>
                         <div class="mzr-field">
-                            <label class="mzr-label" for="movie-edit-episode">Şu Anki Bölüm</label>
+                            <label class="mzr-label" for="movie-edit-episode">Şu anki bölüm</label>
                             <input id="movie-edit-episode" type="number" class="mzr-input" placeholder="1" inputmode="numeric" min="1" value="1">
                         </div>
                     </div>

@@ -30,7 +30,7 @@ mountScreen(/* html */`
 
             <button type="button" data-action="startActiveSession" class="mzr-btn mzr-primary w-full mt-2">
                 <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>
-                <span>Antrenmanı Başlat</span>
+                <span>Antrenmanı başlat</span>
             </button>
 
             <div class="text-center mt-2">
@@ -53,7 +53,7 @@ mountScreen(/* html */`
                         <p class="text-xs font-medium text-ink-2 mt-0.5">Tüm hareketler ve detayları</p>
                     </div>
                 </div>
-                <span class="material-symbols-rounded text-ink">chevron_right</span>
+                <span class="material-symbols-rounded text-ink-2">chevron_right</span>
             </a>
             
             <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="history.pushState({view: 'view-progress'}, '', '?view=view-progress'); window.showView('view-progress'); return false;">
@@ -66,7 +66,7 @@ mountScreen(/* html */`
                         <p class="text-xs font-medium text-ink-2 mt-0.5">Geçmiş performans ve PR özetleri</p>
                     </div>
                 </div>
-                <span class="material-symbols-rounded text-ink">chevron_right</span>
+                <span class="material-symbols-rounded text-ink-2">chevron_right</span>
             </a>
             
             <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="history.pushState({view: 'view-my-splits'}, '', '?view=view-my-splits'); window.showView('view-my-splits'); return false;">
@@ -79,7 +79,7 @@ mountScreen(/* html */`
                         <p class="text-xs font-medium text-ink-2 mt-0.5">Oluşturduğun tüm antrenman şablonları</p>
                     </div>
                 </div>
-                <span class="material-symbols-rounded text-ink">chevron_right</span>
+                <span class="material-symbols-rounded text-ink-2">chevron_right</span>
             </a>
 
             <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="history.pushState({view: 'view-stretch'}, '', '?view=view-stretch'); window.showView('view-stretch'); return false;">
@@ -92,7 +92,7 @@ mountScreen(/* html */`
                         <p class="text-xs font-medium text-ink-2 mt-0.5">Kendi seansların ve bölgesel programlar</p>
                     </div>
                 </div>
-                <span class="material-symbols-rounded text-ink">chevron_right</span>
+                <span class="material-symbols-rounded text-ink-2">chevron_right</span>
             </a>
 
             <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="history.pushState({view: 'view-body'}, '', '?view=view-body'); window.showView('view-body'); return false;">
@@ -105,7 +105,7 @@ mountScreen(/* html */`
                         <p class="text-xs font-medium text-ink-2 mt-0.5">Kilo, ölçü ve uyku geçmişin</p>
                     </div>
                 </div>
-                <span class="material-symbols-rounded text-ink">chevron_right</span>
+                <span class="material-symbols-rounded text-ink-2">chevron_right</span>
             </a>
 
             <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="window.openChallenge('pushup'); return false;">
@@ -118,7 +118,7 @@ mountScreen(/* html */`
                         <p id="challenge-sub-pushup" class="text-xs font-medium text-ink-2 mt-0.5">5 setlik kişisel şınav programı</p>
                     </div>
                 </div>
-                <span class="material-symbols-rounded text-ink">chevron_right</span>
+                <span class="material-symbols-rounded text-ink-2">chevron_right</span>
             </a>
 
             <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="window.openChallenge('situp'); return false;">
@@ -131,7 +131,7 @@ mountScreen(/* html */`
                         <p id="challenge-sub-situp" class="text-xs font-medium text-ink-2 mt-0.5">5 setlik kişisel mekik programı</p>
                     </div>
                 </div>
-                <span class="material-symbols-rounded text-ink">chevron_right</span>
+                <span class="material-symbols-rounded text-ink-2">chevron_right</span>
             </a>
 
             <a href="#" class="bg-page p-4 rounded-2xl flex items-center justify-between active:scale-[0.99] transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);" onclick="window.openChallenge('pullup'); return false;">
@@ -144,7 +144,7 @@ mountScreen(/* html */`
                         <p id="challenge-sub-pullup" class="text-xs font-medium text-ink-2 mt-0.5">5 setlik kişisel barfiks programı</p>
                     </div>
                 </div>
-                <span class="material-symbols-rounded text-ink">chevron_right</span>
+                <span class="material-symbols-rounded text-ink-2">chevron_right</span>
             </a>
         </div>
     </section>
@@ -236,7 +236,7 @@ mountScreen(/* html */`
                 <div class="mt-8 mb-6">
                     <button type="button" class="mzr-btn mzr-secondary w-full" onclick="if(window.openNewSplitModal) window.openNewSplitModal()">
                         <span class="material-symbols-rounded" aria-hidden="true">add</span>
-                        <span>Yeni Program Oluştur</span>
+                        <span>Yeni program oluştur</span>
                     </button>
                 </div>
             </main>
@@ -255,17 +255,17 @@ mountScreen(/* html */`
                 
                 <!-- Summary Cards -->
                 <section class="grid grid-cols-3 gap-3">
-                    <div class="neo-surface-small p-3 flex flex-col items-center justify-center gap-1 text-center" style="background-color: var(--bg); box-shadow: var(--raised); border-radius: 12px;">
+                    <div class="neo-surface-small p-3 flex flex-col items-center justify-center gap-1 text-center" style="background-color: var(--bg); box-shadow: var(--raised); border-radius: 22px;">
                         <span class="text-[10px] font-bold text-ink-2 uppercase tracking-wider">Takip Edilen</span>
                         <span class="text-lg font-bold text-ink" id="prog-stat-tracked">0</span>
                     </div>
-                    <div class="neo-surface-small p-3 flex flex-col items-center justify-center gap-1 text-center" style="background-color: var(--bg); box-shadow: var(--raised); border-radius: 12px;">
+                    <div class="neo-surface-small p-3 flex flex-col items-center justify-center gap-1 text-center" style="background-color: var(--bg); box-shadow: var(--raised); border-radius: 22px;">
                         <span class="text-[10px] font-bold text-ink-2 uppercase tracking-wider">Toplam</span>
                         <span class="text-lg font-bold text-ink" id="prog-stat-sessions">0</span>
                     </div>
-                    <div class="neo-surface-small p-3 flex flex-col items-center justify-center gap-1 text-center" style="background-color: var(--bg); box-shadow: var(--raised); border-radius: 12px;">
+                    <div class="neo-surface-small p-3 flex flex-col items-center justify-center gap-1 text-center" style="background-color: var(--bg); box-shadow: var(--raised); border-radius: 22px;">
                         <span class="text-[10px] font-bold text-ink-2 uppercase tracking-wider">Hacim</span>
-                        <span class="text-lg font-bold text-ink-2" id="prog-stat-volume">%0</span>
+                        <span class="text-lg font-bold text-ink" id="prog-stat-volume">%0</span>
                     </div>
                 </section>
 
@@ -273,7 +273,7 @@ mountScreen(/* html */`
                 <section>
                     <div class="mzr-search">
                         <span class="material-symbols-rounded text-ink-2">search</span>
-                        <input id="progress-search-input" class="bg-transparent border-none focus:ring-0 text-sm w-full p-0 text-ink" placeholder="Egzersiz ara" type="text" oninput="if(window.handleProgressSearch) window.handleProgressSearch(this.value)"/>
+                        <input id="progress-search-input" aria-label="Egzersiz ara" class="bg-transparent border-none focus:ring-0 text-sm w-full p-0 text-ink" placeholder="Egzersiz ara" type="text" oninput="if(window.handleProgressSearch) window.handleProgressSearch(this.value)"/>
                     </div>
                 </section>
 
@@ -375,7 +375,7 @@ mountScreen(/* html */`
                 <section>
                     <div class="mzr-search">
                         <span class="material-symbols-rounded text-ink-2">search</span>
-                        <input id="exercise-search-input" oninput="handleExerciseSearch(this.value)" class="bg-transparent border-none focus:ring-0 text-sm w-full p-0 text-ink" placeholder="Egzersiz ara" type="text"/>
+                        <input id="exercise-search-input" aria-label="Egzersiz ara" oninput="handleExerciseSearch(this.value)" class="bg-transparent border-none focus:ring-0 text-sm w-full p-0 text-ink" placeholder="Egzersiz ara" type="text"/>
                     </div>
                 </section>
 
@@ -439,8 +439,8 @@ mountScreen(/* html */`
             </div>
             <div class="mzr-body">
                 <div class="mzr-field">
-                    <label class="mzr-label" for="new-day-name-input">Gün Adı</label>
-                    <input id="new-day-name-input" type="text" class="mzr-input" placeholder="Örn: Pazartesi veya İtme Günü">
+                    <label class="mzr-label" for="new-day-name-input">Gün adı</label>
+                    <input id="new-day-name-input" type="text" class="mzr-input" placeholder="Örn. Pazartesi veya İtme Günü">
                 </div>
             </div>
             <div class="mzr-foot">
@@ -468,12 +468,12 @@ mountScreen(/* html */`
                     </div>
                 </div>
                 <div class="mzr-field">
-                    <label class="mzr-label" for="new-split-name-input">Program Adı</label>
-                    <input id="new-split-name-input" type="text" class="mzr-input" placeholder="Örn: Yaz Hedefi">
+                    <label class="mzr-label" for="new-split-name-input">Program adı</label>
+                    <input id="new-split-name-input" type="text" class="mzr-input" placeholder="Örn. Yaz Hedefi">
                 </div>
                 <div class="mzr-field">
-                    <label class="mzr-label" for="new-split-note-input">Not / Odak Alanı</label>
-                    <input id="new-split-note-input" type="text" class="mzr-input" placeholder="Örn: İtme ve çekme odaklı">
+                    <label class="mzr-label" for="new-split-note-input">Not / odak alanı</label>
+                    <input id="new-split-note-input" type="text" class="mzr-input" placeholder="Örn. İtme ve çekme odaklı">
                 </div>
             </div>
             <div class="mzr-foot">
@@ -530,7 +530,7 @@ mountScreen(/* html */`
                 <button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button>
             </div>
             <div class="mzr-body">
-                <div class="mzr-between"><span id="delete-progress-count" class="mzr-label">0 seçildi</span><button type="button" id="delete-progress-select-all" class="mzr-link">Tümünü Seç</button></div>
+                <div class="mzr-between"><span id="delete-progress-count" class="mzr-label">0 seçildi</span><button type="button" id="delete-progress-select-all" class="mzr-link">Tümünü seç</button></div>
                 <div id="delete-progress-list" class="mzr-group mzr-list"></div>
             </div>
             <div class="mzr-foot">
@@ -574,8 +574,8 @@ mountScreen(/* html */`
             <div class="mzr-body">
                 <form id="add-exercise-form" class="mzr-stack" onsubmit="event.preventDefault(); saveNewExercise();">
                     <div class="mzr-field">
-                        <label class="mzr-label" for="newExerciseName">Hareket Adı</label>
-                        <input id="newExerciseName" type="text" class="mzr-input" placeholder="Örn: Flat Barbell Bench Press" required>
+                        <label class="mzr-label" for="newExerciseName">Hareket adı</label>
+                        <input id="newExerciseName" type="text" class="mzr-input" placeholder="Örn. Flat Barbell Bench Press" required>
                     </div>
                     <div class="mzr-field">
                         <span class="mzr-label">Ana kas grubu</span>

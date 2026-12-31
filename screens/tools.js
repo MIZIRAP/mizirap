@@ -13,7 +13,7 @@ mountScreen(/* html */`
             <!-- Araçlar Arama Çubuğu -->
             <div class="mzr-search">
                 <span class="material-symbols-rounded text-ink-2">search</span>
-                <input type="text" id="tools-search-input" placeholder="Araç ara" class="bg-transparent border-none outline-none focus:ring-0 text-sm text-ink w-full">
+                <input type="text" id="tools-search-input" aria-label="Araç ara" placeholder="Araç ara" class="bg-transparent border-none outline-none focus:ring-0 text-sm text-ink w-full">
             </div>
 
             <!-- Araç Bulunamadı Mesajı (Varsayılan Gizli) -->

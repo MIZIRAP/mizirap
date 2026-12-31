@@ -1284,9 +1284,9 @@ export function generateHealthSummary(data) {
     const macroResult = CalculatorEngine.calculateMacro(calResult.value, proteinGrams);
     
     if (macroResult.raw) {
-        if (document.getElementById('summary-carb')) document.getElementById('summary-carb').textContent = `${macroResult.raw.c}g`;
-        if (document.getElementById('summary-protein')) document.getElementById('summary-protein').textContent = `${macroResult.raw.p}g`;
-        if (document.getElementById('summary-fat')) document.getElementById('summary-fat').textContent = `${macroResult.raw.f}g`;
+        if (document.getElementById('summary-carb')) document.getElementById('summary-carb').textContent = `${macroResult.raw.c} g`;
+        if (document.getElementById('summary-protein')) document.getElementById('summary-protein').textContent = `${macroResult.raw.p} g`;
+        if (document.getElementById('summary-fat')) document.getElementById('summary-fat').textContent = `${macroResult.raw.f} g`;
     }
 
     // Başka kategorideki (Kişisel Bilgiler) eksik doğum tarihi / cinsiyet için doğrudan yönlendirme

@@ -25,7 +25,7 @@ mountScreen(/* html */`
         <div class="mzr-scrim"></div>
         <div class="mzr-sheet">
             <div class="mzr-grab"></div>
-            <div class="mzr-head"><h2 id="reading-info-title">Teknikler ve kaynaklar</h2><button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button></div>
+            <div class="mzr-head"><h2 id="reading-info-title">Teknikler ve Kaynaklar</h2><button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button></div>
             <div id="reading-info-body" class="mzr-body"></div>
         </div>
     </div>

@@ -60,7 +60,7 @@ function openNewFood(food = null) {
     $('new-food-name').value = food?.name || '';
     steppers.foodKcal.set(food ? food.kcal ?? 100 : 100);
     MACROS.forEach(m => steppers.food[m].set(food?.[m] || 0));
-    $('new-food-hint').textContent = scanned ? `Değerler 100 ${scanned.unit || 'gr'} için. Paketle karşılaştır, kaydedince miktarı sorarım.` : 'Değerler 100 gr için.';
+    $('new-food-hint').textContent = scanned ? `Değerler 100 ${scanned.unit || 'g'} için. Paketle karşılaştır, kaydedince miktarı sorarım.` : 'Değerler 100 g için.';
     openSheet('newFoodModal');
 }
 
@@ -189,7 +189,7 @@ const portionKcal = () => Math.round(num(portionFood?.kcal) * steppers.portion.g
 function openPortion(food) {
     portionFood = food;
     setText('portion-modal-title', food.name || 'İsimsiz');
-    setText('portion-unit', food.unit || 'gr');
+    setText('portion-unit', food.unit === 'ml' ? 'ml' : 'g');
     steppers.portion.set(100);
     openSheet('addPortionModal');
 }
@@ -395,7 +395,7 @@ function updatePhotoCalTotalsUI() {
     const macroEl = document.getElementById('photo-cal-total-macros');
     const saveBtn = document.getElementById('photo-cal-save-btn');
     if (kcalEl) kcalEl.textContent = `${totals.kcal} kcal`;
-    if (macroEl) macroEl.textContent = `P: ${totals.protein}g · K: ${totals.karb}g · Y: ${totals.yag}g`;
+    if (macroEl) macroEl.textContent = `P: ${totals.protein} g · K: ${totals.karb} g · Y: ${totals.yag} g`;
     if (saveBtn) saveBtn.disabled = photoCalItems.length === 0;
 }
 

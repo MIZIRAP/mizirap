@@ -159,7 +159,7 @@ export const CalculatorEngine = {
             if (goal === 'gain' || goal === 'kilo_alma') multiplier = 1.5;
         }
         const protein = Math.round(weight * multiplier);
-        return { value: protein, unit: 'g', text: `Tavsiye: ${multiplier.toFixed(1)}g / kg başına` };
+        return { value: protein, unit: 'g', text: `Tavsiye: ${multiplier.toFixed(1)} g / kg başına` };
     },
 
     calculateMacro: (targetCalorie, pGrams, floorNote = '') => {
@@ -174,7 +174,7 @@ export const CalculatorEngine = {
         return { 
             value: safeCal, 
             unit: 'kcal', 
-            text: `Karb: ${cGrams}g | Pro: ${p}g | Yağ: ${fGrams}g${note}`,
+            text: `Karb: ${cGrams} g | Pro: ${p} g | Yağ: ${fGrams} g${note}`,
             raw: { p, c: cGrams, f: fGrams }
         };
     },

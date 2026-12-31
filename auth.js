@@ -203,7 +203,7 @@ export function setupAuthUI() {
                     }
                 } finally {
                     btnResend.disabled = false;
-                    btnResend.innerHTML = 'Doğrulama E-postasını Tekrar Gönder';
+                    btnResend.innerHTML = 'Doğrulama e-postasını tekrar gönder';
                 }
             }
         });

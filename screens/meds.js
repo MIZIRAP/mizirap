@@ -41,7 +41,7 @@ mountScreen(/* html */`
                         </div>
                     </div>
                     <button type="button" id="meds-add-btn" class="mt-6 px-8 py-3 rounded-full bg-page text-ink font-bold text-sm active:scale-[0.98] transition-transform flex items-center gap-2" style="background-color: var(--bg); box-shadow: var(--raised);" aria-label="Yeni ilaç veya takviye ekle">
-                        <span class="material-symbols-rounded text-lg">add_circle</span> Ürün Ekle
+                        <span class="material-symbols-rounded text-lg">add_circle</span> Ürün ekle
                     </button>
                 </section>
 
@@ -138,7 +138,7 @@ mountScreen(/* html */`
                 </div>
                 <input type="hidden" id="med-form-category" value="ilac">
                 <div class="mzr-field">
-                    <label class="mzr-label" for="med-form-name">Ürün Adı</label>
+                    <label class="mzr-label" for="med-form-name">Ürün adı</label>
                     <input id="med-form-name" type="text" class="mzr-input" placeholder="Örn. D3 Vitamini">
                 </div>
                 <div class="mzr-cols" style="--n:2">

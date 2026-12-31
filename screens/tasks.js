@@ -18,8 +18,8 @@ mountScreen(/* html */`
             <div class="mzr-grab"></div>
             <div class="mzr-head"><h2 id="task-modal-title">Yeni Ödev</h2><button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button></div>
             <div class="mzr-body">
-                <div class="mzr-field"><label class="mzr-label" for="task-title">Ödev</label><input id="task-title" class="mzr-input" maxlength="120" placeholder="Örn: Makale özeti" autocomplete="off"></div>
-                <div class="mzr-field"><label class="mzr-label" for="task-course">Ders</label><input id="task-course" class="mzr-input" maxlength="80" placeholder="Örn: Araştırma Yöntemleri" autocomplete="off" list="task-courses"><datalist id="task-courses"></datalist></div>
+                <div class="mzr-field"><label class="mzr-label" for="task-title">Ödev</label><input id="task-title" class="mzr-input" maxlength="120" placeholder="Örn. Makale özeti" autocomplete="off"></div>
+                <div class="mzr-field"><label class="mzr-label" for="task-course">Ders</label><input id="task-course" class="mzr-input" maxlength="80" placeholder="Örn. Araştırma Yöntemleri" autocomplete="off" list="task-courses"><datalist id="task-courses"></datalist></div>
                 <div class="mzr-group">
                     <label class="mzr-row"><span class="mzr-row-label">Teslim tarihi</span><input id="task-date" type="date"></label>
                     <label class="mzr-row"><span class="mzr-row-label">Saat<small>İstersen boş bırak</small></span><input id="task-time" type="time"></label>
@@ -28,7 +28,7 @@ mountScreen(/* html */`
                 <div class="mzr-field">
                     <span class="mzr-label">Adımlar</span>
                     <div id="task-steps" class="task-steps"></div>
-                    <div class="mzr-inline-add"><input id="task-step-new" class="mzr-input" maxlength="120" placeholder="Örn: Kaynakları topla" aria-label="Yeni adım" autocomplete="off" enterkeyhint="done"><button type="button" id="task-step-add" class="mzr-round" aria-label="Adımı ekle"><span class="material-symbols-rounded">add</span></button></div>
+                    <div class="mzr-inline-add"><input id="task-step-new" class="mzr-input" maxlength="120" placeholder="Örn. Kaynakları topla" aria-label="Yeni adım" autocomplete="off" enterkeyhint="done"><button type="button" id="task-step-add" class="mzr-round" aria-label="Adımı ekle"><span class="material-symbols-rounded">add</span></button></div>
                 </div>
                 <div class="mzr-field"><label class="mzr-label" for="task-note">Not</label><textarea id="task-note" class="mzr-input mzr-area" rows="3" maxlength="1000"></textarea></div>
             </div>

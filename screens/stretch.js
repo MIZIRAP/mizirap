@@ -77,7 +77,7 @@ mountScreen(/* html */`
             <div class="mzr-grab"></div>
             <div class="mzr-head"><h2 id="stretch-edit-title">Yeni Seans</h2><button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button></div>
             <div class="mzr-body mzr-stack">
-                <div class="mzr-field"><label class="mzr-label" for="stretch-edit-name">Seans adı</label><input id="stretch-edit-name" class="mzr-input" maxlength="60" placeholder="Örn: Akşam esnemesi" autocomplete="off"></div>
+                <div class="mzr-field"><label class="mzr-label" for="stretch-edit-name">Seans adı</label><input id="stretch-edit-name" class="mzr-input" maxlength="60" placeholder="Örn. Akşam esnemesi" autocomplete="off"></div>
                 <p id="stretch-edit-total" class="mzr-note"></p>
                 <div id="stretch-edit-list" class="st-list"></div>
                 <button type="button" id="stretch-edit-add" class="mzr-btn mzr-secondary st-wide"><span class="material-symbols-rounded">add</span> Hareket ekle</button>

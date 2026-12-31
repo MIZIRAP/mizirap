@@ -506,8 +506,7 @@ function renderCalendarStrip() {
         }
 
         return `
-            <button type="button" data-date="${ds}" ${tooOld ? 'disabled' : ''} class="meds-cal-day whitespace-nowrap px-5 py-2 rounded-full bg-page text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 ${isSel ? 'text-blue' : 'text-ink-2'} ${tooOld ? 'opacity-50 pointer-events-none' : ''}"
-                style="box-shadow:${isSel ? 'var(--inset)' : 'var(--raised)'};">
+            <button type="button" data-date="${ds}" ${tooOld ? "disabled" : ""} aria-pressed="${isSel}" class="meds-cal-day mzr-chip whitespace-nowrap ${isSel ? 'is-on' : ''} ${tooOld ? 'opacity-50 pointer-events-none' : ''}">
                 <span>${escapeHtml(label)}</span>
                 ${dotColor ? `<span class="w-1.5 h-1.5 rounded-full shrink-0 bg-${dotColor}"></span>` : ''}
             </button>

@@ -24,7 +24,7 @@ mountScreen(/* html */`
             <div class="mzr-head"><h2 id="reminder-modal-title">Yeni Hatırlatıcı</h2><button type="button" class="mzr-x" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">close</span></button></div>
             <div class="mzr-body mzr-stack">
                 <div id="reminder-templates" class="mzr-chips is-scroll"></div>
-                <div class="mzr-field"><label class="mzr-label" for="reminder-title">Ne hatırlatayım?</label><input id="reminder-title" class="mzr-input" maxlength="80" placeholder="Örn: Su iç" autocomplete="off"></div>
+                <div class="mzr-field"><label class="mzr-label" for="reminder-title">Ne hatırlatayım?</label><input id="reminder-title" class="mzr-input" maxlength="80" placeholder="Örn. Su iç" autocomplete="off"></div>
                 <div class="mzr-seg"><label><input type="radio" name="reminder-repeat" value="once"><span>Bir kez</span></label><label><input type="radio" name="reminder-repeat" value="daily"><span>Her gün</span></label><label><input type="radio" name="reminder-repeat" value="days"><span>Günler</span></label></div>
                 <div id="reminder-days" class="mzr-days"><label><input type="checkbox" value="1"><span>Pzt</span></label><label><input type="checkbox" value="2"><span>Sal</span></label><label><input type="checkbox" value="3"><span>Çar</span></label><label><input type="checkbox" value="4"><span>Per</span></label><label><input type="checkbox" value="5"><span>Cum</span></label><label><input type="checkbox" value="6"><span>Cmt</span></label><label><input type="checkbox" value="0"><span>Paz</span></label></div>
                 <div class="mzr-group">

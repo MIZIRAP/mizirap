@@ -23,7 +23,7 @@ mountScreen(/* html */`
                     <p id="water-goal-text" class="text-sm text-ink-2">/ 2000 ml</p>
                 </div>
             </div>
-            <button id="btn-edit-water-goal" class="mt-8 px-8 py-3 rounded-full bg-page text-ink font-bold text-sm" style="background-color: var(--bg); box-shadow: var(--raised);">Günlük Hedef</button>
+            <button id="btn-edit-water-goal" class="mt-8 px-8 py-3 rounded-full bg-page text-ink font-bold text-sm" style="background-color: var(--bg); box-shadow: var(--raised);">Günlük hedef</button>
         </div>
 
         <!-- Quick Add Section -->
@@ -31,11 +31,11 @@ mountScreen(/* html */`
             <div class="grid grid-cols-3 gap-6">
                 <button id="btn-water-250" class="flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);">
                     <span class="material-symbols-rounded text-blue text-3xl">local_drink</span>
-                    <span class="text-xs font-bold text-ink">+250ml</span>
+                    <span class="text-xs font-bold text-ink">+250 ml</span>
                 </button>
                 <button id="btn-water-500" class="flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);">
                     <span class="material-symbols-rounded text-purple text-3xl">water_bottle</span>
-                    <span class="text-xs font-bold text-ink">+500ml</span>
+                    <span class="text-xs font-bold text-ink">+500 ml</span>
                 </button>
                 <button id="btn-water-custom" class="flex flex-col items-center justify-center gap-3 py-6 rounded-2xl bg-page active:scale-95 transition-transform" style="background-color: var(--bg); box-shadow: var(--raised);">
                     <span class="material-symbols-rounded text-green text-3xl">add</span>

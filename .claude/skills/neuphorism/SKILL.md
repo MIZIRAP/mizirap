@@ -49,6 +49,9 @@ ince, yumuşak bir gölge** anlatır; kalın kabartma ve beyaz hale yoktur.
   halkalı olanlar `dash-tile`; her halkanın kendi rengi var (`--ring-water`, `--ring-food`,
   `--ring-meds`, `--ring-games`). Dolu renkli tek kutu antrenmandır (`dash-lead`).
 - Büyük harfli küçük etiket yazma; etiketler cümle düzenindedir.
+- Yazım: ekran ve pencere başlığı Her Sözcüğü Büyük; düğme, alan etiketi ve açıklama cümle düzeninde ("Ürün ekle").
+  Örnek metin "Örn. " ile başlar. Sayı ile birim arasında boşluk olur, gram "g" yazılır ("250 ml", "0 / 110 g"). Düğmede emoji yok.
+- Ay, gün ve süzgeç düğmeleri `mzr-chip` / `is-on`; satır sonundaki ok `text-ink-2`.
 
 ## 4. Biçim
 

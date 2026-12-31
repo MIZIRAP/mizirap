@@ -102,7 +102,7 @@ export function describeCall(funcCall) {
     } else {
         desc = `⚙️ İşlem: ${funcCall.name}`;
     }
-    return desc;
+    return desc.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '');      // kartta süs simgesi yok
 }
 
 // Onay kartında düzeltilebilen alanlar: [alan, etiket, tür]. "+" işaretli sayı sıfırdan büyük olmalıdır.

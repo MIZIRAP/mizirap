@@ -160,7 +160,7 @@ function renderTodayCard(split, day) {
 
 function renderActiveSplitCard(split, day) {
     const total = daysOf(split).reduce((n, d) => n + exercisesOf(d).length, 0);
-    setText('edit-split-title', split ? split.name : "Program Yok");
+    setText('edit-split-title', split ? split.name : "Program yok");
     setText('edit-split-desc', split ? (split.note || "Özel Antrenman Şablonu") : "-");
     setText('edit-split-days-count', `${daysOf(split).length} Gün`);
     setText('edit-split-exercises-count', `${total} Hareket`);
@@ -310,7 +310,7 @@ let muscleMapFailed = false;
 function renderDayExercises(split, day) {
     const list = document.getElementById('edit-split-exercises-list');
     if (!list) return;
-    setText('edit-split-day-title', day ? `${day.name} Egzersiz Akışı` : split ? "Program Boş" : "Program Yok");
+    setText('edit-split-day-title', day ? `${day.name} Egzersiz Akışı` : split ? "Program boş" : "Program yok");
 
     const addBtn = document.getElementById('btn-add-exercise-to-day');
     if (addBtn) {
@@ -845,7 +845,7 @@ function syncDeleteProgressUI() {
     setText('delete-progress-submit-text', n ? `${n} Egzersizi Sil` : 'Sil');
     document.getElementById('delete-progress-submit').disabled = n === 0;
     const total = progressIndex?.exercises?.length || 0;
-    setText('delete-progress-select-all', n > 0 && n === total ? 'Seçimi Kaldır' : 'Tümünü Seç');
+    setText('delete-progress-select-all', n > 0 && n === total ? 'Seçimi kaldır' : 'Tümünü seç');
 }
 
 function openDeleteProgress() {

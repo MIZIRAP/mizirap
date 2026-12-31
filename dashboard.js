@@ -416,7 +416,7 @@ function renderDashboard() {
     if(waterText && waterProg) {
         const waterAmt = Number(currentDashboardData.waterAmount) || 0;
         const waterGoal = Number(currentDashboardData.waterGoal) || 2000;
-        waterText.innerHTML = `${waterAmt}<span class="text-xs font-normal text-ink-2">/${waterGoal}ml</span>`;
+        waterText.innerHTML = `${waterAmt}<span class="text-xs font-normal text-ink-2">/${waterGoal} ml</span>`;
         let percent = waterAmt / waterGoal * 100;
         if (percent > 100) percent = 100;
         if (isNaN(percent) || percent < 0) percent = 0;
