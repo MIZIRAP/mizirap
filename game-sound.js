@@ -160,6 +160,7 @@ const SOUNDS = {
     spray: [(t) => noise(t, 3600, 0.2, { to: 3000, q: 0.5, g: 0.13 }), null, 120],
     scrub: [(t) => { noise(t, 1500, 0.09, { to: 2300, q: 1.4, g: 0.15 }); tone(t + 0.03, 900 + Math.random() * 500, 0.04, { to: 1500, g: 0.04 }); }, TICK, 120],
     blow: [(t) => noise(t, 760, 0.22, { to: 700, q: 0.6, g: 0.2 }), null, 120],
+    beat: [(t, near = 0) => { tone(t, 58 + near * 22, 0.09, { to: 42, g: 0.2 + near * 0.16 }); tone(t + 0.13, 50 + near * 18, 0.08, { to: 38, g: 0.14 + near * 0.12 }); }, null, 160],
     comb: [(t) => { for (let i = 0; i < 4; i++) noise(t + i * 0.022, 2600 + i * 300, 0.018, { q: 4, g: 0.16 }); }, TICK, 140],
     snip: [(t) => { noise(t, 5200, 0.03, { q: 5, g: 0.2 }); noise(t + 0.06, 4200, 0.035, { q: 5, g: 0.24 }); tone(t + 0.06, 2500, 0.03, { to: 1900, type: 'triangle', g: 0.03 }); }, TICK, 150],
     pour: [(t) => { noise(t, 2400 + Math.random() * 900, 0.03, { q: 3, g: 0.2 }); tone(t, 320 + Math.random() * 120, 0.025, { type: 'triangle', g: 0.06 }); }, null, 60],

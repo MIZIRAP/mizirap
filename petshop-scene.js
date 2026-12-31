@@ -1,6 +1,6 @@
 // Pati Dükkânı'nın sahnesi: oda, küvet, mama köşesi, müşteriler, bakım yakın çekimi ve etkiler. Kurallar petshop-core.js dosyasındadır.
 import * as T from "./assets/vendor/three-lite.js";
-import { DOOR, GUESTS, STATIONS, STEPS, STORE, brush, shelfRoom } from "./petshop-core.js";
+import { ACHES, DOOR, GUESTS, NOOKS, STATIONS, STEPS, brush, shelfRoom } from "./petshop-core.js";
 import { BREEDS, PEOPLE, Person, Pet, petShape } from "./petshop-pets.js";
 import { Kit, blobMaterial, flat, grainTexture, studio, woodTexture } from "./game-light.js";
 import { fresh } from "./squad-models.js";
@@ -8,6 +8,7 @@ import { LEVELS as DETAIL, canvas, getRenderer, glowMap, smokeMap } from "./squa
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const HALF_WIDTH = 3.6;
+const MEDICAL = new Set(['el', 'stetoskop', ...Object.values(ACHES).map(a => a.tool)]);
 const FUR = Object.fromEntries(Object.entries(BREEDS).map(([id, b]) => [id, b.hair]));
 export const OWNERS = Object.keys(PEOPLE).filter(n => n !== 'bakici');
 /** Gövdeler oyundan önce sırayla yontulur; aralarda ekran donmaz */
@@ -80,12 +81,19 @@ export function createScene(stage, day) {
     // ---------- Eşyalar ----------
     kit(k => {
         // Ürün rafı
+        if (rooms.pansiyon) {
+            // Pansiyon: üç açık oda, minder, su kabı, alçak kapı
+            k.add(soft(3.5, 0.1, 1.24, 0.04), C.wood, -2.6, 0.05, -5).add(soft(3.5, 0.86, 0.08, 0.03), C.pale, -2.6, 0.48, -5.6);
+            for (let i = 0; i < 4; i++) k.add(soft(0.08, 0.62, 1.2, 0.03), C.pale, -4.26 + i * 1.107, 0.36, -5).add(orb(0.06), C.sun, -4.26 + i * 1.107, 0.7, -4.42);
+            for (const [i, n] of NOOKS.entries()) { const c = [C.coral, C.sun, C.blue][i]; k.add(tube(0.42, 0.44, 0.1, 28), c, n.x, 0.14, n.z).add(tube(0.34, 0.34, 0.03, 28), C.cream, n.x, 0.19, n.z).add(tube(0.09, 0.11, 0.07), C.steel, n.x + 0.38, 0.14, n.z - 0.42).add(tube(0.075, 0.075, 0.01), 0xBDE8F6, n.x + 0.38, 0.18, n.z - 0.42).add(soft(0.5, 0.18, 0.04, 0.02), c, n.x, 0.74, -5.54); for (const [a, b] of [[0, 0], [-0.045, 0.035], [0, 0.05], [0.045, 0.035]]) k.add(orb(1), C.white, n.x + a, 0.725 + b, -5.515, { s: b ? [0.017, 0.02, 0.01] : [0.036, 0.028, 0.01] }); for (const s of [-1, 1]) k.add(soft(0.2, 0.2, 0.04, 0.02), C.white, n.x + s * 0.42, 0.2, -4.4); }
+        } else {
         k.add(soft(3.2, 0.9, 0.62, 0.05), C.pale, -2.6, 0.45, -5.05).add(soft(3.3, 0.09, 0.72, 0.03), C.wood, -2.6, 0.93, -5.03);
         for (let i = 0; i < 4; i++) k.add(soft(0.72, 0.62, 0.04, 0.03), C.cream, -3.8 + i * 0.8, 0.44, -4.73).add(orb(0.035), C.sun, -3.8 + i * 0.8, 0.62, -4.7);
         const tones = [C.coral, C.blue, C.sun, C.lilac, C.leaf, C.mint];
         for (let i = 0; i < 9; i++) { const x = -3.95 + i * 0.34, c = tones[i % 6]; if (i % 3 === 0) k.add(tube(0.11, 0.11, 0.26), c, x, 1.11, -5.05).add(tube(0.113, 0.113, 0.1), C.white, x, 1.11, -5.05); else if (i % 3 === 1) k.add(soft(0.26, 0.38, 0.17, 0.05), c, x, 1.17, -5.05).add(soft(0.18, 0.15, 0.18, 0.02), C.white, x, 1.19, -5.045); else k.add(tube(0.05, 0.08, 0.25), c, x, 1.1, -5.05).add(tube(0.035, 0.035, 0.08), C.white, x, 1.26, -5.05); }
+        }
         // Oturma sırası ve minderler
-        for (const [i, s] of SEATS.entries()) { k.add(soft(0.6, 0.12, 1.5, 0.05), C.wood, 4.02, 0.42, s.z + 0.1); for (const z of [-0.6, 0.6]) k.add(soft(0.5, 0.38, 0.09, 0.03), C.dark, 4.02, 0.19, s.z + 0.1 + z); k.add(soft(0.54, 0.13, 1.36, 0.06), [C.coral, C.sun, C.blue, C.lilac][i], 4.02, 0.53, s.z + 0.1).add(soft(0.12, 0.44, 1.36, 0.06), [0xF5998A, 0xF9D079, 0x86BFEA, 0xC4AEF0][i], 4.28, 0.8, s.z + 0.1); }
+        for (const [i, s] of SEATS.entries()) { k.add(soft(0.6, 0.12, 1.5, 0.05), C.wood, 4.02, 0.42, s.z + 0.1); for (const z of [-0.6, 0.6]) k.add(soft(0.5, 0.38, 0.09, 0.03), C.dark, 4.02, 0.19, s.z + 0.1 + z); k.add(soft(0.54, 0.13, 1.36, 0.06), [C.coral, C.sun, C.blue, C.lilac, C.mint][i], 4.02, 0.53, s.z + 0.1).add(soft(0.12, 0.44, 1.36, 0.06), [0xF5998A, 0xF9D079, 0x86BFEA, 0xC4AEF0, 0xB6E2D6][i], 4.28, 0.8, s.z + 0.1); }
         // Köşe saksısı ve tırmalama direği
         const TZ = B - 0.1;
         k.add(tube(0.27, 0.2, 0.42), C.coral, 4, 0.21, -4.95).add(tube(0.29, 0.29, 0.08), 0xF59A84, 4, 0.42, -4.95);
@@ -100,7 +108,7 @@ export function createScene(stage, day) {
     });
     const rug = (r, a, b, x, z) => { const m = add(new T.CircleGeometry(r, 48).rotateX(-Math.PI / 2), std({ map: paintOn(256, 256, (g) => { g.fillStyle = a; g.fillRect(0, 0, 256, 256); g.strokeStyle = b; g.lineWidth = 10; for (const q of [116, 94]) { g.beginPath(); g.arc(128, 128, q, 0, 7); g.stroke(); } g.fillStyle = b; for (const [i, k, u, v] of [[0, 16, 34, 27], [-42, -14, 14, 19], [-16, -38, 14, 19], [16, -38, 14, 19], [42, -14, 14, 19]]) { g.beginPath(); g.ellipse(128 + i, 128 + k, u, v, 0, 0, 7); g.fill(); } }), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), x, 0.008, z, false); return m; };
     rug(1.35, '#F2B8A6', '#FBE6D8', 0.55, 0.6);
-    for (const [i, s] of SEATS.entries()) rug(0.42, ['#EF9484', '#F3CB74', '#8FC2EA', '#C4AEF0'][i], '#FFF4E2', s.x - 0.72, s.z + 0.25);
+    for (const [i, s] of SEATS.entries()) rug(0.42, ['#EF9484', '#F3CB74', '#8FC2EA', '#C4AEF0', '#A6D9CB'][i], '#FFF4E2', s.x - 0.72, s.z + 0.25);
 
     // Küvet
     const tub = STATIONS.yika, meal = STATIONS.besle;
@@ -136,13 +144,25 @@ export function createScene(stage, day) {
             k.add(soft(1.7, 0.06, 0.24, 0.02), C.wood, 0, 0.62, -0.72).add(tube(0.05, 0.06, 0.2), C.coral, -0.62, 0.75, -0.72).add(tube(0.05, 0.06, 0.16), C.blue, -0.44, 0.73, -0.72).add(tube(0.06, 0.06, 0.14), C.sun, 0.6, 0.72, -0.72).add(soft(0.03, 0.2, 0.02, 0.005), C.steel, 0.58, 0.84, -0.72, { r: [0, 0, 0.15] });
         }, painted, desk.x, 0, desk.z);
     }
+    const vet = STATIONS.bak, yard = STATIONS.oyna;
+    if (rooms.pansiyon) floorSign('PANSİYON', '#D9774F', -2.6, -3.35).scale.setScalar(0.8);
+    if (rooms.veteriner) {
+        floorSign('VETERİNER', '#3E9C8C', vet.x + 2.2, vet.z + 0.1);
+        kit(k => {
+            k.add(soft(1.8, 0.12, 0.98, 0.05), C.white, 0, 0.6, 0).add(soft(1.66, 0.05, 0.84, 0.02), 0xBFE6DC, 0, 0.67, 0).add(soft(1.5, 0.52, 0.7, 0.04), C.mint, 0, 0.28, 0); for (const x of [-0.37, 0.37]) k.add(soft(0.68, 0.2, 0.03, 0.02), C.white, x, 0.38, 0.36).add(orb(0.03), C.sun, x, 0.38, 0.39);
+            // Dolap, artı işareti, şişeler, muayene lambası
+            k.add(soft(1.8, 1.5, 0.12, 0.05), C.white, 0, 1.35, -0.78).add(soft(1.6, 1.3, 0.04, 0.03), 0xD8F0EA, 0, 1.35, -0.71).add(soft(0.14, 0.44, 0.05, 0.03), C.deep, 0, 1.62, -0.68).add(soft(0.44, 0.14, 0.05, 0.03), C.deep, 0, 1.62, -0.68);
+            for (const y of [0.72, 1.18]) k.add(soft(1.56, 0.05, 0.2, 0.02), C.wood, 0, y, -0.64); for (let i = 0; i < 9; i++) { const x = -0.68 + i * 0.17, y = i % 2 ? 0.74 : 1.2, c = [C.coral, C.blue, C.sun, C.lilac][i % 4]; k.add(tube(0.045, 0.05, 0.16), c, x, y + 0.08, -0.62).add(tube(0.025, 0.025, 0.05), C.white, x, y + 0.18, -0.62).add(soft(0.05, 0.05, 0.02, 0.01), C.white, x, y + 0.08, -0.575); }
+            k.add(tube(0.03, 0.03, 1.1), C.steel, 0.98, 1.1, -0.5).add(tube(0.025, 0.025, 0.5), C.steel, 0.78, 1.66, -0.38, { r: [0.9, 0, 0.9] }).add(tube(0.07, 0.17, 0.13), C.coral, 0.6, 1.78, -0.2).add(orb(0.08), 0xFFF3C8, 0.6, 1.72, -0.2);
+        }, painted, vet.x, 0, vet.z);
+    }
     // Mağaza: raf, depo, kasa
-    const shop = STORE, goods = rooms.magaza && {
+    const shop = day.store, goods = rooms.magaza && {
         mama: many(kitOf(k => k.add(soft(0.26, 0.36, 0.16, 0.05), C.coral, 0, 0.18, 0).add(soft(0.18, 0.16, 0.17, 0.02), C.white, 0, 0.19, 0).add(orb(0.05), C.wood, 0, 0.19, 0.07, { s: [1, 0.8, 0.4] })), painted, 16), oyuncak: many(kitOf(k => { k.add(tube(0.05, 0.05, 0.24), C.white, 0, 0.1, 0, { r: [0, 0, Math.PI / 2] }); for (const [x, y] of [[-0.13, 0.05], [-0.13, 0.15], [0.13, 0.05], [0.13, 0.15]]) k.add(orb(0.065), C.white, x, y, 0); k.add(orb(0.085), C.blue, 0, 0.27, 0).add(new T.TorusGeometry(0.086, 0.014, 6, 18), C.sun, 0, 0.27, 0); }), painted, 16),
         tasma: many(kitOf(k => { k.add(new T.TorusGeometry(0.13, 0.034, 8, 22), C.lilac, 0, 0.17, 0).add(orb(0.045), C.sun, 0, 0.03, 0.02, { s: [1, 1, 0.5] }); }), painted, 16)
     };
     if (rooms.magaza) {
-        floorSign('MAĞAZA', '#EF7F68', 0.45, 7.75);
+        floorSign('MAĞAZA', '#EF7F68', 0.45, shop.raf.z - 0.85);
         const { raf, depo, kasa } = shop;
         kit(k => {
             // Basamaklı tezgâh: üstten bakınca bütün ürünler görünür; her basamak bir ürün
@@ -173,7 +193,7 @@ export function createScene(stage, day) {
         heart: many(quad, sprite((g) => { heartPath(g); g.fillStyle = '#FF5C7A'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke(); }), 40, 6), star: many(quad, sprite((g) => { g.translate(32, 32); g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 8; i++) { const r = i % 2 ? 7 : 30, a = i * 0.785; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); }, { blending: T.AdditiveBlending }), 50, 6, true),
         bubble: many(quad, sprite((g) => { const f = g.createRadialGradient(26, 24, 4, 32, 32, 30); f.addColorStop(0, 'rgba(255,255,255,.5)'); f.addColorStop(0.6, 'rgba(220,244,255,.12)'); f.addColorStop(0.92, 'rgba(255,255,255,.75)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(22, 20, 6, 4, -0.7, 0, 7); g.fill(); }), 70, 5),
         smoke: many(quad, plain({ map: keep(smokeMap()), transparent: true, depthWrite: false }), 40, 4, true), glow: many(quad, plain({ map: keep(glowMap()), transparent: true, depthWrite: false, blending: T.AdditiveBlending }), 24, 5, true),
-        drop: many(keep(orb(1)), std({ color: 0xBDEBFA, roughness: 0.05, transparent: true, opacity: 0.85 }), 130, 3), tuft: many(keep(new T.IcosahedronGeometry(1, 1)), std({ color: 0xffffff, roughness: 1 }), 70, 0, true), crumb: many(keep(new T.IcosahedronGeometry(0.03, 0)), std({ color: 0xB07434 }), 60), coin: many(keep(tube(0.09, 0.09, 0.025)), std({ color: 0xFFC93D, roughness: 0.25, metalness: 0.4, emissive: 0x7A4E00 }), 30)
+        drop: many(keep(orb(1)), std({ color: 0xBDEBFA, roughness: 0.05, transparent: true, opacity: 0.85 }), 130, 3), sore: many(quad, sprite((g) => { g.lineWidth = 7; g.strokeStyle = '#fff'; g.beginPath(); g.arc(32, 32, 25, 0, 7); g.stroke(); g.lineWidth = 5; g.strokeStyle = '#E8232F'; g.beginPath(); g.arc(32, 32, 25, 0, 7); g.stroke(); g.fillStyle = 'rgba(232,35,47,.2)'; g.fill(); }, { depthTest: false }), 2, 7), zed: many(quad, sprite((g) => { g.font = '900 52px Inter, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 9; g.lineJoin = 'round'; g.strokeStyle = 'rgba(70,60,130,.85)'; g.strokeText('z', 32, 30); g.fillStyle = '#fff'; g.fillText('z', 32, 30); }), 14, 6), tuft: many(keep(new T.IcosahedronGeometry(1, 1)), std({ color: 0xffffff, roughness: 1 }), 70, 0, true), crumb: many(keep(new T.IcosahedronGeometry(0.03, 0)), std({ color: 0xB07434 }), 60), coin: many(keep(tube(0.09, 0.09, 0.025)), std({ color: 0xFFC93D, roughness: 0.25, metalness: 0.4, emissive: 0x7A4E00 }), 30)
     };
     const leash = many(keep(new T.BoxGeometry(1, 1, 1)), std({ color: 0xD9402E, roughness: 0.7 }), 12), ringGeo = keep(new T.RingGeometry(0.4, 0.5, 40).rotateX(-Math.PI / 2)), spot = new T.Mesh(ringGeo, plain({ color: 0xFFD75A, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false })), arrow = new T.Mesh(keep(new T.ConeGeometry(0.16, 0.3, 4)), std({ color: 0xFFD75A, emissive: 0xA87400 }));
     spot.renderOrder = 2; arrow.rotation.x = Math.PI; scene.add(spot, arrow);
@@ -186,6 +206,16 @@ export function createScene(stage, day) {
         kopuk: kit(k => { k.add(soft(0.34, 0.17, 0.24, 0.07), C.sun, 0, 0, 0).add(soft(0.34, 0.06, 0.24, 0.03), C.leaf, 0, 0.1, 0); for (const [x, z, r] of [[-0.1, 0.06, 0.05], [0.09, 0.08, 0.06], [0.02, -0.07, 0.05], [0.14, -0.05, 0.04]]) k.add(orb(r), C.white, x, -0.09, z); }, painted),
         kurut: kit(k => { k.add(tube(0.11, 0.13, 0.34), C.coral, 0, 0, 0).add(tube(0.075, 0.09, 0.14), C.white, 0, -0.22, 0).add(tube(0.045, 0.05, 0.28), 0xF59A84, 0, 0.1, 0.2, { r: [1.25, 0, 0] }); }, glossy)
     };
+    Object.assign(tools, {
+        el: kit(k => { k.add(orb(1), 0xF2C09A, 0, 0, 0, { s: [0.13, 0.05, 0.12] }).add(soft(0.17, 0.09, 0.14, 0.04), C.white, 0, 0.03, 0.18); for (let i = 0; i < 4; i++) k.add(orb(1), 0xF2C09A, -0.09 + i * 0.06, -0.01, -0.13, { s: [0.031, 0.032, 0.09] }); k.add(orb(1), 0xF2C09A, 0.14, 0, -0.02, { s: [0.034, 0.03, 0.07], r: [0, -0.7, 0] }); }),
+        stetoskop: kit(k => { k.add(tube(0.1, 0.1, 0.04, 24), C.steel, 0, 0, 0, { r: [Math.PI / 2, 0, 0] }).add(tube(0.075, 0.075, 0.05, 24), C.white, 0, 0, 0, { r: [Math.PI / 2, 0, 0] }).add(tube(0.03, 0.03, 0.1), C.steel, 0, 0.12, 0.02); for (let i = 0; i < 34; i++) k.add(orb(0.02), C.deep, Math.sin(i * 0.13) * 0.09, 0.18 + i * 0.013, 0.03 + i * 0.008); }, glossy),
+        cimbiz: kit(k => { for (const s of [-1, 1]) k.add(soft(0.026, 0.4, 0.035, 0.012), C.steel, s * 0.035, 0.2, 0, { r: [0, 0, s * -0.12] }); k.add(soft(0.05, 0.06, 0.045, 0.015), C.coral, 0, 0.41, 0); }, glossy),
+        bandaj: kit(k => k.add(tube(0.13, 0.13, 0.13, 24), C.white, 0, 0.06, 0, { r: [Math.PI / 2, 0, 0] }).add(tube(0.045, 0.045, 0.14), 0xE8455F, 0, 0.06, 0, { r: [Math.PI / 2, 0, 0] }).add(soft(0.16, 0.02, 0.12, 0.008), 0xF1ECE2, -0.12, -0.06, 0)),
+        damla: kit(k => k.add(tube(0.075, 0.085, 0.2), 0xC98A3C, 0, 0.2, 0).add(tube(0.05, 0.06, 0.1), C.white, 0, 0.34, 0).add(tube(0.028, 0.012, 0.12), C.white, 0, 0.05, 0), glossy),
+        surup: kit(k => k.add(orb(1), C.steel, 0, 0, 0, { s: [0.1, 0.035, 0.075] }).add(orb(1), 0xE8455F, 0, 0.014, 0, { s: [0.08, 0.026, 0.058] }).add(soft(0.3, 0.02, 0.04, 0.01), C.steel, 0.22, 0.05, 0, { r: [0, 0, 0.3] }), glossy)
+    });
+    const ball = kit(k => k.add(orb(0.13), C.coral).add(new T.TorusGeometry(0.128, 0.018, 8, 28), C.white).add(new T.TorusGeometry(0.128, 0.018, 8, 28), C.white, 0, 0, 0, { r: [0, Math.PI / 2, 0] }));
+    ball.visible = false;
     tools.durula = tools.su;
     for (const t of Object.values(tools)) t.visible = false;
 
@@ -201,13 +231,19 @@ export function createScene(stage, day) {
     const blob = (x, y, z, s) => { dummy.position.set(x, y + 0.018, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(s, 1, s); put(blobs); };
 
     /** Bakım yerindeki hayvanın duruşu */
-    const perch = (need) => need === 'tara' ? { x: desk.x, y: 0.7, z: desk.z + 0.05, turn: 0.95 } : need === 'yika' ? { x: tub.x, y: 0.31, z: tub.z + 0.05, turn: 0.95 } : { x: meal.x - 0.16, y: 0.14, z: meal.z + 0.04, turn: Math.PI / 2 };
+    const perch = (need) => need === 'bak' ? { x: vet.x, y: 0.7, z: vet.z + 0.05, turn: 0.95 } : need === 'oyna' ? { x: yard.x, y: 0, z: yard.z, turn: 0, free: true } : need === 'tara' ? { x: desk.x, y: 0.7, z: desk.z + 0.05, turn: 0.95 } : need === 'yika' ? { x: tub.x, y: 0.31, z: tub.z + 0.05, turn: 0.95 } : { x: meal.x - 0.16, y: 0.14, z: meal.z + 0.04, turn: Math.PI / 2 };
     /** Hayvanın yüzey noktalarının ekrandaki yeri; fırça buna göre boyar */
     const spots = (pet) => {
         const r = pet.rig, p = r.mesh.geometry.attributes.position, b = r.mesh.geometry.attributes.aBone; r.mesh.updateMatrixWorld();
         screen ||= new Float32Array(9000 * 2);
         for (let i = 0; i < r.soft; i++) { point.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(r.bones[b.getX(i)]).applyMatrix4(r.mesh.matrixWorld).project(camera); screen[i * 2] = (point.x + 1) / 2 * view.w; screen[i * 2 + 1] = (1 - point.y) / 2 * view.h; }
         return screen;
+    };
+    /** Aleti parmağın altında, hayvanın hemen önünde tutar */
+    const hold = (id, px, py, hit) => {
+        point.set(px / view.w * 2 - 1, 1 - py / view.h * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+        const s = perch(run.care.need), depth = Math.hypot(camera.position.x - s.x, camera.position.y - s.y - 0.4, camera.position.z - s.z) - 0.55;
+        tool = { id, x: camera.position.x + point.x * depth, y: camera.position.y + point.y * depth, z: camera.position.z + point.z * depth, hit, age: 0 };
     };
     const subject = () => run.care && pets.get(run.care.guest.id);
 
@@ -225,7 +261,21 @@ export function createScene(stage, day) {
             camera.updateProjectionMatrix();
         },
         toScreen(x, y, z) { point.set(x, y, z).project(camera); return [(point.x + 1) / 2 * view.w, (1 - point.y) / 2 * view.h]; },
-        come(g) { const o = new Person(scene, OWNERS[g.who % OWNERS.length], 1.1 + (g.who % 3) * 0.03), p = new Pet(scene, g.pet.breed, { care: true }); p.rig.fill(g.pet.dirt, 0, 0, g.pet.shag, p.face); owners.set(g.id, o); pets.set(g.id, p); swing = 1.6; },
+        come() { swing = 1.6; },
+        /** Hayvan pansiyona geçince aynı gövde yeni misafirin olur */
+        board(g, lodger) { const p = pets.get(g.id); if (p) { pets.delete(g.id); pets.set(lodger.id, p); } const n = NOOKS[lodger.slot]; api.hearts(n.x, 0.8, n.z, 6); burst('coin', g.x - 0.3, 1.1, g.z, 6, 1.4, { g: 6, s: 1, life: 0.9, to: run.me }); },
+        healed(g) { const p = pets.get(g.id); if (!p) return; p.healed(g.ache); const { x, y, z } = p.mesh.position; burst('star', x, y + 0.6, z + 0.3, 10, 1.6, { s: 0.16, color: 0xE8B040, life: 0.6 }); api.hearts(x, y + 0.7, z, 6); tool = null; },
+        /** Ekrandaki noktanın zemindeki yeri */
+        floor(px, py) { point.set(px / view.w * 2 - 1, 1 - py / view.h * 2, 0.5).unproject(camera).sub(camera.position); const k = -camera.position.y / Math.min(-0.05, point.y); return [camera.position.x + point.x * k, camera.position.z + point.z * k]; },
+        /** Elle okşama: parmak hayvanın üstündeyse true */
+        pat(px, py) { const pet = subject(); if (!pet) return false; const at = spots(pet), r = Math.min(view.w, 460) * 0.07; let hit = false; for (let i = 0; i < pet.rig.soft && !hit; i += 3) hit = Math.hypot(at[i * 2] - px, at[i * 2 + 1] - py) < r; hold('el', px, py, hit); if (hit && Math.random() < 0.09) api.hearts(tool.x, tool.y + 0.1, tool.z, 1); return hit; },
+        /** Muayene aletini tutar; ağrıyan yere yakınlığı 0..1 döndürür */
+        probe(px, py, id) {
+            const pet = subject(); if (!pet) return 0;
+            pet.mesh.updateMatrixWorld(); if (!pet.sorePoint(point)) return 0;
+            point.project(camera); const d = Math.hypot((point.x + 1) / 2 * view.w - px, (1 - point.y) / 2 * view.h - py), near = Math.max(0, 1 - d / (Math.min(view.w, 460) * 0.3));
+            hold(id, px, py, near > 0.45); return near;
+        },
         shopper(g) { owners.set(g.id, new Person(scene, OWNERS[g.who % OWNERS.length], 1.1 + (g.who % 3) * 0.03)); swing = 1.6; },
         sold(g) { burst('coin', g.x, 1.1, g.z - 0.5, 8, 1.4, { g: 6, s: 1, life: 0.9, to: run.me }); api.hearts(g.x, 1.5, g.z, 3); },
         filled() { const { raf } = shop; burst('star', raf.x, 1.3, raf.z + 0.6, 8, 1.4, { s: 0.2, color: 0xE8B040, life: 0.5 }); },
@@ -246,9 +296,7 @@ export function createScene(stage, day) {
                 if (id === 'su') a[k + 2] = Math.min(255, a[k + 2] + v); else if (id === 'kopuk') { a[k + 1] = Math.min(255 * f[i], a[k + 1] + v); a[k] = Math.max(a[k] > 80 ? 80 : 0, a[k] - v * 0.5); } else if (id === 'durula') { a[k + 1] = Math.max(0, a[k + 1] - v); a[k] = Math.max(0, a[k] - v); } else if (id === 'tara') { if (a[k + 3] > 128) a[k + 3] = Math.max(128 * Math.min(1, f[i]), a[k + 3] - v * 0.6); } else if (id === 'kes') a[k + 3] = Math.max(0, a[k + 3] - v * 0.6); else a[k + 2] = Math.max(0, a[k + 2] - v);
             }
             if (hit) pet.rig.care.needsUpdate = true;
-            point.set(px / view.w * 2 - 1, 1 - py / view.h * 2, 0.5).unproject(camera).sub(camera.position).normalize();
-            const s = perch(c.need), depth = Math.hypot(camera.position.x - s.x, camera.position.y - s.y - 0.4, camera.position.z - s.z) - 0.55;
-            tool = { id, x: camera.position.x + point.x * depth, y: camera.position.y + point.y * depth, z: camera.position.z + point.z * depth, hit, age: 0 };
+            hold(id, px, py, hit);
             return api.part();
         },
         /** O adımın ne kadarı bitti (0..1) */
@@ -275,8 +323,11 @@ export function createScene(stage, day) {
             for (const m of [blobs, leash, ...Object.values(kinds)]) m.count = 0;
             // Kamera: dükkân görünüşü ya da bakım yakın çekimi
             const [mx, mz] = between(h, mid);
-            if (c) { const s = STATIONS[c.need], w = c.need !== 'besle', high = c.need === 'tara' ? 0.36 : 0, wide = Math.max(1, 0.62 / camera.aspect), z = (w ? 2.85 : 3.3) * wide; eye.set(s.x + (w ? 0.45 : 0.25), (w ? 1.75 : 1.6) * wide ** 0.6 + high, s.z + z); point.set(s.x + (w ? 0.02 : 0.08), (w ? 0.42 : 0.24) + high, s.z); }
+            if (c?.need === 'oyna') { const wide = Math.max(1, 0.62 / camera.aspect); eye.set(yard.x, 4.5 * wide, yard.z + 5.9 * wide); point.set(yard.x, 0.1, yard.z - 0.35); }
+            else if (c) { const s = STATIONS[c.need], w = c.need !== 'besle', high = c.need === 'tara' || c.need === 'bak' ? 0.36 : 0, wide = Math.max(1, 0.62 / camera.aspect), z = (w ? 2.85 : 3.3) * wide; eye.set(s.x + (w ? 0.45 : 0.25), (w ? 1.75 : 1.6) * wide ** 0.6 + high, s.z + z); point.set(s.x + (w ? 0.02 : 0.08), (w ? 0.42 : 0.24) + high, s.z); }
             else { const x = ready ? Math.sin(t * 0.25) * 0.7 : mx * 0.3, z = Math.max(-0.75, Math.min(B - 5.45, ready ? -0.75 + (B - 4.7) * (0.5 - Math.cos(t * 0.3) * 0.5) : mz - 0.6)); eye.set(x, view.back * 0.8 + 0.2, view.back * 0.6 + z); point.set(x, 0.2, z); }
+            // Kısa ekranda bakım penceresi alta çok yer kaplar; hayvan yukarı kayar
+            if (c && view.h < 430) { const low = c.need === 'oyna' ? 0 : 0.24; eye.y -= low; point.y -= low; if (c.need === 'oyna') point.z += 0.8; }
             const e = first ? 1 : 1 - Math.exp(-dt * (c ? 4.6 : 4)); from.lerp(eye, e); aim.lerp(point, e); first = false;
             camera.position.copy(from); camera.lookAt(aim); right.set(1, 0, 0).applyQuaternion(camera.quaternion); up.set(0, 1, 0).applyQuaternion(camera.quaternion);
             sun.position.set(-4.5, 10, 5.5 + aim.z); sun.target.position.set(0, 0, aim.z);
@@ -284,7 +335,7 @@ export function createScene(stage, day) {
             waterMap.offset.set(t * 0.02, Math.sin(t * 0.5) * 0.04); beam.material.opacity = 0.3 + Math.sin(t * 0.3) * 0.04;
 
             // Bakıcı
-            keeper.mesh.position.set(mx, 0, mz); keeper.mesh.rotation.y = face(keeper, ready ? 0 : Math.atan2(h.dx, h.dz), Math.min(1, dt * 13)); keeper.mesh.visible = !c;
+            keeper.mesh.position.set(mx, 0, mz); keeper.mesh.rotation.y = face(keeper, ready ? 0 : Math.atan2(h.dx, h.dz), Math.min(1, dt * 13)); keeper.mesh.visible = !c || c.need === 'oyna';
             keeper.update(dt, { speed: h.pace, act: mode === 'over' ? 'sevin' : run.box ? 'tasi' : h.lead ? 'tut' : 'dur' }); if (!c) blob(mx, 0, mz, 0.95);
             const ky = keeper.mesh.rotation.y; carton.visible = Boolean(run.box) && !c; carton.position.set(mx + Math.sin(ky) * 0.42, 0.78, mz + Math.cos(ky) * 0.42); carton.rotation.y = ky;
             // Müşteriler ve hayvanları
@@ -302,26 +353,45 @@ export function createScene(stage, day) {
             }
             for (const g of run.guests) {
                 live.add(g.id);
-                const o = owners.get(g.id), p = pets.get(g.id), q = g.pet; if (!o || !p) continue;
+                const q = g.pet, home = g.state === 'oda';
+                // Sahip ve hayvan gerektiğinde oluşur; odada kalanın sahibi ortada yoktur
+                let o = owners.get(g.id), p = pets.get(g.id);
+                if (home && o) { o.dispose(); owners.delete(g.id); o = null; }
+                if (!home && !o) { o = new Person(scene, OWNERS[g.who % OWNERS.length], 1.1 + (g.who % 3) * 0.03); owners.set(g.id, o); }
+                if (!p && q.with !== 'gone') { p = new Pet(scene, q.breed, { care: true }); p.rig.fill(q.dirt, 0, 0, q.shag, p.face); p.ache(g.ache); pets.set(g.id, p); }
                 const [x, z] = between(g, mid), leaving = g.state === 'git';
-                o.mesh.position.set(x, 0, z); o.mesh.rotation.y = face(o, g.state === 'bekle' ? -1.15 : Math.atan2(g.dx, g.dz), Math.min(1, dt * 9)); o.update(dt, { speed: g.pace, act: leaving && g.happy > 0.5 && g.z > DOOR.z + 2 && !g.pace ? 'sevin' : g.state === 'bekle' ? 'bekle' : q.with === 'owner' ? 'tut' : 'dur' }); blob(x, 0, z, 0.9);
+                if (o) { o.mesh.position.set(x, 0, z); o.mesh.rotation.y = face(o, g.state === 'bekle' ? -1.15 : Math.atan2(g.dx, g.dz), Math.min(1, dt * 9)); o.update(dt, { speed: g.pace, act: leaving && g.happy > 0.5 && g.z > DOOR.z + 2 && !g.pace ? 'sevin' : g.state === 'bekle' ? 'bekle' : q.with === 'owner' ? 'tut' : 'dur' }); blob(x, 0, z, 0.9); }
+                if (!p || q.with === 'gone') continue;
                 // Yer değiştiren hayvan zıplayarak geçer
-                const at = c?.guest === g ? perch(c.need) : null, [bx, bz] = between(q, mid), tx = at ? at.x : bx, ty = at ? at.y : 0, tz = at ? at.z : bz;
+                const [bx, bz] = between(q, mid), nook = q.with === 'room' ? NOOKS[g.slot] : null, at = c?.guest === g ? perch(c.need) : nook ? { x: nook.x, y: 0.2, z: nook.z, turn: 0.25 } : null; if (at?.free) { at.x = bx; at.z = bz; at.turn = Math.atan2(q.dx, q.dz); }
+                p.mesh.castShadow = !nook;
+                const tx = at ? at.x : bx, ty = at ? at.y : 0, tz = at ? at.z : bz;
                 if (p.spot !== Boolean(at)) { if (p.spot !== undefined) { p.hop = 0; p.hx = p.mesh.position.x; p.hy = p.mesh.position.y; p.hz = p.mesh.position.z; } p.spot = Boolean(at); }
-                if (p.hop < 1) { p.hop = Math.min(1, p.hop + dt * 2.6); const k = p.hop, s = k * k * (3 - 2 * k); p.mesh.position.set(p.hx + (tx - p.hx) * s, p.hy + (ty - p.hy) * s + Math.sin(k * Math.PI) * 0.55, p.hz + (tz - p.hz) * s); if (p.hop >= 1 && at && c.need === 'yika') burst('drop', tx, 0.55, tz, 22, 1.7, { g: 8, s: 0.028, life: 0.7 }); } else p.mesh.position.set(tx, ty, tz);
-                p.mesh.rotation.y = face(p, at ? at.turn : Math.atan2(q.dx, q.dz), Math.min(1, dt * 10));
+                if (p.hop < 1) { p.hop = Math.min(1, p.hop + dt * 2.6); const k = p.hop, s = k * k * (3 - 2 * k); p.mesh.position.set(p.hx + (tx - p.hx) * s, p.hy + (ty - p.hy) * s + Math.sin(k * Math.PI) * 0.55, p.hz + (tz - p.hz) * s); if (p.hop >= 1 && at && c?.need === 'yika' && !nook) burst('drop', tx, 0.55, tz, 22, 1.7, { g: 8, s: 0.028, life: 0.7 }); } else p.mesh.position.set(tx, ty, tz);
+                p.mesh.rotation.y = face(p, at ? at.turn + (g.mood === 'oyuncu' && c?.state === 'firca' && !nook ? Math.sin(t * 1.4) * 0.38 : 0) : Math.atan2(q.dx, q.dz), Math.min(1, dt * 10));
                 p.shake = Math.max(0, (p.shake || 0) - dt); p.joy = Math.max(0, (p.joy || 0) - dt);
-                const act = p.shake ? 'silkelen' : p.joy || (at && c.state === 'poz') ? 'sevin' : at ? c.need !== 'besle' ? 'yikan' : c.state === 'ye' ? 'ye' : 'dur' : q.with === 'owner' && g.state === 'bekle' && !q.pace ? 'otur' : 'dur';
-                p.update(dt, { act, speed: at ? 0 : q.pace, nod: at && c.need === 'besle' && c.state !== 'ye' ? 0.35 : 0, look: at && c.need !== 'besle' ? Math.sin(t * 0.6) * 0.35 : 0 });
+                const act = p.shake ? 'silkelen' : p.joy || (at && !nook && c.state === 'poz') ? 'sevin' : nook ? g.needs.length || g.state === 'bekle' ? 'otur' : 'uyu' : at?.free ? 'dur' : at && c.state === 'sev' ? 'urk' : at ? c.need !== 'besle' ? 'yikan' : c.state === 'ye' ? 'ye' : 'dur' : q.with === 'owner' && g.state === 'bekle' && !q.pace ? g.mood === 'uykucu' ? 'uyu' : g.mood === 'oyuncu' && Math.sin(t * 0.9 + g.id) > 0.35 ? 'sevin' : g.mood === 'urkek' && Math.sin(t * 0.7 + g.id) > 0 ? 'urk' : 'otur' : 'dur';
+                if (act === 'uyu' && dt && Math.random() < dt * 0.9) spawn('zed', p.mesh.position.x + 0.2, p.mesh.position.y + 0.5, p.mesh.position.z + 0.1, { vy: 0.35, vx: 0.12, life: 1.7, s: 0.2, a: 0 });
+                p.update(dt, { act, speed: at && !at.free ? 0 : q.pace, nod: at && !nook && c.need === 'besle' && c.state !== 'ye' ? 0.35 : 0, look: at && !nook && c.need !== 'besle' ? Math.sin(t * 0.6) * 0.35 : 0 });
                 if (!at) blob(p.mesh.position.x, 0, p.mesh.position.z, 0.85 * p.size);
                 // Tasma ipi: ortası hafif sarkan kısa parçalar
                 if (!at && !(p.hop < 1)) { const by = q.with === 'me' ? keeper : g.state === 'bekle' ? null : o; if (by) { const a = by.mesh.position, ry = by.mesh.rotation.y, A = [a.x + Math.cos(ry) * 0.3 + Math.sin(ry) * 0.16, 0.72, a.z - Math.sin(ry) * 0.3 + Math.cos(ry) * 0.16], B = [p.mesh.position.x + Math.sin(p.turn) * 0.16, p.f.B * p.size + 0.1, p.mesh.position.z + Math.cos(p.turn) * 0.16]; let u = A; for (let i = 1; i <= 6; i++) { const k = i / 6, v = [0, 1, 2].map(n => A[n] + (B[n] - A[n]) * k - (n === 1 ? Math.sin(k * Math.PI) * 0.16 : 0)); dummy.position.set((u[0] + v[0]) / 2, (u[1] + v[1]) / 2, (u[2] + v[2]) / 2); dummy.scale.set(0.022, 0.022, Math.hypot(v[0] - u[0], v[1] - u[1], v[2] - u[2]) * 1.06); dummy.lookAt(...v); put(leash); u = v; } } }
                 if (q.dirt > 0.4 && q.pace > 0.5 && Math.random() < dt * 3) spawn('smoke', p.mesh.position.x, 0.1, p.mesh.position.z, { vy: 0.2, life: 0.5, s: 0.16, color: 0x8A6A48 });
             }
-            for (const [id, o] of owners) if (!live.has(id)) { o.dispose(); pets.get(id)?.dispose(); owners.delete(id); pets.delete(id); }
+            for (const [id, o] of owners) if (!live.has(id)) { o.dispose(); owners.delete(id); }
+            for (const [id, p] of pets) if (!live.has(id)) { p.dispose(); pets.delete(id); }
 
             // Aletler ve bakım etkileri
             for (const m of Object.values(tools)) m.visible = false;
+            ball.visible = Boolean(c?.ball);
+            if (c?.ball) { const b = c.ball, k = Math.min(1, b.t / 0.7), p = subject(); if (c.phase === 'don' && p) ball.position.set(p.mesh.position.x + Math.sin(p.turn) * 0.62, 0.42, p.mesh.position.z + Math.cos(p.turn) * 0.62); else ball.position.set(yard.x + (b.x - yard.x) * k, 0.13 + (1 - k) * 0.9 + Math.sin(k * Math.PI) * 0.9 + Math.abs(Math.sin(Math.max(0, b.t - 0.7) * 9)) * 0.2 * Math.max(0, 1.4 - b.t), yard.z + 1.2 + (b.z - yard.z - 1.2) * k); ball.rotation.set(-b.t * 9, b.t * 3, 0); blob(ball.position.x, 0, ball.position.z, 0.4); }
+            // Muayenede bulunan yer yanıp söner
+            if ((c?.state === 'tani' || c?.state === 'uygula') && subject()?.sorePoint(point)) { const s = 0.34 + Math.sin(t * 6) * 0.07; dummy.position.set(point.x, point.y + 0.02, point.z + 0.12); dummy.quaternion.copy(camera.quaternion); dummy.scale.setScalar(s); put(kinds.sore); }
+            if (tool && MEDICAL.has(tool.id) && c && (tool.age += dt) < 0.25) {
+                const m = tools[tool.id], busy = tool.hit ? 1 : 0; m.visible = true; m.position.set(tool.x, tool.y, tool.z); m.rotation.set(tool.id === 'el' ? 0.75 : tool.id === 'stetoskop' ? -0.25 : 0.2, 0, tool.id === 'el' ? Math.sin(t * 7) * 0.12 : tool.id === 'bandaj' ? -t * 7 * busy : tool.id === 'damla' ? 0.4 : tool.id === 'cimbiz' ? 0.35 + Math.sin(t * 24) * 0.08 * busy : 0);
+                if (dt && tool.id === 'damla' && busy && Math.random() < 0.2) spawn('drop', tool.x, tool.y - 0.04, tool.z - 0.1, { vy: -0.6, g: 6, s: 0.02, long: 1.6, life: 0.3 });
+                if (dt && tool.id === 'stetoskop' && busy && Math.random() < dt * 5) spawn('heart', tool.x, tool.y + 0.12, tool.z, { vy: 0.5, life: 0.6, s: 0.13, a: 0 });
+            }
             if (tool && c?.state === 'firca' && (tool.age += dt) < 0.25) {
                 const m = tools[tool.id], s = perch(c.need), hair = tool.id === 'tara' || tool.id === 'kes'; m.visible = true;
                 const shower = tool.id === 'su' || tool.id === 'durula'; m.position.set(tool.x, tool.y + (shower ? 0.34 : tool.id === 'kurut' ? 0.3 : 0), tool.z + (shower ? 0.1 : 0)); m.rotation.set(shower ? -0.35 : tool.id === 'kurut' ? -0.5 : 0.7, 0, tool.id === 'kopuk' ? Math.sin(t * 22) * 0.18 : tool.id === 'kes' ? 0.5 + Math.sin(t * 26) * 0.16 : 0);

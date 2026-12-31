@@ -42,7 +42,7 @@ function frame(o) {
     extras.push({ geo: b, bone: HEAD, at: [0, H - head * 0.3 + muzzle[1] * 0.42, tip - muzzle[1] * 0.12], s: [muzzle[1] * o.nose[0], muzzle[1] * o.nose[0] * 0.72, muzzle[1] * 0.42], color: o.nose[1] });
     if (o.tongue) extras.push({ geo: b, bone: JAW, at: [0, H - head * 0.3 - muzzle[1] * 0.62, tip - muzzle[1] * 0.5], s: [muzzle[1] * 0.36, muzzle[1] * 0.12, muzzle[1] * 0.55], r: [0.35, 0, 0], color: 0xE8707C });
     extras.push({ geo: ring, bone: NECK, at: [0, B + o.neck * 0.44, zf + o.reach * 0.45], s: [chest * (o.ruff ? 1.16 : 1.04), chest * (o.ruff ? 1.1 : 1), chest * 1.1], r: [1.12, 0, 0], color: o.collar }, { geo: b, bone: NECK, at: [0, B + o.neck * 0.28, zf + o.reach * 0.45 + chest * 0.98], s: [0.032, 0.032, 0.014], color: 0xF2B632 });
-    return { prims, joints, extras, B, H, zf, zb, zh, head, girth, chest, tip, leg, muzzle };
+    return { prims, joints, extras, B, H, zf, zb, zh, head, girth, chest, tip, leg, muzzle, paw };
 }
 
 const DOG = { ear: 'flop', eye: { x: 0.42, y: 0.12, z: 0.76, r: 0.2, color: 0x5A3216 }, nose: [0.62, 0x1A1416], tongue: true };
@@ -106,50 +106,70 @@ export class Pet {
         this.rig = new Rig(scene, geometry, f.joints, { fur: b.fur, scale: b.size, care });
         // Yüzde köpük olmaz, gözler hep görünür
         const at = geometry.attributes.position; this.face = new Float32Array(at.count).map((_, i) => { const x = at.getX(i), y = at.getY(i) - f.H + f.head * 0.12, z = at.getZ(i) - f.zh - f.head * 0.85; return clamp((Math.hypot(x * 0.8, y, z) / f.head - 0.75) / 0.35); });
-        this.gait = 0; this.t = Math.random() * 9; this.blink = 2; this.pace = 0; this.act = 'dur'; this.since = 0;
+        this.gait = 0; this.t = Math.random() * 9; this.blink = 2; this.pace = 0; this.act = 'dur'; this.since = 0; this.items = new Map();
+    }
+    /** Kemiğe takılı küçük parça: süs, diken, bandaj. geometry boşsa çıkarır */
+    pin(slot, geometry, bone) {
+        const old = this.items.get(slot);
+        if (old) { old.mesh.geometry.dispose(); old.mesh.material.dispose(); old.mesh.removeFromParent(); this.items.delete(slot); }
+        if (!geometry) return;
+        const mesh = new T.Mesh(geometry, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
+        mesh.castShadow = true; mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; this.rig.mesh.add(mesh); mesh.matrix.copy(this.rig.bones[bone]); this.items.set(slot, { mesh, bone });
     }
     get mesh() { return this.rig.mesh; }
-    /** act: dur, otur, ye, silkelen, sevin, yikan. speed: gerçek hız (birim/sn) */
+    /** act: dur, otur, uyu, urk (titreyip siner), ye, silkelen, sevin, yikan. speed: gerçek hız (birim/sn) */
     update(dt, { act = 'dur', speed = 0, look = 0, nod = 0 } = {}) {
         const { rig: r, f } = this, t = this.t += dt;
         if (act !== this.act) { this.act = act; this.since = 0; }
         this.since += dt; this.pace += (speed - this.pace) * Math.min(1, dt * 10);
         const go = clamp(this.pace / 1.2), run = clamp((this.pace - 2.2) / 1.6), k = Math.min(1, dt * 11), stride = f.leg * this.size * (1.9 + run * 1.7);
         this.gait += this.pace / stride * dt * Math.PI;
-        const g = this.gait, s = Math.sin(t * 2.1), sit = act === 'otur' ? 1 : 0, eat = act === 'ye' ? 1 : 0, joy = act === 'sevin' ? 1 : 0, wash = act === 'yikan' ? 1 : 0, shake = act === 'silkelen' ? Math.sin(this.since * 42) * Math.max(0, 1 - this.since / 1.1) : 0;
+        const g = this.gait, s = Math.sin(t * 2.1), sit = act === 'otur' ? 1 : 0, eat = act === 'ye' ? 1 : 0, joy = act === 'sevin' ? 1 : 0, wash = act === 'yikan' ? 1 : 0, lie = act === 'uyu' ? 1 : 0, fear = act === 'urk' ? 1 : 0, shiver = fear * Math.sin(t * 47) * 0.03, shake = act === 'silkelen' ? Math.sin(this.since * 42) * Math.max(0, 1 - this.since / 1.1) : 0;
         const swing = (0.62 + run * 0.35) * go, hop = joy ? Math.abs(Math.sin(t * 7)) * 0.09 : 0, bob = Math.abs(Math.sin(g)) * 0.022 * go;
         // Gövde: otururken kalça iner, göğüs kalkar
         const tilt = sit * -0.62;
-        r.ease(HIP, k, tilt + Math.sin(g * 2) * 0.05 * run, 0, shake * 0.32, 0, bob + hop - sit * (f.B - f.girth * 1.02) + s * 0.004, sit * -0.02);
+        r.ease(HIP, k, tilt + Math.sin(g * 2) * 0.05 * run, 0, shake * 0.32 + shiver, shiver * 0.12, bob + hop + lie * (Math.sin(t * 1.5) * 0.008 - f.leg * 0.66) - fear * f.leg * 0.06 - sit * (f.B - f.girth * 1.02) + s * 0.004, sit * -0.02);
         r.ease(CHEST, k, sit * 0.12 + eat * 0.1, 0, shake * -0.2);
-        r.ease(NECK, k, eat * 0.95 + sit * 0.22 + nod * 0.4 - go * 0.05, look * 0.4, shake * 0.4);
-        r.ease(HEAD, k, eat * (0.35 + Math.sin(t * 13) * 0.1) + sit * 0.28 + nod * 0.5 + s * 0.02 - joy * 0.18, look * 0.6 + Math.sin(t * 0.7) * 0.08 * (1 - go), shake * 0.6 + Math.sin(t * 0.9) * 0.05 * (1 - eat) + wash * Math.sin(t * 2.4) * 0.08);
-        const flick = Math.sin(t * 0.8 + 1) > 0.97 ? Math.sin(t * 38) * 0.3 : 0, droop = wash ? 0.32 : 0;
+        r.ease(NECK, k, lie * 0.75 + fear * 0.4 + eat * 0.95 + sit * 0.22 + nod * 0.4 - go * 0.05, look * 0.4, shake * 0.4);
+        r.ease(HEAD, k, lie * -0.1 + fear * 0.1 + eat * (0.35 + Math.sin(t * 13) * 0.1) + sit * 0.28 + nod * 0.5 + s * 0.02 - joy * 0.18, look * 0.6 + Math.sin(t * 0.7) * 0.08 * (1 - go), shake * 0.6 + Math.sin(t * 0.9) * 0.05 * (1 - eat) + wash * Math.sin(t * 2.4) * 0.08);
+        const flick = Math.sin(t * 0.8 + 1) > 0.97 ? Math.sin(t * 38) * 0.3 : 0, droop = wash ? 0.32 : fear ? 0.6 : lie * 0.25;
         r.ease(EAR, k * 1.4, Math.sin(g * 2) * 0.12 * go, 0, shake * 1.2 - droop + flick); r.ease(EAR + 1, k * 1.4, Math.sin(g * 2) * 0.12 * go, 0, shake * 1.2 + droop);
         const wag = this.cat ? Math.sin(t * 1.7) * 0.28 : Math.sin(t * (joy || eat ? 19 : 9)) * (joy ? 0.75 : eat ? 0.5 : 0.36);
-        for (let i = 0; i < 3; i++) r.ease(TAIL + i, Math.min(1, k * 1.6), i ? 0 : sit * 0.75 + wash * -0.3, wag * (i ? 0.55 : 1) * (this.cat && i === 2 ? 1.8 : 1), 0);
+        for (let i = 0; i < 3; i++) r.ease(TAIL + i, Math.min(1, k * 1.6), i ? lie * 0.1 : sit * 0.75 + wash * -0.3 - fear * 0.9 - lie * 0.5, wag * (lie ? 0.12 : fear ? 0.1 : 1) * (i ? 0.55 : 1) * (this.cat && i === 2 ? 1.8 : 1), 0);
         // Çapraz bacaklar birlikte gider; ön sağ ile arka sol
         for (const [side, ph] of [[0, 0], [1, Math.PI]]) {
             const a = Math.sin(g + ph), b = Math.sin(g + ph + (run > 0.5 ? 0.9 : Math.PI)), lift = Math.max(0, Math.cos(g + ph)) * go, liftB = Math.max(0, Math.cos(g + ph + (run > 0.5 ? 0.9 : Math.PI))) * go;
-            r.ease(FORE + side, k * 2 > 1 ? 1 : k * 2, -a * swing - sit * (tilt + 0.12) + joy * hop * -3, 0, 0, 0, sit * 0.02); r.ease(FORE + 2 + side, Math.min(1, k * 2), lift * 0.85);
-            r.ease(HIND + side, Math.min(1, k * 2), -b * swing - sit * 0.85, 0, sit * (side ? -0.22 : 0.22)); r.ease(HIND + 2 + side, Math.min(1, k * 2), liftB * 0.7 + sit * 1.4);
+            r.ease(FORE + side, k * 2 > 1 ? 1 : k * 2, -a * swing - sit * (tilt + 0.12) + joy * hop * -3 - lie * 1.45, 0, 0, 0, sit * 0.02); r.ease(FORE + 2 + side, Math.min(1, k * 2), lift * 0.85 - lie * 0.05);
+            r.ease(HIND + side, Math.min(1, k * 2), -b * swing - sit * 0.85 - lie * 1.25, 0, sit * (side ? -0.22 : 0.22)); r.ease(HIND + 2 + side, Math.min(1, k * 2), liftB * 0.7 + sit * 1.4 + lie * 2.4);
         }
         // Göz kırpma; yıkanırken ve sevilirken gözler kısılır
         this.blink -= dt; if (this.blink < -0.13) this.blink = 1.6 + Math.random() * 3.4;
-        const shut = this.blink < 0 || shake || (wash && Math.sin(t * 0.9) > 0.1) || joy;
+        const shut = this.blink < 0 || shake || (wash && Math.sin(t * 0.9) > 0.1) || joy || lie;
         r.set(EYES, 0, 0, 0, 0, 0, shut ? -f.head * 0.3 : 0, shut ? 0.55 : 1);
         r.ease(JAW, k, joy || (!this.cat && !eat && Math.sin(t * 0.4) > 0) ? 0.32 + Math.sin(t * 11) * 0.05 : eat * (0.2 + Math.sin(t * 13) * 0.2));
         r.apply();
-        if (this.item) { this.item.matrix.copy(r.bones[this.bone]); this.item.matrixWorldNeedsUpdate = true; }
+        for (const i of this.items.values()) { i.mesh.matrix.copy(r.bones[i.bone]); i.mesh.matrixWorldNeedsUpdate = true; }
     }
     /** Süs takar: kurdele ve çiçek başa, fular boyna oturur; kemikle birlikte hareket eder */
     wear(id, tone = 0) {
-        this.item?.geometry.dispose(); this.item?.material.dispose(); this.item?.removeFromParent(); this.item = null;
-        if (!id) return;
-        const { f } = this, geometry = wearShape(id, tone, f), item = this.item = new T.Mesh(geometry, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }));
-        item.castShadow = true; item.matrixAutoUpdate = false; item.frustumCulled = false; this.bone = id === 'fular' ? NECK : HEAD; this.rig.mesh.add(item); item.matrix.copy(this.rig.bones[this.bone]);
+        this.pin('sus', id && wearShape(id, tone, this.f), id === 'fular' ? NECK : HEAD);
     }
-    dispose() { this.wear(null); this.rig.dispose(); }
+    /** Ağrıyan yer; bakım kamerasına dönük yanda durur */
+    ache(id) { this.sore = id ? acheAt(id, this.f, BREEDS[this.breed].body.ear) : null; this.pin('agri', id && acheShape(id, this.f, this.sore), this.sore?.bone); }
+    /** Tedaviden kalan: sıyrıkta bandaj */
+    healed(id) { this.ache(null); if (id === 'siyrik') { const { f } = this, k = new Kit(), w = f.girth * 0.62 * 1.06, y = f.leg * 0.5; for (let i = 0; i < 4; i++) k.add(shape().ring, i % 2 ? 0xFFFFFF : 0xF1ECE2, -w, y - 0.03 + i * 0.022, f.zb + 0.04, { s: [f.paw * 1.22, f.paw * 1.22, f.paw * 0.9], r: [Math.PI / 2, 0, 0] }); k.add(shape().ball, 0xE8455F, -w - f.paw * 1.3, y, f.zb + 0.04, { s: [0.008, 0.026, 0.009] }).add(shape().ball, 0xE8455F, -w - f.paw * 1.3, y, f.zb + 0.04, { s: [0.008, 0.009, 0.026] }); this.pin('bandaj', k.build(), HIND + 1); } }
+    /** Ağrıyan yerin dünya konumu */
+    sorePoint(out) { return this.sore ? out.set(...this.sore.at).applyMatrix4(this.rig.bones[this.sore.bone]).applyMatrix4(this.rig.mesh.matrixWorld) : null; }
+    dispose() { for (const slot of [...this.items.keys()]) this.pin(slot, null); this.rig.dispose(); }
+}
+const acheAt = (id, f, ear) => { const w = f.girth * 0.62, h = f.head; return { diken: { bone: FORE + 3, at: [-w, f.paw * 1.1, f.zf + f.paw * 1.9] }, siyrik: { bone: HIND + 1, at: [-(w + f.paw * 1.75), f.leg * 0.66, f.zb + 0.02] }, kulak: { bone: EAR + 1, at: ear === 'flop' ? [-h * 1.2, f.H, f.zh + h * 0.1] : [-h * 0.66, f.H + h * 1.02, f.zh + h * 0.16] }, nezle: { bone: HEAD, at: [0, f.H - h * 0.4, f.tip + 0.01] } }[id]; };
+function acheShape(id, f, { at: [x, y, z] }) {
+    const k = new Kit(), { ball: b } = shape(), h = f.head;
+    if (id === 'diken') { const cone = new T.ConeGeometry(1, 1, 5); k.add(cone, 0x6B4A22, x, y + 0.035, z + 0.02, { s: [0.012, 0.1, 0.012], r: [0.5, 0, 0.2] }).add(cone, 0x7E8F3A, x - 0.012, y + 0.05, z + 0.036, { s: [0.009, 0.045, 0.009], r: [0.2, 0, 1.1] }).add(b, 0xE46A6A, x, y - 0.002, z - 0.002, { s: [0.028, 0.014, 0.022] }); }
+    else if (id === 'siyrik') for (const [a, c] of [[-0.025, 0.012], [0, 0], [0.025, -0.012]]) k.add(b, 0xE0605E, x + 0.012, y + a, z + c, { s: [0.012, 0.009, 0.04], r: [0.35, 0, 0] });
+    else if (id === 'kulak') k.add(b, 0xE8706A, x + h * 0.04, y, z + h * 0.06, { s: [h * 0.13, h * 0.22, h * 0.1] });
+    else k.add(b, 0x8FD4F2, x - 0.014, y - 0.012, z, { s: [0.011, 0.026, 0.011] }).add(b, 0x8FD4F2, x + 0.014, y - 0.004, z, { s: [0.009, 0.017, 0.009] }).add(b, 0xF08A80, x, y + h * 0.16, z - 0.004, { s: [0.034, 0.02, 0.018] });
+    return k.build();
 }
 const WEAR_TONES = [0xE8455F, 0x3F8FD8, 0xF2A92C, 0x9A5BD6];
 /** Süsler hayvanın kendi ölçüsünde, dinlenme duruşundaki yerinde kurulur */
@@ -208,7 +228,7 @@ function personShape(name) {
         if (tag === SHOE && p[1] < 0.022) return 0x3A3432;
         return colors[(tag || SKIN) - 1];
     };
-    people.set(name, sculpt({ prims, paint, extras, cell: 0.024 }));
+    people.set(name, sculpt({ prims, paint, extras, cell: 0.033 }));
     return people.get(name);
 }
 export class Person {

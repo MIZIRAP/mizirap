@@ -444,7 +444,7 @@ test('Pati Dükkânı: kayıt, geliştirme, bakım adımları ve günün akış�
     // Eksik ya da bozuk kayıt oyunu bozmaz; bilinmeyen alan yok sayılır
     const empty = C.shopOf(null);
     assert.deepEqual([empty.day, empty.cash, empty.up.kuvet, empty.book.golden], [1, 0, 0, 0]);
-    assert.deepEqual(C.shopOf({ day: 4, cash: 130.9, up: { kuvet: 99, x: 2 }, book: { van: 3 } }), { day: 4, cash: 130, up: { kuvet: 3, minder: 0, ayakkabi: 0, mama: 0, tarak: 0, raf: 0 }, rooms: { kuafor: 0, magaza: 0 }, book: { golden: 0, tekir: 0, husky: 0, van: 3 } });
+    assert.deepEqual(C.shopOf({ day: 4, cash: 130.9, up: { kuvet: 99, x: 2 }, book: { van: 3 } }), { day: 4, cash: 130, up: { kuvet: 3, minder: 0, ayakkabi: 0, mama: 0, tarak: 0, raf: 0, canta: 0, yatak: 0 }, rooms: { kuafor: 0, magaza: 0, veteriner: 0, pansiyon: 0 }, book: { golden: 0, tekir: 0, husky: 0, van: 3 }, stay: [] });
     const rich = C.shopOf({ cash: 100 }), next = C.buy(rich, 'minder');
     assert.deepEqual([next.cash, next.up.minder, rich.cash], [10, 1, 100]);
     assert.equal(C.buy(next, 'minder'), null);
@@ -476,7 +476,7 @@ test('Pati Dükkânı: bölümler, kuaför, raf ve kasa', async () => {
     assert.equal(C.buyRoom(rich, 'magaza'), null);
     assert.equal(C.buy(rich, 'tarak'), null);
     const salon = C.buyRoom(rich, 'kuafor'), full = C.buyRoom(salon, 'magaza');
-    assert.deepEqual([salon.cash, full.cash, C.nextRoom(full), C.shopOf(full).rooms], [1740, 1090, undefined, { kuafor: 1, magaza: 1 }]);
+    assert.deepEqual([salon.cash, full.cash, C.nextRoom(full), C.shopOf(full).rooms], [1740, 1090, 'veteriner', { kuafor: 1, magaza: 1, veteriner: 0, pansiyon: 0 }]);
     assert.ok(C.buy(salon, 'tarak') && !C.buy(salon, 'raf') && C.buy(full, 'raf'));
     // Açılmamış bölümün işi istenmez
     for (let day = 1; day < 16; day++) { assert.ok(C.planDay(day, C.rng(day)).every(p => !p.buys && !p.needs.includes('tara'))); const plan = C.planDay(day, C.rng(day), full.rooms); assert.ok(plan.some(p => p.buys) && plan.every(p => p.buys || new Set(p.needs).size === p.needs.length)); }
@@ -500,6 +500,48 @@ test('Pati Dükkânı: bölümler, kuaför, raf ve kasa', async () => {
         for (const [x, z] of spots) assert.ok(z < day.bottom && day.blocks.every(b => Math.abs(x - b.x) >= b.w / 2 || Math.abs(z - b.z) >= b.d / 2), `${x} ${z}`);
         for (let seed = 1; seed < 6; seed++) { const r = C.simulate(shop, seed, { lazy: 1.3 }); assert.ok(!r.stuck && r.stars >= 2, `bölümler ${Object.values(shop.rooms)} tohum ${seed} yıldız ${r.stars}`); }
     }
+});
+test('Pati Dükkânı: huylar, muayene ve pansiyon', async () => {
+    const C = await import('../petshop-core.js');
+    let full = C.shopOf({ day: 9, cash: 9999 }); for (const id of Object.keys(C.ROOMS)) full = C.buyRoom(full, id);
+    assert.equal(C.nextRoom(full), undefined);
+    // Bozuk pansiyon kaydı ayıklanır, fazlası alınmaz
+    const lodger = (o) => ({ breed: 'van', mood: 'sakin', who: 1, tone: 0, nights: 2, slept: 0, miss: 0, pay: 0, ...o });
+    assert.deepEqual(C.shopOf({ stay: [{ breed: 'ejderha' }, { breed: 'van', mood: 'x', nights: 0 }] }).stay, [lodger({ who: 0, nights: 1 })]);
+    assert.equal(C.shopOf({ stay: Array(9).fill(lodger()) }).stay.length, C.NOOKS.length);
+    // Huylar üçüncü günden önce görünmez
+    for (let s = 1; s < 9; s++) assert.ok(C.planDay(2, C.rng(s)).every(p => p.mood === 'sakin'));
+    assert.ok(new Set(Array.from({ length: 30 }, (_, s) => C.planDay(8, C.rng(s)).map(p => p.mood)).flat()).size === Object.keys(C.MOODS).length);
+    const guest = (o) => ({ id: 90, pet: { breed: 'golden' }, needs: ['bak'], quality: 1, left: 1, ache: 'kulak', mood: 'sakin', ...o });
+    // Ürkek önce sevilir; ağrıyan yer bulunur, yanlış ilaç puan kırar
+    const d = new C.Day(full, 2), g = guest({ mood: 'urkek' }); d.begin(g, 'bak');
+    assert.equal(d.care.state, 'sev'); assert.equal(d.listen(1, 9), false); assert.ok(d.soothe(2)); assert.equal(d.care.state, 'ara');
+    assert.equal(d.listen(0.2, 5), false); assert.ok(d.listen(1, 1)); assert.equal(d.cure('bandaj'), false); assert.ok(d.cure('damla'));
+    assert.equal(d.apply(0, 9), false); assert.ok(d.apply(1, 2)); d.eat(3);
+    assert.ok(!d.care && !g.ache && !g.needs.length && g.quality < 1);
+    assert.ok(C.mealOf(guest({ mood: 'obur' })) > C.mealOf(guest()));
+    // Yeni misafir odaya yerleşir ve kayda geçer; ertesi gün istek ister, sonra sahibi gelir
+    const one = new C.Day(full, 4); one.plan.length = 0; const kal = guest({ needs: ['kal'], who: 3, state: 'bekle', seat: 0, x: 3, z: 0 }); one.guests.push(kal); one.me.lead = kal;
+    one.board(kal, one.freeNook()); const saved = C.shopOf(JSON.parse(JSON.stringify(one.result())));
+    assert.deepEqual([saved.stay.length, saved.stay[0].who, saved.stay[0].slept], [1, 3, 0]);
+    saved.stay[0].nights = 2; const two = new C.Day(saved, 5);
+    assert.ok(two.plan.some(p => p.wish) && !two.plan.some(p => p.pickup)); assert.equal(two.guests[0].pet.with, 'room');
+    const next = two.result(); assert.deepEqual([next.stay[0].nights, next.stay[0].slept], [1, 1]);
+    const three = new C.Day(C.shopOf(next), 5); assert.ok(three.plan.some(p => p.pickup));
+    three.plan = [{ at: 0, pickup: true, slot: 0 }]; for (let i = 0; i < 400 && three.guests[0].state !== 'bekle'; i++) three.step();
+    const back = three.guests[0]; [three.me.x, three.me.z] = C.NOOKS[0].front; three.touch(); assert.equal(three.me.lead, back);
+    three.finish(back); assert.ok(three.earned >= C.NIGHT * 2 && three.result().stay.length === 0);
+    // Sahibi beklemekten sıkılırsa misafir bir gece daha kalır, kaybolmaz
+    const late = new C.Day(C.shopOf(next), 5); late.plan = [{ at: 0, pickup: true, slot: 0 }]; while (!late.over) late.step();
+    assert.deepEqual([late.lost, late.result().stay.length, late.result().stay[0].nights], [1, 1, 1]);
+    // Top oyunu üç atışta biter, hayvan topu her seferinde getirir
+    const p = new C.Day(C.shopOf(next), 5), dog = p.guests[0]; dog.needs = ['oyna']; dog.pet.with = 'me'; p.me.lead = dog; p.plan.length = 0; p.begin(dog, 'oyna');
+    let tosses = 0; for (let i = 0; i < 900 && p.care; i++) { if (p.toss(2, -2)) tosses++; p.step(); p.eat(C.STEP); }
+    assert.deepEqual([tosses, dog.needs.length], [C.THROWS, 0]); p.settle(dog); assert.equal(dog.pet.with, 'room');
+    // Durulan yerler boşta, art arda günler oynanabilir ve oda sayısı aşılmaz
+    const day = new C.Day(full, 1); for (const [x, z] of [...C.NOOKS.map(n => n.front), ...day.open.map(n => C.STATIONS[n].stand), day.store.raf.fill, day.store.kasa.serve, ...day.store.kasa.queue, ...day.seats.map(q => [q.x - 0.4, q.z])]) assert.ok(z < day.bottom && day.blocks.every(b => Math.abs(x - b.x) >= b.w / 2 || Math.abs(z - b.z) >= b.d / 2), `${x} ${z}`);
+    let shop = full, nights = 0; for (let i = 0; i < 10; i++) { const r = C.simulate(shop, i + 1, { lazy: 1.3 }); assert.ok(!r.stuck && r.stars >= 2, `gün ${shop.day} yıldız ${r.stars}`); shop = C.shopOf(JSON.parse(JSON.stringify(r.shop))); nights += shop.stay.length; assert.ok(shop.stay.length <= 3); }
+    assert.ok(nights > 4);
 });
 test('Kale Nöbeti: yollar, yapı yerleri ve bölümlerin dengesi', async () => {
     const C = await import('../castle-core.js'), { LEVELS } = await import('../castle-levels.js');
