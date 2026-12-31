@@ -11,6 +11,7 @@ import { aiTools } from "./ai-declarations.js";
 import { formatAiMarkdown } from "./ai-markdown.js";
 import { habitAsked, nextHabit } from "./ai-habits.js";
 import { systemInstruction } from "./ai-prompt.js";
+import { provenSources } from "./food-ref.js";
 import { isHard, pickGroups, pickRules, pickTools, quickCall } from "./ai-router.js";
 import { readStream } from "./ai-stream.js";
 import { AI_NOTES, SCREENS, extraTools } from "./ai-tools.js";
@@ -46,6 +47,13 @@ const chatImagePreviewThumb = document.getElementById('ai-image-preview-thumb');
 const chatMicBtn = document.getElementById('ai-chat-mic-btn');
 
 const profileApiKeyInput = () => document.getElementById('profile-gemini-apikey');   // Profil ekranı sonradan gelebilir
+
+// Modelin yazdığı değerler kaydedilmeden ve onay kartında gösterilmeden önce denetlenir (öğün kalorisi)
+function preparedCall(call) {
+    const prepare = extraTools[call.name]?.prepare;
+    if (prepare) call.args = prepare(call.args || {}, { sources: provenSources(chatHistory), photo: Boolean(chatHistory.findLast(isUserText)?.parts.some(p => p.inline_data)) });
+    return call;
+}
 
 // Geri alınabilen küçük kayıtlar onay beklemez; fotoğraftan çıkan değerler tahmin olduğu için sorulur
 function runsWithoutApproval(calls) {
@@ -1106,7 +1114,7 @@ async function runModelTurn() {
         if (calls.length > 0) {
             live.drop();
             // Kopya: onay kartındaki düzeltme modelin geçmişteki çağrısını değiştirmesin
-            pendingFunctionCalls = calls.map(p => structuredClone(p.functionCall));
+            pendingFunctionCalls = calls.map(p => preparedCall(structuredClone(p.functionCall)));
             // Modelin çağrısı geçmişe olduğu gibi eklenir (Gemini şartı)
             chatHistory.push({ role: "model", parts: candidate.content.parts });
             if (runsWithoutApproval(pendingFunctionCalls)) window.confirmFunctionCall(true);

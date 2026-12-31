@@ -17,6 +17,7 @@ import { GROUPS } from "./ai-router.js";
 import { MEASURES, logMeasures, sleepFields, sleepText } from "./body-log.js";
 import { finishEstimate, finishMark, readingStats } from "./read-log.js";
 import { buildTask, byDue, dueText, leftText, remindersChanged, syncTaskReminders } from "./task-log.js";
+import { checkFoodArgs, referenceRows } from "./food-ref.js";
 import { MEALS, dayKcal, dayLabel, readPlan, savePlanDays } from "./meal-plan.js";
 import { AREAS, KINDS, MOVES, PRESETS, PROGRAMS, moveList, defaultItem, cleanItems, totalSeconds, minutesText, amountText, physioAdvice, scaleItems } from "./stretch-data.js";
 
@@ -286,18 +287,23 @@ export const extraTools = {
         }
     },
     addCalorieLog: {
-        description: "Yenen yiyeceği ve toplam besin değerlerini günlüğe ekler. Markalı/paketli ürün ya da kullanıcının kayıtlı besini olabilecekse önce search_foods ile gerçek değeri bul; yoksa ortalama değerlerle tahmin et. Her yiyecek için ayrı çağır.",
+        description: "Yenen yiyeceği ve toplam besin değerlerini günlüğe ekler. Markalı/paketli ürün ya da kullanıcının kayıtlı besini olabilecekse önce search_foods ile gerçek değeri bul; yoksa ortalama değerlerle tahmin et. Her yiyecek için ayrı çağır, miktarı amountText'e yaz. Uygulama bilinen besinlerin toplamını kendi hesaplar; yanıtta dönen kaloriyi söyle.",
         props: {
-            foodName: STR("Yiyeceğin adı (örn. Orta boy elma)"), kcal: NUM("Toplam kalori (kcal)"), grams: NUM("Ağırlık (gram)"),
+            foodName: STR("Yiyeceğin yalın adı, miktarsız (örn. Bira, Haşlanmış yumurta, Tavuklu pilav)"),
+            amountText: STR("Kullanıcının söylediği miktar, aynen (örn. 'iki', '2 dilim', '150 gram', \"2 tane 33'lük\"). Söylemediyse 'bir porsiyon'."),
+            grams: NUM("Yenen TOPLAM ağırlık (g/ml): adet x bir tanesinin ağırlığı"), kcalPer100: NUM("Bu yiyeceğin 100 g/ml'sindeki kalori"), kcal: NUM("Toplam kalori = kcalPer100 x grams / 100"),
+            source: ONE_OF(['tahmin', 'kullanici', 'etiket', 'kayit'], "Kalori nereden geldi: tahmin (kendi bilgin), kullanici (kaloriyi kullanıcı söyledi), etiket (fotoğraftaki besin etiketi), kayit (search_foods, get_usual_meals ya da plan sonucu)"),
             protein: NUM("Toplam protein (g)"), carbs: NUM("Toplam karbonhidrat (g)"), fat: NUM("Toplam yağ (g)"),
             dateStr: DATE, time: STR("Opsiyonel saat (SS:DD). Kullanıcı 'kahvaltıda' gibi söylediyse uygun saat.")
         },
-        required: ["foodName", "kcal", "grams"], instant: true,
+        required: ["foodName", "amountText", "grams", "kcalPer100", "kcal", "source"], instant: true,
+        prepare: checkFoodArgs,
         describe: a => `🍎 Besin: ${a.foodName}, ${Math.round(num(a.grams)) || '?'} g (${Math.round(num(a.kcal))} kcal • P ${round1(num(a.protein))} • K ${round1(num(a.carbs))} • Y ${round1(num(a.fat))})${datePart(a)}`,
         async run(a, ctx) {
             const name = textOf(a.foodName);
             const kcal = Math.round(num(a.kcal));
             if (!name || !(kcal > 0 && kcal <= 6000)) throw new Error("Geçersiz besin adı veya kalori.");
+            if (num(a.grams) > 0 && kcal > num(a.grams) * 9.2) throw new Error("Bu ağırlıkta bu kadar kalori olamaz (en çok 9 kcal/g). Gramı ve kaloriyi yeniden hesapla.");
             const date = dayOf(a, ctx);
             const macro = (v) => Math.max(0, round1(num(v)));
             await addDayLog(ctx, {
@@ -307,7 +313,7 @@ export const extraTools = {
                     createdAt: stampFor(date, a.time), type: "Food", dateStr: date
                 }
             });
-            return `${name} (${kcal} kcal) ${date} gününe eklendi.`;
+            return `${name} (${Math.round(num(a.grams)) || '?'} g/ml, ${kcal} kcal) ${date} gününe eklendi.${a._note?.includes(` ${Math.round(num(a.grams))} g`) ? ` ${a._note}` : ''}`;
         }
     },
     get_day_details: {
@@ -619,8 +625,8 @@ export const extraTools = {
         }
     },
     search_foods: {
-        description: "Kullanıcının kayıtlı besinlerinde ve hazır Türk market ürünlerinde arar; 100 g/ml başına değerleri döndürür.",
-        props: { queryText: STR("Aranacak ad (örn. 'yulaf', 'İçim yoğurt')") },
+        description: "Kullanıcının kayıtlı besinlerinde ve hazır Türk market ürünlerinde ve sık yenen besinlerin ortalama değerlerinde arar; 100 g/ml başına değerleri, miktar verilirse toplamı da döndürür. 'İki bira kaç kalori' gibi sorularda da kullan.",
+        props: { queryText: STR("Aranacak ad (örn. 'yulaf', 'İçim yoğurt')"), amountText: STR("Opsiyonel miktar, kullanıcının söylediği gibi (örn. 'iki', '150 gram')") },
         required: ["queryText"],
         async run(a, ctx) {
             const words = foldText(textOf(a.queryText)).split(/\s+/).filter(Boolean);
@@ -628,10 +634,13 @@ export const extraTools = {
             const hit = (name) => { const n = foldText(String(name || '')); return words.every(w => n.includes(w) || (w.length > 4 && n.includes(w.slice(0, -1)))); };   // yoğurt / yoğurdu
             const [own, catalog] = await Promise.all([ctx.readAll("foodLibrary"), loadCatalog().catch(() => [])]);
             const line = (name, kcal, p, c, f, tag) => `${name}: ${num(kcal)} kcal, P${num(p)} K${num(c)} Y${num(f)}${tag}`;
+            const known = referenceRows(textOf(a.queryText), textOf(a.amountText));
             const rows = [
                 ...own.filter(f => hit(f.name)).map(f => line(f.name, f.kcal, f.protein, carbsOf(f), fatOf(f), ' (kayıtlı besin)')),
                 ...catalog.filter(f => hit(`${f.brand || ''} ${f.productName}`)).map(f => line(`${f.productName}${f.state ? ` (${f.state})` : ''}`, f.caloriesPer100, f.proteinPer100, f.carbsPer100, f.fatPer100, f.status === 'verified' ? '' : ' (~ yaklaşık)'))
             ].slice(0, 15);
+            if (known[0]?.startsWith('İSTENEN')) rows.unshift(known.shift());
+            rows.push(...known);
             return rows.length ? `100 g/ml değerleri: ${rows.join(' ; ')}` : "Eşleşen besin yok; ortalama değerlerle tahmin et.";
         }
     },

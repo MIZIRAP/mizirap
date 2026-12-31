@@ -702,3 +702,47 @@ test('kalabalık animasyonu: hız adıma uyar, klip değişince poz atlamaz', as
     const a = n.at().a, b = n.go(clips, 'walk', 0.48, 1 / 60).at().a;
     assert.ok(Math.abs(b - a) < 0.3);
 });
+test('kalori denetimi: miktar cümleden, değer tablodan hesaplanır', async () => {
+    const F = await import('../food-ref.js');
+    const log = (foodName, amountText, o = {}, opt) => F.checkFoodArgs({ foodName, amountText, grams: 200, kcal: 200, source: 'tahmin', ...o }, opt);
+    const kcal = (...a) => log(...a).kcal;
+    // Modelin 200 kcal dediği iki bira
+    assert.deepEqual([log('Bira', 'iki').grams, kcal('Bira', 'iki')], [1000, 430]);
+    assert.equal(kcal('Bira', "2 tane 33'lük"), 284);
+    assert.equal(kcal('2 bira', ''), 430);
+    assert.equal(kcal('Efes', 'iki 50 cl'), 430);
+    assert.equal(kcal('Bira', 'bir buçuk litre'), 645);
+    assert.equal(kcal('Bira', 'yarım litre'), 215);
+    assert.equal(kcal('Haşlanmış yumurta', 'iki'), 155);
+    assert.equal(kcal('Ekmek', '2 dilim'), 159);
+    assert.equal(kcal('Ekmek', 'yarım'), 331);
+    assert.equal(kcal('Pirinç pilavı', '150 gram'), 248);
+    assert.equal(kcal('Rakı', '2 duble'), 400);
+    assert.equal(kcal('Zeytinyağı', '1 yemek kaşığı'), 124);
+    assert.match(log('Bira', 'iki')._note, /1000/);
+    assert.equal(log('Bira', '500 ml')._note, undefined);
+    // Yalnızca tam ad tutar
+    assert.equal(F.findFood('Tavuklu salata'), null);
+    assert.equal(F.findFood('Birader'), null);
+    assert.equal(F.findFood('Alkolsüz bira').kcal, 25);
+    assert.equal(F.findFood('biraları').names[0], 'bira');
+    // Tabloda olmayan: 100 g değeri ve makrolar toplamı düzeltir
+    assert.equal(kcal('Hamsili pilav', 'bir tabak', { grams: 300, kcalPer100: 180 }), 540);
+    assert.equal(kcal('Ev böreği', '', { protein: 20, carbs: 50, fat: 30 }), 550);
+    assert.equal(kcal('Hamsili pilav', '300 gram', { grams: 150, kcal: 270 }), 540);
+    // Kaynağı gerçekten kullanıcı, etiket ya da kayıtsa dokunulmaz; dayanaksız iddia geçmez
+    assert.equal(kcal('Bira', 'iki', { source: 'kullanici' }, { sources: ['kullanici'] }), 200);
+    assert.equal(kcal('Bira', 'iki', { source: 'kayit' }), 430);
+    assert.equal(kcal('Bira', 'iki', { source: 'kayit', kcalPer100: 45 }, { sources: ['arama'] }), 450);
+    assert.equal(kcal('Bira', '', { grams: 660 }, { photo: true }), 284);
+    const say = (text) => [{ role: 'user', parts: [{ text }] }];
+    assert.deepEqual(F.provenSources(say('iki bira içtim')), []);
+    assert.deepEqual(F.provenSources(say('bar yedim 210 kalori')), ['kullanici', 'etiket']);
+    assert.match(F.referenceRows('bira', 'iki')[0], /430 kcal/);
+    // Tablo: makrolar kaloriyle tutarlı, ad iki kez yok (alkol hariç)
+    const names = F.FOODS.flatMap(f => f.names);
+    assert.equal(new Set(names).size, names.length);
+    F.FOODS.forEach(f => { const m = f.protein * 4 + f.carbs * 4 + f.fat * 9; if (!/bira|sarap|raki|viski/.test(f.names[0])) assert.ok(Math.abs(m - f.kcal) <= Math.max(12, f.kcal * 0.18), `${f.names[0]} ${f.kcal} / ${m}`); });
+    const { parseAndValidatePhotoCalories } = await import('../photoCaloriesCore.js');
+    assert.equal(parseAndValidatePhotoCalories(JSON.stringify({ items: [{ name: 'Bira', grams: 1000, kcal: 200, protein: 2, karb: 10, yag: 0 }] })).totals.kcal, 430);
+});
