@@ -153,6 +153,15 @@ const SOUNDS = {
     hurt: [(t) => { tone(t, 190, 0.09, { to: 110, type: 'square', g: 0.06 }); noise(t, 500, 0.05, { g: 0.12 }); }, SOFT, 110],
     roar: [(t) => { tone(t, 95, 0.8, { to: 55, type: 'sawtooth', g: 0.26, attack: 0.08 }); tone(t, 71, 0.8, { to: 48, type: 'square', g: 0.1, attack: 0.08 }); noise(t, 320, 0.75, { to: 160, g: 0.3, attack: 0.08 }); }, [70, 40, 90]],
     warn: [(t) => [0, 0.14, 0.28].forEach(d => tone(t + d, 740, 0.09, { type: 'square', g: 0.06 })), [15, 60, 15]],
+    // Pati Dükkânı
+    bark: [(t) => [0, 0.17].forEach((d, i) => { tone(t + d, 430 + i * 50, 0.1, { to: 210, type: 'sawtooth', g: 0.1 }); tone(t + d, 860, 0.07, { to: 380, type: 'triangle', g: 0.1 }); noise(t + d, 1100, 0.06, { to: 500, g: 0.16 }); }), TICK, 300],
+    meow: [(t) => { tone(t, 620, 0.16, { to: 980, type: 'triangle', g: 0.13, attack: 0.03 }); tone(t + 0.15, 980, 0.3, { to: 520, type: 'triangle', g: 0.13, attack: 0.02 }); tone(t + 0.15, 1960, 0.2, { to: 1040, g: 0.03 }); }, TICK, 300],
+    splash: [(t) => { noise(t, 1400, 0.3, { to: 500, q: 0.7, g: 0.36 }); for (let i = 0; i < 4; i++) tone(t + 0.08 + i * 0.06, 700 + i * 160, 0.05, { to: 1100 + i * 120, g: 0.08 }); }, SOFT, 150],
+    spray: [(t) => noise(t, 3600, 0.2, { to: 3000, q: 0.5, g: 0.13 }), null, 120],
+    scrub: [(t) => { noise(t, 1500, 0.09, { to: 2300, q: 1.4, g: 0.15 }); tone(t + 0.03, 900 + Math.random() * 500, 0.04, { to: 1500, g: 0.04 }); }, TICK, 120],
+    blow: [(t) => noise(t, 760, 0.22, { to: 700, q: 0.6, g: 0.2 }), null, 120],
+    pour: [(t) => { noise(t, 2400 + Math.random() * 900, 0.03, { q: 3, g: 0.2 }); tone(t, 320 + Math.random() * 120, 0.025, { type: 'triangle', g: 0.06 }); }, null, 60],
+    munch: [(t) => { for (let i = 0; i < 9; i++) noise(t + i * 0.26, 1700 + (i % 3) * 300, 0.07, { to: 700, q: 1.3, g: 0.2 }); }, SOFT, 900],
     slam: [(t) => { noise(t, 420, 0.42, { to: 60, type: 'lowpass', g: 0.85 }); tone(t, 105, 0.34, { to: 34, g: 0.6 }); }, 55]
 };
 export const soundNames = Object.keys(SOUNDS);

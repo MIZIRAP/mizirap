@@ -13,7 +13,7 @@ import { formatLocalDateYMD } from "./utils.js";
 import { gamesWon, paintGamesBox } from "./dashboard.js";
 import { buzz, fx, fxPrefs, isIos, setFxPrefs, soundActive, wakeSound } from "./game-sound.js";
 
-const EMPTY = { best: {}, wins: {}, levelWins: {}, coins: 0, squad: {} };
+const EMPTY = { best: {}, wins: {}, levelWins: {}, coins: 0, squad: {}, petshop: null };
 
 let currentUid = null;
 let progress = EMPTY;
@@ -110,6 +110,22 @@ async function openArmory(onChange) {
     };
     draw();
     openSheet('game-level-modal');
+}
+
+// ---------- Pati Dükkânı'nın kaydı (alanları petshop-core.js shopOf okur) ----------
+function savePetshop({ day, cash, up, book }) {
+    if (!currentUid || !loaded) return;
+    const petshop = { day, cash, up, book };
+    progress = { ...progress, petshop };
+    setDoc(progressDoc(), { petshop, updatedAt: serverTimestamp() }, { merge: true }).catch(err => {
+        console.error('Dükkân kaydedilemedi:', err);
+        alert('Dükkânın kaydedilemedi. İnternet bağlantını kontrol et.');
+    });
+}
+/** Kayıt okunmadan dükkân açılmaz; yoksa boş dükkân eskisinin üstüne yazılırdı */
+async function waitSaves() {
+    for (let i = 0; i < 160 && !loaded; i++) await new Promise(r => setTimeout(r, 50));
+    if (!loaded) throw new Error('Dükkânın kaydı okunamadı');
 }
 
 function createHintController(level) {
@@ -233,7 +249,8 @@ export function flushPendingEnds() {
     const tasks = [];
     for (const [id, saved] of Object.entries(saves)) {
         const pending = saved?.state?.pendingEnd;
-        if (!pending) continue;
+        // Ekrandaki oyunun sonucunu endGame yazar; ikisi birden yazarsa altın iki kez verilirdi
+        if (!pending || (game?.id === id && game.board && !game.ended)) continue;
         const kind = Object.keys(GAMES).find(k => id.startsWith(`${k}-`));
         if (!kind) continue;
         const level = id.slice(kind.length + 1);
@@ -261,7 +278,7 @@ function listen() {
     listening = true;
     registerFirestoreListener('games', onSnapshot(progressDoc(), (snap) => {
         const d = snap.data() || {};
-        progress = { best: d.best || {}, wins: d.wins || {}, levelWins: d.levelWins || {}, coins: Number(d.coins) || 0, squad: d.squad || {} };
+        progress = { best: d.best || {}, wins: d.wins || {}, levelWins: d.levelWins || {}, coins: Number(d.coins) || 0, squad: d.squad || {}, petshop: d.petshop || null };
         if (snap.exists() || !snap.metadata.fromCache) loaded = true;
         if (loaded && heldLoot) { const n = heldLoot; heldLoot = 0; writeSquad({}, n); }
         flushPendingEnds();
@@ -287,7 +304,7 @@ function renderHub() {
     for (const [kind, g] of Object.entries(GAMES)) {
         const wins = progress.wins[kind] || 0;
         const half = Object.keys(g.levels).some(level => isHalf(saves[`${kind}-${level}`]));
-        $(`games-sub-${kind}`).textContent = half ? 'Yarım kalan var' : wins ? `${wins} kez kazandın` : `${Object.keys(g.levels).length} seçenek`;
+        $(`games-sub-${kind}`).textContent = kind === 'petshop' ? `${progress.petshop?.day || 1}. gün` : half ? 'Yarım kalan var' : wins ? `${wins} kez kazandın` : `${Object.keys(g.levels).length} seçenek`;
     }
 }
 
@@ -301,6 +318,9 @@ const lockOf = (kind, level, saves = readSaves()) => {
     return !lock || isHalf(saves[`${kind}-${level}`]) ? null : loaded ? lock : { text: 'Kayıtların okunuyor' };
 };
 function openLevels(kind) {
+    // Tek seçenekli oyun doğrudan açılır
+    const only = Object.keys(GAMES[kind].levels);
+    if (only.length === 1) { fx('start'); startLevel(kind, only[0]); return; }
     listKind = kind;
     $('game-level-title').textContent = GAMES[kind].name;
     drawLevels(kind);
@@ -371,7 +391,7 @@ function mountGame() {
     $('game-restart').classList.toggle('hidden', Boolean(level.daily));
     // Oyunun dosyası ilk açılışta iner; zor sudoku telefonda bir saniyeyi bulabilir, önce bekleme görünsün
     const pause = g.state ? null : new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
-    Promise.all([type.load().then(async m => { await m.prepare?.(); return m; }), pause, pendingFlush, loadArt()]).then(([m]) => {
+    Promise.all([type.load().then(async m => { await m.prepare?.(); if (g.kind === 'petshop') await waitSaves(); return m; }), pause, pendingFlush, loadArt()]).then(([m]) => {
         if (game !== g || g.board) return;
         g.board = m.mount($('game-board'), {
             spec: level.spec,
@@ -380,6 +400,7 @@ function mountGame() {
             section: (progress.best[g.id] || 0) + 1,
             hint: createHintController(g.level),
             shop: { gear: squadGear, loot: squadLoot, bank: bankLoot, open: openArmory },
+            pet: { read: () => progress.petshop, save: savePetshop },
             onChange: (state, info) => { g.state = state; $('game-info').textContent = `${level.group ? `${level.group}, ` : ''}${level.unit ? '' : `${level.name} · `}${info}`; if (!g.ended) saveGame(); },
             onEnd: (result) => endGame(g, result)
         });
@@ -446,7 +467,7 @@ function endGame(g, result) {
     // Bitiş anında ekrandan çıkıldıysa sonuç kaydedilir, pencere açılmaz
     if (!isShown('view-game')) { dropGame(); renderHub(); return; }
     const next = $('game-end-next');
-    next.textContent = type.record === 'section' && !won ? 'Bir daha dene' : type.record === 'section' && !type.levels[g.level].unit ? (type.unit === 'resim' ? 'Sıradaki resim' : 'Sıradaki bölüm') : won || result.celebrate || result.draw || type.record === 'score' ? 'Yeniden oyna' : 'Bir daha dene';
+    next.textContent = type.record === 'section' && !won ? 'Bir daha dene' : type.next ? type.next : type.record === 'section' && !type.levels[g.level].unit ? (type.unit === 'resim' ? 'Sıradaki resim' : 'Sıradaki bölüm') : won || result.celebrate || result.draw || type.record === 'score' ? 'Yeniden oyna' : 'Bir daha dene';
     next.classList.toggle('hidden', Boolean(type.levels[g.level].daily));
     const close = () => { closeSheet('game-end-modal'); dropGame(); leaveGame(); };
     $('game-end-back').onclick = close;

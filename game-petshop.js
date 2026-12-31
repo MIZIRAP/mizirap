@@ -1,0 +1,229 @@
+// Pati Dükkânı'nın ekranı: gün hazırlığı ve geliştirmeler, göstergeler, istek balonları, yıkama ve mama bakımı, gün sonu.
+// Kurallar petshop-core.js, sahne petshop-scene.js, hayvanlar petshop-pets.js dosyasındadır. Dükkânın kaydını games.js tutar.
+import { Day, FOODS, GUESTS, MEAL_ROOM, STEP, UPGRADES, WASH, buy, shopOf } from "./petshop-core.js";
+import { BREEDS } from "./petshop-pets.js";
+import { OWNERS, createScene, warm } from "./petshop-scene.js";
+import { fx } from "./game-sound.js";
+
+export const prepare = warm;
+const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
+const KEYS = { ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0], ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1] };
+const DEAD = 6, PULL = 46;
+const NEED_ICON = { yika: 'shower', besle: 'restaurant' }, STEP_ICON = { su: 'shower', kopuk: 'soap', durula: 'water_drop', kurut: 'air' };
+const UP_ICON = { kuvet: 'shower', minder: 'chair', ayakkabi: 'steps', mama: 'restaurant' };
+const NEWS = {
+    1: 'Parmağını sürükleyerek yürü. Müşterinin yanına gidip hayvanı al, istediği yere götür.',
+    2: 'Bugün Husky de geliyor. Bazı hayvanlar hem yıkama hem mama ister.',
+    3: 'Van kedileri dükkânını duymuş. Bir gözü mavi, bir gözü kehribar.',
+    4: 'Balondaki halka müşterinin sabrını gösterir. Kırmızıya dönmeden yetiş.'
+};
+const NOTES = ['Güler yüz ve temiz tüy: müşteriler böyle geri gelir.', 'Mamayı çizgiye denk getirirsen bahşiş artar.', 'Önce sabrı azalan müşteriye git.', 'Bakımı biten hayvanı hemen sahibine götür.'];
+
+export function mount(root, { pet: store, onChange, onEnd }) {
+    let shop = shopOf(store.read()), stopped = false, run = null, scene = null, raf = 0, last = 0, stock = 0, mode = 'ready', drag = null, brush = null, slow = 0, frames = 0, endTimer = 0, scrubAt = 0, part = 0;
+    const held = new Set(), bubbles = new Map();
+    root.innerHTML = `
+        <div class="sq-stage ps-stage" tabindex="-1">
+            <div class="ps-bubbles" aria-hidden="true"></div>
+            <div class="sq-hud"><div class="sq-top"><b class="ks-wave ps-day"></b><b class="ks-wave ps-left">${icon('pets')}<span></span></b><b class="sq-loot ps-cash">${icon('savings')}<span></span></b></div></div>
+            <div class="sq-pops" aria-hidden="true"></div>
+            <i class="ks-stick hidden" aria-hidden="true"><i></i></i>
+            <p class="sq-banner" aria-live="polite"></p>
+            <div class="ps-care hidden">
+                <p class="ps-tell" aria-live="polite"></p>
+                <div class="ps-wash"><ol>${WASH.map(s => `<li>${icon(STEP_ICON[s.id])}<span>${s.name}</span></li>`).join('')}</ol><span class="ps-bar"><i></i></span></div>
+                <div class="ps-foods">${Object.entries(FOODS).map(([id, name]) => `<button type="button" data-food="${id}">${name}</button>`).join('')}</div>
+                <div class="ps-pour"><span class="ps-meter"><i></i><em></em></span><button type="button" data-key="pour">Basılı tut, dök</button></div>
+            </div>
+            <div class="sq-start ps-start">
+                <div class="sq-pick"><span><b></b><small></small></span></div>
+                <div class="sq-foot">
+                    <p class="sq-news" aria-live="polite"></p>
+                    <div class="ps-ups"></div>
+                    <div class="sq-row"><button type="button" class="sq-go" data-key="go">${icon('play_arrow')}<span></span></button></div>
+                </div>
+            </div>
+        </div>
+        <div class="gm-tools ps-tools"><button type="button" data-key="pause">${icon('pause')}<span>Durdur</span></button></div>`;
+    const $ = (s) => root.querySelector(s), stage = $('.ps-stage'), start = $('.ps-start'), pops = $('.sq-pops'), banner = $('.sq-banner'), stick = $('.ks-stick'), knob = $('.ks-stick > i'), care = $('.ps-care'), layer = $('.ps-bubbles'), purse = $('.ps-cash');
+
+    const float = (text, x, y, z, tone) => {
+        if (pops.childElementCount > 7) return;
+        const [px, py] = scene.toScreen(x, y, z), el = document.createElement('b');
+        el.className = `is-${tone}`; el.textContent = text; el.style.left = `${Math.max(40, Math.min(stage.clientWidth - 40, px))}px`; el.style.top = `${Math.max(80, Math.min(stage.clientHeight - 30, py))}px`;
+        pops.appendChild(el); setTimeout(() => el.remove(), 850);
+    };
+    const announce = (text, tone = '') => { banner.className = 'sq-banner'; void banner.offsetWidth; banner.textContent = text; banner.className = `sq-banner is-on ${tone}`; };
+    const voice = (g) => fx(BREEDS[g.pet.breed].kind === 'kedi' ? 'meow' : 'bark');
+
+    // ---------- Hazırlık ekranı ----------
+    const paintUps = () => {
+        $('.ps-ups').innerHTML = Object.entries(UPGRADES).map(([id, u]) => {
+            const level = shop.up[id], price = u.prices[level], full = price === undefined;
+            return `<button type="button" data-up="${id}" ${full || shop.cash < price ? 'aria-disabled="true"' : ''} aria-label="${u.name}, ${u.about}. ${full ? 'Tamamlandı' : `Düzey ${level + 1}, ${price} lira`}">${icon(UP_ICON[id])}<span><b>${u.name}</b><small>${u.about}</small><i>${u.prices.map((_, i) => `<i class="${i < level ? 'is-on' : ''}"></i>`).join('')}</i></span><em>${full ? icon('check') : `${price} ₺`}</em></button>`;
+        }).join('');
+    };
+    const showStart = (kind) => {
+        mode = kind; letGo(); start.classList.remove('hidden'); start.dataset.kind = kind;
+        const paused = kind === 'paused', fresh = Object.keys(GUESTS).filter(b => GUESTS[b].from === shop.day && shop.day > 1);
+        $('.sq-pick b').textContent = `${shop.day}. gün`;
+        $('.sq-pick small').textContent = `${run.total} müşteri bekleniyor, kasada ${shop.cash} ₺`;
+        $('.sq-news').textContent = paused ? 'Dükkân bekliyor. Yarım kalan gün kaydedilmez.' : NEWS[shop.day] || (fresh.length ? `Bugün ilk kez ${BREEDS[fresh[0]].name} geliyor.` : NOTES[shop.day % NOTES.length]);
+        $('.ps-ups').classList.toggle('hidden', paused || (shop.day === 1 && !shop.cash));
+        $('.sq-go > span:last-child').textContent = paused ? 'Sürdür' : 'Dükkânı aç';
+        paintUps(); paintTools();
+    };
+    const paintTools = () => { $('[data-key="pause"]').disabled = mode !== 'play'; };
+    const shown = {}, set = (key, value, paint) => { if (shown[key] !== value) { const old = shown[key]; shown[key] = value; paint(value, old); } };
+    const paintHud = () => {
+        set('day', shop.day, v => { $('.ps-day').textContent = `${v}. gün`; });
+        set('left', `${run.served + run.lost}/${run.total}`, v => { $('.ps-left span:last-child').textContent = v; });
+        set('cash', shop.cash + run.earned, (v, old) => { $('.ps-cash > span:last-child').textContent = `${v} ₺`; if (v > old) { purse.classList.remove('is-up'); void purse.offsetWidth; purse.classList.add('is-up'); } });
+        paintCare(); paintBubbles(); paintTools();
+    };
+    // İstek balonları: ne istediği ve sabrı
+    const paintBubbles = () => {
+        const seen = new Set();
+        if (mode === 'play' && !run.care) for (const g of run.guests) {
+            const mine = g.pet.with === 'me';
+            if (g.state !== 'bekle' && !mine) continue;
+            seen.add(g.id);
+            let el = bubbles.get(g.id);
+            if (!el) { el = document.createElement('b'); layer.appendChild(el); bubbles.set(g.id, el); }
+            const key = g.needs.join() + mine; if (el.dataset.key !== key) { el.dataset.key = key; el.innerHTML = g.needs.length ? g.needs.map(n => icon(NEED_ICON[n])).join('') : icon('favorite'); el.classList.toggle('is-done', !g.needs.length); }
+            const [x, y] = scene.toScreen(g.x, 1.95, g.z);
+            el.style.translate = `${Math.max(34, Math.min(stage.clientWidth - 34, x)).toFixed(1)}px ${Math.max(84, y).toFixed(1)}px`;
+            el.style.setProperty('--left', `${Math.round(g.left * 100)}%`); el.classList.toggle('is-low', g.left < 0.34);
+        }
+        for (const [id, el] of bubbles) if (!seen.has(id)) { el.remove(); bubbles.delete(id); }
+    };
+    const paintCare = () => {
+        const c = run.care, open = Boolean(c) && mode === 'play';
+        set('care', open, v => { care.classList.toggle('hidden', !v); });
+        if (!c) return;
+        const name = BREEDS[c.guest.pet.breed].name, wash = c.need === 'yika';
+        set('kind', `${c.state}|${c.step}|${name}`, () => {
+            care.dataset.state = c.state;
+            $('.ps-tell').textContent = wash ? WASH[c.step]?.text || '' : c.state === 'sec' ? `${name} hangi mamayı yer?` : c.state === 'dok' ? 'Sarı aralığa gelince bırak' : 'Afiyet olsun';
+            care.querySelectorAll('li').forEach((li, i) => { li.classList.toggle('is-on', i === c.step); li.classList.toggle('is-done', i < c.step); });
+            if (!wash) { const m = GUESTS[c.guest.pet.breed].meal, em = $('.ps-meter em'); em.style.left = `${(m - MEAL_ROOM) * 100}%`; em.style.width = `${MEAL_ROOM * 200}%`; }
+        });
+        if (wash) set('part', Math.min(100, Math.round(part / WASH[c.step].done * 100)), v => { $('.ps-bar i').style.width = `${v}%`; }); else set('pour', Math.round(c.pour * 100), v => { $('.ps-meter i').style.width = `${v}%`; });
+    };
+
+    // ---------- Oyunun bildirdikleri ----------
+    const events = () => {
+        for (const e of run.events) {
+            const g = e.guest;
+            if (e.type === 'come') { scene.come(g); fx('door'); }
+            else if (e.type === 'wait') voice(g);
+            else if (e.type === 'take') { fx('pick'); scene.hearts(g.pet.x, 0.7, g.pet.z, 2); }
+            else if (e.type === 'care') { letGo(); part = 0; fx(e.need === 'yika' ? 'splash' : 'pick'); }
+            else if (e.type === 'step') { scene.stepDone(e.step, run.care?.guest.id ?? washed); part = 0; fx('good'); if (e.step === 2) fx('splash'); }
+            else if (e.type === 'pick') fx('select');
+            else if (e.type === 'wrong') { fx('no'); $('.ps-tell').textContent = 'Bu mama ona göre değil, ötekini dene'; }
+            else if (e.type === 'serve') { fx('munch'); announce(e.q > 0.95 ? 'Tam kararında' : e.q > 0.7 ? 'Güzel' : 'Biraz fazla oldu', e.q > 0.7 ? 'is-gold' : ''); }
+            else if (e.type === 'ready') { scene.happy(g.id); voice(g); if (e.need === 'yika') announce('Mis gibi oldu', 'is-gold'); }
+            else if (e.type === 'paid') { scene.paid(g); fx('coins', 3); float(`+${e.pay + e.tip} ₺`, g.x - 0.5, 1.5, g.z, 'gold'); }
+            else if (e.type === 'lost') { scene.angry(g); fx('bad'); announce('Bir müşteri beklemekten sıkıldı', 'is-red'); }
+            else if (e.type === 'over') finish();
+        }
+        run.events.length = 0;
+    };
+    let washed = 0;         // son yıkanan müşteri; son adım bitince bakım kapanmış olur
+    const finish = () => {
+        mode = 'over'; letGo();
+        const day = shop.day, { stars, earned, tips, served, lost, total } = run, won = served > 0;
+        if (won) { store.save(run.result()); onChange({ done: true, pendingEnd: { won: true, record: day, stars } }, `${day}. gün`); scene.treasure(); announce('Gün bitti', 'is-gold'); fx('good'); }
+        const text = won ? `${total} müşteriden ${served} kişi mutlu ayrıldı. ${earned} ₺ kazandın, ${tips} ₺ bahşişti.${lost ? ' Sabırsızlanan müşterilere önce git.' : stars < 3 ? ' 3 yıldız için hayvanları daha az beklet.' : ''}` : 'Bugün kimseye yetişemedin. Aynı günü yeniden açabilirsin.';
+        endTimer = setTimeout(() => { if (!stopped) onEnd({ won, record: won ? day : day - 1, stars, title: won ? `${day}. gün bitti` : 'Zor bir gündü', text }); }, 2100);
+    };
+
+    // ---------- Bakım ----------
+    const rub = (dt) => {
+        const c = run.care;
+        if (c?.need !== 'yika' || !brush) return;
+        washed = c.guest.id; part = scene.rub(brush.x, brush.y, dt);
+        if ((scrubAt -= dt) < 0) { scrubAt = 0.16; fx(WASH[c.step].id === 'kopuk' ? 'scrub' : WASH[c.step].id === 'kurut' ? 'blow' : 'spray'); }
+        if (run.wash(part)) part = 0;
+    };
+    const pour = (on) => { const c = run.care; if (c?.state !== 'dok') return; if (on) c.pouring = true; else if (c.pouring) { c.pouring = false; if (run.serve() === null) { $('.ps-tell').textContent = 'Biraz daha koy'; } } };
+
+    // ---------- Döngü ----------
+    const paused = () => document.hidden || document.body.classList.contains('mzr-sheet-open');
+    const frame = (now) => {
+        if (stopped) return;
+        raf = requestAnimationFrame(frame);
+        const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
+        if (mode === 'play' && paused()) showStart('paused');
+        if (paused()) return;
+        if (mode !== 'paused') { frames++; if (dt > 0.024) slow++; if (frames === 75) { if (slow > 34) scene.lower(); frames = slow = 0; } }
+        if (mode === 'play') {
+            const c = run.care;
+            if (c) {
+                if (held.size && c.need === 'yika') { let x = 0, y = 0; for (const k of held) { x += KEYS[k]?.[0] || 0; y += KEYS[k]?.[1] || 0; } brush ||= { x: stage.clientWidth / 2, y: stage.clientHeight * 0.45, keys: true }; brush.x = Math.max(20, Math.min(stage.clientWidth - 20, brush.x + x * dt * 260)); brush.y = Math.max(60, Math.min(stage.clientHeight - 60, brush.y + y * dt * 260)); }
+                rub(dt);
+                if (run.care?.pouring) { run.pour(dt); if ((scrubAt -= dt) < 0) { scrubAt = 0.09; fx('pour'); } if (run.care.pour >= 1) pour(false); }
+                run.eat(dt);
+            }
+            stock += dt; while (stock >= STEP && !run.over) { run.step(); stock -= STEP; }
+            events();
+        }
+        scene.draw(mode === 'paused' ? 0 : dt, mode, mode === 'play' ? stock / STEP : 1);
+        paintHud();
+    };
+
+    // ---------- Dokunma ve düğmeler ----------
+    function letGo() { drag = null; brush = null; held.clear(); run?.steer(0, 0); stick.classList.add('hidden'); if (run?.care) run.care.pouring = false; }
+    const begin = () => { start.classList.add('hidden'); mode = 'play'; last = performance.now(); stock = 0; paintTools(); };
+    const byKeys = () => { let x = 0, z = 0; for (const k of held) if (KEYS[k]) { x += KEYS[k][0]; z += KEYS[k][1]; } const n = Math.hypot(x, z) || 1; run.steer(x / n, z / n); };
+    const onKeyUp = (e) => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (k === ' ' || k === 'Enter') pour(false); if (held.delete(k)) { if (brush?.keys && !held.size) brush = null; if (!drag) byKeys(); } };
+    const local = (e) => { const box = stage.getBoundingClientRect(); return { x: e.clientX - box.left, y: e.clientY - box.top }; };
+    stage.onpointerdown = (e) => {
+        if (e.button || drag) return;
+        if (e.target.closest('[data-key="pour"]')) { drag = { id: e.pointerId, pour: true }; pour(true); try { stage.setPointerCapture(e.pointerId); } catch { /* işaretçi bırakılmış olabilir */ } return; }
+        if (e.target.closest('button') || mode !== 'play') return;
+        const at = local(e); drag = { id: e.pointerId, x: at.x, y: at.y };
+        if (run.care) brush = { ...at }; else { stick.style.translate = `${at.x}px ${at.y}px`; knob.style.translate = '0px 0px'; stick.classList.remove('hidden'); }
+        try { stage.setPointerCapture(e.pointerId); } catch { /* işaretçi bırakılmış olabilir */ }
+    };
+    stage.onpointermove = (e) => {
+        if (!drag || e.pointerId !== drag.id || mode !== 'play' || drag.pour) return;
+        const at = local(e);
+        if (run.care) { brush = { ...at }; return; }
+        let dx = at.x - drag.x, dy = at.y - drag.y; const far = Math.hypot(dx, dy);
+        if (far > PULL * 1.5) { const over = 1 - PULL * 1.5 / far; drag.x += dx * over; drag.y += dy * over; dx = at.x - drag.x; dy = at.y - drag.y; stick.style.translate = `${drag.x}px ${drag.y}px`; }
+        const q = Math.hypot(dx, dy), n = Math.max(1, q / PULL), push = Math.max(0, Math.min(1, (q - DEAD) / (PULL - DEAD)));
+        knob.style.translate = `${dx / n}px ${dy / n}px`; run.steer(dx / (q || 1) * push, dy / (q || 1) * push);
+    };
+    stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = (e) => { if (drag?.id !== e.pointerId) return; if (drag.pour) { drag = null; pour(false); } else letGo(); };
+    root.onclick = (e) => {
+        const { key, food, up } = e.target.closest('[data-key], [data-food], [data-up]')?.dataset || {};
+        if (key === 'go' && (mode === 'ready' || mode === 'paused')) { fx('start'); begin(); }
+        else if (key === 'pause' && mode === 'play') showStart('paused');
+        else if (food && mode === 'play') run.pick(food);
+        else if (up && mode === 'ready') {
+            const next = buy(shop, up);
+            if (!next) { fx('no'); return; }
+            shop = next; store.save(shop); fx('power'); run = new Day(shop, seed, OWNERS.length); scene.use(run); showStart('ready'); root.querySelector(`[data-up="${up}"]`)?.focus({ preventScroll: true });
+        }
+    };
+    const watch = new ResizeObserver(() => { if (scene && !stopped) { scene.size(); scene.draw(0, mode); } });
+    const seed = 1 + Math.floor(Math.random() * 1e6);
+
+    run = new Day(shop, seed, OWNERS.length);
+    scene = createScene(stage, run); stage.prepend(scene.canvas); scene.size(); scene.draw(0, 'ready');
+    onChange({ done: true }, `${shop.day}. gün`);
+    showStart('ready');
+    watch.observe(stage); window.addEventListener('keyup', onKeyUp); window.addEventListener('blur', letGo);
+    raf = requestAnimationFrame(frame);
+    return {
+        press(key) {
+            const k = key.length === 1 ? key.toLowerCase() : key;
+            if (mode === 'ready' || mode === 'paused') { if (k === 'Enter' || k === ' ') { fx('start'); begin(); } return; }
+            if (mode !== 'play') return;
+            if (k === ' ' || k === 'Enter') { const f = document.activeElement?.dataset?.food; if (f) run.pick(f); else pour(true); } else if (KEYS[k]) { held.add(k); if (!run.care) byKeys(); }
+        },
+        stop() { stopped = true; cancelAnimationFrame(raf); clearTimeout(endTimer); watch.disconnect(); window.removeEventListener('keyup', onKeyUp); window.removeEventListener('blur', letGo); scene?.dispose(); scene = null; }
+    };
+}
