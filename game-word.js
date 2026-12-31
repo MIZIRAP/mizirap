@@ -47,7 +47,7 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
 
     root.innerHTML = `
         <div class="wd-board" style="--n:${n}" role="img">${Array.from({ length: TRIES }, () => `<div>${'<i></i>'.repeat(n)}</div>`).join('')}</div>
-        <p class="gm-tip mzr-note mzr-center" aria-live="polite"></p>
+        <p class="gm-tip mzr-note" aria-live="polite"></p>
         <div class="wd-keys">${ROWS.map((row, r) => `<div>${r === 2 ? '<button type="button" class="is-wide" data-key="Enter">Dene</button>' : ''}${[...row].map(ch => `<button type="button" data-key="${ch}">${upper(ch)}</button>`).join('')}${r === 2 ? `<button type="button" class="is-wide" data-key="erase" aria-label="Sil">${icon('backspace')}</button>` : ''}</div>`).join('')}</div>`;
     const rows = [...root.querySelectorAll('.wd-board > div')];
     const tip = root.querySelector('.gm-tip');

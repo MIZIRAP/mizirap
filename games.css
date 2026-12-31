@@ -47,7 +47,7 @@
 #view-game .gm-tools > button.is-on { translate: 0 3px; box-shadow: var(--pushed) !important; }
 #view-game .gm-tools > button { min-height: 54px; font-weight: 600; }
 #view-game .gm-tools > button.is-on { --btn: #F0A31C; --btn-d: #A2650A; --btn-ink: #2E1B02; }
-#view-game .gm-tools > button:disabled { opacity: 1; filter: saturate(0.35) brightness(0.72); color: rgba(255, 255, 255, 0.6); }
+#view-game .gm-tools > button:disabled { opacity: 1; filter: saturate(0.35) brightness(0.8); color: rgba(255, 255, 255, 0.82); }
 #view-game .mzr-seg { background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.35); }
 #view-game .mzr-seg button { color: rgba(255, 255, 255, 0.85); }
 #view-game .mzr-seg button.is-on { background: var(--face), var(--btn); color: #fff; box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.45), 0 3px 0 var(--btn-d); }
@@ -265,14 +265,14 @@
 #view-game .ch-promo-btn .ch-p { filter: none; }
 
 /* ---------- İp Çözme: sahneyi three.js çizer, burada yalnızca yeri ---------- */
-.rp-stage { position: relative; width: 100%; max-width: 440px; height: clamp(300px, calc(var(--app-vh, 100dvh) - 300px), 620px); }
+.rp-stage { position: relative; width: 100%; max-width: 440px; height: clamp(300px, calc(var(--app-vh, 100dvh) - 248px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 640px); }
 .rp-stage canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; cursor: grab; }
 .rp-stage .gm-wait { height: 100%; }
 .rp-stage ~ .gm-tools { grid-template-columns: repeat(3, 1fr); }
 .rp-stage ~ .gm-tip { min-height: 54px; }
 
 /* ---------- Otobüs Durağı: 3B sahne ---------- */
-.bs-stage { position: relative; width: 100%; max-width: 420px; height: clamp(276px, calc(var(--app-vh, 100dvh) - 270px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 590px); }
+.bs-stage { position: relative; width: 100%; max-width: 420px; height: clamp(276px, calc(var(--app-vh, 100dvh) - 230px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 630px); }
 .bs-stage { border-radius: 24px; overflow: hidden; background: #86B85A; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.28), 0 14px 26px rgba(0, 0, 0, 0.3); }
 .bs-stage canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
 .bs-stage .gm-wait { height: 100%; }
@@ -284,6 +284,7 @@
 @media (max-height: 600px) {
     #view-game .gm-info { padding-bottom: 6px; }
     #view-game #game-board { gap: 6px; }
+    #view-game #game-board::before { margin-bottom: -6px; }
     #view-game .gm-sudoku ~ .gm-pad button { height: 52px; }
     #view-game .gm-mines { grid-template-columns: repeat(var(--w), max(var(--s), 25px)); grid-auto-rows: max(var(--s), 25px); }
     #view-game .gm-tools.is-mines > button { min-height: 48px; }
@@ -293,7 +294,7 @@
     #view-game .ch-bar { min-height: 30px; padding: 4px 10px; }
     #view-game .ch-wrap { padding: 5px; width: min(100%, 372px, calc(var(--app-vh, 100dvh) - 274px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); min-width: 244px; }
     #view-game[data-kind="chess"] .gm-tip { min-height: 28px; }
-    #view-game .bs-stage { height: clamp(232px, calc(var(--app-vh, 100dvh) - 232px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 360px); }
+    #view-game .bs-stage { height: clamp(232px, calc(var(--app-vh, 100dvh) - 212px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 360px); }
     #view-game[data-kind="bus"] .gm-tip { min-height: 32px; }
 }
 
@@ -316,7 +317,7 @@
 .ks-wave { flex: none; padding: 3px 11px; border-radius: 15px; background: rgba(12, 18, 36, 0.72); font-size: 15px; line-height: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ks-next { justify-self: center; padding: 3px 13px; border-radius: 14px; background: #FFD75A; color: #3A2300; font-size: 14px; line-height: 21px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .ks-stage .sq-pops .is-gold { -webkit-text-stroke-color: #9A6200; color: #FFE27A; }
-.ks-stage .sq-start { background: linear-gradient(180deg, rgba(12, 18, 36, 0.66), rgba(12, 18, 36, 0) 26%, rgba(12, 18, 36, 0) 56%, rgba(12, 18, 36, 0.8)); }
+.ks-stage .sq-start { background: linear-gradient(180deg, rgba(12, 18, 36, 0.78), rgba(12, 18, 36, 0) 30%, rgba(12, 18, 36, 0) 48%, rgba(12, 18, 36, 0.82) 74%); }
 .ks-stage .sq-start[data-kind="paused"] { background: rgba(12, 18, 36, 0.62); }
 .ks-stage .sq-banner { top: max(26%, 172px); font-size: 28px; line-height: 34px; }
 .ks-alarm { position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 5px rgba(255, 70, 56, 0.85), inset 0 0 46px rgba(255, 50, 40, 0.6); opacity: 0; pointer-events: none; transition: opacity 0.2s ease-out; }
@@ -336,7 +337,7 @@
 @media (max-width: 350px) { .ks-wave { font-size: 13px; padding: 3px 8px; } .ks-life { padding-right: 8px; } }
 
 /* Takım Koşusu (game-squad.js, squad-armory.js) */
-.sq-stage { position: relative; width: 100%; max-width: 440px; height: clamp(300px, calc(var(--app-vh, 100dvh) - 214px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 720px); border-radius: 24px; overflow: hidden; background: #2A2147; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.28), 0 14px 26px rgba(0, 0, 0, 0.3); color: #fff; touch-action: none; outline: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.sq-stage { position: relative; width: 100%; max-width: 440px; height: clamp(300px, calc(var(--app-vh, 100dvh) - 182px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 720px); border-radius: 24px; overflow: hidden; background: #2A2147; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.28), 0 14px 26px rgba(0, 0, 0, 0.3); color: #fff; touch-action: none; outline: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .sq-stage canvas { position: absolute; inset: 0; display: block; width: 100% !important; height: 100% !important; pointer-events: none; }
 .sq-stage .hidden { display: none; }
 .sq-hud { position: absolute; top: 12px; left: 12px; right: 12px; display: grid; gap: 8px; pointer-events: none; }
@@ -389,7 +390,7 @@
 .sq-pick { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; max-width: 340px; }
 .sq-pick > span { flex: 1; min-width: 0; }
 .sq-pick b { display: block; font-size: 30px; line-height: 36px; font-weight: 900; }
-.sq-pick small { display: block; font-size: 15px; line-height: 20px; font-weight: 600; }
+.sq-pick small { display: block; text-wrap: balance; font-size: 15px; line-height: 20px; font-weight: 600; }
 .sq-pick button { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(12, 16, 36, 0.6); color: #fff; }
 .sq-pick button:disabled { opacity: 0.3; }
 .sq-start[data-kind="paused"] .sq-pick button, .sq-pick.is-endless button { visibility: hidden; }
@@ -672,7 +673,7 @@
 .ps-ups span > i { display: flex; gap: 4px; margin-top: 3px; }
 .ps-ups span > i > i { width: 20px; height: 5px; border-radius: 3px; background: rgba(74, 35, 20, 0.2); }
 .ps-ups span > i > .is-on { background: #35A264; }
-.ps-ups em { flex: none; padding: 5px 8px; border-radius: 12px; background: #2F8F58; color: #fff; font-size: 15px; line-height: 20px; font-weight: 800; font-style: normal; font-variant-numeric: tabular-nums; }
+.ps-ups em { flex: none; padding: 5px 8px; border-radius: 12px; background: #25784A; color: #fff; font-size: 15px; line-height: 20px; font-weight: 800; font-style: normal; font-variant-numeric: tabular-nums; }
 .ps-ups [aria-disabled="true"] em { background: rgba(74, 35, 20, 0.14); color: #4A2314; }
 .ps-ups em .material-symbols-rounded { display: block; font-size: 20px; }
 .ps-tools { grid-template-columns: 1fr; }

@@ -1476,8 +1476,11 @@ body.gm-playing #main-bottom-navbar { visibility: hidden; opacity: 0; pointer-ev
 body.gm-playing #app-container { padding-bottom: 0; }
 .gm-play { display: flex; flex-direction: column; max-width: 420px; min-height: var(--app-vh, 100dvh); margin: 0 auto; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .gm-play .page-bar h1 { font-size: clamp(18px, 5.7vw, 22px); }
-.gm-info { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 24px 10px; font-size: 14px; line-height: 20px; color: var(--label-2); font-variant-numeric: tabular-nums; }
-#game-info { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gm-info { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 24px 8px; font-size: 14px; line-height: 20px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+/* Üstte zorluk, altta oyunun gidişatı; her oyunda aynı */
+#game-info { min-width: 0; }
+#game-info > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 15px; font-weight: 500; }
+#game-info > b { color: var(--label); font-weight: 700; }
 .gm-info-right { flex: none; display: inline-flex; align-items: center; gap: 10px; }
 .gm-bank-inline { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px 9px; border: 0; border-radius: 999px; background: var(--fill); color: var(--label); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }
 .gm-bank-inline::after { content: ''; position: absolute; inset: -9px -4px; }
@@ -1488,7 +1491,16 @@ body.gm-playing #app-container { padding-bottom: 0; }
 .gm-tools > button .gm-cost .material-symbols-rounded { font-size: 14px; }
 #game-board { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 12px; }
 .gm-wait { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
-.gm-tip { width: 100%; max-width: 372px; min-height: 36px; padding: 0 6px; }
+.gm-tip { width: 100%; max-width: 372px; min-height: 36px; padding: 0 6px; text-align: center; text-wrap: balance; }
+/* Tahta boşluğun ortasında, düğmeler her oyunda ekranın altında durur */
+#game-board > :is(.gm-tools, .gm-pad, .wd-keys):last-child { margin-top: auto; }
+#view-game:is([data-kind="sudoku"], [data-kind="mines"], [data-kind="nonogram"], [data-kind="n2048"], [data-kind="kelime"], [data-kind="chess"]) #game-board:not(:has(.gm-wait))::before { content: ''; flex: 1 0 0; margin-bottom: -10px; }
+#view-game:is([data-kind="sudoku"], [data-kind="mines"], [data-kind="nonogram"], [data-kind="n2048"], [data-kind="kelime"], [data-kind="chess"]) .gm-tip { flex: 1 0 auto; display: flex; align-items: flex-end; justify-content: center; }
+@media (max-width: 374px) {
+    .gm-play .page-bar { gap: 8px; padding-inline: 16px; }
+    .gm-info { gap: 8px; padding-inline: 16px; }
+    .gm-info-right { gap: 7px; }
+}
 
 .gm-sudoku {
     display: grid; grid-template-columns: repeat(9, 1fr); width: min(100%, calc(var(--app-vh, 100dvh) - 330px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))); min-width: 270px; aspect-ratio: 1;
@@ -1544,6 +1556,7 @@ body.gm-playing #app-container { padding-bottom: 0; }
 .gm-mines .is-wrong { background: color-mix(in srgb, var(--red) 22%, var(--card)); opacity: 0.6; }
 .gm-mines .is-hinted { box-shadow: 0 0 0 2.5px var(--green); background: color-mix(in srgb, var(--green) 26%, var(--card)); }
 
+.gm-group + .mzr-row:not(#_)::before { content: none; }
 .gm-group { margin: 0; padding: 14px 16px 4px; font-size: 13px; line-height: 18px; font-weight: 600; color: var(--label-2); }
 .gm-tools.is-two { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
 .gm-picture { display: grid; place-items: center; pointer-events: none; }
@@ -1588,7 +1601,7 @@ body.gm-playing #app-container { padding-bottom: 0; }
 .bt-suits button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 68px; border: 0; border-radius: 16px; background: var(--card); box-shadow: var(--raised-sm); color: var(--label); font-size: 30px; line-height: 1; }
 .bt-suits small { font-size: 12px; color: var(--label-2); }
 .bt-suit { font-variant-emoji: text; color: var(--label); } .bt-suit.is-red { color: var(--red); }
-.bt-me { display: flex; justify-content: space-between; width: 100%; max-width: 396px; padding: 0 8px; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--label); }
+.bt-me { margin-top: auto; display: flex; justify-content: space-between; width: 100%; max-width: 396px; padding: 0 8px; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--label); }
 .bt-hand { --pw: min(calc((min(100vw, 420px) - 24px - 36px) / 7), 50px); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; min-height: calc(var(--pw) * 2.84 + 6px); }
 .bt-hand .pc { flex: none; }
 .bt-hand .pc.is-off { filter: brightness(0.72); opacity: 0.6; }
@@ -1621,7 +1634,7 @@ body.gm-playing #app-container { padding-bottom: 0; }
 .ch-p svg { display: block; width: 100%; height: 100%; }
 .ch-p.is-mini { width: 17px; height: 17px; flex: none; }
 .ch-p.is-mini + .ch-p.is-mini { margin-left: -4px; }
-.ch-coord { position: absolute; font-size: 9.5px; line-height: 1; font-weight: 700; pointer-events: none; opacity: 0.78; }
+.ch-coord { position: absolute; font-size: 11px; line-height: 1; font-weight: 700; pointer-events: none; opacity: 0.78; }
 .ch-coord.is-r { top: 2px; left: 3px; }
 .ch-coord.is-f { right: 3px; bottom: 2px; }
 .ch-promo-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -1676,7 +1689,7 @@ body.gm-playing #app-container { padding-bottom: 0; }
 .wd-keys { display: grid; gap: 8px; width: 100%; max-width: 396px; }
 .wd-keys > div { display: flex; justify-content: center; gap: 5px; }
 .wd-keys button { flex: 0 1 34px; min-width: 0; height: 50px; padding: 0; border: 0; border-radius: 10px; background: var(--card); color: var(--label); box-shadow: var(--raised-sm); font-size: 17px; font-weight: 600; }
-.wd-keys .is-wide { flex: 1 1 54px; font-size: clamp(13px, 3.9vw, 15px); color: var(--blue); }
+.wd-keys .is-wide { flex: 1 1 54px; font-size: clamp(11px, 3.4vw, 13px); letter-spacing: -0.02em; color: var(--blue); }
 .wd-keys .is-none { box-shadow: none; opacity: 0.4; }
 
 /* Renk sıralama */

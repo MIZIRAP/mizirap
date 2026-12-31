@@ -16,7 +16,7 @@ export function mount(root, { spec, state: saved, onChange, onEnd }) {
     };
     let open = [], timer = null, endTimer = null;
 
-    root.innerHTML = `<div class="mm-board" style="--w:${w};--h:${h}">${state.cards.map((c, i) => `<button type="button" data-card="${i}"><span class="mm-back"></span><span class="mm-face" style="color:${INKS[c % 8]}"><span class="material-symbols-rounded" aria-hidden="true">${SYMBOLS[c]}</span></span></button>`).join('')}</div><p class="gm-tip mzr-note mzr-center">İki karta dokun, aynıysa açık kalır.</p>`;
+    root.innerHTML = `<div class="mm-board" style="--w:${w};--h:${h}">${state.cards.map((c, i) => `<button type="button" data-card="${i}"><span class="mm-back"></span><span class="mm-face" style="color:${INKS[c % 8]}"><span class="material-symbols-rounded" aria-hidden="true">${SYMBOLS[c]}</span></span></button>`).join('')}</div><p class="gm-tip mzr-note">İki karta dokun, aynıysa açık kalır.</p>`;
     const cards = [...root.querySelectorAll('[data-card]')];
 
     const paint = () => {

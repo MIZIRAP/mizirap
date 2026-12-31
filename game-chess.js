@@ -124,8 +124,8 @@ export function mount(root, { spec, state, hint: hintCtl, onChange, onEnd }) {
 
     const turnInfo = () => {
         const moveNo = `${s.full}. hamle`;
-        if (thinking) return `${moveNo} · Bilgisayar düşünüyor`;
-        if (isAi) return `${moveNo} · ${s.turn === 'w' ? 'Sıra sende' : 'Sıra bilgisayarda'}`;
+        if (thinking) return `${moveNo} · Düşünüyor`;
+        if (isAi) return `${moveNo} · ${s.turn === 'w' ? 'Sıra sende' : 'Sıra onda'}`;
         return `${moveNo} · Sıra ${s.turn === 'w' ? 'Beyazda' : 'Siyahta'}`;
     };
 

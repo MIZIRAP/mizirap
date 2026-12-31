@@ -103,6 +103,7 @@ Yeni pencere için `sheet.js` kabuğunu (`mzr-modal > mzr-sheet`) kullan, pencer
 ## Oyunlar istisnadır
 
 `view-game` ve oyun kutuları bu dilin dışındadır: üç boyutlu sahneleri `games.css` tanımlar. Oyun pencereleri (zorluk, sonuç) yine `sheet.js` kabuğunu ve bu dili kullanır.
+Her oyunda yerleşim aynıdır: üst satırda zorluk ve altında gidişat (`onChange` ikinci değeri kısa tutulur, 320px'te sığmalı), ortada tahta, ortalı ipucu yazısı (`gm-tip`), en altta düğmeler (`gm-tools`). Kutudaki beyaz yazı zemine karşı en az 4.5:1.
 
 ## 8. Bitirmeden önce
 

@@ -433,7 +433,7 @@ const MODULE_LOADERS = {
 };
 const _modulePromises = {};
 let _viewRequest = 0;
-const GAMES_CSS_URL = 'games.css?v=20261231-9';
+const GAMES_CSS_URL = 'games.css?v=20261231-10';
 let _gamesCssPromise = null;
 
 function ensureGamesCss() {

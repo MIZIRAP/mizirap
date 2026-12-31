@@ -401,7 +401,7 @@ function mountGame() {
             hint: createHintController(g.level),
             shop: { gear: squadGear, loot: squadLoot, bank: bankLoot, open: openArmory },
             pet: { read: () => progress.petshop, save: savePetshop },
-            onChange: (state, info) => { g.state = state; $('game-info').textContent = `${level.group ? `${level.group}, ` : ''}${level.unit ? '' : `${level.name} · `}${info}`; if (!g.ended) saveGame(); },
+            onChange: (state, info) => { g.state = state; $('game-info').innerHTML = `<b>${level.name}${level.group && !level.free ? `, ${level.group.toLocaleLowerCase('tr')}` : ''}</b><span>${info}</span>`; if (!g.ended) saveGame(); },
             onEnd: (result) => endGame(g, result)
         });
         if (g.board.done) g.ended = true;

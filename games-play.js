@@ -199,7 +199,7 @@ export function mountMines(root, { spec, state: saved, hint: hintCtl, onChange, 
     const report = () => {
         Object.assign(state, { open: [...open], flags: [...flags], hit: [...hit] });
         const left = (mines.size || total) - flags.size - hit.size;
-        onChange(state, `${left} mayın · ${hit.size ? 'yedek hak bitti' : '1 yedek hak'}`);
+        onChange(state, `${left} mayın · ${hit.size ? 'yedek yok' : '1 yedek'}`);
     };
     const finish = (won) => {
         over = true;
