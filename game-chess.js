@@ -32,7 +32,7 @@ function pieceHtml(piece, mini = false) {
     if (!piece) return '';
     const isW = piece === piece.toUpperCase();
     const t = piece.toLowerCase();
-    return `<svg class="ch-p ${isW ? 'is-w' : 'is-b'}${mini ? ' is-mini' : ''}" viewBox="0 0 45 45" aria-hidden="true">${PIECE_SVG[t]}</svg>`;
+    return `<i class="ch-p ${isW ? 'is-w' : 'is-b'}${mini ? ' is-mini' : ''}" style="--p:${'kqrbnp'.indexOf(t)}" aria-hidden="true"><svg viewBox="0 0 45 45">${PIECE_SVG[t]}</svg></i>`;
 }
 
 const snapshotOf = (s) => ({

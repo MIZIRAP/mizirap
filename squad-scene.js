@@ -1,6 +1,7 @@
 // Takım Koşusu'nun sahnesi: ışık, gölge, çevre, kalabalıklar, mermiler ve patlamalar. Kurallar squad-core.js, modeller squad-models.js dosyasındadır.
 import * as T from "./assets/vendor/three-lite.js";
 import { FOES, ROAD, SPEED, WEAPONS } from "./squad-core.js";
+import { blobMaterial, skyTexture, studio, tuftGeometry, weather } from "./game-light.js";
 import { Crowd, frameOf, models } from "./squad-models.js";
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -9,18 +10,22 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const HERO = 0.37, BONE = 0.4;  // model ölçekleri
 export const WORLDS = {
     kolay: {
+        weather: 'pollen', tuft: 0x5F9E3A, air: { clouds: 6, sun: [0.76, 0.12, 'rgba(255,250,225,1)', 'rgba(255,240,190,.5)'] },
         name: 'Yeşil Vadi', sky: ['#5FB4F0', '#CFEBFA'], fog: 0xCDE9F6, near: 26, far: 58, sun: 0xFFF1D0, sunPower: 3.1, ambient: [0xDDF0FF, 0x6E8B4A, 1.7], land: ['#6FA94A', '#82BC58', '#5E9740'], road: ['#C9AE82', '#D6BD94', '#B59A6E'], edge: 0x9AA0A6, spark: 0xFFE27A,
         close: [['treeB', 1.5, 2.4], ['treesA', 1.3, 1.6], ['rockC', 3, 5], ['treeA', 1.6, 2.5], ['treesB', 1.2, 1.6]], wide: [['home', 2.6, 3.2], ['hill', 3, 4], ['windmill', 3, 3.6], ['mountain', 3.6, 5], ['tower', 2.6, 3.2], ['tent', 3, 3.6], ['mountain', 4, 6]], border: ['fenceStone', 1.05, true]
     },
     orta: {
+        weather: 'firefly', tuft: 0x49573A, air: { clouds: 5, tone: '190,150,205', sun: [0.74, 0.11, 'rgba(255,240,214,1)', 'rgba(255,214,190,.35)'] },
         name: 'Lanetli Mezarlık', sky: ['#2A2147', '#8A5A8C'], fog: 0x6D4B7C, near: 20, far: 50, sun: 0xFFC78A, sunPower: 2.5, ambient: [0xB9A6F0, 0x4A3A3A, 1.75], land: ['#4E5A3C', '#5B6844', '#424D34'], road: ['#7D6F78', '#8B7D85', '#6A5E67'], edge: 0x5A5266, spark: 0xFFA04A,
         close: [['graveA', 0.42, 0.52], ['stone', 0.5, 0.62], ['deadMedium', 0.55, 0.8], ['markerA', 0.55, 0.7], ['pumpkin', 0.5, 0.7], ['graveB', 0.42, 0.5]], wide: [['pineOrange', 0.5, 0.8], ['crypt', 0.42, 0.5], ['deadLarge', 0.8, 1.1], ['pineOrange', 0.6, 0.9], ['deadLarge', 0.7, 1]], border: ['fence', 0.42, false], lamp: 'lantern'
     },
     zor: {
+        weather: 'snow', air: { clouds: 7 },
         name: 'Buz Geçidi', sky: ['#7FB2DD', '#EAF5FC'], fog: 0xDDEEF8, near: 22, far: 54, sun: 0xFFFFFF, sunPower: 2.7, ambient: [0xE8F4FF, 0x9DB9D0, 2], land: ['#E9F2F9', '#F8FCFF', '#D5E4F0'], road: ['#9CBAD2', '#AECADF', '#88A8C2'], edge: 0x7C9BB5, spark: 0xBFEFFF,
         close: [['pineSmall', 0.42, 0.62], ['rockC', 4, 6], ['pine', 0.4, 0.55], ['pineSmall', 0.4, 0.6]], wide: [['pine', 0.6, 0.95], ['peak', 4, 7], ['pine', 0.6, 0.9], ['tower', 2.6, 3.2], ['peak', 5, 8]], border: ['fenceStone', 1.05, true], repaint: { pine: [0x1F6F86, 0xF2FBFF], pineSmall: [0x1F6F86, 0xF2FBFF], peak: [0x6C8FB0, 0xFFFFFF], tower: [0x5F7FA0, 0xE8F4FF] }
     },
     usta: {
+        weather: 'ember', air: { clouds: 6, tone: '60,20,20' },
         name: 'Ateş Dağı', sky: ['#1A0A12', '#7A2618'], fog: 0x4F1C18, near: 18, far: 48, sun: 0xFFB27A, sunPower: 2.7, ambient: [0xFFB59A, 0x6A2A18, 1.7], land: ['#FF6A1F', '#FFA63A', '#C93A10'], road: ['#5E5460', '#6B606C', '#4D4450'], edge: 0x3A323C, spark: 0xFF8A2E, lava: true,
         close: [['pillar', 0.55, 0.7], ['rubble', 0.32, 0.42], ['wallBroken', 0.5, 0.62], ['skullPost', 0.55, 0.7]], wide: [['peak', 3.5, 5], ['wallBroken', 0.8, 1.1], ['pillar', 0.9, 1.3], ['peak', 4, 7]], border: ['barrier', 0.52, false], lamp: 'torch', tint: { rubble: 0x9A7A76, pillar: 0xC8AAAA }, repaint: { peak: [0x2A1620, 0x8A4038] }
     }
@@ -44,7 +49,7 @@ export function repainted(name, from, to) {
         const g = new T.BufferGeometry(), a = new T.Color(from), b = new T.Color(to), col = new Float32Array(src.attributes.position.count * 3), c = src.attributes.color, light = (i) => (c.getX(i) + c.getY(i) * 1.6 + c.getZ(i) * 0.4) / 3, up = src.attributes.normal;
         let top = 0;
         for (let i = 0; i < c.count; i++) top = Math.max(top, light(i));
-        for (let i = 0; i < c.count; i++) { const v = Math.min(1, light(i) / top * 0.7 + Math.max(0, up.getY(i)) * 0.45); col[i * 3] = a.r + (b.r - a.r) * v; col[i * 3 + 1] = a.g + (b.g - a.g) * v; col[i * 3 + 2] = a.b + (b.b - a.b) * v; }
+        for (let i = 0; i < c.count; i++) { const v = Math.min(1, light(i) / top * 0.34 + Math.max(0, up.getY(i)) ** 1.4 * 0.62); col[i * 3] = a.r + (b.r - a.r) * v; col[i * 3 + 1] = a.g + (b.g - a.g) * v; col[i * 3 + 2] = a.b + (b.b - a.b) * v; }
         for (const k in src.attributes) g.setAttribute(k, k === 'color' ? new T.BufferAttribute(col, 3) : src.attributes[k]);
         g.setIndex(src.index);
         painted.set(key, g);
@@ -96,11 +101,12 @@ export function ground([base, light, dark], size, blots, seed, more) {
 const pave = ([base, light, dark]) => (g, size, rnd) => {
     // Taş döşeme: şaşırtmalı sıralar
     const rows = 8, h = size / rows;
+    g.globalAlpha = 0.62; g.fillStyle = dark; g.fillRect(0, 0, size, size);
     for (let y = 0; y < rows; y++) {
         const cols = 5, w = size / cols, off = y % 2 * w / 2;
         for (let x = -1; x <= cols; x++) {
             const px = x * w + off, wrap = (((x + cols) % cols) * 7 + y * 13) % 10 / 10;
-            g.globalAlpha = 0.55; g.fillStyle = wrap < 0.35 ? light : wrap < 0.7 ? base : dark;
+            g.globalAlpha = 0.86; g.fillStyle = wrap < 0.35 ? light : wrap < 0.7 ? base : dark;
             g.beginPath(); g.roundRect(px + 3, y * h + 3, w - 6, h - 6, 9); g.fill();
             g.globalAlpha = 0.35; g.strokeStyle = dark; g.lineWidth = 3; g.stroke();
             g.globalAlpha = 0.25; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(px + 12, y * h + 6); g.lineTo(px + w - 14, y * h + 6); g.stroke();
@@ -170,9 +176,10 @@ let quality = 0;                // yavaş telefonda düşer ve o oturumda düş�
 
 export function createScene(stage, level, gear) {
     const world = WORLDS[level.tier], pack = models(), renderer = getRenderer(), scene = new T.Scene(), camera = new T.PerspectiveCamera(46, 1, 0.1, 120), trash = [], keep = (x) => { trash.push(x); return x; };
-    scene.background = keep(canvas(4, 256, (g) => { const f = g.createLinearGradient(0, 0, 0, 256); f.addColorStop(0, world.sky[0]); f.addColorStop(0.55, world.sky[1]); g.fillStyle = f; g.fillRect(0, 0, 4, 256); }));
+    scene.background = keep(skyTexture(world.sky, world.air));
+    studio(renderer, scene, { name: level.tier, intensity: 0.3, wall: world.sky[1], floor: world.land[0] });
     scene.fog = new T.Fog(world.fog, world.near, world.far);
-    scene.add(new T.HemisphereLight(...world.ambient));
+    scene.add(new T.HemisphereLight(world.ambient[0], world.ambient[1], world.ambient[2] * 0.82));
     const sun = new T.DirectionalLight(world.sun, world.sunPower);
     sun.castShadow = true;
     Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 13, bottom: -9, near: 1, far: 46 });
@@ -187,9 +194,16 @@ export function createScene(stage, level, gear) {
     // ---------- Zemin ----------
     const landMap = keep(ground(world.land, 512, 420, 77)), roadMap = keep(ground(world.road, 512, 160, 31, pave(world.road)));
     landMap.repeat.set(14, 14); roadMap.repeat.set(1, 15);
+    // Taşların kabartması ışığı yakalar; buzda yüzey daha parlaktır
+    const reliefMap = keep(ground(['#8a8a8a', '#ffffff', '#1c1c1c'], 512, 60, 31, pave(['#c9c9c9', '#ffffff', '#1c1c1c'])));
+    reliefMap.colorSpace = ''; reliefMap.repeat.set(1, 15); roadMap.anisotropy = reliefMap.anisotropy = 4;
+    const stones = keep(new T.MeshStandardMaterial({ map: roadMap, bumpMap: reliefMap, bumpScale: 3, roughness: level.tier === 'zor' ? 0.38 : 0.78 }));
+    // Yavaş telefonda kabartma hesaplanmaz
+    const plainRoad = () => { if (quality > 1 && stones.bumpMap) { stones.bumpMap = null; stones.needsUpdate = true; } };
+    plainRoad();
     const land = new T.Mesh(keep(new T.PlaneGeometry(112, 112).rotateX(-Math.PI / 2)), world.lava ? plain({ map: landMap, fog: true }) : lambert({ map: landMap }));
     land.position.y = world.lava ? -0.7 : -0.16; land.receiveShadow = !world.lava;
-    const road = new T.Mesh(keep(new T.BoxGeometry(ROAD * 2 + 1, world.lava ? 0.9 : 0.3, 105)), [lambert({ color: world.edge }), lambert({ color: world.edge }), lambert({ map: roadMap }), lambert({ color: world.edge }), lambert({ color: world.edge }), lambert({ color: world.edge })]);
+    const road = new T.Mesh(keep(new T.BoxGeometry(ROAD * 2 + 1, world.lava ? 0.9 : 0.3, 105)), [lambert({ color: world.edge }), lambert({ color: world.edge }), stones, lambert({ color: world.edge }), lambert({ color: world.edge }), lambert({ color: world.edge })]);
     road.position.y = world.lava ? -0.45 : -0.15; road.receiveShadow = true;
     scene.add(land, road);
 
@@ -257,7 +271,10 @@ export function createScene(stage, level, gear) {
     // ---------- Mermiler, paralar, kemikler ----------
     const arrows = many(pack.props.arrow, lambert({ vertexColors: true, emissive: 0x332200 }), 110), axes = many(pack.props.axe, painted3d, 60, { shadow: true });
     const waveGeo = keep(new T.RingGeometry(0.72, 1.02, 26, 1, Math.PI * 0.18, Math.PI * 0.64).rotateX(-Math.PI / 2)), waves = many(waveGeo, plain({ ...additive, side: T.DoubleSide }), 30, { order: 5 });
-    const orbs = many(keep(new T.IcosahedronGeometry(0.2, 1)), plain({ color: 0xffffff }), 90), shards = many(keep(new T.ConeGeometry(0.11, 0.62, 6).rotateX(-Math.PI / 2)), plain({ color: 0xffffff }), 40), coins = many(pack.props.coin, lambert({ vertexColors: true, emissive: 0x6A4600 }), 90, { shadow: true });
+    const orbs = many(keep(new T.IcosahedronGeometry(0.2, 1)), plain({ color: 0xffffff }), 90), shards = many(keep(new T.ConeGeometry(0.11, 0.62, 6).rotateX(-Math.PI / 2)), plain({ color: 0xffffff }), 40), coins = many(pack.props.coin, keep(new T.MeshStandardMaterial({ vertexColors: true, emissive: 0x8A5C00, roughness: 0.25, metalness: 0.3 })), 90, { shadow: true });
+    const blobs = many(keep(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), keep(blobMaterial(world.lava ? 0.5 : 0.4)), 220, { order: 1 }), tufts = many(keep(tuftGeometry()), lambert({ color: world.tuft || 0 }), 220);
+    keep(blobs.material.map);
+    const blob = (x, z, size) => put(blobs, x, 0.015, -z, 0, size);
     const bones = many(pack.props.bone, painted3d, 90, { shadow: true }), skulls = many(pack.props.skull, painted3d, 24, { shadow: true }), chips = many(keep(new T.BoxGeometry(0.2, 0.05, 0.12)), lambert({ color: 0xffffff }), 60, { shadow: true });
     for (const m of [waves, orbs, shards, chips]) for (let i = 0; i < m.instanceMatrix.count; i++) m.setColorAt(i, white);
 
@@ -332,7 +349,7 @@ export function createScene(stage, level, gear) {
         extend(run) { for (const [i, th] of things) if (i.z < run.z - 8) drop(i, th); level.boss = run.level.boss; level.end = run.level.end; build(run); if (level.boss && boss) boss.fall = 0; ensureBoss(); },
         weapon: ensureHero,
         get quality() { return quality; },
-        lower() { if (quality < LEVELS.length - 1) { quality++; api.size(); } },
+        lower() { if (quality < LEVELS.length - 1) { quality++; api.size(); plainRoad(); } },
         size() {
             const w = stage.clientWidth, h = stage.clientHeight, q = LEVELS[quality];
             if (!w || !h) return;
@@ -386,9 +403,11 @@ export function createScene(stage, level, gear) {
             sun.position.set(-6, 15, -z0 + 5); sun.target.position.set(0, 0, -z0 - 2.5);
             const roll = z0 / 7;
             land.position.z = road.position.z = -z0 - 14;
-            landMap.offset.y = (z0 / 8) % 1 + (world.lava ? Math.sin(t * 0.2) * 0.05 : 0); landMap.offset.x = world.lava ? t * 0.01 : 0; roadMap.offset.y = roll % 1;
-            for (const m of [glows, smokes, ring, beams, arrows, axes, waves, orbs, shards, coins, bones, skulls, chips, kegs]) m.count = 0;
+            landMap.offset.y = (z0 / 8) % 1 + (world.lava ? Math.sin(t * 0.2) * 0.05 : 0); landMap.offset.x = world.lava ? t * 0.01 : 0; roadMap.offset.y = reliefMap.offset.y = roll % 1;
+            for (const m of [blobs, tufts, glows, smokes, ring, beams, arrows, axes, waves, orbs, shards, coins, bones, skulls, chips, kegs]) m.count = 0;
             surroundings(z0);
+            if (!calm.matches && quality < 3) weather(world.weather, glow, t, 0, z0 + 5, { count: quality ? 20 : 34 });
+            if (world.tuft && quality < 2) { const first = Math.floor((z0 - behind) / 0.42); for (let k = first; k < first + 72 + behind; k++) for (const side of [-1, 1]) { const h = hash(k * 1.7 + side * 31); if (h < 0.75) put(tufts, side * (ROAD + 0.75 + hash(k * 3.1 + side) * 2.6), -0.13, -k * 0.42, h * 9, 0.7 + h * 0.8); } }
 
             // Takım
             ensureHero(run.weapon);
@@ -401,6 +420,7 @@ export function createScene(stage, level, gear) {
                 if (!s.on) { s.on = true; s.x = run.x + (Math.random() - 0.5) * 0.3; s.z = -0.5; s.pop = 1; }
                 s.x += (tx - s.x) * ease; s.z += (tz - s.z) * ease; s.pop = Math.max(0, (s.pop || 0) - dt * 4);
                 const turn = party ? 0 : api.facing ? Math.PI + Math.sin(i * 5) * 0.25 : Math.PI + (tx - s.x) * -0.9, chill = run.chill > 0;
+                blob(s.x, z0 + s.z, 0.72);
                 hero.add(pose(s.x, 0, -(z0 + s.z), turn, HERO * (1 + Math.sin(s.pop * Math.PI) * 0.25)), frameOf(clip, t * pace + i * 0.37), s.pop * 0.35, chill ? 0.6 : 1, chill ? 0.85 : 1, 1);
             }
             // Düşen askerler ve yıkılan iskeletler
@@ -421,6 +441,7 @@ export function createScene(stage, level, gear) {
                 f.flash = Math.max(0, (f.flash || 0) - dt * 7);
                 const clip2 = rising ? c.clips.rise : casting ? c.clips.cast : biting ? c.clips.bite : speed > 2 ? c.clips.run : c.clips.walk, time = rising ? (run.time - f.born) * 2 : casting ? run.time - f.cast : t * (speed > 2 ? 1.15 : 1) * (f.slow > 0 ? 0.5 : 1) + f.id * 0.31;
                 const cold = f.slow > 0, z = -f.z + (walk && !still ? extra * speed : 0), s = BONE * SIZE[f.kind], hot = f.burn > 0;
+                blob(f.x, -z, s * 2);
                 c.add(pose(f.x, 0, z, clampTurn((run.x - f.x) * 0.12), s), frameOf(clip2, walk ? time : f.id * 0.31), f.flash * 0.75, cold ? 0.55 : 1, cold ? 0.85 : hot ? 0.75 : 1, cold ? 1.5 : hot ? 0.6 : 1);
                 if (f.kind === 'bomber') { put(kegs, f.x, 0.88 + Math.sin(t * 9 + f.id) * 0.03, z, t * 0.6, 0.27); glow(f.x, 1.5, -z, 0.5 + Math.random() * 0.25, 0xFFB03A); }
                 if (hot) glow(f.x, 0.6, -z, 0.9 + Math.random() * 0.2, 0xFF6A1E, 0.8);
@@ -505,7 +526,7 @@ export function createScene(stage, level, gear) {
                 let [x, z] = p.a;
                 for (let k = 1; k <= 4 && beams.count < 60; k++) { const q = k / 4, nx = p.a[0] + (p.b[0] - p.a[0]) * q + (k < 4 ? (Math.random() - 0.5) * 0.4 : 0), nz = p.a[1] + (p.b[1] - p.a[1]) * q + (k < 4 ? (Math.random() - 0.5) * 0.4 : 0), len = Math.hypot(nx - x, nz - z); beams.setColorAt(beams.count, tint.set(0xD9B8FF)); put(beams, (x + nx) / 2, 0.65, -(z + nz) / 2, Math.atan2(nx - x, -(nz - z)), [0.06, 0.06, len]); x = nx; z = nz; }
             }
-            for (const m of [glows, smokes, ring, beams, arrows, axes, waves, orbs, shards, coins, bones, skulls, chips]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+            for (const m of [blobs, tufts, glows, smokes, ring, beams, arrows, axes, waves, orbs, shards, coins, bones, skulls, chips]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
             renderer.render(scene, camera);
         },
         pop(item) { const th = things.get(item); if (th) th.pop = 1; },

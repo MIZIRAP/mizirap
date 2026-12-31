@@ -1,0 +1,8 @@
+// assets/vendor/three-lite.js'i yeniden paketler: yalnızca aşağıdaki sınıflar girer. Yeni sınıf gerekince listeye ekle.
+// Çalıştırma (projenin dışında, "npm i three@0.188 esbuild" kurulu klasörde): node <proje>/scripts/games/three-lite.mjs <proje>
+import { createRequire } from 'node:module';
+import { writeFileSync } from 'node:fs';
+const { build } = createRequire(process.cwd() + '/x.js')('esbuild');
+const NAMES = 'ACESFilmicToneMapping,AdditiveBlending,BoxGeometry,BufferAttribute,BufferGeometry,CanvasTexture,CapsuleGeometry,CircleGeometry,Color,ConeGeometry,CylinderGeometry,DataTexture,DirectionalLight,DoubleSide,DynamicDrawUsage,ExtrudeGeometry,FloatType,Fog,Group,HemisphereLight,IcosahedronGeometry,InstancedBufferAttribute,InstancedMesh,LatheGeometry,Matrix4,Mesh,MeshBasicMaterial,MeshDepthMaterial,MeshLambertMaterial,MeshStandardMaterial,NearestFilter,NoToneMapping,Object3D,PCFShadowMap,PCFSoftShadowMap,PerspectiveCamera,PlaneGeometry,Quaternion,RGBADepthPacking,RGBAFormat,RepeatWrapping,RingGeometry,SRGBColorSpace,Scene,ShadowMaterial,Shape,SphereGeometry,TorusGeometry,Vector2,Vector3,WebGLRenderer,BackSide,MeshPhysicalMaterial,PMREMGenerator,WebGLRenderTarget';
+const out = await build({ stdin: { contents: `export { ${NAMES.split(',').join(', ')} } from 'three';`, resolveDir: process.cwd() }, bundle: true, minify: true, format: 'esm', write: false, legalComments: 'none', target: 'es2021' });
+writeFileSync(process.argv[2] + '/assets/vendor/three-lite.js', '/* three.js r0.188, MIT, https://threejs.org - yalnizca oyunlarda kullanilan parcalar */\n' + out.outputFiles[0].text);

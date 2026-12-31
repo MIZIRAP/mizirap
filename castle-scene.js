@@ -3,25 +3,26 @@
 import * as T from "./assets/vendor/three-lite.js";
 import { BUILDS, FOES, HERO, along, rng } from "./castle-core.js";
 import { Crowd, frameOf, models } from "./squad-models.js";
+import { Kit, blobMaterial, flat, grainTexture, studio, tuftGeometry, weather } from "./game-light.js";
 import { LEVELS as DETAIL, dressed, getRenderer, glowMap, ground, repainted, smokeMap } from "./squad-scene.js";
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const HALF_WIDTH = 5.3;         // dar ekranda görünen yarım genişlik
 export const LANDS = {
     kolay: {
-        name: 'Papatya Ovası', sky: '#BFE6F5', fog: 0xBFE6F5, sun: 0xFFF0CC, power: 3, ambient: [0xE4F4FF, 0x7E9B4E, 1.75], land: ['#79B53F', '#8CC64E', '#69A334'], path: ['#D9B989', '#E6CBA0', '#C6A373'], rim: '#A98A58', roof: 0xD9533B, tuft: 0x5E9A36, dot: [0xFFFFFF, 0xFFD84D, 0xFF9EC1],
+        weather: 'pollen', name: 'Papatya Ovası', sky: '#BFE6F5', fog: 0xBFE6F5, sun: 0xFFF0CC, power: 2.7, ambient: [0xE4F4FF, 0x7E9B4E, 1.75], land: ['#79B53F', '#8CC64E', '#69A334'], path: ['#D9B989', '#E6CBA0', '#C6A373'], rim: '#A98A58', roof: 0xD9533B, tuft: 0x5E9A36, dot: [0xFFFFFF, 0xFFD84D, 0xFF9EC1],
         near: [['treeB', 1.5, 2.2], ['treesA', 1.2, 1.5], ['rockC', 3, 5], ['treeA', 1.6, 2.4], ['treesB', 1.1, 1.5]], far: [['hill', 2.8, 3.8], ['mountain', 3.4, 4.8], ['windmill', 2.4, 3], ['treesA', 2, 2.6], ['home', 2.4, 3]]
     },
     orta: {
-        name: 'Balkabağı Bayırı', sky: '#E9B98A', fog: 0xDDA97C, sun: 0xFFD2A0, power: 2.8, ambient: [0xFFE2C8, 0x7A5A4A, 1.7], land: ['#A9853F', '#BC9A4E', '#93702F'], path: ['#7D6458', '#8F7466', '#6B544A'], rim: '#5C463C', roof: 0x7A3E8E, tuft: 0xC25A24, dot: [0xF28A2A, 0xE0561A, 0xFFC65A],
+        weather: 'firefly', name: 'Balkabağı Bayırı', sky: '#E9B98A', fog: 0xDDA97C, sun: 0xFFD2A0, power: 2.8, ambient: [0xFFE2C8, 0x7A5A4A, 1.7], land: ['#A9853F', '#BC9A4E', '#93702F'], path: ['#7D6458', '#8F7466', '#6B544A'], rim: '#5C463C', roof: 0x7A3E8E, tuft: 0xC25A24, dot: [0xF28A2A, 0xE0561A, 0xFFC65A],
         near: [['pineOrange', 0.4, 0.6], ['pumpkin', 0.5, 0.85], ['deadMedium', 0.5, 0.7], ['graveA', 0.42, 0.5], ['pine', 0.4, 0.55]], far: [['pineOrange', 0.7, 1], ['crypt', 0.42, 0.5], ['deadLarge', 0.8, 1.1], ['pine', 0.7, 0.95]]
     },
     zor: {
-        name: 'Ayaz Yaylası', sky: '#D3E9F6', fog: 0xD3E9F6, sun: 0xFFFFFF, power: 2.4, ambient: [0xEAF5FF, 0x9DB9D0, 1.75], land: ['#E4EFF7', '#F6FBFF', '#CFE0EC'], path: ['#8FB0C9', '#A4C2D8', '#7B9DB8'], rim: '#7391AB', roof: 0x2C6FB5, tuft: 0x9CC3DA, dot: [0xFFFFFF, 0xCBE8F8, 0x9FD4F0],
+        weather: 'snow', name: 'Ayaz Yaylası', sky: '#D3E9F6', fog: 0xD3E9F6, sun: 0xFFFFFF, power: 2.4, ambient: [0xEAF5FF, 0x9DB9D0, 1.75], land: ['#E4EFF7', '#F6FBFF', '#CFE0EC'], path: ['#8FB0C9', '#A4C2D8', '#7B9DB8'], rim: '#7391AB', roof: 0x2C6FB5, tuft: 0x9CC3DA, dot: [0xFFFFFF, 0xCBE8F8, 0x9FD4F0],
         near: [['pineSmall', 0.42, 0.6], ['rockC', 4, 6], ['pine', 0.38, 0.52], ['pineSmall', 0.36, 0.5]], far: [['pine', 0.65, 0.95], ['peak', 4, 6.5], ['pine', 0.6, 0.9]], repaint: { pine: [0x1F6F86, 0xF2FBFF], pineSmall: [0x1F6F86, 0xF2FBFF], peak: [0x6C8FB0, 0xF6FBFF], rockC: [0x7C9BB5, 0xF2FAFF] }
     },
     usta: {
-        name: 'Kor Vadisi', sky: '#5A231C', fog: 0x5A231C, sun: 0xFFC08A, power: 2.9, ambient: [0xFFC0A0, 0x7A3A28, 1.8], land: ['#5C4A50', '#6B575C', '#4C3C43'], path: ['#C4683A', '#DB8248', '#A8522C'], rim: '#33262C', roof: 0x24262E, tuft: 0x3A2C32, dot: [0xFF8A2E, 0xFF5A1E, 0xFFC24A], hot: true,
+        weather: 'ember', name: 'Kor Vadisi', sky: '#5A231C', fog: 0x5A231C, sun: 0xFFC08A, power: 2.9, ambient: [0xFFC0A0, 0x7A3A28, 1.8], land: ['#5C4A50', '#6B575C', '#4C3C43'], path: ['#C4683A', '#DB8248', '#A8522C'], rim: '#33262C', roof: 0x24262E, tuft: 0x3A2C32, dot: [0xFF8A2E, 0xFF5A1E, 0xFFC24A], hot: true,
         near: [['pillar', 0.45, 0.6], ['rubble', 0.24, 0.34], ['skullPost', 0.5, 0.65], ['deadMedium', 0.5, 0.65]], far: [['peak', 3.5, 5], ['wallBroken', 0.8, 1.1], ['peak', 4, 6.5]], repaint: { peak: [0x2A1620, 0x7A4A44], deadMedium: [0x1E1418, 0x4A3034] }
     }
 };
@@ -30,30 +31,6 @@ const INK = { okcu: '#2F8A3E', topcu: '#B7431F', buz: '#1E86CF', yildirim: '#7A3
 const CLOTH = [null, 0x2F6BD8, 0x8A3BD1, 0xB02A3A, 0xE07A18, 0xE8A920];
 
 // ---------- Parçadan model ----------
-/** Boyalı parçaları tek geometride birleştirir: her yapı tek çizimdir */
-class Kit {
-    pos = []; nor = []; col = []; idx = [];
-    add(geo, color, x = 0, y = 0, z = 0, { s = 1, r = [0, 0, 0] } = {}) {
-        const m = new T.Object3D(), c = color === null ? null : new T.Color(color), base = this.pos.length / 3, v = new T.Vector3(), q = new T.Vector3();
-        m.position.set(x, y, z); m.rotation.set(...r); if (typeof s === 'number') m.scale.setScalar(s); else m.scale.set(...s); m.updateMatrix();
-        const p = geo.attributes.position, n = geo.attributes.normal, own = geo.attributes.color;
-        for (let i = 0; i < p.count; i++) {
-            v.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(m.matrix);
-            q.set(n.getX(i) / m.scale.x, n.getY(i) / m.scale.y, n.getZ(i) / m.scale.z).applyQuaternion(m.quaternion).normalize();
-            this.pos.push(v.x, v.y, v.z); this.nor.push(q.x, q.y, q.z);
-            if (c) this.col.push(c.r, c.g, c.b); else this.col.push(own.getX(i), own.getY(i), own.getZ(i));
-        }
-        if (geo.index) for (let i = 0; i < geo.index.count; i++) this.idx.push(base + geo.index.getX(i)); else for (let i = 0; i < p.count; i++) this.idx.push(base + i);
-        return this;
-    }
-    build() {
-        const g = new T.BufferGeometry();
-        g.setAttribute('position', new T.BufferAttribute(new Float32Array(this.pos), 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(this.nor), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(this.col), 3));
-        g.setIndex(new T.BufferAttribute(new Uint32Array(this.idx), 1));
-        return g;
-    }
-}
-const flat = (g) => { const p = g.index ? g.toNonIndexed() : g; p.computeVertexNormals(); return p; };
 let shapes = null;
 const shape = () => shapes ||= { box: new T.BoxGeometry(1, 1, 1), drum: flat(new T.CylinderGeometry(0.86, 1, 1, 8)), ring: flat(new T.CylinderGeometry(1, 0.9, 1, 8)), tube: flat(new T.CylinderGeometry(1, 1, 1, 10)), cone: flat(new T.ConeGeometry(1, 1, 8)), gem: flat(new T.IcosahedronGeometry(1, 0)), ball: new T.SphereGeometry(1, 12, 8) };
 const STONE = 0xA9B0B8, DARK = 0x7E868F, WOOD = 0x8A5A34, GOLD = 0xF2B632;
@@ -146,7 +123,8 @@ export function createScene(stage, level) {
     const land = LANDS[level.tier], props = models().props, renderer = getRenderer(), scene = new T.Scene(), camera = new T.PerspectiveCamera(46, 1, 0.5, 120), trash = [], keep = (x) => { trash.push(x); return x; }, rnd = rng(level.global * 31 + 7);
     scene.background = new T.Color(land.sky);
     scene.fog = new T.Fog(land.fog, 30, 60);
-    scene.add(new T.HemisphereLight(...land.ambient));
+    studio(renderer, scene, { name: `kale-${level.tier}`, intensity: 0.32, wall: land.sky, floor: land.land[0] });
+    scene.add(new T.HemisphereLight(land.ambient[0], land.ambient[1], land.ambient[2] * 0.8));
     const sun = new T.DirectionalLight(land.sun, land.power);
     sun.castShadow = true;
     Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 14, bottom: -14, near: 1, far: 50 });
@@ -162,6 +140,8 @@ export function createScene(stage, level) {
     // ---------- Zemin ve yol ----------
     const landMap = keep(ground(land.land, 512, 420, 77)), pathMap = keep(ground(land.path, 256, 150, 31));
     landMap.repeat.set(9, 9);
+    const COLD_PATH = level.tier === 'zor', pathBump = keep(grainTexture(['#808080', '#ffffff', '#303030'], { seed: 13, dots: 900, r: 3, blots: 26, color: false }));
+    pathBump.repeat.set(1, 1); landMap.anisotropy = pathMap.anisotropy = 4;
     const field = new T.Mesh(keep(new T.PlaneGeometry(90, 90).rotateX(-Math.PI / 2)), lambert({ map: landMap }));
     field.position.set(0, 0, 14); field.receiveShadow = true; scene.add(field);
     const ribbon = (path, half, y, material) => {
@@ -175,7 +155,10 @@ export function createScene(stage, level) {
         g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(idx);
         const m = new T.Mesh(g, material); m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
     };
-    const rimMat = lambert({ color: land.rim, side: T.DoubleSide }), pathMat = land.hot ? plain({ map: pathMap, side: T.DoubleSide }) : lambert({ map: pathMap, side: T.DoubleSide });
+    const rimMat = lambert({ color: land.rim, side: T.DoubleSide }), pathMat = land.hot ? plain({ map: pathMap, side: T.DoubleSide }) : keep(new T.MeshStandardMaterial({ map: pathMap, bumpMap: pathBump, bumpScale: 2.4, roughness: COLD_PATH ? 0.35 : 0.92, side: T.DoubleSide }));
+    // Yavaş telefonda kabartma hesaplanmaz
+    const plainPath = () => { if (quality > 1 && pathMat.bumpMap) { pathMat.bumpMap = null; pathMat.needsUpdate = true; } };
+    plainPath();
     level.paths.forEach((p, i) => { ribbon(p, 1.38, 0.012 + i * 0.002, rimMat); ribbon(p, 1.2, 0.024 + i * 0.003, pathMat); });
 
     // ---------- Çevre ----------
@@ -187,8 +170,12 @@ export function createScene(stage, level) {
     for (const side of [-1, 1]) for (let z = -6; z < 36; z += 2.7) plant(land.far, side * (9.6 + rnd() * 1.4), z, side);
     for (let x = -15; x < 16; x += 3.1) { plant(land.far, x, -6.5 - rnd() * 3); if (offPath(x, 34) > 3.4) plant(land.near, x, 33.5 + rnd() * 2); }
     for (const [name, list] of decor) { const m = many(land.repaint?.[name] ? repainted(name, ...land.repaint[name]) : props[name], painted, list.length, { shadow: true }); m.receiveShadow = true; for (const [x, z, turn, s] of list) put(m, pose(x, 0, z, turn, s)); }
-    const tufts = many(keep(new T.ConeGeometry(0.07, 0.3, 4)), lambert({ color: land.tuft }), 260), dots = many(keep(new T.IcosahedronGeometry(0.075, 0)), lambert({ color: 0xffffff }), 130, { color: true });
-    for (let i = 0; i < 260; i++) { const x = (rnd() * 2 - 1) * 9.5, z = 2 + rnd() * 27; if (offPath(x, z) < 1.55) continue; for (let k = 0; k < 2; k++) put(tufts, pose(x + rnd() * 0.25, 0.1, z + rnd() * 0.25, 0, 0.7 + rnd() * 0.7, rnd() * 0.5 - 0.25, rnd() * 0.5 - 0.25)); if (rnd() < 0.5) put(dots, pose(x + 0.2, 0.13, z), land.dot[Math.floor(rnd() * 3)]); }
+    const roots = many(keep(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), keep(blobMaterial(0.32)), 260, { order: 1 });
+    keep(roots.material.map);
+    for (const [name, list] of decor) for (const [x, z, , s] of list) { const q = size(name), w = Math.min(q.x, q.z) * s * 2.5; put(roots, pose(x, 0.02, z, 0, w)); }
+    put(roots, pose(0, 0.022, -0.2, 0, [10.5, 1, 7]));
+    const tufts = many(keep(tuftGeometry()), lambert({ color: land.tuft }), 420), dots = many(keep(new T.IcosahedronGeometry(0.075, 0)), lambert({ color: 0xffffff }), 130, { color: true });
+    for (let i = 0; i < 320; i++) { const x = (rnd() * 2 - 1) * 9.5, z = 2 + rnd() * 27; if (offPath(x, z) < 1.55 || level.pads.some(p => Math.abs(p.x - x) < 1.45 && z - p.z > -2 && z - p.z < 1.9)) continue; for (let k = 0; k < 2; k++) put(tufts, pose(x + rnd() * 0.3, 0, z + rnd() * 0.3, rnd() * 6, 0.8 + rnd() * 0.8)); if (rnd() < 0.5) put(dots, pose(x + 0.2, 0.13, z), land.dot[Math.floor(rnd() * 3)]); }
     const castle = model(keep(castleKit(land.roof)));
 
     // ---------- Kalabalıklar ----------
@@ -227,7 +214,12 @@ export function createScene(stage, level) {
     const additive = { transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }, quad = keep(new T.PlaneGeometry(1, 1));
     const glows = many(quad, plain({ map: keep(glowMap()), ...additive }), 220, { order: 5, color: true }), smokes = many(quad, plain({ map: keep(smokeMap()), transparent: true, depthWrite: false }), 70, { order: 4, color: true });
     const rings = many(keep(new T.RingGeometry(0.76, 1, 40).rotateX(-Math.PI / 2)), plain({ ...additive }), 24, { order: 5, color: true }), beams = many(box, plain({ ...additive }), 60, { order: 5, color: true }), bars = many(quad, plain({ color: 0xffffff, depthTest: false, fog: false, toneMapped: false }), 80, { order: 7, color: true });
-    const arrows = many(props.arrow, lambert({ vertexColors: true, emissive: 0x332200 }), 90), balls = many(keep(new T.SphereGeometry(0.2, 10, 8)), lambert({ color: 0x2B2F38 }), 24, { shadow: true }), shards = many(keep(new T.IcosahedronGeometry(0.2, 0)), plain({ color: 0xCFF4FF }), 24), coins = many(props.coin, lambert({ vertexColors: true, emissive: 0x7A5200 }), 170, { shadow: true });
+    const arrows = many(props.arrow, lambert({ vertexColors: true, emissive: 0x332200 }), 90), balls = many(keep(new T.SphereGeometry(0.2, 10, 8)), lambert({ color: 0x2B2F38 }), 24, { shadow: true }), shards = many(keep(new T.IcosahedronGeometry(0.2, 0)), plain({ color: 0xCFF4FF }), 24), coins = many(props.coin, keep(new T.MeshStandardMaterial({ vertexColors: true, emissive: 0x8A5C00, roughness: 0.25, metalness: 0.3 })), 170, { shadow: true }), blobs = many(keep(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), keep(blobMaterial(land.hot ? 0.5 : 0.4)), 260, { order: 1 });
+    keep(blobs.material.map);
+    const blob = (x, z, size) => put(blobs, pose(x, 0.045, z, 0, size));
+    // Yavaşça süzülen bulut gölgeleri
+    const shade = blobMaterial(land.hot ? 0.26 : 0.17), clouds = many(keep(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), keep(shade), 5, { order: 1 });
+    keep(shade.map);
     const bones = many(props.bone, painted, 80, { shadow: true }), skulls = many(props.skull, painted, 20, { shadow: true }), chips = many(keep(new T.BoxGeometry(0.18, 0.06, 0.12)), lambert({ color: 0xffffff }), 70, { shadow: true, color: true });
     const arrowShape = new T.Shape(); [[0, 0.62], [0.42, 0.06], [0.16, 0.12], [0.16, -0.4], [-0.16, -0.4], [-0.16, 0.12], [-0.42, 0.06]].forEach(([x, y], i) => arrowShape[i ? 'lineTo' : 'moveTo'](x, y));
     const guideGeo = keep(new T.ExtrudeGeometry(arrowShape, { depth: 0.12, bevelEnabled: false })), guide = new T.Mesh(guideGeo, lambert({ color: 0xFFD84D, emissive: 0x9A6A00 })), marker = new T.Mesh(guideGeo, guide.material);
@@ -247,7 +239,7 @@ export function createScene(stage, level) {
 
     const api = {
         canvas: renderer.domElement,
-        lower() { if (quality < DETAIL.length - 1) { quality++; api.size(); } },
+        lower() { if (quality < DETAIL.length - 1) { quality++; api.size(); plainPath(); } },
         size() {
             const w = stage.clientWidth, h = stage.clientHeight, q = DETAIL[quality];
             if (!w || !h) return;
@@ -286,7 +278,7 @@ export function createScene(stage, level) {
         draw(run, dt, mode, hint) {
             now += dt;
             const t = now, h = run.hero, tour = mode === 'ready';
-            for (const m of [glows, smokes, rings, beams, bars, arrows, balls, shards, coins, bones, skulls, chips]) m.count = 0;
+            for (const m of [blobs, clouds, glows, smokes, rings, beams, bars, arrows, balls, shards, coins, bones, skulls, chips]) m.count = 0;
             shake = Math.max(0, shake - dt * 1.8); doorHit = Math.max(0, doorHit - dt * 3);
             // Kamera okçuyu izler; başlamadan önce yol boyunca ağır ağır gezer
             glide += dt;
@@ -298,6 +290,9 @@ export function createScene(stage, level) {
             camera.lookAt(lookX, 0, lookZ);
             sun.position.set(lookX - 8, 17, lookZ + 6); sun.target.position.set(lookX, 0, lookZ - 1);
 
+            if (!calm.matches && quality < 3) weather(land.weather, glow, t, lookX, lookZ, { wide: 8, deep: 11, count: quality ? 20 : 36 });
+            for (let i = 0; i < 5; i++) { const drift = (t * 0.35 + i * 9.3) % 46 - 14; put(clouds, pose((i * 7.7 % 18) - 9 + Math.sin(i) * 3, 0.052, drift, i, [9 + i % 3 * 3, 1, 6 + i % 2 * 3])); }
+
             // Yapılar ve ödeme alanları
             for (const c of Object.values(crew)) c.begin();
             run.pads.forEach((p, i) => {
@@ -308,6 +303,7 @@ export function createScene(stage, level) {
                 if (p.kind === 'egitim') { target.visible = open; return; }
                 if (p.level !== s.level) raise(p, s);
                 if (!s.body) return;
+                blob(p.x, p.z - 1.02, p.kind === 'kisla' ? 3.6 : 3);
                 s.rise = Math.max(0, s.rise - dt * 2.4);
                 const k = 1 - s.rise, spring = calm.matches ? 1 : 1 - Math.exp(-5 * k) * Math.cos(k * 9), size = s.size;
                 s.body.scale.set(size * (2 - spring), size * Math.max(0.05, spring), size * (2 - spring));
@@ -331,7 +327,8 @@ export function createScene(stage, level) {
             const aiming = h.aim && run.time - h.shotAt < 0.7 && !run.over, yaw = aiming ? Math.atan2(h.aim.x - h.x, h.aim.z - h.z) : Math.atan2(h.dx, h.dz);
             api.yaw = api.yaw === undefined ? yaw : api.yaw + Math.atan2(Math.sin(yaw - api.yaw), Math.cos(yaw - api.yaw)) * Math.min(1, dt * 14);
             const clip = h.down > 0 ? 'die' : mode === 'won' ? 'cheer' : h.moving ? 'run' : aiming ? 'stand' : 'idle', flashing = h.hurt < 0.12;
-            hero.add(pose(h.x, 0, h.z, mode === 'won' ? 0 : api.yaw, 0.62), frameOf(hero.clips[clip], h.down > 0 ? 4 - h.down : t * (h.moving ? 1.75 : 1)), flashing ? 0.35 : 0, 1, flashing ? 0.6 : 1, flashing ? 0.6 : 1);
+            blob(h.x, h.z, 1.15);
+            hero.add(pose(h.x, 0, h.z, mode === 'won' ? 0 : api.yaw, 0.62), frameOf(hero.clips[clip], h.down > 0 ? 4 - h.down : t * (h.moving ? 1.75 : 1)), flashing ? 0.16 : 0, 1, flashing ? 0.6 : 1, flashing ? 0.6 : 1);
             hero.end();
             reach.visible = !tour && h.down <= 0 && mode === 'play'; reach.position.set(h.x, 0.06, h.z);
             if (h.hp < HERO.hp && h.down <= 0) hpBar(h.x, 1.75, h.z, 1.1, h.hp / HERO.hp, 0x5BE07A);
@@ -343,7 +340,7 @@ export function createScene(stage, level) {
 
             // Askerler ve düşmanlar
             men.begin();
-            for (const m of run.men) { men.add(pose(m.x, 0, m.z, Math.atan2(m.dx, m.dz), 0.46), frameOf(m.moving ? men.clips.run : m.foe ? men.clips.stand : men.clips.idle, t * 1.1 + m.id * 0.3), 0); if (m.hp < m.max * 0.98) hpBar(m.x, 1.35, m.z, 0.7, Math.max(0, m.hp / m.max), 0x6FB6FF); }
+            for (const m of run.men) { blob(m.x, m.z, 0.85); men.add(pose(m.x, 0, m.z, Math.atan2(m.dx, m.dz), 0.46), frameOf(m.moving ? men.clips.run : m.foe ? men.clips.stand : men.clips.idle, t * 1.1 + m.id * 0.3), 0); if (m.hp < m.max * 0.98) hpBar(m.x, 1.35, m.z, 0.7, Math.max(0, m.hp / m.max), 0x6FB6FF); }
             for (const c of Object.values(cast)) c.begin();
             for (let i = dying.length - 1; i >= 0; i--) { const q = dying[i]; q.t += dt; if (q.t > 1.3) { dying.splice(i, 1); continue; } const sink = Math.max(0, q.t - 0.8) * 1.2; if (q.kind === 'asker') men.add(pose(q.x, -sink, q.z, q.turn, 0.46), frameOf(men.clips.die, q.t), 0); else cast[q.kind].add(pose(q.x, -sink, q.z, q.turn, FOES[q.kind].size), frameOf(cast[q.kind].clips.die, q.t), 0); }
             men.end();
@@ -352,6 +349,7 @@ export function createScene(stage, level) {
                 f.flash = Math.max(0, f.flash - dt * 7);
                 f.turn = f.turn === undefined ? Math.atan2(f.dx, f.dz) : f.turn; const want = f.busy ? Math.atan2(f.fx - f.x, f.fz - f.z) : Math.atan2(f.dx, f.dz); f.turn += Math.atan2(Math.sin(want - f.turn), Math.cos(want - f.turn)) * Math.min(1, dt * 9);
                 const clip2 = calling && (c.clips.cast || c.clips.taunt) || (f.busy ? c.clips.bite : fast ? c.clips.run : c.clips.walk);
+                blob(f.x, f.z, spec.size * 1.9);
                 c.add(pose(f.x, 0, f.z, f.turn, spec.size), frameOf(clip2, calling ? run.time - f.cast : t * (f.busy ? 1.3 : slow ? 0.5 : 1.1) + f.id * 0.31), f.flash * 0.7, slow ? 0.55 : 1, slow ? 0.85 : 1, slow ? 1.5 : 1);
                 if (f.hp < f.max && (f.kind === 'dev' || f.kind === 'bey' || f.kind === 'kalkan')) hpBar(f.x, spec.size * (f.kind === 'bey' ? 2.9 : 2.7), f.z, f.kind === 'bey' ? 2.2 : 0.55 + spec.size * 0.6, f.hp / f.max, 0xFF5A4A);
                 if (f.kind === 'sifaci') glow(f.x, 0.8, f.z, 1.5, 0x5BE07A, 0.45);
@@ -377,7 +375,7 @@ export function createScene(stage, level) {
                 let from = q.a;
                 for (let k = 1; k <= 4; k++) { const to = k === 4 ? q.b : q.a.map((v, n) => v + (q.b[n] - v) * k / 4 + (Math.random() - 0.5) * 0.4), len = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]); if (beams.count < 60) { dummy.position.set((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2); dummy.scale.set(0.09, 0.09, len); dummy.lookAt(...to); dummy.updateMatrix(); beams.setMatrixAt(beams.count, dummy.matrix); beams.setColorAt(beams.count++, tint.set(0xE6D0FF)); } from = to; }
             }
-            for (const m of [glows, smokes, rings, beams, bars, arrows, balls, shards, coins, bones, skulls, chips]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+            for (const m of [blobs, clouds, glows, smokes, rings, beams, bars, arrows, balls, shards, coins, bones, skulls, chips]) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
             renderer.render(scene, camera);
         },
         fallen(m) { dying.push({ kind: 'asker', x: m.x, z: m.z, turn: Math.atan2(m.dx, m.dz), t: 0 }); },

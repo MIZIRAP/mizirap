@@ -59,7 +59,7 @@
     transition: translate 0.1s ease-out, box-shadow 0.1s ease-out;
 }
 .gm-cards .tool-card-item.gm-tile:active { translate: 0 5px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 1px 0 var(--edge), 0 3px 6px rgba(0, 0, 0, 0.25) !important; }
-.gm-tile svg { display: block; align-self: center; width: 100%; max-width: 128px; height: 88px; margin-bottom: auto; filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.28)); }
+.gm-tile > svg { display: block; align-self: center; width: 100%; max-width: 128px; height: 88px; margin-bottom: auto; filter: drop-shadow(0 5px 4px rgba(0, 0, 0, 0.28)); }
 .gm-tile svg text { font-family: var(--font); font-weight: 800; text-anchor: middle; dominant-baseline: central; }
 .gm-cards .gm-tile strong { color: #fff; font-weight: 700; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
 .gm-cards .gm-tile small { color: rgba(255, 255, 255, 0.94); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
@@ -272,6 +272,7 @@
 
 /* ---------- Otobüs Durağı: 3B sahne ---------- */
 .bs-stage { position: relative; width: 100%; max-width: 420px; height: clamp(276px, calc(var(--app-vh, 100dvh) - 270px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 590px); }
+.bs-stage { border-radius: 24px; overflow: hidden; background: #86B85A; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.28), 0 14px 26px rgba(0, 0, 0, 0.3); }
 .bs-stage canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
 .bs-stage .gm-wait { height: 100%; }
 .bs-queue-badge { position: absolute; top: 8px; right: 10px; z-index: 2; padding: 4px 10px; border-radius: 999px; background: rgba(12, 26, 16, 0.72); color: #FFF8D6; font-size: 12.5px; line-height: 16px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28); }
@@ -436,3 +437,94 @@
 @media (max-width: 350px) { .sq-row > button { font-size: 14px; } .sq-up { gap: 6px; } .sq-up img { width: 32px; height: 32px; } .sq-up small { font-size: 12px; } .sq-arm { flex-wrap: wrap; } .sq-arm > .mzr-row-label { flex: 1 1 130px; } .sq-arm > .gm-perk-buy.mzr-btn, .sq-lock { margin-left: auto; } }
 @media (prefers-reduced-motion: reduce) { .sq-pops b { animation-duration: 0.01s; animation-delay: 0.7s; animation-fill-mode: forwards; } .sq-card, .sq-loot .material-symbols-rounded { animation: none !important; } .sq-banner.is-on { animation-name: sq-banner-calm; } }
 @keyframes sq-banner-calm { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------- Işık altında çizilmiş parçalar ----------
+   assets/games resimleri three.js ile gerçek malzeme ve ışıkla çizildi (scripts/games/bake.mjs). tile, block ve ball renksizdir:
+   hard-light ile altındaki rengin üstüne ışık ve gölge olarak biner. Resimler inmediyse yukarıdaki düz görünüm kalır. */
+.has-art { --tile: url("assets/games/tile.webp?v=1"); --walnut: url("assets/games/walnut.webp?v=1"); --maple: url("assets/games/maple.webp?v=1"); --cherry: url("assets/games/cherry.webp?v=1"); --pieces: url("assets/games/pieces.webp?v=1"); --bevel: inset 0 2px 1px rgba(255, 226, 180, 0.5), inset 0 -3px 5px rgba(30, 12, 0, 0.55), 0 8px 0 #351B0A, 0 20px 26px rgba(0, 0, 0, 0.45); }
+
+/* Satranç */
+#view-game.has-art .ch-p { width: 116%; height: 116%; translate: 0 -10%; filter: none; background: var(--pieces) calc(var(--p) * 20%) 0 / 600% 200%; }
+#view-game.has-art .ch-p.is-b { background-position-y: 100%; }
+#view-game.has-art .ch-p svg { display: none; }
+#view-game.has-art .ch-p.is-mini { width: 21px; height: 21px; translate: none; }
+#view-game.has-art .ch-p.is-mini + .ch-p.is-mini { margin-left: -9px; }
+#view-game.has-art .ch-promo-btn .ch-p { width: 46px; height: 46px; translate: none; }
+#view-game.has-art .ch-wrap { padding: 11px; background: linear-gradient(180deg, rgba(255, 220, 170, 0.12), rgba(0, 0, 0, 0.16)), var(--walnut) 0 0 / 420px; box-shadow: var(--bevel); }
+#view-game.has-art .ch-board { overflow: visible; border-radius: 0; box-shadow: 0 0 0 2px #2C1607, 0 0 0 3px rgba(255, 214, 160, 0.35); }
+#view-game.has-art .ch-sq { --at: 0 0; --mark: transparent; }
+#view-game.has-art .ch-sq:nth-child(3n) { --at: 37% 64%; } #view-game.has-art .ch-sq:nth-child(5n) { --at: 82% 22%; } #view-game.has-art .ch-sq:nth-child(7n) { --at: 12% 92%; } #view-game.has-art .ch-sq:nth-child(4n) { --at: 61% 41%; }
+#view-game.has-art .ch-sq.is-last { --mark: rgba(255, 214, 40, 0.42); }
+#view-game.has-art .ch-sq.is-light:not(.is-sel, .is-hint, .is-check) { background: linear-gradient(var(--mark), var(--mark)), linear-gradient(rgba(156, 102, 44, 0.2), rgba(156, 102, 44, 0.2)), var(--maple) var(--at) / 320px; }
+#view-game.has-art .ch-sq.is-dark:not(.is-sel, .is-hint, .is-check) { background: linear-gradient(var(--mark), var(--mark)), linear-gradient(rgba(70, 28, 6, 0.2), rgba(70, 28, 6, 0.2)), var(--cherry) var(--at) / 320px; }
+#view-game.has-art .ch-sq.is-go::after { background: radial-gradient(circle at 38% 32%, rgba(120, 240, 190, 0.95), rgba(16, 120, 82, 0.9)); box-shadow: 0 1.5px 2px rgba(0, 0, 0, 0.4); width: 26%; height: 26%; }
+
+/* Ahşap çerçeveli tahtalar */
+#view-game.has-art :is(.gm-sudoku, .gm-mines, .tz-board) { position: relative; isolation: isolate; box-shadow: none; }
+#view-game.has-art :is(.gm-sudoku, .gm-mines)::before { content: ''; position: absolute; inset: -11px; z-index: -1; border-radius: 15px; background: var(--walnut) 0 0 / 420px; box-shadow: var(--bevel); }
+#view-game.has-art .gm-sudoku { margin: 11px 0 20px; width: calc(100% - 22px); }
+#view-game.has-art .gm-sudoku::after { content: ''; position: absolute; inset: -2px; z-index: -1; border-radius: 4px; background: #6B4420; box-shadow: inset 0 0 5px rgba(0, 0, 0, 0.7); }
+#view-game.has-art .gm-sudoku button { --mark: rgba(255, 251, 240, 0.62); background: linear-gradient(var(--mark), var(--mark)), var(--maple) 0 0 / 360px; box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.9), inset 0 -2px 1px rgba(120, 78, 32, 0.26); text-shadow: 0 1px 0 rgba(255, 255, 255, 0.85); }
+#view-game.has-art .gm-sudoku button:nth-child(3n) { background-position: 0 0, 42% 70%; } #view-game.has-art .gm-sudoku button:nth-child(5n) { background-position: 0 0, 80% 25%; }
+#view-game.has-art .gm-sudoku .is-near { --mark: rgba(214, 228, 226, 0.86); }
+#view-game.has-art .gm-sudoku .is-same { --mark: rgba(160, 203, 246, 0.92); }
+#view-game.has-art .gm-sudoku .is-marked { --mark: rgba(255, 224, 150, 0.92); }
+#view-game.has-art .gm-sudoku .is-wrong { --mark: rgba(250, 190, 178, 0.94); }
+#view-game.has-art .gm-sudoku .is-selected { box-shadow: inset 0 0 0 3px #0B6FD6, inset 0 3px 7px rgba(11, 95, 184, 0.5); }
+
+/* Mayın tarlası */
+#view-game.has-art .gm-mines { margin: 11px 0 18px; background: #6E4A26; padding: 2px; border-radius: 6px; }
+#view-game.has-art .gm-mines button { margin: 0; border-radius: 0; background: none; box-shadow: none; }
+#view-game.has-art .gm-mines button:not(.is-open, .is-hit, .is-hinted, .is-wrong) { background: url("assets/games/grass.webp?v=1") 0 0 / 200% 100%; }
+#view-game.has-art .gm-mines button.is-alt:not(.is-open, .is-hit, .is-hinted, .is-wrong) { background-position: 100% 0; }
+#view-game.has-art .gm-mines .is-open { background: url("assets/games/dirt.webp?v=1") 0 0 / 190px; box-shadow: inset 0 3px 5px rgba(92, 56, 16, 0.42), inset 0 0 0 0.5px rgba(92, 56, 16, 0.28); text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6); }
+#view-game.has-art .gm-mines .is-open.is-alt { background: linear-gradient(rgba(140, 92, 36, 0.13), rgba(140, 92, 36, 0.13)), url("assets/games/dirt.webp?v=1") 60% 35% / 190px; }
+#view-game.has-art .gm-mines .is-flag .material-symbols-rounded { width: 100%; height: 100%; font-size: 0; filter: none; background: url("assets/games/flag.webp?v=1") 50% 40% / 104% no-repeat; }
+#view-game.has-art .gm-mines svg { width: 100%; height: 100%; filter: none; background: url("assets/games/mine.webp?v=1") 50% / 100% no-repeat; }
+#view-game.has-art .gm-mines svg > * { display: none; }
+#view-game.has-art .gm-mines :is(.is-hit, .is-hinted, .is-wrong) { border-radius: 5px; }
+#view-game.has-art .gm-mines .is-hit { background: radial-gradient(circle, #FFE27A, #FF7A1F 52%, #A81E0C); box-shadow: inset 0 0 6px rgba(80, 0, 0, 0.6); }
+#view-game.has-art .gm-mines .is-wrong { background: #E58E83; }
+#view-game.has-art .gm-mines .is-hinted { background: #FFF0A6; box-shadow: 0 0 0 3px #FFD23F; }
+
+/* Renkli bloklar: 2048, kelime tahmini, sayı ve harf tuşları */
+#view-game.has-art :is(.tz-tile, .wd-board :is(.is-typed, .is-hit, .is-near, .is-none), .gm-pad button, .wd-keys button, .wd-keys :is(.is-hit, .is-near).is-hit, .wd-keys :is(.is-hit, .is-near).is-near) {
+    background: var(--tile) 0 0 / 100% 100% no-repeat, linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 60%), var(--paint, var(--t, var(--btn))); background-blend-mode: hard-light, normal, normal;
+    border-radius: 16%; box-shadow: 0 3px 3px rgba(0, 0, 0, 0.28), 0 7px 10px rgba(0, 0, 0, 0.26);
+}
+#view-game.has-art :is(.gm-pad, .wd-keys) button { --paint: var(--btn); border-radius: 11px; box-shadow: 0 2px 2px rgba(0, 0, 0, 0.3), 0 5px 7px rgba(0, 0, 0, 0.24); padding-bottom: 5px; }
+#view-game.has-art :is(.gm-pad, .wd-keys) button:active { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4) !important; }
+#view-game.has-art .tz-tile { padding-bottom: calc(var(--s) * 0.09); }
+#view-game.has-art :is(.v2048, .v4096, .v8192).tz-tile { box-shadow: 0 0 18px rgba(255, 200, 40, 0.75), 0 6px 9px rgba(0, 0, 0, 0.3); }
+#view-game.has-art .wd-board :is(.is-typed, .is-hit, .is-near, .is-none) { padding-bottom: calc(var(--s) * 0.08); }
+#view-game.has-art .tz-board { margin: 11px 5px 22px; background: linear-gradient(180deg, #33103F, #471A53); box-shadow: inset 0 5px 12px rgba(0, 0, 0, 0.6); }
+#view-game.has-art .tz-board::before { content: ''; position: absolute; inset: -7px; z-index: -1; border-radius: 27px; background: linear-gradient(170deg, #B565B8, #7B3A84 30%, #5A2464); box-shadow: inset 0 2px 1px rgba(255, 220, 255, 0.55), inset 0 -3px 5px rgba(30, 0, 40, 0.55), 0 8px 0 #351040, 0 20px 26px rgba(0, 0, 0, 0.45); }
+#view-game.has-art .tz-board::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 22px; background: linear-gradient(180deg, #33103F, #471A53); box-shadow: inset 0 5px 12px rgba(0, 0, 0, 0.6); }
+
+/* Nonogram */
+#view-game.has-art .ng-board .is-full { --paint: #2B9BE8; background: url("assets/games/block.webp?v=1") 0 0 / 100% 100%, var(--paint); background-blend-mode: hard-light, normal; border-radius: 12%; border-color: transparent; box-shadow: none; }
+
+/* Renk sıralama */
+#view-game.has-art .tb-tube i { background: url("assets/games/ball.webp?v=1") 50% / 101%, var(--ball); background-blend-mode: hard-light, normal; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35); }
+#view-game.has-art .tb-tube i.is-dark { --ball: #5B5675 !important; }
+#view-game.has-art .tb-row::after { bottom: -12px; height: 22px; background: linear-gradient(180deg, rgba(255, 225, 180, 0.32), rgba(255, 225, 180, 0) 34%, rgba(0, 0, 0, 0.32)), var(--cherry) 0 30% / 460px; box-shadow: inset 0 1.5px 0 rgba(255, 232, 196, 0.7), 0 5px 0 #4A2710, 0 16px 20px rgba(0, 0, 0, 0.45); }
+#view-game.has-art .tb-tube:not(.is-done) { border-color: rgba(255, 255, 255, 0.42); background: linear-gradient(90deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1) 13%, rgba(255, 255, 255, 0.03) 34%, rgba(255, 255, 255, 0.02) 74%, rgba(190, 215, 255, 0.34)); box-shadow: inset 0 -14px 16px -6px rgba(210, 225, 255, 0.34), inset 2px 0 3px rgba(255, 255, 255, 0.24), inset -2px 0 4px rgba(150, 190, 255, 0.26), 0 9px 13px rgba(0, 0, 0, 0.3); }
+
+/* Hafıza kartları */
+#view-game.has-art .mm-back { background: url("assets/games/gem.webp?v=1") 50% / 102%; box-shadow: none; filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.34)); }
+#view-game.has-art .mm-back::after { display: none; }
+#view-game.has-art .mm-face { background: var(--tile) 0 0 / 100% 100%, #FBF5E8; background-blend-mode: hard-light, normal; box-shadow: 0 5px 8px rgba(0, 0, 0, 0.32); padding-bottom: calc(var(--s) * 0.07); }
+#view-game.has-art .mm-board .is-found .mm-face { background: var(--tile) 0 0 / 100% 100%, #BFE9AF; background-blend-mode: hard-light, normal; box-shadow: 0 0 0 2.5px #5CC56B, 0 5px 8px rgba(0, 0, 0, 0.28); }
+#view-game.has-art .mm-face .material-symbols-rounded { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.55)) drop-shadow(0 2.5px 1.5px rgba(0, 0, 0, 0.34)); }
+
+/* İskambil */
+#view-game.has-art[data-kind="solitaire"]::before { background: radial-gradient(110% 62% at 50% 16%, rgba(190, 255, 214, 0.26), rgba(0, 0, 0, 0) 60%), linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 18, 8, 0.72)), url("assets/games/felt.webp?v=1") 0 0 / 256px; }
+#view-game.has-art .bt-table { margin: 0 0 18px; width: 100%; border: 12px solid transparent; border-radius: 70px; background: radial-gradient(75% 66% at 50% 42%, rgba(190, 255, 214, 0.22), rgba(0, 24, 10, 0.42)) padding-box, url("assets/games/felt.webp?v=1") 0 0 / 220px padding-box, var(--walnut) 0 0 / 420px border-box; box-shadow: inset 0 7px 16px rgba(0, 0, 0, 0.55), 0 8px 0 #351B0A, 0 22px 26px rgba(0, 0, 0, 0.42); }
+#view-game.has-art .bt-table::before { content: ''; position: absolute; inset: -12px; border-radius: inherit; box-shadow: inset 0 2px 1px rgba(255, 226, 180, 0.55), inset 0 -3px 4px rgba(30, 12, 0, 0.5); pointer-events: none; }
+#view-game.has-art .pc { background: linear-gradient(165deg, #fff 30%, #F1EEE4); }
+#view-game.has-art .sl-table .pc.is-back { background: url("assets/games/cardback.webp?v=1") 50% / 101% 101%; box-shadow: inset 0 0 0 1.5px #FDFBF5, 0 1.5px 0 #C9C5B8, 0 3px 5px rgba(0, 0, 0, 0.36); }
+#view-game.has-art .sl-table .pc.is-under { box-shadow: inset 0 0 0 1.5px #FDFBF5; }
+.pc-court { display: none; }
+#view-game.has-art .pc-court { display: block; position: absolute; left: 12%; right: 2%; bottom: 2%; aspect-ratio: 1; background: url("assets/games/court.webp?v=1") calc(var(--p) * 50%) 100% / 300% 200%; }
+#view-game.has-art .pc.is-red .pc-court { background-position-y: 0; }
+#view-game.has-art .pc-court ~ .pc-mark { display: none; }

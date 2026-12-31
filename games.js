@@ -8,7 +8,7 @@ import { GAMES } from "./games-list.js";
 import { HINT_COST, START_COINS, coinBalance, hintButtonHtml, hintCost, insufficientCoinsText, winCoins } from "./games-coins.js";
 import { levelLock, levelScore } from "./games-locks.js";
 import { gearOf, lootOf, perkCost, weaponCost } from "./squad-gear.js";
-import { TILES, confetti } from "./game-fx.js";
+import { TILES, confetti, loadArt } from "./game-fx.js";
 import { formatLocalDateYMD } from "./utils.js";
 import { gamesWon, paintGamesBox } from "./dashboard.js";
 import { buzz, fx, fxPrefs, isIos, setFxPrefs, soundActive, wakeSound } from "./game-sound.js";
@@ -371,7 +371,7 @@ function mountGame() {
     $('game-restart').classList.toggle('hidden', Boolean(level.daily));
     // Oyunun dosyası ilk açılışta iner; zor sudoku telefonda bir saniyeyi bulabilir, önce bekleme görünsün
     const pause = g.state ? null : new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
-    Promise.all([type.load().then(async m => { await m.prepare?.(); return m; }), pause, pendingFlush]).then(([m]) => {
+    Promise.all([type.load().then(async m => { await m.prepare?.(); return m; }), pause, pendingFlush, loadArt()]).then(([m]) => {
         if (game !== g || g.board) return;
         g.board = m.mount($('game-board'), {
             spec: level.spec,

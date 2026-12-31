@@ -5,6 +5,7 @@ import { collectAll, emptySlots, findPath, freeRopes, isDone, liveOf, moveEnd, r
 import { END_Y, LIFT_Z, NODES, RADIUS, REST_Z, RopeSim, TOP_Y, slotX } from "./rope-sim.js";
 import { ROPE_LEVELS } from "./rope-levels.js";
 import { burst } from "./game-fx.js";
+import { studio, woodTexture } from "./game-light.js";
 import { fx } from "./game-sound.js";
 
 const icon = (name) => `<span class="material-symbols-rounded" aria-hidden="true">${name}</span>`;
@@ -258,11 +259,14 @@ function braidTexture(bump) {
         g.translate(k * 42.67 + 21 + (col ? 21.3 : 0), col * 64 + 32);
         g.rotate(col ? -0.62 : 0.62);
         const light = g.createLinearGradient(-19, 0, 19, 0);
-        (bump ? [[0, '#222'], [0.5, '#fff'], [1, '#222']] : [[0, '#cfcfcf'], [0.45, '#fff'], [1, '#dedede']]).forEach(([o, col2]) => light.addColorStop(o, col2));
+        (bump ? [[0, '#222'], [0.5, '#fff'], [1, '#222']] : [[0, '#8f8f8f'], [0.2, '#d8d8d8'], [0.5, '#fff'], [0.8, '#d8d8d8'], [1, '#8f8f8f']]).forEach(([o, col2]) => light.addColorStop(o, col2));
         g.fillStyle = light;
         g.beginPath();
         g.ellipse(0, 0, 18, 45, 0, 0, Math.PI * 2);
         g.fill();
+        // Lif çizgileri
+        g.strokeStyle = bump ? 'rgba(0,0,0,.28)' : 'rgba(0,0,0,.13)'; g.lineWidth = 1.1;
+        for (const f of [-11, -6, -1, 4, 9]) { g.beginPath(); g.moveTo(f * 0.6, -40); g.quadraticCurveTo(f * 1.7, 0, f * 0.6, 40); g.stroke(); }
         g.restore();
     }
     const t = new T.CanvasTexture(c);
@@ -287,20 +291,21 @@ function createScene(stage, places, colorOf) {
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.shadowMap.type = T.PCFShadowMap;
     const canvas = renderer.domElement;
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', 'Dolanmış renkli ipler');
     stage.appendChild(canvas);
 
     const world = new T.Scene(), camera = new T.PerspectiveCamera(30, 1, 0.1, 80);
-    world.add(new T.HemisphereLight(0xffffff, 0xc08a78, 1.9));
-    const sun = new T.DirectionalLight(0xfff4e4, 2.7);
+    studio(renderer, world, { name: 'warm', intensity: 0.42, wall: 0xB98A78, floor: 0x7A4636 });
+    world.add(new T.HemisphereLight(0xfff6ee, 0xb0705c, 0.95));
+    const sun = new T.DirectionalLight(0xfff0dc, 2.6);
     sun.position.set(-3.6, 5.2, 9);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    sun.shadow.radius = 6;
-    sun.shadow.bias = -0.0012;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.radius = 5;
+    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
     Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 6, bottom: -6, near: 1, far: 24 });
     world.add(sun);
     const put = (geo, mat, x = 0, y = 0, z = 0, cast = true) => {
@@ -314,32 +319,38 @@ function createScene(stage, places, colorOf) {
     // Duvar yalnızca gölgeleri gösterir, rengi oyun ekranının kendi zeminidir
     put(new T.PlaneGeometry(30, 30), new T.ShadowMaterial({ opacity: 0.32 }), 0, 0, -0.75, false);
 
-    const wood = new T.MeshStandardMaterial({ color: 0x8A4B2A, roughness: 0.55 }), pale = new T.MeshStandardMaterial({ color: 0xF3DDB8, roughness: 0.6 });
-    const brass = new T.MeshStandardMaterial({ color: 0xF2B544, roughness: 0.3, metalness: 0.35 });
+    // Vernikli koyu ceviz ile açık kayın; pirinç gerçek yansımayla parlar
+    const grain = (colors, seed, x, y) => { const t = woodTexture(colors, { seed }); t.repeat.set(x, y); return t; };
+    const walnut = grain(['#7A3F20', '#A8683C', '#4A2210'], 11, 1, 1), beech = grain(['#EACB9A', '#F8E4C0', '#C99A62'], 23, 0.18, 0.7);
+    const wood = new T.MeshPhysicalMaterial({ map: walnut, roughness: 0.5, clearcoat: 0.55, clearcoatRoughness: 0.28 }), slabWood = new T.MeshPhysicalMaterial({ map: grain(['#7A3F20', '#A8683C', '#4A2210'], 37, 0.16, 0.6), roughness: 0.5, clearcoat: 0.45, clearcoatRoughness: 0.3 }), pale = new T.MeshPhysicalMaterial({ map: beech, roughness: 0.55, clearcoat: 0.35, clearcoatRoughness: 0.35 });
+    const brass = new T.MeshStandardMaterial({ color: 0xF0B040, roughness: 0.2, metalness: 0.85, envMapIntensity: 1 });
     const BAR = 0.24, barZ = REST_Z - 0.1;
     // Üstte pirinç başlıklı ahşap çubuk ve duvar kolları
-    put(new T.CylinderGeometry(BAR, BAR, 6.3, 28).rotateZ(Math.PI / 2), wood, 0, TOP_Y, barZ);
+    put(new T.CylinderGeometry(BAR, BAR, 6.3, 40).rotateZ(Math.PI / 2), wood, 0, TOP_Y, barZ);
     [-1, 1].forEach(side => {
-        put(new T.SphereGeometry(0.36, 28, 20), brass, side * 3.2, TOP_Y, barZ);
+        put(new T.SphereGeometry(0.36, 40, 28), brass, side * 3.2, TOP_Y, barZ);
+        put(new T.TorusGeometry(BAR + 0.03, 0.05, 14, 40).rotateY(Math.PI / 2), brass, side * 2.82, TOP_Y, barZ);
         put(new T.CylinderGeometry(0.15, 0.19, 1.2, 20).rotateX(Math.PI / 2), brass, side * 2.72, TOP_Y, barZ - 0.62);
     });
     // Altta uçların takıldığı ray
     const bar = (w, h, r) => { const s = new T.Shape(), x = w / 2 - r, y = h / 2 - r; s.absarc(x, y, r, 0, Math.PI / 2); s.absarc(-x, y, r, Math.PI / 2, Math.PI); s.absarc(-x, -y, r, Math.PI, Math.PI * 1.5); s.absarc(x, -y, r, Math.PI * 1.5, Math.PI * 2); return s; };
     const slab = (w, h, r, depth, z, mat) => put(new T.ExtrudeGeometry(bar(w, h, r), { depth, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 4, curveSegments: 16 }), mat, 0, END_Y, z);
-    slab(6.75, 1.08, 0.5, 0.5, -0.55, wood);
+    slab(6.75, 1.08, 0.5, 0.5, -0.55, slabWood);
     slab(6.35, 0.76, 0.36, 0.12, 0, pale);
     const FACE = 0.185;
     const holes = Array.from({ length: places }, (_, i) => {
         const x = slotX(i, places);
-        put(new T.CircleGeometry(0.17, 28), new T.MeshBasicMaterial({ color: 0x45211A }), x, END_Y, FACE + 0.004, false);
-        put(new T.RingGeometry(0.165, 0.235, 32), new T.MeshStandardMaterial({ color: 0xC08A54, roughness: 0.5 }), x, END_Y, FACE + 0.006, false);
+        put(new T.CircleGeometry(0.17, 28), new T.MeshBasicMaterial({ color: 0x2A120C }), x, END_Y, FACE + 0.004, false);
+        put(new T.RingGeometry(0.165, 0.235, 40), brass, x, END_Y, FACE + 0.006, false);
         return put(new T.RingGeometry(0.24, 0.35, 36), new T.MeshBasicMaterial({ color: 0x18C964, transparent: true, opacity: 0 }), x, END_Y, FACE + 0.008, false);
     });
 
+    // Halkaların örgüsü ipinkiyle aynı sıklıkta olsun
+    function woven(g, times) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * times, uv.getY(i) * 2); return g; }
     const weave = braidTexture(false), relief = braidTexture(true);
     const plugShape = [[0.001, -0.5], [0.11, -0.48], [0.12, -0.25], [0.24, -0.2], [0.285, -0.12], [0.285, 0.1], [0.255, 0.18], [0.2, 0.2], [0.001, 0.2]].map(([x, y]) => new T.Vector2(x, y));
     const plugGeo = new T.LatheGeometry(plugShape, 30).rotateX(Math.PI / 2), capGeo = new T.CircleGeometry(0.19, 28);
-    const loopGeo = new T.TorusGeometry(BAR + RADIUS * 0.82, RADIUS * 1.02, 12, 36).rotateY(Math.PI / 2), knotGeo = new T.TorusGeometry(0.15, 0.125, 12, 24).rotateX(Math.PI / 2);
+    const loopGeo = woven(new T.TorusGeometry(BAR + RADIUS * 0.82, RADIUS * 1.02, 14, 48).rotateY(Math.PI / 2), 4.5), knotGeo = woven(new T.TorusGeometry(0.15, 0.125, 14, 30).rotateX(Math.PI / 2), 3);
     const visuals = colorOf.map((tone, id) => {
         const geo = new T.BufferGeometry(), size = RINGS * (SIDES + 1);
         const pos = new T.BufferAttribute(new Float32Array(size * 3), 3), nor = new T.BufferAttribute(new Float32Array(size * 3), 3), uv = new Float32Array(size * 2), index = [];
@@ -350,7 +361,7 @@ function createScene(stage, places, colorOf) {
             if (r < RINGS - 1 && s < SIDES) index.push(k, k + 1, k + SIDES + 1, k + 1, k + SIDES + 2, k + SIDES + 1);
         }
         geo.setAttribute('position', pos); geo.setAttribute('normal', nor); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setIndex(index);
-        const cloth = new T.MeshStandardMaterial({ color: COLORS[tone], map: weave, bumpMap: relief, bumpScale: 2.2, roughness: 0.62 });
+        const cloth = new T.MeshStandardMaterial({ color: COLORS[tone], map: weave, bumpMap: relief, bumpScale: 2.6, roughness: 0.72 });
         const mesh = new T.Mesh(geo, cloth);
         mesh.castShadow = mesh.receiveShadow = true;
         mesh.frustumCulled = false;
@@ -363,7 +374,7 @@ function createScene(stage, places, colorOf) {
         tie.castShadow = tie.receiveShadow = true;
         knot.add(tie);
         world.add(knot);
-        const plug = new T.Group(), body = new T.Mesh(plugGeo, new T.MeshStandardMaterial({ color: COLORS[tone], roughness: 0.3 })), top = new T.Mesh(capGeo, new T.MeshStandardMaterial({ map: markTexture(MARKS[tone], COLORS[tone]), roughness: 0.4 }));
+        const plug = new T.Group(), body = new T.Mesh(plugGeo, new T.MeshPhysicalMaterial({ color: COLORS[tone], roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.12 })), top = new T.Mesh(capGeo, new T.MeshPhysicalMaterial({ map: markTexture(MARKS[tone], COLORS[tone]), roughness: 0.6, clearcoat: 0.25, clearcoatRoughness: 0.2 }));
         body.castShadow = true;
         top.position.z = 0.206;
         plug.add(body, top);
@@ -490,7 +501,7 @@ function createScene(stage, places, colorOf) {
         dead = true;
         cancelAnimationFrame(frame);
         watch.disconnect();
-        world.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.bumpMap?.dispose(); o.material.dispose(); } });
+        world.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.bumpMap?.dispose(); o.material.dispose(); } });
         renderer.dispose();
         renderer.forceContextLoss();
         canvas.remove();

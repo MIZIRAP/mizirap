@@ -1,6 +1,7 @@
 // Otobüs Durağı 3B sahnesi (yalnızca assets/vendor/three-lite.js kullanır; Raycaster ve OrthographicCamera yoktur).
 // Dokunma noktası zemin/otobüs düzlemine izdüşürülerek en yakın otobüs bulunur. Hareket yokken çizim durur.
 import * as T from "./assets/vendor/three-lite.js";
+import { Kit, blobMaterial, flat, grainTexture, seeded, studio } from "./game-light.js";
 import { COLORS, MARKS, DIRS, busCells, isBusHidden } from "./bus-core.js";
 
 const MAX_VISIBLE_QUEUE = 14;
@@ -87,6 +88,7 @@ function makeRoofTexture({ color, mark, hidden, dir = 'U', mode, cap = 4, filled
         g.lineTo(48, arrowTop + 60);
         g.lineTo(22, arrowTop + 60);
         g.closePath();
+        g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = 'rgba(0,0,0,0.26)'; g.stroke();
         g.fill();
 
         const badgeY = Math.min(h - 44, arrowTop + 162);
@@ -183,10 +185,10 @@ export function createBusScene(stage, initialState, { onTapBus, onBurst, onEvent
     const stopZ = roadTopZ - 1.55;
     const queueZ = stopZ - 1.55;
 
-    const renderer = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+    const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.shadowMap.type = T.PCFShadowMap;
     const canvas = renderer.domElement;
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', 'Otobüs Durağı oyun tahtası');
@@ -194,13 +196,15 @@ export function createBusScene(stage, initialState, { onTapBus, onBurst, onEvent
 
     const world = new T.Scene();
     const camera = new T.PerspectiveCamera(34, 1, 0.2, 90);
-    world.add(new T.HemisphereLight(0xfffdf8, 0x5c7565, 1.85));
-    const sun = new T.DirectionalLight(0xfff4df, 2.2);
+    world.background = new T.Color(0x86B85A);
+    studio(renderer, world, { intensity: 0.5, wall: 0xA9C4DC, floor: 0x6E8A55 });
+    world.add(new T.HemisphereLight(0xf4faff, 0x7d9a5c, 0.9));
+    const sun = new T.DirectionalLight(0xfff0d2, 2.05);
     sun.position.set(-5.5, 13, 6.5);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.radius = 4;
-    sun.shadow.bias = -0.001;
+    sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.025;
     const sc = Math.max(cols, rows) * 0.95 + 3.5;
     Object.assign(sun.shadow.camera, { left: -sc, right: sc, top: sc, bottom: -sc, near: 2, far: 34 });
     world.add(sun);
@@ -208,22 +212,23 @@ export function createBusScene(stage, initialState, { onTapBus, onBurst, onEvent
     const disposables = [];
     const track = (obj) => { disposables.push(obj); return obj; };
 
-    // Şeffaf gölge yakalayıcı zemin
-    const shadowFloor = new T.Mesh(
-        track(new T.PlaneGeometry(40, 40)),
-        track(new T.ShadowMaterial({ opacity: 0.26 }))
-    );
-    shadowFloor.rotation.x = -Math.PI / 2;
-    shadowFloor.position.y = -0.02;
-    shadowFloor.receiveShadow = true;
-    world.add(shadowFloor);
+    // Çimen zemin
+    const grass = track(grainTexture(['#86B85A', '#A2CE72', '#6C9E44'], { seed: 9, dots: 3400, r: 1.5 }));
+    grass.repeat.set(14, 14);
+    const lawn = new T.Mesh(track(new T.PlaneGeometry(60, 60)), track(new T.MeshStandardMaterial({ map: grass, roughness: 1, envMapIntensity: 0.3 })));
+    lawn.rotation.x = -Math.PI / 2;
+    lawn.position.y = -0.1;
+    lawn.receiveShadow = true;
+    world.add(lawn);
 
     // Çevre yolu plakası
     const roadW = cols + roadPadX * 2 + 1.1;
     const roadH = rows + 2.6;
     const roadGeo = track(new T.ExtrudeGeometry(roundedRectShape(roadW, roadH, 0.65), { depth: 0.16, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2, curveSegments: 10 }));
     roadGeo.rotateX(Math.PI / 2);
-    const roadMat = track(new T.MeshStandardMaterial({ color: 0x2A323B, roughness: 0.85 }));
+    const tar = track(grainTexture(['#4A5360', '#6A7482', '#38404B'], { seed: 21, dots: 5200, r: 0.9 }));
+    tar.repeat.set(0.32, 0.32);
+    const roadMat = track(new T.MeshStandardMaterial({ map: tar, roughness: 0.92 }));
     const roadMesh = new T.Mesh(roadGeo, roadMat);
     roadMesh.position.set(0, 0.02, lotTopZ + rows / 2);
     roadMesh.receiveShadow = true;
@@ -233,7 +238,7 @@ export function createBusScene(stage, initialState, { onTapBus, onBurst, onEvent
     const lotTex = track(makeLotTexture(cols, rows));
     const lotMesh = new T.Mesh(
         track(new T.PlaneGeometry(cols, rows)),
-        track(new T.MeshStandardMaterial({ map: lotTex, roughness: 0.78 }))
+        track(new T.MeshStandardMaterial({ map: lotTex, roughness: 0.9 }))
     );
     lotMesh.rotation.x = -Math.PI / 2;
     lotMesh.position.set(0, 0.075, lotTopZ + rows / 2);
@@ -244,7 +249,9 @@ export function createBusScene(stage, initialState, { onTapBus, onBurst, onEvent
     const deckW = Math.max(roadW, maxStopCount * 1.28 + 0.7);
     const curbGeo = track(new T.ExtrudeGeometry(roundedRectShape(deckW, 3.05, 0.42), { depth: 0.22, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2, curveSegments: 8 }));
     curbGeo.rotateX(Math.PI / 2);
-    const curbMat = track(new T.MeshStandardMaterial({ color: 0xE7DFCE, roughness: 0.72 }));
+    const stone = track(grainTexture(['#E4DAC4', '#F6EEDC', '#CBBFA6'], { seed: 33, dots: 2200 }));
+    stone.repeat.set(0.5, 0.5);
+    const curbMat = track(new T.MeshStandardMaterial({ map: stone, roughness: 0.85 }));
     const curbMesh = new T.Mesh(curbGeo, curbMat);
     curbMesh.position.set(0, 0.14, (stopZ + queueZ) / 2 - 0.15);
     curbMesh.receiveShadow = true;
@@ -252,13 +259,13 @@ export function createBusScene(stage, initialState, { onTapBus, onBurst, onEvent
     world.add(curbMesh);
 
     // Durak cepleri (platformun üstünde belirgin koyu asfalt cep + sarı şeritler)
-    const bayMatOpen = track(new T.MeshStandardMaterial({ color: 0x394450, roughness: 0.78 }));
+    const bayMatOpen = track(new T.MeshStandardMaterial({ color: 0x48525F, roughness: 0.88 }));
     const bayBorderMat = track(new T.MeshStandardMaterial({ color: 0xF5CB4C, roughness: 0.45 }));
     const bayPadGeo = track(new T.BoxGeometry(1.04, 0.04, 1.76));
     const bayStripeGeo = track(new T.BoxGeometry(1.08, 0.045, 0.09));
-    const poleGeo = track(new T.CylinderGeometry(0.035, 0.035, 0.65, 8));
+    const poleGeo = track(new T.CylinderGeometry(0.03, 0.03, 0.65, 10));
     const signGeo = track(new T.BoxGeometry(0.28, 0.22, 0.06));
-    const poleMat = track(new T.MeshStandardMaterial({ color: 0x6F7E8D, roughness: 0.4, metalness: 0.4 }));
+    const poleMat = track(new T.MeshStandardMaterial({ color: 0xC2CBD4, roughness: 0.25, metalness: 0.9 }));
     const signMat = track(new T.MeshStandardMaterial({ color: 0x2F86EE, roughness: 0.35 }));
 
     const stopBays = [];
@@ -316,16 +323,13 @@ export function createBusScene(stage, initialState, { onTapBus, onBurst, onEvent
     frontMarker.position.set(-deckW / 2 + 1.0, 0.208, queueZ);
     world.add(frontMarker);
 
+    world.add(buildTown());
+
     // ---------- Paylaşılan Otobüs Parçaları ----------
-    const glassMat = track(new T.MeshStandardMaterial({ color: 0x1D2D3E, roughness: 0.16, metalness: 0.28 }));
-    const tireMat = track(new T.MeshStandardMaterial({ color: 0x1E2228, roughness: 0.85 }));
-    const rimMat = track(new T.MeshStandardMaterial({ color: 0xE6ECF2, roughness: 0.3, metalness: 0.4 }));
-    const headLightMat = track(new T.MeshBasicMaterial({ color: 0xFFF4B8 }));
-    const tailLightMat = track(new T.MeshBasicMaterial({ color: 0xFF3B4E }));
-    const bumperMat = track(new T.MeshStandardMaterial({ color: 0xD8DFE8, roughness: 0.45 }));
-    const wheelGeo = track(new T.CylinderGeometry(0.145, 0.145, 0.12, 14).rotateZ(Math.PI / 2));
-    const rimGeo = track(new T.CylinderGeometry(0.075, 0.075, 0.13, 12).rotateZ(Math.PI / 2));
-    const lightGeo = track(new T.BoxGeometry(0.15, 0.11, 0.05));
+    const glassMat = track(new T.MeshStandardMaterial({ color: 0x22384E, roughness: 0.08, metalness: 0.55, envMapIntensity: 1.6 }));
+    const partMat = track(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }));
+    const blobMat = track(blobMaterial(0.42)), blobGeo = track(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
+    track(blobMat.map);
     const hintRingMat = track(new T.MeshBasicMaterial({ color: 0xFFE04D, transparent: true, opacity: 0.88 }));
 
     const bodyGeos = {};
@@ -333,61 +337,48 @@ export function createBusScene(stage, initialState, { onTapBus, onBurst, onEvent
         if (bodyGeos[len]) return bodyGeos[len];
         const l = len - 0.18;
         const w = 0.78;
-        const g = track(new T.ExtrudeGeometry(roundedRectShape(w, l, 0.16), { depth: 0.52, bevelEnabled: true, bevelSize: 0.07, bevelThickness: 0.07, bevelSegments: 3, curveSegments: 8 }));
+        const g = track(new T.ExtrudeGeometry(roundedRectShape(w, l, 0.16), { depth: 0.52, bevelEnabled: true, bevelSize: 0.07, bevelThickness: 0.07, bevelSegments: 5, curveSegments: 10 }));
         g.rotateX(Math.PI / 2);
         bodyGeos[len] = g;
         return g;
     };
 
-    const busColorMats = COLORS.map(hex => track(new T.MeshStandardMaterial({ color: hex, roughness: 0.32, metalness: 0.06 })));
+    const busColorMats = COLORS.map(hex => track(new T.MeshPhysicalMaterial({ color: hex, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.12 })));
     const hiddenMat = track(new T.MeshStandardMaterial({ color: HIDDEN_COLOR, roughness: 0.58, metalness: 0.05 }));
 
+    // Cam dışındaki bütün küçük parçalar boy başına tek geometridir: otobüs 20 yerine 5 çizimle biter
+    const glassGeos = {}, partGeos = {};
+    const makeParts = (len) => {
+        if (partGeos[len]) return;
+        const l = len - 0.18, cube = new T.BoxGeometry(1, 1, 1), tire = new T.CylinderGeometry(0.15, 0.15, 0.13, 18).rotateZ(Math.PI / 2), rim = new T.CylinderGeometry(0.08, 0.08, 0.14, 14).rotateZ(Math.PI / 2), glass = new Kit(), k = new Kit();
+        glass.add(cube, 0xffffff, 0, 0.53, -l / 2 - 0.03, { s: [0.74, 0.26, 0.12] }).add(cube, 0xffffff, 0, 0.55, l / 2 + 0.03, { s: [0.62, 0.18, 0.12] }).add(cube, 0xffffff, 0, 0.55, 0.03, { s: [0.935, 0.21, l - 0.3] });
+        for (const [z, side] of [[-l / 2 - 0.05, -1], [l / 2 + 0.05, 1]]) {
+            k.add(cube, 0xDCE3EA, 0, 0.21, z, { s: [0.86, 0.12, 0.1] });
+            for (const x of [-0.27, 0.27]) k.add(cube, side < 0 ? 0xFFF6C8 : 0xFF2F42, x, 0.35, z + side * 0.015, { s: [0.17, 0.11, 0.05] });
+        }
+        // Camların arasındaki direkler ve yan şerit
+        const windows = Math.max(2, Math.round(l / 0.5));
+        for (let i = 0; i <= windows; i++) k.add(cube, 0xF2F5F8, 0, 0.55, 0.03 - (l - 0.3) / 2 + (l - 0.3) * i / windows, { s: [0.945, 0.22, 0.045] });
+        k.add(cube, 0xF7F4EA, 0, 0.36, 0, { s: [0.932, 0.045, l - 0.24] });
+        for (const x of [-0.5, 0.5]) k.add(cube, 0x2A3440, x, 0.58, -l / 2 + 0.06, { s: [0.09, 0.15, 0.05] });
+        for (const z of len >= 4 ? [-l * 0.34, 0, l * 0.34] : [-l * 0.3, l * 0.3]) for (const x of [-0.42, 0.42]) k.add(tire, 0x23272E, x, 0.16, z).add(rim, 0xE6ECF2, x, 0.16, z);
+        glassGeos[len] = track(glass.build()); partGeos[len] = track(k.build());
+        cube.dispose(); tire.dispose(); rim.dispose();
+    };
     function buildBusVisual(bus) {
         const group = new T.Group();
         const l = bus.len - 0.18;
+        makeParts(bus.len);
         const body = new T.Mesh(makeBodyGeo(bus.len), busColorMats[bus.color]);
         body.position.y = 0.72;
-        body.castShadow = true;
-        body.receiveShadow = true;
-        group.add(body);
-
-        // Ön cam ve yan cam şeritleri
-        const wind = new T.Mesh(track(new T.BoxGeometry(0.72, 0.24, 0.12)), glassMat);
-        wind.position.set(0, 0.54, -l / 2 - 0.02);
-        const sideGlass = new T.Mesh(track(new T.BoxGeometry(0.92, 0.22, l - 0.34)), glassMat);
-        sideGlass.position.set(0, 0.54, 0.04);
-        group.add(wind, sideGlass);
-
-        // Tamponlar ve farlar (-Z ön, +Z arka)
-        const frontBump = new T.Mesh(track(new T.BoxGeometry(0.84, 0.11, 0.09)), bumperMat);
-        frontBump.position.set(0, 0.22, -l / 2 - 0.05);
-        const backBump = new T.Mesh(track(new T.BoxGeometry(0.84, 0.11, 0.09)), bumperMat);
-        backBump.position.set(0, 0.22, l / 2 + 0.05);
-        group.add(frontBump, backBump);
-
-        for (const sx of [-0.26, 0.26]) {
-            const hl = new T.Mesh(lightGeo, headLightMat);
-            hl.position.set(sx, 0.34, -l / 2 - 0.06);
-            const tl = new T.Mesh(lightGeo, tailLightMat);
-            tl.position.set(sx, 0.34, l / 2 + 0.06);
-            group.add(hl, tl);
-        }
-
-        // Tekerlekler (4 karelik otobüste 3 dingil)
-        const axles = bus.len >= 4 ? [-l * 0.34, 0, l * 0.34] : [-l * 0.3, l * 0.3];
-        for (const az of axles) {
-            for (const sx of [-0.42, 0.42]) {
-                const w = new T.Mesh(wheelGeo, tireMat);
-                w.position.set(sx, 0.16, az);
-                w.castShadow = true;
-                const r = new T.Mesh(rimGeo, rimMat);
-                r.position.set(sx, 0.16, az);
-                group.add(w, r);
-            }
-        }
+        const parts = new T.Mesh(partGeos[bus.len], partMat), glass = new T.Mesh(glassGeos[bus.len], glassMat), blob = new T.Mesh(blobGeo, blobMat);
+        body.castShadow = body.receiveShadow = parts.castShadow = true;
+        blob.scale.set(1.3, 1, bus.len + 0.34);
+        blob.position.y = 0.085;
+        group.add(blob, body, parts, glass);
 
         // Tavan levhası (ok + işaret / ? / koltuk noktaları)
-        const roofMat = track(new T.MeshBasicMaterial({ map: null }));
+        const roofMat = track(new T.MeshStandardMaterial({ map: null, roughness: 0.62, envMapIntensity: 0.55 }));
         const roof = new T.Mesh(track(new T.PlaneGeometry(0.68, Math.max(1.22, l - 0.18))), roofMat);
         roof.rotation.x = -Math.PI / 2;
         roof.position.y = 0.805;
@@ -440,6 +431,7 @@ export function createBusScene(stage, initialState, { onTapBus, onBurst, onEvent
     // ---------- InstancedMesh Yolcular ----------
     const paxBodyGeo = track(new T.CapsuleGeometry(0.145, 0.22, 5, 10));
     const paxHeadGeo = track(new T.SphereGeometry(0.14, 10, 8));
+    const paxHairGeo = track(new T.SphereGeometry(0.15, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.5).rotateX(-0.35));
     const paxArmGeo = track(new T.CapsuleGeometry(0.042, 0.14, 4, 6));
     const paxBadgeGeo = track(new T.PlaneGeometry(0.30, 0.30));
 
@@ -449,9 +441,10 @@ export function createBusScene(stage, initialState, { onTapBus, onBurst, onEvent
 
     const bodyInst = new T.InstancedMesh(paxBodyGeo, paxBodyMat, MAX_PAX_INST);
     const headInst = new T.InstancedMesh(paxHeadGeo, paxHeadMat, MAX_PAX_INST);
+    const hairInst = new T.InstancedMesh(paxHairGeo, paxHeadMat, MAX_PAX_INST);
     const armLInst = new T.InstancedMesh(paxArmGeo, paxArmMat, MAX_PAX_INST);
     const armRInst = new T.InstancedMesh(paxArmGeo, paxArmMat, MAX_PAX_INST);
-    [bodyInst, headInst, armLInst, armRInst].forEach(m => {
+    [bodyInst, headInst, hairInst, armLInst, armRInst].forEach(m => {
         m.castShadow = true;
         m.frustumCulled = false;
         world.add(m);
@@ -469,6 +462,7 @@ export function createBusScene(stage, initialState, { onTapBus, onBurst, onEvent
 
     const dummy = new T.Object3D();
     const colorObjs = COLORS.map(hex => new T.Color(hex));
+    const hairObjs = ['#3B2A20', '#1F1B1A', '#7A4A24', '#C98F3E', '#5A3A2A'].map(hex => new T.Color(hex));
     const skinObjs = SKIN_TONES.map(hex => new T.Color(hex));
 
     const queueSlotPos = (slot) => {
@@ -484,6 +478,44 @@ export function createBusScene(stage, initialState, { onTapBus, onBurst, onEvent
     let queueShiftAt = 0;  // yeni kuyruk kayması zamanı
     let idleUntil = 0;     // kısa kıpırdama süresi bitince çizim durur
     let awake = false, dead = false, frame = 0, lastNow = 0;
+
+    /** Meydan: dükkânlar, ağaçlar, durak camı, yol çizgileri. Hepsi tek geometridir. */
+    function buildTown() {
+        const cube = new T.BoxGeometry(1, 1, 1), stick = new T.CylinderGeometry(1, 1, 1, 8), crown = flat(new T.IcosahedronGeometry(1, 1)), pine = flat(new T.ConeGeometry(1, 1, 8)), k = new Kit(), rnd = seeded(41 + cols * rows), town = new T.Group();
+        const tree = (x, z, s) => { k.add(stick, 0x7A5232, x, 0.25 * s, z, { s: [0.07 * s, 0.6 * s, 0.07 * s] }); if (rnd() < 0.4) for (const [y, w] of [[0.7, 0.46], [1.02, 0.36], [1.32, 0.24]]) k.add(pine, 0x3E8A4C, x, y * s, z, { s: [w * s, 0.5 * s, w * s], r: [0, rnd() * 6, 0] }); else { k.add(crown, 0x58A049, x, 0.86 * s, z, { s: [0.44 * s, 0.42 * s, 0.44 * s], r: [0, rnd() * 6, 0] }); k.add(crown, 0x6DB557, x + 0.16 * s, 1.12 * s, z - 0.06, { s: 0.28 * s, r: [0, rnd() * 6, 0] }); } };
+        // Dükkânlar: renkli cephe, tente, vitrin
+        const WALLS = [0xF4C9A0, 0xBFD9E8, 0xF3E2A6, 0xE9B4A6, 0xC9DDB4, 0xD9C6E6], AWNINGS = [0xD9533B, 0x2F86C8, 0x3E9B62, 0xE0A020, 0x8A5BC0];
+        const zTown = queueZ - 2.75;
+        let x = -8.6;
+        for (let i = 0; x < 8.6; i++) {
+            const w = 1.5 + rnd() * 0.7, h = 1.35 + rnd() * 1.05, mid = x + w / 2, wall = WALLS[(i * 5 + rows) % 6], awning = AWNINGS[(i * 3 + cols) % 5];
+            k.add(cube, wall, mid, h / 2 - 0.1, zTown, { s: [w - 0.06, h, 1.5] }).add(cube, 0xF7F3EA, mid, h - 0.06, zTown, { s: [w + 0.04, 0.12, 1.62] }).add(cube, 0x8E99A4, mid, h - 0.02, zTown, { s: [w - 0.2, 0.1, 1.36] });
+            k.add(cube, 0x2E4A5E, mid - 0.16, 0.38, zTown + 0.76, { s: [w * 0.52, 0.5, 0.04] }).add(cube, 0x6B4630, mid + w * 0.3, 0.34, zTown + 0.76, { s: [0.3, 0.66, 0.05] });
+            for (let q = 0; q < 6; q++) k.add(cube, q % 2 ? 0xFFFFFF : awning, mid - w * 0.42 + w * 0.84 * (q + 0.5) / 6, 0.78, zTown + 0.92, { s: [w * 0.84 / 6, 0.05, 0.42], r: [0.45, 0, 0] });
+            if (h > 1.75) for (const q of [-0.25, 0.25]) k.add(cube, 0x3B566A, mid + w * q, 1.32, zTown + 0.76, { s: [0.3, 0.36, 0.04] }).add(cube, 0xFFFFFF, mid + w * q, 1.12, zTown + 0.79, { s: [0.38, 0.05, 0.08] });
+            x += w + 0.04;
+        }
+        for (let q = -8; q <= 8; q += 1.5) tree(q + rnd() * 0.7, zTown - 2 - rnd() * 1.6, 1.2 + rnd() * 0.7);
+        // Yan ağaçlar, alt çit ve çiçekler
+        for (const side of [-1, 1]) { for (let z = queueZ - 1; z < lotBotZ + 4; z += 1.7) tree(side * (roadW / 2 + 1.15 + rnd() * 0.9), z + rnd() * 0.6, 0.8 + rnd() * 0.35); tree(side * (deckW / 2 + 0.55), queueZ - 0.7, 0.85); }
+        for (let q = -roadW / 2; q <= roadW / 2; q += 0.55) k.add(crown, rnd() < 0.5 ? 0x4C9443 : 0x5DA64E, q, 0.06, roadBotZ + 1.1, { s: [0.34, 0.26, 0.28], r: [0, rnd() * 6, 0] });
+        for (let i = 0; i < 70; i++) k.add(crown, [0xFFFFFF, 0xFFD84D, 0xFF8FB8][i % 3], (rnd() - 0.5) * 13, -0.05, roadBotZ + 1.7 + rnd() * 3, { s: 0.055 });
+        // Durağın cam arkalığı ve bankları
+        const long = deckW - 1.1;
+        for (let i = 0; i <= 4; i++) k.add(stick, 0xB8C2CC, -long / 2 + long * i / 4, 0.62, queueZ - 0.52, { s: [0.03, 0.9, 0.03] });
+        k.add(cube, 0x2F86C8, 0, 1.08, queueZ - 0.46, { s: [long + 0.2, 0.07, 0.34] });
+        // Çevre yolunun kesik şerit çizgileri
+        const dash = (x0, z0, flatWay) => k.add(cube, 0xF1EBD6, x0, 0.064, z0, { s: flatWay ? [0.34, 0.012, 0.055] : [0.055, 0.012, 0.34] });
+        for (let q = -cols / 2; q <= cols / 2 + 0.01; q += 0.72) { dash(q, roadTopZ, true); dash(q, roadBotZ, true); }
+        for (let q = lotTopZ; q <= lotBotZ + 0.01; q += 0.72) { dash(roadLeftX + 0.06, q, false); dash(roadRightX - 0.06, q, false); }
+        const mesh = new T.Mesh(track(k.build()), track(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, envMapIntensity: 0.5 })));
+        mesh.castShadow = mesh.receiveShadow = true;
+        const pane = new T.Mesh(track(new T.BoxGeometry(long, 0.66, 0.03)), track(new T.MeshStandardMaterial({ color: 0xBFE4F5, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.38, envMapIntensity: 1.5 })));
+        pane.position.set(0, 0.66, queueZ - 0.52);
+        town.add(mesh, pane);
+        [cube, stick, crown, pine].forEach(g => g.dispose());
+        return town;
+    }
 
     function buildWaypoints(bus, stopIdx, totalStops) {
         const start = busLotPos(bus, cols, lotTopZ);
@@ -619,6 +651,8 @@ export function createBusScene(stage, initialState, { onTapBus, onBurst, onEvent
             dummy.updateMatrix();
             headInst.setMatrixAt(idx, dummy.matrix);
             headInst.setColorAt(idx, skinObjs[skinIdx % skinObjs.length]);
+            hairInst.setMatrixAt(idx, dummy.matrix);
+            hairInst.setColorAt(idx, hairObjs[(skinIdx * 7 + 3) % hairObjs.length]);
 
             // Kollar
             const cY = Math.cos(yaw), sY = Math.sin(yaw);
@@ -688,8 +722,9 @@ export function createBusScene(stage, initialState, { onTapBus, onBurst, onEvent
         }
         walkers = nextWalkers;
 
-        bodyInst.count = headInst.count = armLInst.count = armRInst.count = idx;
-        bodyInst.instanceMatrix.needsUpdate = headInst.instanceMatrix.needsUpdate = true;
+        bodyInst.count = headInst.count = hairInst.count = armLInst.count = armRInst.count = idx;
+        bodyInst.instanceMatrix.needsUpdate = headInst.instanceMatrix.needsUpdate = hairInst.instanceMatrix.needsUpdate = true;
+        if (hairInst.instanceColor) hairInst.instanceColor.needsUpdate = true;
         armLInst.instanceMatrix.needsUpdate = armRInst.instanceMatrix.needsUpdate = true;
         if (bodyInst.instanceColor) bodyInst.instanceColor.needsUpdate = true;
         if (headInst.instanceColor) headInst.instanceColor.needsUpdate = true;
