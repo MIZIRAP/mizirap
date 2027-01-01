@@ -11,7 +11,7 @@ import { aiTools } from "./ai-declarations.js";
 import { formatAiMarkdown } from "./ai-markdown.js";
 import { drawCard, loadCard } from "./ai-cards.js";
 import { clear, glide, melt, morph, reveal, rise, settleWords, slip, sweep, throwSlip } from "./ai-motion.js";
-import { helloFor, sleepy } from "./hero.js";
+import { helloFor, heroSpot, sleepy } from "./hero.js";
 import { habitAsked, nextHabit } from "./ai-habits.js";
 import { systemInstruction } from "./ai-prompt.js";
 import { hasUnknownFood, provenSources } from "./food-ref.js";
@@ -146,6 +146,7 @@ new ResizeObserver(watchRoom).observe(chatMessages);
 new MutationObserver(watchRoom).observe($id('ai-undo-slot'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 let movedAt = 0, seatTimer = 0;
 function placeTini() {
+    if (morphing) return;       // büyüme bitince yeniden bakılır
     chatContent.classList.toggle('has-talk', chatHistory.length > 0);
     chatContent.classList.toggle('is-low', !chatHistory.length && !chatMessages.querySelector(HELLO));
     if (!isSheetOpen(chatPanel) || !chatContent.clientHeight) return;
@@ -167,12 +168,81 @@ function placeTini() {
     if (next.at === 'bowl') { tini.spot({ x: next.x, base: next.base, s: next.s }); if (next.pose === 'bowl') tini.hatch(); }
     else tini.spot({ x: next.x, base: next.base, s: next.s }, { x: chatContent.clientWidth + next.s * 1.6, base: next.base + 30, s: next.s });
 }
-function showTini() {
+function showTini(from = null) {
+    tiniModule = null;
     placeTini();
     if (navigator.connection?.saveData) { tiniHost.classList.add('is-flat'); return; }
     followPal();
-    import('./tini.js').then(m => { setTimeout(() => { tiniModule = m; placeTini(); }, 420); }).catch(err => { tiniHost.classList.add('is-flat'); console.warn('Tını yüklenemedi:', err); });
+    if (from) return;       // ana sayfadaki karttan açılıyorsa growOpen getirir
+    import('./tini.js').then(m => { setTimeout(() => { if (!isSheetOpen(chatPanel) || tini) return; tiniModule = m; placeTini(); }, 420); }).catch(err => { tiniHost.classList.add('is-flat'); console.warn('Tını yüklenemedi:', err); });
 }
+// ---------- Ana sayfadaki karttan büyüyerek açılma ----------
+// Karşılama kartı ile sohbet aynı tasarım: kart aşağı uzar, selam yerinden kayar, çubuk aşağı iner, Tını oturduğu yerden teknesine zıplar
+let morphing = null, grown = false;
+const GROW = { duration: 620, easing: 'cubic-bezier(0.32, 0.02, 0.12, 1)' };
+const px = (n) => `${Math.round(n * 10) / 10}px`;
+/** Kutunun o anki ve karttaki hâli, animasyon karesi olarak */
+function frames(spot) {
+    const end = chatContent.getBoundingClientRect(), floor = chatPanel.getBoundingClientRect().bottom;
+    return {
+        card: { width: px(spot.rect.width), height: px(spot.rect.height), marginBottom: px(floor - spot.rect.bottom), borderRadius: '32px' },
+        full: { width: px(end.width), height: px(end.height), marginBottom: px(floor - end.bottom), borderRadius: '34px 34px 0 0' }, end
+    };
+}
+/** Selamı karttaki yerine ve boyuna taşıyan dönüşüm */
+function helloShift(spot, end) {
+    const el = chatMessages.querySelector(HELLO), r = el?.getBoundingClientRect();
+    if (el) { el.style.width = px(r.width); el.style.transformOrigin = '0 0'; }     // kutu darken satırlar yeniden bölünmesin
+    return el && { el, at: `translate(${px(spot.hello.left - spot.rect.left - (r.left - end.left))}, ${px(spot.hello.top - spot.rect.top - (r.top - end.top))}) scale(${(spot.font / parseFloat(getComputedStyle(el).fontSize)).toFixed(3)})` };
+}
+function growOpen(spot) {
+    const { card, full, end } = frames(spot), hi = helloShift(spot, end), to = seat;
+    const run = chatContent.animate([card, full], GROW);
+    morphing = run;
+    chatContent.classList.add('is-morphing');
+    if (hi) { hi.el.animate([{ transform: hi.at }, { transform: 'none' }], GROW); }
+    else chatMessages.animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], GROW);
+    chatContent.querySelector('.ai-head').animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], GROW);
+    // Çizim alanı baştan son ölçüsünde durur; kutu büyürken her karede yeniden kurulmaz
+    tiniHost.style.cssText = `position:fixed;inset:auto;left:${px(end.left)};top:${px(end.top)};width:${px(end.width)};height:${px(end.height)}`;
+    Promise.all([import('./tini.js'), import('./pals.js')]).then(([m]) => {
+        if (morphing !== run || !to) return;
+        tiniModule = m;
+        tini = m.mount(tiniHost, { pose: spot.tini ? 'perch' : to.pose });
+        tini.state(POSE_OF[mood] || mood);
+        tiniHost.classList.toggle('is-flat', !tini.live);
+        const goal = { x: to.x, base: to.base, s: to.s };
+        if (!spot.tini) { tini.spot(goal); tini.hatch(); return; }
+        const seatNow = { x: spot.tini.x - end.left, base: end.bottom - spot.tini.y, s: spot.tini.s };
+        tini.spot(seatNow, seatNow);
+        // Dost önce karttaki yerinde görünür, sonra Tını'nın ardından gider
+        if (spot.pal) tini.friend({ ...spot.pal, x: spot.pal.x - end.left, base: end.bottom - spot.pal.y });
+        setTimeout(() => { if (morphing === run) showPal(palBeside(to)); }, spot.pal ? 90 : 0);
+        tini.spot(goal);
+        // Tekne, konarken çevresinde belirir
+        setTimeout(() => { if (morphing === run) tini.pose(to.pose); }, 470);
+    }).catch(err => { tiniHost.classList.add('is-flat'); console.warn('Tını yüklenemedi:', err); });
+    run.finished.then(() => endGrow(run), () => endGrow(run));
+}
+function endGrow(run) {
+    if (morphing !== run) return;
+    morphing = null;
+    chatContent.classList.remove('is-morphing');
+    tiniHost.style.cssText = '';
+    chatMessages.querySelector(HELLO)?.style.removeProperty('width');
+    placeTini();
+}
+/** Kapanırken yeniden karta toplanır */
+function shrinkTo(spot) {
+    const { card, full, end } = frames(spot), hi = helloShift(spot, end), pace = { duration: 300, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' };
+    chatContent.classList.add('is-morphing');
+    const runs = [chatContent.animate([{ ...full, opacity: 1 }, { opacity: 1, offset: 0.7 }, { ...card, opacity: 0 }], pace)];
+    if (hi) { runs.push(hi.el.animate([{ transform: 'none' }, { transform: hi.at }], pace)); }
+    else runs.push(chatMessages.animate([{ opacity: 1 }, { opacity: 0, offset: 0.4 }, { opacity: 0 }], pace));
+    runs.push(chatContent.querySelector('.ai-head').animate([{ opacity: 1 }, { opacity: 0, offset: 0.4 }, { opacity: 0 }], pace), $id('ai-quick-chips').animate([{ opacity: 1 }, { opacity: 0, offset: 0.4 }, { opacity: 0 }], pace));
+    return () => { runs.forEach(r => r.cancel()); hi?.el.style.removeProperty('width'); chatContent.classList.remove('is-morphing'); };
+}
+const still = matchMedia('(prefers-reduced-motion: reduce)');
 function hideTini() { clearTimeout(seatTimer); leavePals?.(); leavePals = palList = null; tini?.release(); tini = null; seat = null; tiniModule = null; }
 tiniTap.onclick = () => tiniModule?.tapTini();
 // Kart kayınca üstündeki Tını da onunla gider
@@ -778,7 +848,8 @@ export async function initAiChat(uid) {
 }
 
 // Global UI toggle
-window.toggleAiChatPanel = function() {
+/** grow: ana sayfadaki karttan büyüyerek açılır; verilmezse alttan yükselir */
+window.toggleAiChatPanel = function({ grow = false } = {}) {
     const appContainer = document.getElementById('app-container');
     if (!isSheetOpen(chatPanel)) {
         _savedAppScrollTop = appContainer ? appContainer.scrollTop : 0;
@@ -791,9 +862,14 @@ window.toggleAiChatPanel = function() {
         );
         _resetChatPanelLayout();
 
+        const spot = grow && !still.matches && chatContent.animate ? heroSpot() : null;
+        grown = Boolean(spot);
+        chatContent.classList.toggle('is-grown', grown);
+        chatContent.style.transition = grown ? 'none' : '';
         openSheet(chatPanel);
         placeUndo();
-        showTini();
+        if (!chatHistory.length && !chatMessages.querySelector('[data-apikey-warning]')) showHello();
+        showTini(spot);
         // İlk mesaj beklemesin diye günün durumu şimdiden okunur
         buildAiContext().catch(() => {});
         setTimeout(suggestHabit, 1500);
@@ -804,9 +880,12 @@ window.toggleAiChatPanel = function() {
         // Klavye kendiliğinden açılmaz: önce selam ve Tını görünür
         if (!chatHistory.length && !chatMessages.querySelector('[data-apikey-warning]')) {
             const hello = showHello();
-            reveal(hello, [performance.now() + 220]);
+            if (spot) { const at = performance.now(), words = helloText().split('\n')[0].split(/\s+/).length; reveal(hello, Array(words).fill(at - 999).concat(at + 380)); }     // selam zaten ekrandaydı, yalnızca sorusu belirir
+            else reveal(hello, [performance.now() + 220]);
             fetchSharedProfile(currentUid).then(p => { const name = String(p?.name || '').trim().split(/\s+/)[0].slice(0, 16); if (name && name !== firstName) { firstName = name; if (chatMessages.querySelector(HELLO)) showHello(); } }).catch(() => {});
         }
+
+        if (spot) { growOpen(spot); requestAnimationFrame(() => { chatContent.style.transition = ''; }); }
 
         // Check API Key only after Firestore settings load finishes
         (async () => {
@@ -823,7 +902,23 @@ window.toggleAiChatPanel = function() {
         _detachChatViewportListeners();
         cancelVoice();
         if (chatInput) chatInput.blur();
+        morphing?.cancel();
+        // Kart hâlâ ekrandaysa ona toplanır; başka ekrana geçiliyorsa aşağı iner
+        let undoShrink = null;
+        if (grown && !chatContent.style.transform) {
+            chatContent.style.transition = 'none';
+            chatContent.style.transform = 'none';
+            requestAnimationFrame(() => {
+                const spot = heroSpot();
+                if (isSheetOpen(chatPanel)) return;
+                if (spot) { hideTini(); undoShrink = shrinkTo(spot); }
+                else { chatContent.style.transition = ''; chatContent.style.transform = ''; }
+            });
+        }
         closeSheet(chatPanel, () => {
+            undoShrink?.();
+            if (grown) chatContent.style.transform = chatContent.style.transition = '';
+            grown = false;
             _resetChatPanelLayout();
             document.body.classList.remove('ai-chat-open');
             hideTini();

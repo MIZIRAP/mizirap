@@ -330,7 +330,7 @@ window.openProfileSection = async function(sectionId, options = {}) {
 };
 
 let aiChatInitPromise = null;
-async function lazyToggleAiChatPanel() {
+async function lazyToggleAiChatPanel(options) {
     const uid = localStorage.getItem('uid');
     if (!uid) return;
     if (!aiChatInitPromise) {
@@ -344,7 +344,7 @@ async function lazyToggleAiChatPanel() {
     }
     await aiChatInitPromise;
     if (window.toggleAiChatPanel && window.toggleAiChatPanel !== lazyToggleAiChatPanel) {
-        window.toggleAiChatPanel();
+        window.toggleAiChatPanel(options);
     }
 }
 window.toggleAiChatPanel = lazyToggleAiChatPanel;

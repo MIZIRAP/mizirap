@@ -6,7 +6,7 @@ import { dayLook } from "./tini-day.js";
 import { palSound } from "./pal-sound.js";
 
 const $ = (id) => document.getElementById(id);
-let tini = null, hero = null, auth = null, name = '', bound = false, token = 0, authToken = 0, pals = null, shape = null, leave = null, friends = null;
+let tini = null, hero = null, auth = null, name = '', bound = false, token = 0, authToken = 0, pals = null, shape = null, leave = null, friends = null, palSpot = null;
 
 const load = () => tini ? Promise.resolve(tini) : import('./tini.js').then(m => { tini = m; paintDay(); return m; });
 // Veri tasarrufu açıksa yalnızca resim kalır
@@ -54,7 +54,15 @@ function place() {
     $('hero-pal').style.cssText += `;left:${x - s * 1.5 - 86}px;top:${H - base - 88}px`;
     hero?.spot({ x, base: base + 4, s });
     hero?.pose(sleepy() ? 'doze' : 'perch');
-    hero?.friend(next && { ...next, x: x - s * 1.5 - 30 - next.grow * 20, base: base - 2, z: 0 });
+    palSpot = next && { ...next, x: x - s * 1.5 - 30 - next.grow * 20, base: base - 2, z: 0 };
+    hero?.friend(palSpot);
+}
+/** Sohbet karttan büyüyerek açılırken kullanılır: kartın, selamın ve Tını'nın ekrandaki yeri. Kart görünmüyorsa null */
+export function heroSpot() {
+    const card = $('hero-tini')?.parentElement, r = card?.getBoundingClientRect();
+    if (!r?.width || r.bottom < 120 || r.top > innerHeight - 120) return null;
+    const v = (k) => parseFloat(card.style.getPropertyValue(k)) || 0, hi = $('hero-hello');
+    return { rect: r, hello: hi.getBoundingClientRect(), font: parseFloat(getComputedStyle(hi).fontSize), tini: hero?.live ? { x: r.left + v('--tini-x'), y: r.top + v('--tini-top') - 4, s: v('--tini-s') } : null, pal: palSpot && { ...palSpot, x: r.left + palSpot.x, y: r.bottom - palSpot.base } };
 }
 const pal = () => friends ? shape?.(friends, 92) || null : null;
 /** Seçili dost; aç kalınca ya da büyüyünce görünüşü değişir */
@@ -84,12 +92,14 @@ export function paintHero(data) {
 }
 
 async function ask(voice) {
-    if (!document.body.classList.contains('ai-chat-open')) await window.toggleAiChatPanel();
+    if (!document.body.classList.contains('ai-chat-open')) await window.toggleAiChatPanel({ grow: true });
     if (voice) window.startAiVoice?.();
 }
 function bind() {
     if (bound) return;
     bound = true;
+    // Parmak değer değmez indirilir; ilk açılış da beklemez
+    document.querySelector('.hero-bar').addEventListener('pointerdown', () => { import('./ai-chat.js').catch(() => {}); }, { once: true, passive: true });
     $('hero-ask').addEventListener('click', () => ask(false));
     $('hero-mic').addEventListener('click', () => ask(true));
     $('hero-mic').classList.toggle('hidden', !canRecord());

@@ -510,7 +510,7 @@ function build() {
     addEventListener('pointerdown', look, { passive: true });
     document.addEventListener('visibilitychange', shown);
     calmQuery.addEventListener('change', reduced);
-    const resized = new ResizeObserver(() => { if (me?.host.clientWidth) { flight = null; size(); aim(); jump(); draw(); } });
+    const resized = new ResizeObserver(() => { if (me?.host.clientWidth && (me.host.clientWidth !== W || me.host.clientHeight !== H)) { flight = null; size(); aim(); jump(); draw(); } });
     const watched = new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; if (seen) wake(); });
     const lost = (e) => { e.preventDefault(); failed = true; me?.host.classList.remove('is-live'); clearTini(); };
     canvas.addEventListener('webglcontextlost', lost);
