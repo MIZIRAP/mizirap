@@ -181,7 +181,7 @@ export const SCREENS = {
     ilac: ['view-meds', 'İlaç ve takviye'], kitaplar: ['view-books', 'Kitaplar'], filmler: ['view-movies', 'Film ve dizi'],
     sinav: ['view-challenge', '100 Şınav', 'pushup'], mekik: ['view-challenge', '100 Mekik', 'situp'], barfiks: ['view-challenge', '50 Barfiks', 'pullup'],
     esneme: ['view-stretch', 'Esneme ve Fizyoterapi'], hatirlaticilar: ['view-reminders', 'Hatırlatıcılar'],
-    oyunlar: ['view-games', 'Oyunlar'], hizli_okuma: ['view-reading', 'Hızlı Okuma'], odevler: ['view-tasks', 'Ödevler'], gunluk_gorevler: ['view-quests', 'Günlük Görevler'], dostlar: ['view-pals', 'Dostlar'], odak: ['view-focus', 'Odak Sayacı'], karne: ['view-report', 'Aylık Karne'], vucut: ['view-body', 'Vücut ve Uyku'], arama: ['view-search', 'Ara'], ingilizce: ['view-english', 'İngilizce'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
+    oyunlar: ['view-games', 'Oyunlar'], hizli_okuma: ['view-reading', 'Hızlı Okuma'], odevler: ['view-tasks', 'Ödevler'], gunluk_gorevler: ['view-quests', 'Günlük Görevler'], gun: ['view-day', 'Gün akışı'], dostlar: ['view-pals', 'Dostlar'], odak: ['view-focus', 'Odak Sayacı'], karne: ['view-report', 'Aylık Karne'], vucut: ['view-body', 'Vücut ve Uyku'], arama: ['view-search', 'Ara'], ingilizce: ['view-english', 'İngilizce'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
 };
 const PROFILE_PAGES = { personal: 'Kişisel Bilgiler', body: 'Ölçü ve Hedefler', ai: 'Tını ve Gemini', appearance: 'Görünüm', backup: 'Veri Yedekleme', security: 'Güvenlik', danger: 'Hesap ve Gizlilik' };
 const FOCUS_ACTS = { pause: 'duraklat', resume: 'sürdür', finish: 'bitir' };

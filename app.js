@@ -390,6 +390,7 @@ const VIEW_MODULES = {
     'view-body': 'body',
     'view-search': 'search',
     'view-tasks': 'tasks',
+    'view-day': 'day',
     'view-quests': 'quests',
     'view-pals': 'pals',
     'view-focus': 'focus',
@@ -422,6 +423,7 @@ const MODULE_LOADERS = {
     search: async (uid) => { const m = await import('./search.js'); _clearHooks.search = m.clearSearch; m.initSearch(uid); },
     body: async (uid) => { const m = await import('./body.js'); _clearHooks.body = m.clearBody; m.initBody(uid); },
     tasks: async (uid) => { const m = await import('./tasks.js'); _clearHooks.tasks = m.clearTasks; m.initTasks(uid); },
+    day: async (uid) => { const m = await import('./day.js'); _clearHooks.day = m.clearDay; await m.initDay(uid); },
     quests: async (uid) => { const m = await import('./quests.js'); _clearHooks.quests = m.clearQuests; await m.initQuests(uid); },
     pals: async (uid) => { const m = await import('./pals.js'); _clearHooks.pals = m.clearPals; await m.initPals(uid); },
     focus: async (uid) => { const m = await import('./focus.js'); _clearHooks.focus = m.clearFocus; m.initFocus(uid); },
@@ -573,6 +575,7 @@ function startWeekly(uid) {
 function startQuestStrip(uid) {
     if (localStorage.getItem('uid') !== uid) return;
     import('./quests.js').then(m => { _clearHooks.quests = m.clearQuests; m.startQuests(uid); }).catch(err => console.warn('Günlük görevler başlatılamadı:', err));
+    import('./day.js').then(m => { _clearHooks.day = m.clearDay; m.startDay(uid); }).catch(err => console.warn('Günün akışı başlatılamadı:', err));
 }
 
 // Listedeki ürünlerin fiyatına günde bir kez bakılır; ucuzlayan sabah/akşam özetinde ve alışveriş listesinde yazar

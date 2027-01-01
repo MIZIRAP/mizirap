@@ -2289,8 +2289,8 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
     mask-image: linear-gradient(transparent, #000 74px, #000 48%, transparent);
 }
 /* Karşılama kartı: sohbetin zemini ve yazısı; Tını ve dostu çubuğun üstünde durur (hero.js place) */
-.hero, #ai-chat-content { --deep: color-mix(in srgb, var(--blue-fill) 62%, #03141b); --deep-2: color-mix(in srgb, var(--blue-fill) 32%, #020d13); --dawn: color-mix(in srgb, var(--blue-fill) 16%, #fff); }
-.dark-theme :is(.hero, #ai-chat-content) { --deep: color-mix(in srgb, var(--blue-fill) 44%, #03141b); --deep-2: color-mix(in srgb, var(--blue-fill) 20%, #020a0f); --dawn: color-mix(in srgb, var(--blue-fill) 34%, #0a1216); }
+:is(.hero, .day-stage, .day-strip, #ai-chat-content) { --deep: color-mix(in srgb, var(--blue-fill) 62%, #03141b); --deep-2: color-mix(in srgb, var(--blue-fill) 32%, #020d13); --dawn: color-mix(in srgb, var(--blue-fill) 16%, #fff); }
+.dark-theme :is(.hero, .day-stage, .day-strip, #ai-chat-content) { --deep: color-mix(in srgb, var(--blue-fill) 44%, #03141b); --deep-2: color-mix(in srgb, var(--blue-fill) 20%, #020a0f); --dawn: color-mix(in srgb, var(--blue-fill) 34%, #0a1216); }
 .hero { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 264px; margin: 0 -8px; padding: 20px 14px 14px; overflow: hidden; border-radius: 32px; background: linear-gradient(180deg, var(--deep), var(--deep-2) 52%, color-mix(in srgb, var(--deep-2) 45%, var(--dawn)) 76%, var(--dawn) 100%); box-shadow: var(--raised); }
 .hero.has-pal { min-height: 292px; }
 @media (max-width: 350px) { .hero.has-pal { min-height: 322px; } }
@@ -2300,7 +2300,7 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
 #hero-left { margin-top: 8px; font-size: 15px; line-height: 20px; color: rgba(255, 255, 255, 0.84); font-variant-numeric: tabular-nums; text-wrap: pretty; }
 .hero:not(.has-pal) #hero-left { max-width: 54%; }
 #hero-tini { z-index: 2; position: absolute; inset: 0; background: none; pointer-events: none; }
-#hero-tini:not(.is-live)::before { content: ''; position: absolute; left: calc(var(--tini-x, 70%) - var(--tini-s, 0px) * 1.56); top: calc(var(--tini-top, 0px) - var(--tini-s, 0px) * 2.96); width: calc(var(--tini-s, 0px) * 3.125); height: calc(var(--tini-s, 0px) * 3.125); background: url("assets/tini/stand.webp?v=20270101-1") center/contain no-repeat; }
+#hero-tini:not(.is-live, .has-stage)::before { content: ''; position: absolute; left: calc(var(--tini-x, 70%) - var(--tini-s, 0px) * 1.56); top: calc(var(--tini-top, 0px) - var(--tini-s, 0px) * 2.96); width: calc(var(--tini-s, 0px) * 3.125); height: calc(var(--tini-s, 0px) * 3.125); background: url("assets/tini/stand.webp?v=20270101-1") center/contain no-repeat; }
 #hero-tap { z-index: 3; position: absolute; left: calc(var(--tini-x, 70%) - var(--tini-s, 0px) * 1.2); top: calc(var(--tini-top, 0px) - var(--tini-s, 0px) * 2.7); width: calc(var(--tini-s, 0px) * 2.4); height: calc(var(--tini-s, 0px) * 2.6); padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
 #hero-pal { z-index: 3; position: absolute; width: 92px; height: 90px; padding: 0; border: 0; background: center bottom/contain no-repeat; -webkit-tap-highlight-color: transparent; }
 #hero-pal.hidden { display: none; }
@@ -2312,6 +2312,63 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
 /* Mikrofon: ince çizgili, yuvarlak uçlu */
 .mic-glyph { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .mic-glyph rect { fill: currentColor; fill-opacity: 0.22; }
+/* ---------- Gün (day.js) ---------- */
+.day { width: 100%; max-width: 448px; margin: 0 auto; padding: 4px 16px 128px; }
+.day-stage { position: relative; min-height: 208px; padding: 14px 22px 56px; border-radius: 32px 32px 0 0; background: linear-gradient(180deg, var(--deep), var(--deep-2)); color: #fff; }
+.day-stage p { margin: 0; }
+#day-number { font-size: 92px; line-height: 88px; font-weight: 300; letter-spacing: -0.06em; font-variant-numeric: tabular-nums; }
+#day-name { max-width: calc(100% - 128px); margin-top: 4px; font-size: 17px; line-height: 23px; font-weight: 500; }
+#day-line { max-width: calc(100% - 128px); min-height: 40px; margin-top: 4px; font-size: 15px; line-height: 20px; color: rgba(255, 255, 255, 0.84); overflow-wrap: anywhere; }
+.day-sheet { position: relative; margin-top: -32px; padding: 26px 14px 18px; border-radius: 32px; background: var(--card); box-shadow: var(--raised); }
+#day-tini { z-index: 2; position: absolute; top: -170px; left: 0; right: 0; height: 210px; background: none; pointer-events: none; }
+#day-tap { z-index: 3; position: absolute; top: -118px; right: 20px; width: 108px; height: 112px; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
+.day-week { display: flex; align-items: center; }
+.day-week > button { flex: none; display: grid; place-items: center; width: 28px; height: 60px; padding: 0; border: 0; background: none; color: var(--label-2); }
+.day-week > button .material-symbols-rounded { font-size: 22px; }
+#day-days { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+#day-days button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 66px; padding: 2px 0; border: 0; background: none; color: var(--label); }
+#day-days small { font-size: 12px; line-height: 16px; color: var(--label-2); }
+#day-days b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; transition: background-color 0.2s ease, color 0.2s ease, scale 0.3s var(--spring); }
+#day-days .is-today b { color: var(--blue); }
+#day-days [aria-current] b { background: var(--label); color: var(--card); scale: 1.06; }
+#day-days i { width: 5px; height: 5px; border-radius: 50%; }
+#day-days i.is-on { background: var(--blue-fill); }
+#day-list { margin-top: 16px; min-height: 200px; }
+.day-all { display: flex; flex-direction: column; gap: 8px; margin: 0 2px 16px; }
+ol.day-line { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.day-line li { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: start; animation: day-in 0.36s var(--ease-out) calc(var(--i) * 32ms) backwards; }
+.is-quiet .day-line li { animation: none; }
+@keyframes day-in { from { opacity: 0; translate: 0 10px; } }
+.day-line time { padding: 19px 0 0 4px; font-size: 13px; line-height: 18px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.day-card { display: flex; align-items: center; min-width: 0; min-height: 56px; border-radius: 18px; background: color-mix(in srgb, var(--label) 5%, var(--card)); }
+.day-go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 10px; border: 0; background: none; color: var(--label); text-align: left; }
+.day-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: color-mix(in srgb, currentColor 13%, transparent); }
+.day-icon .material-symbols-rounded { font-size: 20px; }
+.day-go > span:last-child { min-width: 0; }
+.day-go b { display: block; font-size: 16px; line-height: 21px; font-weight: 600; overflow-wrap: anywhere; }
+.day-go small { display: block; font-size: 13px; line-height: 17px; color: var(--label-2); overflow-wrap: anywhere; }
+.day-card.is-done .day-go b { font-weight: 500; color: var(--label-2); }
+.day-tick { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-right: 8px; padding: 0; border: 0; border-radius: 50%; background: var(--card); color: var(--label-2); box-shadow: var(--raised-sm); }
+.day-tick[aria-pressed="true"] { background: var(--green); color: var(--card); box-shadow: none; }
+.day-tick[aria-pressed="true"] .material-symbols-rounded { animation: ai-swap 0.3s var(--spring); }
+.day-ok { flex: none; display: grid; place-items: center; width: 44px; margin-right: 8px; color: var(--green); }
+:is(.day-tick, .day-ok) .material-symbols-rounded { font-size: 22px; }
+.day-gap { display: block; width: 100%; min-height: 52px; padding: 9px 14px; border: 1.5px dashed color-mix(in srgb, var(--label) 22%, transparent); border-radius: 18px; background: none; color: var(--label); text-align: left; }
+.day-gap b { display: block; font-size: 15px; line-height: 20px; font-weight: 600; }
+.day-gap small { display: block; font-size: 13.5px; line-height: 18px; color: var(--blue); }
+.day-line .is-now { align-items: center; }
+.day-line .is-now time { padding: 0 0 0 4px; font-weight: 700; color: var(--red); }
+.day-line .is-now hr { height: 2px; margin: 0; border: 0; border-radius: 1px; background: var(--red); }
+.day-empty { padding: 8px 6px 4px; }
+.day-empty p { margin: 0 0 12px; font-size: 16px; line-height: 22px; color: var(--label-2); }
+.day-tip { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; margin-top: 8px; padding: 10px 12px 10px 16px; border: 0; border-radius: 18px; background: color-mix(in srgb, var(--label) 5%, var(--card)); color: var(--label); font-size: 16px; font-weight: 500; text-align: left; }
+.day-strip { padding: 10px 12px; }
+.day-badge { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(180deg, var(--deep), var(--deep-2)); color: #fff; font-size: 20px; font-weight: 500; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+#dash-day-name::first-letter { text-transform: uppercase; }
+@media (prefers-reduced-motion: reduce) { .day-line li { animation: none; } }
+/* Pencerenin kenarına tutunan Tını (cling.js) */
+.tini-cling { z-index: 2; position: fixed; left: 0; top: 0; width: 150px; height: 168px; pointer-events: none; transition: opacity 0.18s ease; }
+
 /* ---------- Dostlar (pals.js, friends.js) ---------- */
 .pal-stage { position: relative; isolation: isolate; height: 360px; overflow: hidden; border-radius: 30px; box-shadow: var(--raised); background: radial-gradient(70% 16% at 54% 91%, color-mix(in srgb, var(--blue-fill) 30%, var(--sky-2)), transparent), linear-gradient(180deg, var(--sky), var(--sky-2) 78%, var(--card)); }
 .pal-head { position: absolute; z-index: 2; inset: 18px 20px auto; display: flex; flex-wrap: wrap; align-items: center; column-gap: 2px; }

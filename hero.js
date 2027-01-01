@@ -33,6 +33,8 @@ export function leftToday({ waterAmount, waterGoal, caloriesConsumed, caloriesGo
 
 function paintHello() {
     if ($('hero-hello')) $('hero-hello').textContent = helloFor(new Date().getHours()) + (name ? `, ${name}` : '');
+    const d = new Date();
+    if ($('dash-day-num')) { $('dash-day-num').textContent = d.getDate(); $('dash-day-name').textContent = d.toLocaleDateString('tr-TR', { weekday: 'long' }); }
     place();
 }
 // ---------- Günün hâli ----------
@@ -122,6 +124,8 @@ export function startHero(uid) {
     setTimeout(() => later(() => load().then(m => {
         if (mine !== token || hero) return;
         hero = m.mount($('hero-tini'), { pose: sleepy() ? 'doze' : 'perch' });
+        $('hero-tini').classList.toggle('has-stage', hero.live);
+        import('./cling.js').then(c => c.startCling(m)).catch(err => console.warn('Tını pencerelere tutunamıyor:', err));
         place();
         if (!sleepy()) setTimeout(() => hero?.hop(), 500);
     }).catch(err => console.warn('Tını yüklenemedi:', err)).finally(() => { if (mine === token) followPal(uid, mine); })), 900);

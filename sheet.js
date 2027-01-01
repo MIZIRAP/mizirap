@@ -17,6 +17,9 @@ function syncStack() {
     });
 }
 
+/** Açılan ve kapanan pencereyi haber verir (cling.js, day.js dinler) */
+const tell = (host, open) => document.dispatchEvent(new CustomEvent('mizirap:sheet', { detail: { host, open } }));
+
 export function isSheetOpen(ref) {
     return Boolean(resolve(ref)?.classList.contains('is-open'));
 }
@@ -33,6 +36,7 @@ export function openSheet(ref) {
     if (body) body.scrollTop = 0;
     void host.offsetWidth;              // geçişin kapalı konumdan başlaması için
     host.classList.add('is-open');
+    tell(host, true);
 }
 
 export function closeSheet(ref, onHidden) {
@@ -43,6 +47,7 @@ export function closeSheet(ref, onHidden) {
     if (at >= 0) stack.splice(at, 1);
     host.classList.remove('is-open', 'is-behind');
     syncStack();
+    if (at >= 0) tell(host, false);
     clearTimeout(host._sheetTimer);
     host._sheetTimer = setTimeout(() => {
         host.classList.add('hidden');

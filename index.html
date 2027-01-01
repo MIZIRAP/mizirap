@@ -19,7 +19,7 @@
         <script type="importmap">
     {
       "imports": {
-        "./app.js": "./app.js?v=20270101-9",
+        "./app.js": "./app.js?v=20270101-10",
         "./dashboard.js": "./dashboard.js?v=20270101-1",
         "./calories.js": "./calories.js?v=20261231-11",
         "./water.js": "./water.js?v=20261230-8",
@@ -53,18 +53,18 @@
         "./tour.js": "./tour.js?v=20261230-8",
         "./fluid.js": "./fluid.js?v=20261230-7",
         "./motion.js": "./motion.js?v=20261230-9",
-        "./sheet.js": "./sheet.js?v=20261226-1",
+        "./sheet.js": "./sheet.js?v=20270101-10",
         "./finance-charts.js": "./finance-charts.js?v=20261230-20",
         "./stretch.js": "./stretch.js?v=20261229-1",
         "./stretch-data.js": "./stretch-data.js?v=20261225-19",
         "./stretch-moves.js": "./stretch-moves.js?v=20261225-20",
         "./stretch-figure.js": "./stretch-figure.js?v=20261227-13",
         "./reminders.js": "./reminders.js?v=20261229-6",
-        "./ai-tools.js": "./ai-tools.js?v=20270101-2",
+        "./ai-tools.js": "./ai-tools.js?v=20270101-10",
         "./undo.js": "./undo.js?v=20270101-1",
-        "./tini.js": "./tini.js?v=20270101-9",
+        "./tini.js": "./tini.js?v=20270101-10",
         "./friends.js": "./friends.js?v=20270101-2",
-        "./hero.js": "./hero.js?v=20270101-9",
+        "./hero.js": "./hero.js?v=20270101-10",
         "./slide.js": "./slide.js?v=20270101-5",
         "./swipe.js": "./swipe.js?v=20261230-1",
         "./exercise-list.js": "./exercise-list.js?v=20261227-1",
@@ -173,7 +173,7 @@
         "./goals.js": "./goals.js?v=20261229-7",
         "./installments.js": "./installments.js?v=20261229-7",
         "./screens/search.js": "./screens/search.js?v=20261229-8",
-        "./search.js": "./search.js?v=20270101-2",
+        "./search.js": "./search.js?v=20270101-10",
         "./ai-actions.js": "./ai-actions.js?v=20270101-1",
         "./ai-confirm.js": "./ai-confirm.js?v=20270101-1",
         "./ai-context.js": "./ai-context.js?v=20261231-11",
@@ -196,6 +196,10 @@
         "./screens/pals.js": "./screens/pals.js?v=20270101-8",
         "./screens/quests.js": "./screens/quests.js?v=20261230-7",
         "./screens/report.js": "./screens/report.js?v=20261229-11",
+        "./day.js": "./day.js?v=20270101-10",
+        "./day-core.js": "./day-core.js?v=20270101-10",
+        "./screens/day.js": "./screens/day.js?v=20270101-10",
+        "./cling.js": "./cling.js?v=20270101-10",
         "./pal-sound.js": "./pal-sound.js?v=20270101-8",
         "./tini-day.js": "./tini-day.js?v=20270101-7",
         "./ai-cards.js": "./ai-cards.js?v=20270101-6",
@@ -212,13 +216,13 @@
       }
     }
     </script>
-    <link rel="modulepreload" href="app.js?v=20270101-9">
-    <link rel="modulepreload" href="hero.js?v=20270101-9">
+    <link rel="modulepreload" href="app.js?v=20270101-10">
+    <link rel="modulepreload" href="hero.js?v=20270101-10">
     <link rel="modulepreload" href="dashboard.js?v=20270101-1">
     <link rel="modulepreload" href="firebase-config.js?v=20261208-1">
     <link rel="modulepreload" href="auth.js?v=20261231-1">
     <link rel="modulepreload" href="utils.js?v=20261231-10">
-    <link rel="modulepreload" href="sheet.js?v=20261226-1">
+    <link rel="modulepreload" href="sheet.js?v=20270101-10">
     <link rel="modulepreload" href="fluid.js?v=20261230-7">
     <link rel="modulepreload" href="motion.js?v=20261230-9">
     <link rel="modulepreload" href="undo.js?v=20270101-1">
@@ -281,7 +285,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20270101-9" rel="stylesheet" />
+    <link href="style.css?v=20270101-10" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -356,7 +360,7 @@
     <!-- Sortable, Muscle Map & Panzoom are lazy-loaded on demand via window.__loadScript -->
 
 
-    <script type="module" src="app.js?v=20270101-9"></script>
+    <script type="module" src="app.js?v=20270101-10"></script>
 
 
 </head>
@@ -481,6 +485,9 @@
             <!-- Sabah ve akşam özeti (brief.js) -->
             <div id="dashboard-brief-slot" class="hidden w-full"></div>
 
+            <!-- Günün akışı (day.js) -->
+            <button type="button" id="dashboard-day" class="qs-strip day-strip nav-tab" data-target="view-day"><span class="day-badge" id="dash-day-num" aria-hidden="true"></span><span class="qs-text"><b id="dash-day-name">Bugün</b><small id="dash-day-line">Günün akışını gör</small></span><span class="material-symbols-rounded" aria-hidden="true">chevron_right</span></button>
+
             <!-- Günlük görevler (quests.js) -->
             <button type="button" id="dashboard-quests" class="qs-strip nav-tab hidden" data-target="view-quests"></button>
 
@@ -588,6 +595,7 @@
 
     <!-- ================= HIZLI OKUMA (reading.js) ================= -->
     <template data-part="view-tasks"></template>
+        <template data-part="view-day"></template>
         <template data-part="view-quests"></template>
         <template data-part="view-pals"></template>
         <template data-part="view-focus"></template>

@@ -106,6 +106,23 @@ test('sohbet kartı: sayılar kayıtlardan', async () => {
     const month = composeCard('spendmonth', { txs, categories: [{ id: 'a', name: 'Market' }] }, now, money);
     assert.deepEqual([month.value, month.rows.map(r => `${r.name} ${r.text}`)], ['150.3 TL', ['Market 100.1 TL', 'Diğer 50.2 TL']]);
 });
+test('gün çizelgesi: saate göre sıra, boşluk, öneri ve şimdi çizgisi', async () => {
+    const { dayLine, dayPlan, weekOf } = await import('../day-core.js');
+    const now = new Date('2027-01-06T10:20:00'), day = '2027-01-06';
+    const src = {
+        doses: [{ logId: 'a', time: '09:00', status: 'taken', med: { name: 'Omega 3' } }, { logId: 'b', time: '21:00', status: 'pending', med: { name: 'Magnezyum' } }, { logId: 'c', time: 'İhtiyaç', status: 'pending', med: { name: 'Ağrı kesici', frequency: 'as_needed' } }],
+        reminders: [{ id: 'r', active: true, title: 'Su iç', kind: 'su', times: ['09:00', '11:00', '13:00', '15:00'], days: [] }, { id: 'p', active: true, title: 'Salı işi', times: ['12:00'], days: [2] }, { id: 'k', active: false, title: 'Kapalı', times: ['12:00'] }],
+        tasks: [{ id: 't', title: 'Özet', dueDate: day, done: false }, { id: 'o', title: 'Geciken', dueDate: '2027-01-02', done: false }, { id: 'n', title: 'Makale', dueDate: '2027-01-09', done: false }],
+        plan: [{ dateStr: day, meals: [{ meal: 'aksam', name: 'Mercimek', kcal: 420 }] }], subs: [{ id: 's', title: 'Telefon', amount: 500, dayOfMonth: 6 }, { id: 'z', title: 'Biten', amount: 1, dayOfMonth: 6, until: '2026-12-31' }], books: []
+    };
+    const p = dayPlan(day, src, now);
+    assert.deepEqual(p.rows.map(r => r.now ? 'şimdi' : r.gap ? `boş ${r.text}` : r.title), ['Omega 3', 'şimdi', 'Su iç', 'boş 7 sa 30 dk boş', 'Mercimek', 'Magnezyum']);
+    assert.match(p.rows[3].tip, /Özet/);
+    assert.deepEqual(p.all.map(i => i.title).sort(), ['Geciken', 'Telefon', 'Özet'].sort());
+    assert.equal(dayLine(p, now), 'Sırada 11:00, Su iç.');
+    assert.equal(dayLine(dayPlan('2027-01-04', {}, now), now), 'Bu güne ait kayıt yok.');
+    assert.deepEqual([weekOf('2027-01-03')[0], weekOf('2027-01-04')[0]], ['2026-12-28', '2027-01-04']);
+});
 test('her dostun sesi var', async () => {
     const { KINDS } = await import('../pals-core.js'), { hasVoice } = await import('../pal-sound.js');
     assert.deepEqual(Object.keys(KINDS).filter(k => !hasVoice(k)), []);

@@ -19,6 +19,7 @@ const POSES = {
     show: { feet: 1, idle: 1, armL: 0.35, armR: 1.35, mouth: 0.5 },      // grafik kartının üstünde, onu gösterir
     doze: { feet: 1, armL: 0.2, armR: 0.2, sleep: 1 },
     bowlnap: { bowl: 1, armL: 1.5, armR: 1.5, sleep: 1 },
+    cling: { cling: 1, armL: 0.12, armR: 0.12 },      // pencerenin kenarına tutunur (cling.js); base kenarın yeridir
     seat: { sit: 1, top: 1.8, idle: 1, armL: 0.35, armR: 0.35 },      // onay kartının köşesi
     near: { y: 0.58, s: 0.2, feet: 1, armL: 0.5, armR: 0.5 },
     side: { px: 1, s: 41, x: 0.175, edge: 1, base: 30, feet: 1, armL: 0.5, armR: 0.5 }
@@ -308,7 +309,7 @@ function build() {
     const S = {}, spring = (k, v, r = 0.42, z = 0.8) => { S[k] = { v, t: v, d: 0, r, z }; };
     spring('x', 0, 0.5, 0.86); spring('y', 0, 0.5, 0.86); spring('s', 60, 0.5, 0.86); spring('bowl', 0, 0.35, 0.9); spring('feet', 0, 0.35, 0.9);
     spring('aL', 0.3, 0.3, 0.55); spring('aR', 0.3, 0.3, 0.55); spring('mouth', 0, 0.2, 0.8); spring('sleep', 0, 0.5, 1); spring('amp', 0, 0.4, 1);
-    spring('hop', 0, 0.3, 0.35); spring('rise', 1, 0.42, 0.55); spring('lid', 1, 0.55, 0.7); spring('tilt', 0, 0.5, 0.6); spring('sit', 0, 0.4, 0.9); spring('look', 0, 0.4, 1); spring('press', 0, 0.34, 0.38);
+    spring('hop', 0, 0.3, 0.35); spring('rise', 1, 0.42, 0.55); spring('lid', 1, 0.55, 0.7); spring('tilt', 0, 0.5, 0.6); spring('sit', 0, 0.4, 0.9); spring('look', 0, 0.4, 1); spring('press', 0, 0.34, 0.38); spring('cling', 0, 0.2, 1);
     const jump = () => { for (const s of Object.values(S)) { s.v = s.t; s.d = 0; } };
     function step(dt) {
         if (calm) return jump();
@@ -339,16 +340,19 @@ function build() {
         S.bowl.t = P.bowl ? 1 : 0;
         S.feet.t = P.feet || P.sit ? 1 : 0;
         S.sit.t = P.sit ? 1 : 0;
+        S.cling.t = P.cling ? 1 : 0;
         for (const k of ['sleep', 'amp', 'mouth', 'look', 'tilt']) S[k].t = P[k] || 0;
         S.aL.t = P.armL;
         S.aR.t = P.armR;
+        // Yeri bildirilmeden (spot) kurulan duruşta ölçü yoktur; yeri gelince oraya doğrudan yerleşir
+        for (const k of ['x', 'y', 's']) if (!Number.isFinite(S[k].v + S[k].d)) { S[k].v = S[k].t; S[k].d = 0; }
         if (flight) { Object.assign(flight, { x: S.x.t, y: S.y.t, s }); airborne(); }
         bring();
         wake();
     }
     // ---------- Zıplayarak yer değiştirme ----------
-    const foot = () => P.sit ? 0.83 : P.bowl ? 1.43 : 1.18;      // gövde merkezinden oturduğu yere
-    const airborne = () => { S.sit.t = 0; S.aL.t = S.aR.t = 1.75; };
+    const foot = () => P.cling ? 0.34 : P.sit ? 0.83 : P.bowl ? 1.43 : 1.18;      // gövde merkezinden oturduğu yere
+    const airborne = () => { S.sit.t = 0; if (P.cling) { S.aL.t = S.aR.t = 0.5; return; } S.aL.t = S.aR.t = 1.75; };
     function go(from) {
         const was = from && { x: from.x, y: H - from.base - from.s * foot(), s: from.s };
         if (was && !calm) { S.x.v = was.x; S.y.v = was.y; S.s.v = was.s; S.x.d = S.y.d = S.s.d = 0; }
@@ -453,6 +457,9 @@ function build() {
         aL.rotation.z = -(S.aL.v + Math.sin(t * 1.7) * 0.05);
         aR.rotation.z = S.aR.v + wave + Math.sin(t * 1.7 + 1) * 0.05;
         aL.rotation.x = aR.rotation.x = -S.sit.v * 0.5;
+        const cl = clamp(S.cling.v, 0, 1);
+        aL.position.set(-0.96 + cl * 0.34, 0.02 - cl * 0.16, 0.22 + cl * 0.62);
+        aR.position.set(0.96 - cl * 0.34, 0.02 - cl * 0.16, 0.22 + cl * 0.62);
         const ft = Math.max(0.001, S.feet.v);
         fL.scale.setScalar(ft);
         fR.scale.setScalar(ft);
@@ -477,10 +484,30 @@ function build() {
         lid.rotation.z = -l * 1.45;
         lid.scale.setScalar(1 - l * 0.24);
         sun.intensity = 2.6 * (1 - z * 0.4);
-        shade.visible = S.sit.v < 0.5 && !flight;
+        shade.visible = S.sit.v < 0.5 && !flight && !P.cling;
         shade.position.y = b > 0.5 ? -1.45 : -1.22;
         shade.scale.x = (1 - Math.min(0.4, Math.max(0, hop) * 0.6)) * (0.7 + 0.3 * b);
+        if (P.cling && me.at) return drawCling();
         R.render(scene, cam);
+    }
+    // Gövde kenarın arkasında kalır, eller önüne sarkar: önce kenarın üstü, sonra yalnızca eller çizilir
+    function drawCling() {
+        R.setScissorTest(false);
+        R.clear();
+        R.autoClear = false;
+        R.setScissorTest(true);
+        R.setScissor(0, me.at.base, W, H);
+        R.render(scene, cam);
+        if (S.y.v <= S.y.t + S.s.v * 0.2) {
+            const hidden = body.children.filter(c => c !== aL && c !== aR && c.visible);
+            hidden.forEach(c => { c.visible = false; });
+            R.setScissor(0, 0, W, H);
+            R.clearDepth();
+            R.render(scene, cam);
+            hidden.forEach(c => { c.visible = true; });
+        }
+        R.setScissorTest(false);
+        R.autoClear = true;
     }
     // Hareketliyken her kare; dururken saniyede 24, uzun süre dokunulmazsa 12 kare (pil)
     function tick(ms) {
