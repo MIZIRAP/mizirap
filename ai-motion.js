@@ -23,11 +23,22 @@ export function glide(list) {
     gliding = requestAnimationFrame(step);
 }
 
+/** Bulanıklaşıp kaybolur; bitince çözülür */
+export function melt(el) {
+    if (calm.matches || !el?.animate) return Promise.resolve();
+    return el.animate([{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(12px)' }], { duration: 190, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {});
+}
+/** Bulanıktan netleşir */
+export function clear(el) {
+    el.getAnimations?.().forEach(a => a.cancel());
+    if (!calm.matches && el.animate) el.animate([{ opacity: 0, filter: 'blur(10px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 320, easing: 'ease-out' });
+}
+
 /** Gönderilen söz yazma çubuğundan yükselir */
 export function rise(bubble) {
     if (calm.matches || !bubble?.animate) return;
-    bubble.style.transformOrigin = '100% 100%';
-    bubble.animate([{ opacity: 0, translate: '-14px 76px', scale: '0.82' }, { opacity: 1, offset: 0.3 }, { opacity: 1, translate: '0 0', scale: '1' }], { duration: 460, easing: OUT });
+    bubble.style.transformOrigin = '0 100%';
+    bubble.animate([{ opacity: 0, translate: '0 90px', scale: '0.7' }, { opacity: 1, offset: 0.3 }, { opacity: 1, translate: '0 0', scale: '1' }], { duration: 460, easing: OUT });
 }
 
 /** Metni kelime kelime belirtir. born: kelimelerin belirme anları; balon yeniden çizilse de kaldığı yerden sürer. Kalan süreyi döndürür */
@@ -43,7 +54,7 @@ export function reveal(box, born) {
         const out = document.createDocumentFragment();
         for (const w of parts[k]) {
             const age = w.trim() ? now - born[i++] : 999;
-            if (age >= 320) { out.append(w); continue; }
+            if (age >= 420) { out.append(w); continue; }
             const s = document.createElement('span');
             s.className = 'ai-word';
             s.style.animationDelay = `${-age}ms`;
@@ -52,7 +63,7 @@ export function reveal(box, born) {
         }
         node.replaceWith(out);
     });
-    return Math.max(0, (born.at(-1) ?? now) + 320 - now);
+    return Math.max(0, (born.at(-1) ?? now) + 420 - now);
 }
 /** Belirme bitince kelime kutuları sökülür, metin tek parça kalır */
 export function settleWords(box) { box.querySelectorAll('.ai-word').forEach(s => s.replaceWith(s.textContent)); box.normalize(); }

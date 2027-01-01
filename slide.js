@@ -8,14 +8,21 @@ export function slideToConfirm(button, onConfirm) {
     const knob = button.querySelector('.slide-knob');
     let start = null, x = 0, done = false, points = [];
     const room = () => Math.max(1, button.clientWidth - knob.offsetWidth - GAP * 2);
-    const put = (v) => { x = v; button.style.setProperty('--slide', `${v}px`); button.style.setProperty('--part', String(v / room())); };
+    const put = (v) => { x = v; button.style.setProperty('--slide', `${v}px`); button.style.setProperty('--part', String(v / room())); say(); };
+    // Yol aldıkça yazı değişir: data-going, bitince data-done
+    const label = button.querySelector(':scope > span'), first = label.textContent;
+    const say = () => {
+        const far = x / room() > 0.3, text = done ? button.dataset.done || first : far ? button.dataset.going || first : first;
+        button.classList.toggle('is-far', far || done);
+        if (label.textContent !== text) label.textContent = text;
+    };
     const finish = () => {
         if (done || button.disabled) return;
         done = true;
         button.classList.add('is-done');
         put(room());
         navigator.vibrate?.(12);
-        setTimeout(onConfirm, calm.matches ? 0 : 180);
+        setTimeout(onConfirm, calm.matches ? 0 : 420);
     };
     const back = () => { button.classList.remove('is-sliding'); put(0); };
     button.addEventListener('pointerdown', (e) => {

@@ -15,6 +15,7 @@ const POSES = {
     bowl: { bowl: 1, x: 0.44, y: 0.585, s: 0.275, armL: 1.9, armR: 1.9, mouth: 0.7 },
     stand: { y: 0.57, s: 0.32, feet: 1, armL: 0.55, armR: 0.55 },
     perch: { feet: 1, idle: 1, armL: 0.3, armR: 0.3 },      // yerini spot() söyler: sohbette çubuğun üstü ya da başlık
+    seat: { sit: 1, top: 1.8, idle: 1, armL: 0.35, armR: 0.35 },      // onay kartının köşesi
     near: { y: 0.58, s: 0.2, feet: 1, armL: 0.5, armR: 0.5 },
     side: { px: 1, s: 41, x: 0.175, edge: 1, base: 30, feet: 1, armL: 0.5, armR: 0.5 }
 };
@@ -296,7 +297,7 @@ function build() {
         S.s.t = s;
         const left = me.friend?.space || 0;   // dost için solda açılan pay
         S.x.t = at ? at.x : Math.max(P.edge ? s * 1.42 : 0, left + (P.x ?? 0.5) * (W - left));
-        S.y.t = at ? H - at.base - s * (P.sit ? 0.83 : 1.18) : P.sit ? H - P.sit - s * 0.83 : P.base ? H - P.base - s * 1.18 : P.y * H;
+        S.y.t = at ? H - at.base - s * foot() : P.sit ? H - P.sit - s * 0.83 : P.base ? H - P.base - s * 1.18 : P.y * H;
         S.bowl.t = P.bowl ? 1 : 0;
         S.feet.t = P.feet || P.sit ? 1 : 0;
         S.sit.t = P.sit ? 1 : 0;
@@ -308,9 +309,10 @@ function build() {
         wake();
     }
     // ---------- Zıplayarak yer değiştirme ----------
+    const foot = () => P.sit ? 0.83 : P.bowl ? 1.43 : 1.18;      // gövde merkezinden oturduğu yere
     const airborne = () => { S.sit.t = 0; S.aL.t = S.aR.t = 1.75; };
     function go(from) {
-        const was = from && { x: from.x, y: H - from.base - from.s * 1.18, s: from.s };
+        const was = from && { x: from.x, y: H - from.base - from.s * foot(), s: from.s };
         if (was && !calm) { S.x.v = was.x; S.y.v = was.y; S.s.v = was.s; S.x.d = S.y.d = S.s.d = 0; }
         aim();
         if (calm) { jump(); wake(0.3); return; }
@@ -443,7 +445,7 @@ function build() {
         const dt = clamp(gap, 0, 0.05);
         last = ms;
         now += dt;
-        if ((P.sit || P.idle) && !P.sleep && !calm && !flight && me.state === 'idle' && now > nextAct) act();
+        if ((P.sit || P.idle || (P.bowl && me.at)) && !P.sleep && !calm && !flight && me.state === 'idle' && now > nextAct) act();
         step(dt);
         if (flight) fly(Math.min(gap, 0.12));       // kare kaçsa da havada asılı kalmaz
         drawNotes(dt);

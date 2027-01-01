@@ -4,14 +4,15 @@ import { mountScreen } from "../screen.js";
 mountScreen(/* html */`
     <div id="ai-chat-panel" class="mzr-modal hidden" role="dialog" aria-modal="true" aria-labelledby="ai-chat-title">
         <div id="ai-chat-backdrop" class="mzr-scrim" onclick="window.toggleAiChatPanel()"></div>
-        <div id="ai-chat-content" class="mzr-sheet">
+        <div id="ai-chat-content" class="mzr-sheet is-idle">
             <div class="mzr-head ai-head">
-                <button type="button" class="ai-round" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">chevron_left</span></button>
-                <div class="mzr-titles"><h2 id="ai-chat-title">Tını</h2><p id="ai-tini-status" role="status">Gemini ile çalışıyor</p></div>
+                <button type="button" class="ai-round" data-sheet-close aria-label="Kapat"><span class="material-symbols-rounded">expand_more</span></button>
+                <div class="mzr-titles"><h2 id="ai-chat-title">Tını</h2><p id="ai-tini-status" role="status"></p></div>
                 <button type="button" id="ai-ideas-btn" class="ai-round" aria-pressed="false" aria-label="Örnek sorular" title="Örnek sorular"><span class="material-symbols-rounded">lightbulb</span></button>
                 <button type="button" id="ai-chat-clear-btn" class="ai-round" onclick="window.clearAiChat()" aria-label="Sohbeti temizle" title="Sohbeti temizle"><span class="material-symbols-rounded">delete_sweep</span></button>
             </div>
             <p id="ai-voice-title" aria-hidden="true"></p>
+            <div id="ai-voice-rings" aria-hidden="true"><i></i><i></i></div>
 
             <!-- Messages Area -->
             <div id="ai-chat-messages">
@@ -52,9 +53,9 @@ mountScreen(/* html */`
                     <button type="button" onclick="window.clearAiPendingImage()" aria-label="Fotoğrafı kaldır"><span class="material-symbols-rounded">close</span></button>
                 </div>
                 <div id="ai-voice-bar" class="hidden">
-                    <button type="button" class="mzr-round" data-voice="cancel" aria-label="Kaydı iptal et"><span class="material-symbols-rounded">close</span></button>
-                    <span id="ai-voice-status" role="status"></span>
-                    <button type="button" class="mzr-round" data-voice="send" aria-label="Sesli mesajı gönder"><span class="material-symbols-rounded">arrow_upward</span></button>
+                    <button type="button" data-voice="type" aria-label="Yazarak sür" title="Yazarak sür"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8V5h14v3M12 5v14M9 19h6"/></svg></button>
+                    <button type="button" data-voice="send" aria-label="Sesli mesajı gönder" title="Gönder"><span class="material-symbols-rounded">arrow_upward</span></button>
+                    <button type="button" data-voice="cancel" aria-label="Kaydı iptal et" title="İptal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
                 </div>
                 <form id="ai-chat-form" onsubmit="event.preventDefault(); window.sendAiMessage();">
                     <input type="file" id="ai-chat-image-input" accept="image/*" class="hidden">
