@@ -37,8 +37,9 @@ mountScreen(/* html */`
                 <button type="button" onclick="window.fillAiPrompt('Bana 3 günlük antrenman programı oluştur')" class="ai-idea">Program kur</button>
             </div>
 
-            <!-- Tını yazma çubuğunun arkasından bakar -->
-            <div id="ai-stage"><button type="button" id="ai-tini-big" class="tini-host is-peek" aria-label="Tını'ya dokun"></button></div>
+            <!-- Tını bütün sohbetin önünde dolaşır; yerini ai-chat.js findSeat söyler -->
+            <div id="ai-tini-big" class="tini-host" aria-hidden="true"></div>
+            <button type="button" id="ai-tini-tap" aria-label="Tını'ya dokun"></button>
 
             <!-- "Geri al" bildirimi sohbet açıkken burada durur (undo.js) -->
             <div id="ai-undo-slot"></div>

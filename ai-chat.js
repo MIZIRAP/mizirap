@@ -9,6 +9,7 @@ import { EDIT_FIELDS, buildEditor, callValidationError, describeCall, editableFi
 import { buildAiContext, invalidateAiContextCache, setContextUser } from "./ai-context.js";
 import { aiTools } from "./ai-declarations.js";
 import { formatAiMarkdown } from "./ai-markdown.js";
+import { glide, morph, reveal, rise, settleWords, slip, sweep, throwSlip } from "./ai-motion.js";
 import { habitAsked, nextHabit } from "./ai-habits.js";
 import { systemInstruction } from "./ai-prompt.js";
 import { hasUnknownFood, provenSources } from "./food-ref.js";
@@ -49,48 +50,85 @@ const chatImagePreviewThumb = document.getElementById('ai-image-preview-thumb');
 const chatMicBtn = document.getElementById('ai-chat-mic-btn');
 
 // ---------- Tını ----------
-// Yazma çubuğunun arkasından bakar; konuşma uzayıp yer kalmayınca aşağı iner (style.css "TINI")
+// Çubuğun üstünde oturur. Konuşma uzayıp yer kalmayınca başlığa zıplar, düşünürken yine çubuğa iner (style.css "TINI")
 const MOODS = { idle: 'Gemini ile çalışıyor', listen: 'Seni dinliyorum', write: 'Yazıya döküyorum', think: 'Düşünüyorum', look: 'Kayıtlarına bakıyorum', save: 'Kaydediyorum', answer: 'Yanıtlıyorum', ask: 'Onayını bekliyorum', sad: 'Bir sorun çıktı' };
 const POSE_OF = { write: 'think', look: 'think', save: 'think' };
-let tiniModule = null, tini = null, mood = 'idle';
+const WORKING = ['think', 'look', 'save'];
+const $id = (id) => document.getElementById(id);
+const tiniHost = $id('ai-tini-big'), tiniTap = $id('ai-tini-tap');
+let tiniModule = null, tini = null, mood = 'idle', seat = null, moodTimer = 0;
 function setMood(next) {
+    clearTimeout(moodTimer);
     mood = next;
-    const line = document.getElementById('ai-tini-status');
-    if (line.textContent !== MOODS[next]) line.textContent = MOODS[next];
+    const line = $id('ai-tini-status');
+    if (line.textContent !== MOODS[next]) { line.textContent = MOODS[next]; line.classList.remove('is-new'); void line.offsetWidth; line.classList.add('is-new'); }
     const voiced = next === 'listen' || next === 'write';
     chatContent.classList.toggle('is-voice', voiced);
-    document.getElementById('ai-voice-title').textContent = voiced ? (next === 'listen' ? 'Seni dinliyorum' : 'Bir saniye, yazıyorum') : '';
-    placeTini();
-    tini?.pose(voiced ? 'near' : 'peek');
+    chatContent.classList.toggle('is-working', WORKING.includes(next));
+    $id('ai-voice-title').textContent = voiced ? (next === 'listen' ? 'Seni dinliyorum' : 'Bir saniye, yazıyorum') : '';
+    tini?.pose(voiced ? 'near' : 'perch');
     tini?.state(POSE_OF[next] || next);
+    placeTini();
 }
-/** Son mesajın altında Tını'ya yer var mı */
-function hasRoom() {
-    if (!chatHistory.length) return chatContent.clientHeight > 480;      // boş sohbette öneriler kendi kenarında solar
+/** Son mesajın altında kalan boşluk */
+function roomLeft() {
     const last = chatMessages.lastElementChild;
-    return !last || chatMessages.clientHeight - (last.offsetTop + last.offsetHeight) > 168;
+    return last ? chatMessages.clientHeight - (last.offsetTop + last.offsetHeight) : 999;
+}
+/** Tını'nın yeri, sohbet kutusuna göre: { x, base, s, at } */
+function findSeat() {
+    const box = chatContent.getBoundingClientRect(), W = chatContent.clientWidth, H = chatContent.clientHeight, slim = W < 350;
+    // Çubuğun üstünde ne varsa (öneriler, fotoğraf, "Geri al") onun da üstüne oturur
+    const tops = [chatForm, voiceBar, $id('ai-image-preview'), $id('ai-undo-slot').querySelector('.is-open'), chatContent.classList.contains('has-talk') ? $id('ai-quick-chips') : null]
+        .filter(el => el?.offsetHeight).map(el => el.getBoundingClientRect().top + (el.id === 'ai-quick-chips' ? 8 : 0) - box.top);
+    const base = H - Math.min(H, ...tops);
+    if (chatContent.classList.contains('is-voice')) return { at: 'voice', x: W / 2, base: base + 34, s: Math.min(slim ? 92 : 122, (H - base) * 0.2) };
+    if (!chatHistory.length && H > 430) return { at: 'bar', x: W - (slim ? 118 : 138), base: base + 3, s: slim ? 44 : 60 };
+    const s = slim ? 34 : 42, need = s * 2.62;
+    if (chatHistory.length && (WORKING.includes(mood) || roomLeft() > (seat?.at === 'bar' ? need : need + 34))) return { at: 'bar', x: W - 118, base: base + 2, s }      // ayakları kamera düğmesinin soluna sarkar;
+    // Başlıkta yazının solunda durur
+    const line = document.createRange(), head = $id('ai-chat-title').getBoundingClientRect();
+    line.selectNodeContents($id('ai-tini-status'));
+    return { at: 'head', x: Math.max(slim ? 79 : 82, line.getBoundingClientRect().left - box.left - 25), base: H - (head.bottom - box.top) - 15, s: slim ? 12 : 14 };
 }
 const watchRoom = oncePerFrame(() => placeTini());
 new MutationObserver(watchRoom).observe(chatMessages, { childList: true, subtree: true, characterData: true });
 new ResizeObserver(watchRoom).observe(chatMessages);
+new MutationObserver(watchRoom).observe($id('ai-undo-slot'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+let movedAt = 0, seatTimer = 0;
 function placeTini() {
     chatContent.classList.toggle('has-talk', chatHistory.length > 0);
-    chatContent.classList.toggle('no-room', !chatContent.classList.contains('is-voice') && !hasRoom());
-    if (!tiniModule || tini || !isSheetOpen(chatPanel)) return;
-    const host = document.getElementById('ai-tini-big');
-    tini = tiniModule.mount(host, { pose: 'peek' });
-    host.onclick = () => tiniModule.tapTini();
+    if (!isSheetOpen(chatPanel) || !chatContent.clientHeight) return;
+    const next = findSeat(), moves = seat && seat.at !== next.at, wait = 650 - (performance.now() - movedAt);
+    clearTimeout(seatTimer);
+    // Yazı akarken iki yer arasında gidip gelmesin
+    if (moves && wait > 0 && next.at !== 'voice' && seat.at !== 'voice') { seatTimer = setTimeout(placeTini, wait); return; }
+    if (moves) movedAt = performance.now();
+    seat = next;
+    for (const [k, v] of [['x', next.x], ['top', chatContent.clientHeight - next.base], ['s', next.s]]) chatContent.style.setProperty(`--tini-${k}`, `${Math.round(v * 10) / 10}px`);
+    if (tini) return tini.spot({ x: next.x, base: next.base, s: next.s });
+    if (!tiniModule) return;
+    tini = tiniModule.mount(tiniHost, { pose: chatContent.classList.contains('is-voice') ? 'near' : 'perch' });
     tini.state(POSE_OF[mood] || mood);
+    tiniHost.classList.toggle('is-flat', !tini.live);
+    // Sağdan zıplayarak gelir
+    tini.spot({ x: next.x, base: next.base, s: next.s }, { x: chatContent.clientWidth + next.s * 1.6, base: next.base + 30, s: next.s });
 }
 function showTini() {
     placeTini();
-    if (navigator.connection?.saveData) return;
-    import('./tini.js').then(m => { tiniModule = m; placeTini(); }).catch(err => console.warn('Tını yüklenemedi:', err));
+    if (navigator.connection?.saveData) { tiniHost.classList.add('is-flat'); return; }
+    import('./tini.js').then(m => { setTimeout(() => { tiniModule = m; placeTini(); }, 260); }).catch(err => { tiniHost.classList.add('is-flat'); console.warn('Tını yüklenemedi:', err); });
 }
-function hideTini() { tini?.release(); tini = null; }
+function hideTini() { clearTimeout(seatTimer); tini?.release(); tini = null; seat = null; tiniModule = null; }
+tiniTap.onclick = () => tiniModule?.tapTini();
+// Yazarken yazdığına bakar, telleri hafifçe titrer
+chatInput.addEventListener('input', () => { tini?.look(-0.9, 0.8); tini?.pluck(0.45); });
+/** Kayıt fişlerinin çıktığı yer: Tını'nın karnı */
+const handOut = () => { if (!seat) return null; const box = chatContent.getBoundingClientRect(); return { x: box.left + seat.x, y: box.bottom - seat.base - seat.s }; };
 document.getElementById('ai-ideas-btn').onclick = (e) => {
     const on = chatContent.classList.toggle('show-ideas');
     e.currentTarget.setAttribute('aria-pressed', String(on));
+    placeTini();
 };
 
 // ---------- Yapılan adımlar ----------
@@ -102,6 +140,26 @@ const LOOKED = {
     play: ['sports_esports', 'Oyunlarına baktım'], pets: ['pets', 'Dostlarına baktım']
 };
 let steps = [];
+// Kayıt sayılmayan işler: ekran açma, sayaç başlatma, geri alma
+const NOT_A_RECORD = /^(open_|start_|control_|undo_|set_theme)/;
+const isRecord = (call) => !isReadOnlyAiToolCall(call) && !NOT_A_RECORD.test(call.name);
+const KIND_OF = { addWaterLog: 'water', update_water_goal: 'water', log_sleep: 'sleep', addCalorieLog: 'food', addFinanceTransaction: 'finance', addShoppingItems: 'shop', add_reminder: 'remind', add_task: 'study', update_profile_data: 'body', remember_note: 'note' };
+/** Yapılan işin fişi: { kind, label, text } */
+function slipOf(call, ok) {
+    const line = describeCall(call).replace(/^[^\p{L}\p{N}]+/u, '').split('\n')[0], cut = line.indexOf(': '), gone = /^(delete_|remove_|forget_)/.test(call.name);
+    const label = cut > 0 ? line.slice(0, cut) : '', text = (cut > 0 ? line.slice(cut + 2) : line).slice(0, 110);
+    return { kind: !ok ? 'fail' : gone ? 'gone' : KIND_OF[call.name] || groupOfTool(call.name) || 'note', label: ok ? label : 'Yapılamadı', text };
+}
+/** Fişi sohbete koyar; Tını'nın elinden çıkıp yerine oturur */
+function addSlip(info, { into = null, order = 0 } = {}) {
+    const el = slip(info);
+    if (into) into.append(el);
+    else { const wait = document.getElementById('ai-chat-loading'); if (wait) wait.before(el); else chatMessages.append(el); }
+    throwSlip(el, seat?.at === 'head' ? null : handOut(), order);
+    if (info.kind !== 'fail') { tini?.hop(); tini?.notes(3); }
+    glide(chatMessages);
+    return el;
+}
 function addStep(call, ok) {
     const [icon, text] = isReadOnlyAiToolCall(call) ? LOOKED[groupOfTool(call.name)] || ['search', 'Kayıtlarına baktım'] : [ok ? 'check' : 'error', describeCall(call).replace(/^[^\p{L}\p{N}]+/u, '').split('\n')[0].slice(0, 90)];
     if (!ok) steps.push({ icon: 'error', text: isReadOnlyAiToolCall(call) ? 'Bir kaydı okuyamadım' : `Yapılamadı: ${text}` });
@@ -111,9 +169,9 @@ function addStep(call, ok) {
 }
 const stepRows = () => steps.map(s => `<li><span class="material-symbols-rounded" aria-hidden="true">${s.icon}</span><span>${escapeHtml(s.text)}</span></li>`).join('');
 /** Yanıtın üstüne kapalı adım satırı koyar */
-function foldSteps() {
+function foldSteps(bubble) {
     if (!steps.length) return;
-    chatMessages.lastElementChild?.insertAdjacentHTML('afterbegin', `<details class="ai-steps"><summary>${steps.length} adım<span class="material-symbols-rounded" aria-hidden="true">chevron_right</span></summary><ul>${stepRows()}</ul></details>`);
+    (bubble || chatMessages.lastElementChild)?.insertAdjacentHTML('afterbegin', `<details class="ai-steps"><summary>${steps.length} adım<span class="material-symbols-rounded" aria-hidden="true">chevron_right</span></summary><ul>${stepRows()}</ul></details>`);
     steps = [];
 }
 
@@ -276,7 +334,10 @@ window.clearAiChat = async function() {
     if (key) {
         try { localStorage.removeItem(key); localStorage.removeItem(`${key}_sum`); } catch (e) { console.warn(e); }
     }
-    if (chatMessages) chatMessages.innerHTML = '';
+    const swept = chatEpoch;
+    await sweep(chatMessages);
+    if (swept !== chatEpoch || chatHistory.length) return;
+    chatMessages.innerHTML = '';
     if (geminiApiKey) {
         appendMessage('model', WELCOME_MSG);
     } else {
@@ -583,7 +644,7 @@ async function sendVoice() {
     voice = null;
     showVoiceBar(false);
     setMood('idle');
-    if (problem) return void appendMessage('model', problem);
+    if (problem) return void say('model', problem);
     chatInput.value = [chatInput.value.trim(), text].filter(Boolean).join(' ');
     window.sendAiMessage();
 }
@@ -731,35 +792,40 @@ function appendMessage(role, text, isWarning = false, imageUrl = null) {
     }
 
     chatMessages.appendChild(msgDiv);
-    
-    // Auto scroll to bottom
-    setTimeout(() => {
-        chatMessages.scrollTop = chatMessages.scrollHeight;
-    }, 50);
+    return msgDiv;
+}
+/** Sohbet açıkken gelen mesaj: kullanıcınınki çubuktan yükselir, Tını'nınki kelime kelime belirir */
+function say(role, text, { warning = false, image = null } = {}) {
+    const el = appendMessage(role, text, warning, image);
+    if (role === 'user') { rise(el); tini?.look(-0.7, -0.9); tini?.pluck(0.8); }
+    else if (!warning) { const left = reveal(el.lastElementChild, []); if (left) setTimeout(() => settleWords(el.lastElementChild), left + 60); }
+    glide(chatMessages);
+    return el;
 }
 
 // Yazıldıkça görünen yanıt: metin geldikçe aynı balon güncellenir
 function liveMessage() {
-    let bubble = null, wanted = '', frame = 0;
+    let bubble = null, wanted = '', frame = 0, born = [], left = 0;
     const draw = () => {
         frame = 0;
         if (!wanted) return;
         const near = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 90;
         if (!bubble) {
             removeLoading(); _removeRetryToast();
-            appendMessage('model', ' ');
-            bubble = chatMessages.lastElementChild;
+            bubble = appendMessage('model', ' ');
+            born = [];
             bubble.setAttribute('aria-busy', 'true');
         }
         // Henüz kapanmamış kalın yazı işareti ekranda yıldız olarak görünmesin
         const open = (wanted.match(/\*\*/g) || []).length % 2 ? '**' : '';
         bubble.lastElementChild.innerHTML = formatAiMarkdown(wanted + open);
+        left = reveal(bubble.lastElementChild, born);
         if (near) chatMessages.scrollTop = chatMessages.scrollHeight;
     };
     const drop = () => { cancelAnimationFrame(frame); frame = 0; wanted = ''; bubble?.remove(); if (bubble) appendLoading(); bubble = null; };
     return {
         show(text) { if (text === null) return drop(); wanted = text; frame ||= requestAnimationFrame(draw); },
-        finish(text) { cancelAnimationFrame(frame); wanted = text; draw(); bubble.removeAttribute('aria-busy'); foldSteps(); bubble = null; },
+        finish(text) { cancelAnimationFrame(frame); wanted = text; draw(); bubble.removeAttribute('aria-busy'); foldSteps(bubble); const box = bubble.lastElementChild; setTimeout(() => settleWords(box), left + 60); bubble = null; return left; },
         drop
     };
 }
@@ -789,12 +855,12 @@ async function runQuick(text) {
     } finally { _isRequestInFlight = false; }
     if (call.name === 'addWaterLog') reply = `${call.args.amount} ml su eklendi.`;
     invalidateAiContextCache();
-    setMood('idle');
-    tini?.hop();
-    appendMessage('user', text);
-    appendMessage('model', reply);
     chatInput.value = '';
+    say('user', text);
     chatHistory.push({ role: 'user', parts: [{ text }] }, { role: 'model', parts: [{ text: reply }] });
+    setMood('idle');
+    if (isRecord(call)) setTimeout(() => addSlip({ kind: call.name === 'quick_weight' ? 'body' : KIND_OF[call.name], text: reply }), 260);
+    else say('model', reply);
     saveChatHistory();
     syncAiQuickChipsVisibility();
     return true;
@@ -844,15 +910,17 @@ async function suggestHabit() {
     } catch (err) { console.warn('Alışkanlık bakılamadı:', err); }
 }
 
+// Beklerken Tını'nın üç teli titrer
+const STRINGS = '<svg class="ai-strings" viewBox="0 0 34 22" aria-hidden="true"><path d="M2 11Q17 -2 32 11"/><path d="M2 11Q17 -9 32 11"/><path d="M2 11Q17 5 32 11"/></svg>';
 // Add loading state
 function appendLoading() {
     removeLoading();
     const msgDiv = document.createElement('div');
     msgDiv.id = 'ai-chat-loading';
     msgDiv.className = 'ai-steps is-open';
-    msgDiv.innerHTML = `<p><i></i><i></i><i></i>Düşünüyorum</p><ul>${stepRows()}</ul>`;
+    msgDiv.innerHTML = `<p>${STRINGS}<span>${mood === 'save' ? 'Kaydediyorum' : mood === 'look' ? 'Bakıyorum' : 'Düşünüyorum'}</span></p><ul>${stepRows()}</ul>`;
     chatMessages.appendChild(msgDiv);
-    setTimeout(() => chatMessages.scrollTop = chatMessages.scrollHeight, 50);
+    glide(chatMessages);
 }
 
 function removeLoading() {
@@ -1078,7 +1146,7 @@ window.sendAiMessage = async function() {
 
     // Add user message to UI
     steps = [];
-    appendMessage('user', displayText, false, imgUrl);
+    say('user', displayText, { image: imgUrl });
     chatInput.value = '';
     window.clearAiPendingImage();
     
@@ -1110,8 +1178,8 @@ function setChatInputEnabled(on) {
 // Sohbeti modele gönderir; yanıtı yazar, onay ister ya da okuma aracını çalıştırır
 async function runModelTurn() {
     const epoch = chatEpoch, live = liveMessage();
-    appendLoading();
     setMood('think');
+    appendLoading();
     setChatInputEnabled(false);
     _isRequestInFlight = true;
 
@@ -1153,14 +1221,18 @@ async function runModelTurn() {
             if (runsWithoutApproval(pendingFunctionCalls)) window.confirmFunctionCall(true);
             else showFunctionConfirmation(pendingFunctionCalls);
         } else if (text) {
-            live.finish(text);
+            const talking = live.finish(text);
+            // Kelimeler bitene kadar konuşur
+            if (!talking) setMood('idle');
+            else { setMood('answer'); moodTimer = setTimeout(() => { if (epoch === chatEpoch && mood === 'answer') setMood('idle'); }, talking); }
             chatHistory.push({ role: "model", parts: [{ text }] });
             saveChatHistory();
             summarizeOld();
         } else {
             live.drop();
             const afterTool = chatHistory[chatHistory.length - 1]?.parts?.some(p => p.functionResponse);
-            appendMessage('model', afterTool ? 'İşlem tamamlandı.' : 'Üzgünüm, cevap oluşturulamadı.');
+            say('model', afterTool ? 'İşlem tamamlandı.' : 'Üzgünüm, cevap oluşturulamadı.');
+            setMood('idle');
         }
     } catch (err) {
         if (epoch !== chatEpoch) return;
@@ -1181,7 +1253,7 @@ async function runModelTurn() {
             _isRequestInFlight = false;
             // Onay bekleyen işlem varken yeni mesaj yazılırsa sohbet sırası bozulur
             if (pendingFunctionCalls.length === 0) {
-                if (mood !== 'sad') setMood('idle');
+                if (mood !== 'sad' && mood !== 'answer') setMood('idle');
                 setChatInputEnabled(true);
                 _safeFocusChatInput();
             }
@@ -1249,7 +1321,7 @@ export function showFunctionConfirmation(funcCalls) {
 
     chatMessages.appendChild(msgDiv);
     setMood('ask');
-    setTimeout(() => { chatMessages.scrollTop = chatMessages.scrollHeight; }, 50);
+    glide(chatMessages);
 }
 
 let executingCalls = null;
@@ -1261,11 +1333,17 @@ window.confirmFunctionCall = async function(isSilent = false) {
     setMood(calls.every(isReadOnlyAiToolCall) ? 'look' : 'save');
     if (!isSilent) {
         const card = document.getElementById("pending-func-card");
-        if (card) card.innerHTML = `<p class="ai-done">Onaylandı, işleniyor...</p>`;
+        if (card) morph(card, () => { card.classList.add('is-small'); card.innerHTML = `<p class="ai-done" role="status">${STRINGS}Kaydediyorum</p>`; });
     }
     
     const epoch = chatEpoch;
     const allResponses = [];
+    const slips = [], noteStep = (call, ok) => {
+        if (epoch !== chatEpoch) return;
+        if (!isRecord(call)) addStep(call, ok);
+        else if (isSilent) addSlip(slipOf(call, ok));
+        else slips.push(slipOf(call, ok));
+    };
 
     for (const funcCall of calls) {
         let status = "success";
@@ -1275,9 +1353,9 @@ window.confirmFunctionCall = async function(isSilent = false) {
 
         try {
             message = await executeAiTool(funcCall);
-            if (epoch === chatEpoch) addStep(funcCall, true);
+            noteStep(funcCall, true);
         } catch(err) {
-            if (epoch === chatEpoch) addStep(funcCall, false);
+            noteStep(funcCall, false);
             console.error("Function exec error:", err);
             status = "error";
             message = err.message || "Bilinmeyen bir hata oluştu.";
@@ -1297,11 +1375,14 @@ window.confirmFunctionCall = async function(isSilent = false) {
         allResponses.push(responsePart);
     }
 
-    if (!calls.every(isReadOnlyAiToolCall) && allResponses.every(r => r.functionResponse.response.status === 'success')) tini?.hop();
-    const card = isSilent ? null : document.querySelector('#pending-func-card p');
+    // Onay kartının yerini yapılan kayıtların fişleri alır
+    const card = isSilent || epoch !== chatEpoch ? null : document.getElementById('pending-func-card');
     if (card) {
-        const failed = allResponses.filter(r => r.functionResponse.response.status === 'error').length;
-        card.textContent = !failed ? 'Tamamlandı.' : failed < calls.length ? 'Bir kısmı yapılamadı.' : 'Yapılamadı.';
+        const box = document.createElement('div');
+        box.className = 'ai-slips';
+        card.replaceWith(box);
+        slips.forEach((info, order) => addSlip(info, { into: box, order }));
+        if (!slips.length) box.remove();
     }
     if (epoch === chatEpoch) sendFunctionResponses(allResponses);
 };
@@ -1309,7 +1390,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
 window.rejectFunctionCall = function() {
     if (executingCalls === pendingFunctionCalls) return;
     const card = document.getElementById("pending-func-card");
-    if (card) card.innerHTML = `<p class="ai-done">İptal edildi.</p>`;
+    if (card) morph(card, () => { card.classList.add('is-small'); card.innerHTML = '<p class="ai-done">Vazgeçildi, hiçbir şey kaydedilmedi.</p>'; });
     
     let allResponses = [];
     for (const funcCall of pendingFunctionCalls) {

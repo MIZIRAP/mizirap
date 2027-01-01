@@ -98,7 +98,7 @@ function paint() {
     $('pal-list').innerHTML = `<h3 class="pal-title">${ids.length ? 'Bütün dostlar' : 'İlk dostun hangisi olsun?'}</h3><div class="pal-grid">${Object.keys(KINDS).map(id => {
         const mine = pals.list[id], can = canAdopt(pals, id), on = mine && id === pals.active;
         return `<button type="button" class="pal-card${mine ? ' is-mine' : can.ok ? ' is-open' : ' is-locked'}${on ? ' is-on' : ''}" data-pal="${id}" ${mine ? `aria-pressed="${Boolean(on)}"` : ''} ${!mine && !can.ok ? 'aria-disabled="true"' : ''}>${face(id)}<b>${escapeHtml(mine ? mine.name : KINDS[id].name)}</b><small>${mine ? growth(mine.points).name : can.ok ? 'Sahiplen' : `${can.left} görev sonra`}</small></button>`;
-    }).join('')}</div>`;
+    }).join('')}</div>${ids.length ? '<p class="mzr-note">Seçtiğin dost, ana sayfada Tını\'nın yanında durur. Tını asistanın olduğu için hep kalır.</p>' : ''}`;
     place();
 }
 function paintQuests(list) {
@@ -114,8 +114,8 @@ function place() {
     $('view-pals').classList.toggle('is-flat', !stage && flat);
     box.style.backgroundImage = !stage && flat && pal ? `url("assets/pals/${pals.active}.webp?v=20270101-2")` : '';
     if (!stage) return;
-    const W = box.clientWidth, H = box.clientHeight, f = palShape(pals, Math.min(H - 62, W * 0.8));
-    stage.friend(f && { ...f, x: W * 0.62, base: 24 });
+    const W = box.clientWidth, H = box.clientHeight, f = palShape(pals, Math.min(H - 62, W * (W < 300 ? 0.68 : 0.8)));
+    stage.friend(f && { ...f, x: W * (W < 300 ? 0.68 : 0.64), base: 24 });
     box.setAttribute('aria-label', pal ? `${pal.name} adlı dostunu sev` : 'Tını');
 }
 async function showStage() {

@@ -491,7 +491,7 @@ function isBriefDueNow(uid) {
     const period = h >= 5 && h < 12 ? 'sabah' : h >= 18 ? 'aksam' : null;
     if (!period) return false;
     try {
-        if (localStorage.getItem(`miz_brief_closed_${uid}`) === `${todayYMD()}_${period}`) return false;
+        if (localStorage.getItem(`miz_brief_closed_${uid}`)?.startsWith(`${todayYMD()}_`)) return false;     // brief.js closedToday ile aynı kural
     } catch {}
     return true;
 }

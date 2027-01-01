@@ -27,7 +27,9 @@ export function briefPeriod(now = new Date()) {
 }
 const keyOf = (now) => `${formatLocalDateYMD(now)}_${briefPeriod(now)}`;
 const closedKey = () => `miz_brief_closed_${currentUid}`;
-const isClosed = (now) => { try { return localStorage.getItem(closedKey()) === keyOf(now); } catch { return false; } };
+/** Gün içinde bir kez kapatılan özet o gün bir daha çıkmaz: sabahınki kapatıldıysa akşamki de açılmaz */
+export const closedToday = (saved, now) => String(saved || '').startsWith(`${formatLocalDateYMD(now)}_`);
+const isClosed = (now) => { try { return closedToday(localStorage.getItem(closedKey()), now); } catch { return false; } };
 
 // Yedek uyarısı haftada bir gün çıkar, her sabah tekrarlanmaz
 function nudgeToday(today) {

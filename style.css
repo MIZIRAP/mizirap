@@ -2343,7 +2343,7 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
 .pal-acts small { display: block; font-size: 13px; line-height: 17px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .pal-acts [aria-disabled="true"] { background: var(--card); color: var(--label-2); box-shadow: var(--inset-sm); }
 .pal-title { margin: 0 4px 12px; font-size: 19px; line-height: 24px; font-weight: 700; letter-spacing: -0.015em; color: var(--label); }
-#pal-quests .mzr-note { margin: 12px 4px 0; }
+#pal-quests .mzr-note, #pal-list .mzr-note { margin: 12px 4px 0; }
 #view-pals.is-new #pal-panel, #view-pals.is-new #pal-quests { display: none; }
 #view-pals.is-new .pal-stage { height: 290px; }
 .pal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -2366,7 +2366,7 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
 #auth-tini { width: 300px; max-width: 92vw; height: clamp(180px, 29vh, 240px); margin: -8px 0 6px; }
 #auth-screen > div { position: relative; background: var(--card); }
 
-/* Asistan: tam ekran, gökyüzü zemini. Yanıt düz yazı, kullanıcının sözü beyaz balon; Tını çubuğun arkasından bakar */
+/* Asistan: tam ekran, gökyüzü zemini. Yanıt düz yazı, kullanıcının sözü beyaz balon; Tını çubuğun üstünde oturur, yer kalmayınca başlığa zıplar */
 #ai-chat-content {
     --on: var(--label); --on-2: color-mix(in srgb, var(--label) 82%, var(--sky));
     width: 100%; max-width: 560px; height: 100%; max-height: none; margin-bottom: var(--ai-kb-offset, 0px); border-radius: 0;
@@ -2374,6 +2374,7 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
 }
 .ai-head { z-index: 3; position: relative; gap: 8px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 8px; }
 .ai-head .mzr-titles { position: absolute; left: 116px; right: 116px; text-align: center; pointer-events: none; }
+@media (max-width: 350px) { .has-talk .ai-head .mzr-titles { left: 98px; right: 110px; } }
 .ai-head h2 { font-size: 17px; line-height: 21px; color: var(--on); }
 .ai-head .mzr-titles p { color: var(--on-2); white-space: nowrap; }
 .ai-round { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--card); color: var(--label); box-shadow: 0 1px 3px var(--lo); transition: scale 0.12s ease; }
@@ -2394,20 +2395,23 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
 .ai-idea { border: 0; background: none; color: var(--on); text-align: left; transition: opacity 0.12s ease; }
 .ai-idea:active { opacity: 0.55; }
 #ai-quick-chips.hidden { display: none; }
-#ai-chat-content:not(.has-talk) #ai-quick-chips { z-index: 1; position: relative; flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 4px 20px 240px; touch-action: pan-y; -webkit-mask-image: linear-gradient(#000 calc(100% - 245px), transparent calc(100% - 185px)); mask-image: linear-gradient(#000 calc(100% - 245px), transparent calc(100% - 185px)); }
-#ai-chat-content:not(.has-talk) .ai-idea { display: block; width: 100%; min-height: 44px; padding: 8px 0; font-size: 17px; line-height: 24px; }
+#ai-chat-content:not(.has-talk) #ai-quick-chips { z-index: 1; position: relative; flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 4px 20px 56px; touch-action: pan-y; -webkit-mask-image: linear-gradient(#000 calc(100% - 64px), transparent); mask-image: linear-gradient(#000 calc(100% - 64px), transparent); }
+#ai-chat-content:not(.has-talk) .ai-idea { display: block; width: fit-content; min-height: 44px; padding: 8px 0; font-size: 17px; line-height: 24px; }
 #ai-chat-content.has-talk #ai-quick-chips { display: none; }
 #ai-chat-content.has-talk.show-ideas #ai-quick-chips { z-index: 2; position: relative; flex: none; display: flex; gap: 8px; overflow-x: auto; padding: 8px 16px; touch-action: pan-x; }
 .has-talk .ai-idea { flex: none; min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--card); color: var(--label); font-size: 15px; white-space: nowrap; box-shadow: 0 1px 3px var(--lo); }
-#ai-chat-content:not(.has-talk) #ai-ideas-btn { visibility: hidden; }
+#ai-chat-content:not(.has-talk) :is(#ai-ideas-btn, #ai-chat-clear-btn) { visibility: hidden; }
 
 /* Adımlar: düşünürken açık, yanıt gelince "3 adım" satırı */
 .ai-steps { color: var(--on-2); font-size: 15px; line-height: 20px; }
-.ai-steps p { display: flex; align-items: center; gap: 4px; margin: 0; color: var(--on); }
-.ai-steps p i { width: 6px; height: 6px; border-radius: 50%; background: var(--blue-fill); animation: ai-dot 1.1s ease-in-out infinite; }
-.ai-steps p i:nth-child(2) { animation-delay: 0.14s; }
-.ai-steps p i:nth-child(3) { margin-right: 6px; animation-delay: 0.28s; }
-@keyframes ai-dot { 30% { translate: 0 -4px; opacity: 0.45; } }
+.ai-steps p { display: flex; align-items: center; margin: 0; color: var(--on); }
+/* Beklerken Tını'nın telleri titrer; yanında oturacak kadar yer açılır */
+.ai-strings { flex: none; width: 34px; height: 22px; margin-right: 8px; overflow: visible; fill: none; stroke: var(--amber); stroke-width: 2; stroke-linecap: round; }
+.ai-strings path { transform-origin: 50% 50%; animation: ai-string 0.34s ease-in-out infinite alternate; }
+.ai-strings path:nth-child(2) { animation-duration: 0.47s; }
+.ai-strings path:nth-child(3) { animation-duration: 0.27s; }
+@keyframes ai-string { from { transform: scaleY(1); } to { transform: scaleY(-0.8); } }
+#ai-chat-loading { min-height: 112px; }
 .ai-steps ul { margin: 0; padding: 0; list-style: none; }
 .ai-steps li { display: flex; align-items: center; gap: 10px; padding-top: 10px; }
 .ai-steps li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
@@ -2422,6 +2426,63 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
 /* Onay kartı */
 .ai-card { display: flex; flex-direction: column; gap: 10px; padding: 18px; border-radius: 26px; background: var(--card); box-shadow: var(--raised); }
 .ai-card h3 { margin: 0; font-size: 21px; line-height: 26px; font-weight: 600; letter-spacing: -0.02em; color: var(--label); }
+.ai-card { transform-origin: 50% 100%; animation: ai-card 0.5s var(--spring) backwards !important; }
+@keyframes ai-card { from { opacity: 0; translate: 0 34px; scale: 0.94; } }
+.ai-card.is-small { padding: 14px 18px; border-radius: 22px; animation: none !important; }
+.ai-done .ai-strings { display: inline-block; vertical-align: middle; }
+
+/* Kayıt fişi (ai-motion.js): Tını'nın elinden çıkar; her türün simgesi kendi işini yapar */
+.ai-slips { display: flex; flex-direction: column; gap: 10px; }
+.ai-slip { align-self: flex-start; display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 10px 14px 10px 10px; border-radius: 22px 22px 22px 8px; background: var(--card); box-shadow: var(--raised-sm); animation: none !important; }
+.ai-slip-icon { position: relative; flex: none; display: grid; place-items: center; width: 42px; height: 42px; overflow: hidden; border-radius: 50%; background: color-mix(in srgb, currentColor 13%, transparent); }
+.ai-slip-icon .material-symbols-rounded { position: relative; font-size: 23px; }
+.ai-slip-text { min-width: 0; color: var(--label); overflow-wrap: anywhere; }
+.ai-slip-text small { display: block; font-size: 13px; line-height: 17px; color: var(--label-2); }
+.ai-slip-text b { display: block; font-size: 16px; line-height: 21px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ai-tick { flex: none; width: 24px; height: 24px; fill: none; stroke: var(--green); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ai-tick circle { stroke-dasharray: 63; rotate: -90deg; transform-origin: 50% 50%; animation: ai-draw 0.42s ease-out calc(0.5s + var(--wait, 0ms)) backwards; }
+.ai-tick path { stroke-dasharray: 15; stroke-width: 2.4; animation: ai-draw-short 0.24s ease-out calc(0.84s + var(--wait, 0ms)) backwards; }
+@keyframes ai-draw { from { stroke-dashoffset: 63; } }
+@keyframes ai-draw-short { from { stroke-dashoffset: 15; opacity: 0; } }
+.ai-slip-icon .material-symbols-rounded { animation: slip-stamp 0.5s var(--spring) calc(0.42s + var(--wait, 0ms)) backwards; }
+@keyframes slip-stamp { from { opacity: 0; scale: 2; rotate: -18deg; } }
+/* Su: bardak dolar */
+[data-kind="water"] .ai-slip-icon::before { content: ''; position: absolute; left: -45%; top: 46%; width: 190%; height: 190%; border-radius: 42%; background: color-mix(in srgb, currentColor 30%, transparent); animation: slip-fill 1.5s var(--spring) calc(0.36s + var(--wait, 0ms)) backwards; }
+@keyframes slip-fill { from { translate: 0 62%; rotate: -200deg; } }
+/* Yemek: tabağa düşer, ezilip toparlanır */
+[data-kind="food"] .material-symbols-rounded { animation-name: slip-drop; animation-duration: 0.6s; }
+@keyframes slip-drop { 0% { translate: 0 -40px; } 45% { translate: 0 0; scale: 1.25 0.7; } 70% { scale: 0.92 1.12; } 100% { scale: 1; } }
+/* Para: havada döner */
+[data-kind="finance"] .material-symbols-rounded { animation-name: slip-coin; animation-duration: 0.9s; }
+@keyframes slip-coin { from { transform: perspective(140px) translateY(-22px) rotateY(900deg); opacity: 0; } 30% { opacity: 1; } to { transform: perspective(140px) rotateY(0); } }
+/* Alışveriş: araba girer, ani durur */
+[data-kind="shop"] .material-symbols-rounded { animation-name: slip-cart; animation-duration: 0.7s; }
+@keyframes slip-cart { 0% { translate: -42px 0; } 60% { translate: 3px 0; rotate: 14deg; } 100% { translate: 0 0; rotate: 0deg; } }
+/* Spor ve esneme: kaldırır */
+:is([data-kind="workout"], [data-kind="stretch"]) .material-symbols-rounded { animation-name: slip-lift; animation-duration: 0.95s; }
+@keyframes slip-lift { 0%, 45% { translate: 0 9px; } 22%, 72% { translate: 0 -6px; } 100% { translate: 0 0; } }
+/* Hatırlatıcı: zil sallanır */
+[data-kind="remind"] .material-symbols-rounded { transform-origin: 50% 10%; animation-name: slip-bell; animation-duration: 0.95s; }
+@keyframes slip-bell { 0%, 100% { rotate: 0deg; } 18% { rotate: 24deg; } 38% { rotate: -19deg; } 58% { rotate: 12deg; } 78% { rotate: -6deg; } }
+/* Kitap ve film: sayfa açılır */
+[data-kind="media"] .material-symbols-rounded { animation-name: slip-open; animation-duration: 0.6s; }
+@keyframes slip-open { from { transform: perspective(140px) rotateY(-95deg); } }
+/* Silinen: küçülüp gider gibi sallanır */
+:is([data-kind="gone"], [data-kind="fail"]) .material-symbols-rounded { animation-name: slip-shake; animation-duration: 0.5s; }
+@keyframes slip-shake { 20% { translate: -4px 0; } 45% { translate: 4px 0; } 70% { translate: -2px 0; } }
+
+/* Kelimeler sırayla belirir */
+.ai-word { animation: ai-word 0.32s ease-out both; }
+@keyframes ai-word { from { opacity: 0; } }
+/* Öneriler sırayla gelir, düğmeler yer değiştirirken döner, fotoğraf büyüyerek takılır */
+.ai-idea { animation: ai-in 0.4s var(--ease-out) backwards; }
+.ai-idea:nth-child(2) { animation-delay: 45ms; } .ai-idea:nth-child(3) { animation-delay: 90ms; } .ai-idea:nth-child(4) { animation-delay: 130ms; } .ai-idea:nth-child(5) { animation-delay: 165ms; }
+.ai-idea:nth-child(6) { animation-delay: 195ms; } .ai-idea:nth-child(7) { animation-delay: 220ms; } .ai-idea:nth-child(n+8) { animation-delay: 240ms; }
+#ai-chat-form :is(#ai-chat-mic-btn, #ai-chat-send) { animation: ai-swap 0.3s var(--spring); }
+@keyframes ai-swap { from { opacity: 0.2; scale: 0.6; rotate: -50deg; } }
+#ai-image-preview { transform-origin: 20% 100%; animation: ai-card 0.4s var(--spring); }
+#ai-tini-status.is-new { animation: ai-in 0.26s var(--ease-out); }
+
 .ai-done { margin: 0; text-align: center; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--label-2); }
 
 /* Yazma çubuğu */
@@ -2448,12 +2509,10 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
 #ai-image-preview button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: var(--label-2); }
 
 /* Tını */
-#ai-stage { z-index: 0; position: absolute; left: 0; right: 0; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); height: 270px; pointer-events: none; transition: translate 0.5s var(--spring), opacity 0.25s ease; }
-#ai-tini-big { position: absolute; inset: 0; width: 100%; height: 100%; }
-#ai-tini-big::before { content: ''; position: absolute; left: 50%; bottom: 0; width: 190px; height: 170px; translate: -50% 0; pointer-events: auto; }
-.tini-host.is-peek { background-size: 275px 275px; background-position: 50% 32px; background-image: url("assets/tini/stand.webp?v=20270101-1"); }
-.tini-host.is-peek.is-live { background-image: none; }
-#ai-chat-content.no-room #ai-stage { translate: 0 270px; opacity: 0; visibility: hidden; transition: translate 0.34s var(--ease-out), opacity 0.2s ease, visibility 0s 0.34s; }
+#ai-tini-big { z-index: 4; position: absolute; inset: 0; background: none; pointer-events: none; }
+/* Üç boyutlu çizim açılamazsa aynı yerde resmi oturur */
+#ai-tini-big.is-flat::before { content: ''; position: absolute; left: calc(var(--tini-x) - var(--tini-s) * 1.6); top: calc(var(--tini-top) - var(--tini-s) * 2.63); width: calc(var(--tini-s) * 3.21); height: calc(var(--tini-s) * 3.21); background: url("assets/tini/sit.webp?v=20270101-1") center/contain no-repeat; transition: left 0.4s var(--spring), top 0.4s var(--spring); }
+#ai-tini-tap { --r: max(22px, var(--tini-s, 22px)); z-index: 3; position: absolute; left: calc(var(--tini-x, 50%) - var(--r)); top: calc(var(--tini-top, 0px) - var(--tini-s, 0px) * 0.83 - var(--r)); width: calc(var(--r) * 2); height: calc(var(--r) * 1.8); padding: 0; border: 0; border-radius: 50%; background: none; -webkit-tap-highlight-color: transparent; }
 
 /* Dinlerken: koyu sahne, Tını öne gelir */
 #ai-chat-content { --deep: color-mix(in srgb, var(--blue-fill) 46%, #03141b); }
@@ -2462,7 +2521,6 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
 #ai-chat-content.is-voice::before { opacity: 1; }
 #ai-chat-content.is-voice :is(#ai-chat-messages, #ai-quick-chips, #ai-ideas-btn, #ai-chat-clear-btn) { visibility: hidden; }
 #ai-chat-content.is-voice .ai-round { background: rgba(255, 255, 255, 0.16); color: #fff; box-shadow: none; }
-#ai-chat-content.is-voice #ai-stage { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); height: min(54%, 420px); }
 #ai-voice-title { z-index: 2; position: absolute; top: calc(84px + env(safe-area-inset-top, 0px)); left: 22px; right: 22px; margin: 0; color: #fff; font-size: clamp(32px, 10vw, 42px); line-height: 1.06; font-weight: 300; letter-spacing: -0.04em; }
 #ai-voice-bar { min-height: 58px; padding: 6px; border-radius: 29px; background: rgba(255, 255, 255, 0.14); }
 #ai-voice-bar :is(#ai-voice-status, .mzr-round):not(#_) { color: #fff; }
@@ -2470,7 +2528,8 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
 #ai-voice-bar .mzr-round[data-voice="send"]:not(#_) { background: var(--blue-fill); }
 @media (prefers-reduced-motion: reduce) {
     #ai-chat-messages > *, .ai-steps p i { animation: none !important; }
-    #ai-stage { transition: none !important; }
+    #ai-tini-big.is-flat::before { transition: none !important; }
+    :is(.ai-word, .ai-idea, .ai-slip *, .ai-strings path, .ai-card, #ai-image-preview, #ai-chat-form button, #ai-tini-status) { animation: none !important; }
 }
 
 /* Kaydırarak onay (slide.js) */

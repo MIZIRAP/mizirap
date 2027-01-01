@@ -85,6 +85,11 @@ test('sabah özeti: ödev ve yedek satırı', async () => {
     assert.match(text, /Sunum: yarın teslim/);
     assert.match(text, /Son yedeğin 89 günlük/);
 });
+test('özet kartı: kapatılınca o gün bir daha çıkmaz, ertesi gün çıkar', async () => {
+    const { closedToday } = await import('../brief.js');
+    const evening = new Date('2026-12-29T19:00:00');
+    assert.deepEqual([closedToday('2026-12-29_sabah', evening), closedToday('2026-12-29_aksam', evening), closedToday('2026-12-28_aksam', evening), closedToday(null, evening)], [true, true, false, false]);
+});
 test('arama: Türkçe harfe ve sıraya takılmaz', async () => {
     const { findItems } = await import('../search.js');
     const item = (t) => ({ title: t, name: U.foldText(t), text: U.foldText(t) });

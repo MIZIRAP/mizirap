@@ -14,9 +14,9 @@ const POSES = {
     nap: { sit: 30, top: 1.8, armL: 0.25, armR: 0.25, sleep: 1 },
     bowl: { bowl: 1, x: 0.44, y: 0.585, s: 0.275, armL: 1.9, armR: 1.9, mouth: 0.7 },
     stand: { y: 0.57, s: 0.32, feet: 1, armL: 0.55, armR: 0.55 },
-    peek: { px: 1, s: 88, y: 0.7, armL: 0.5, armR: 0.5 },
-    near: { px: 1, s: 128, y: 0.58, feet: 1, armL: 0.5, armR: 0.5 },
-    side: { px: 1, s: 41, x: 0.175, base: 30, feet: 1, armL: 0.5, armR: 0.5 }
+    perch: { sit: 1, top: 1.8, armL: 0.3, armR: 0.3 },      // yerini spot() söyler: sohbette çubuğun üstü ya da başlık
+    near: { y: 0.58, s: 0.2, feet: 1, armL: 0.5, armR: 0.5 },
+    side: { px: 1, s: 41, x: 0.175, edge: 1, base: 30, feet: 1, armL: 0.5, armR: 0.5 }
 };
 /* Asistanın durumu duruşun üstüne eklenir */
 const STATES = {
@@ -42,6 +42,13 @@ export function mount(host, { pose = 'stand', onTap = null } = {}) {
         pose(name) { if (me.pose === name) return; me.pose = name; act(s => s.aim()); },
         state(name) { if (me.state === name) return; me.state = name; act(s => s.aim()); },
         level(v) { act(s => s.level(v)); },
+        /** Duracağı yer (piksel): x kutunun solundan, base altından, s gövde yarıçapı. Uzaktaysa zıplayarak gider; from verilirse oradan gelir */
+        spot(at, from = null) { const was = me.at; if (was && !from && was.x === at.x && was.base === at.base && was.s === at.s) return; me.at = at; act(s => s.go(from)); },
+        /** Gözlerini çevirir: -1 sol/yukarı, 1 sağ/aşağı */
+        look(x, y) { act(s => s.gaze(x, y)); },
+        /** Telleri bir kez titretir; ses çıkarmaz */
+        pluck(v) { act(s => s.pluck(v)); },
+        notes(n) { act(s => s.notes(n)); },
         hop() { act(s => s.hop()); },
         hatch() { act(s => s.hatch()); },
         /** Yanındaki dost: { kind, grow, mood, size, x, base } ya da null. x ve base kutunun solundan ve altından piksel, size birimin pikseli */
@@ -193,6 +200,21 @@ function build() {
         g.rotation.z = -s * 0.42;
         body.add(g);
     }
+    // Tellerden çıkan notalar; yalnızca sohbette, çizim alanı genişken
+    const noteMap = (() => {
+        const k = document.createElement('canvas'), g = k.getContext('2d');
+        k.width = k.height = 64;
+        g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineCap = 'round';
+        g.beginPath(); g.ellipse(22, 48, 12, 9, -0.35, 0, 7); g.fill();
+        g.beginPath(); g.moveTo(33, 46); g.lineTo(33, 10); g.quadraticCurveTo(36, 22, 49, 28); g.stroke();
+        return new T.CanvasTexture(k);
+    })();
+    const flying = Array.from({ length: 5 }, (_, i) => {
+        const m = new T.Mesh(new T.PlaneGeometry(0.42, 0.42), new T.MeshBasicMaterial({ map: noteMap, color: 0xf0a321, transparent: true, opacity: 0, depthWrite: false }));
+        m.visible = false;
+        root.add(m);
+        return { m, at: -9, x: (i % 2 ? 1 : -1) * (0.15 + 0.13 * i) };
+    });
     const gold = new T.MeshBasicMaterial({ color: 0xffc861 }), NS = 36;
     const wires = [0, 1, 2].map(() => {
         const g = new T.BufferGeometry(), ix = [];
@@ -247,15 +269,15 @@ function build() {
     const S = {}, spring = (k, v, r = 0.42, z = 0.8) => { S[k] = { v, t: v, d: 0, r, z }; };
     spring('x', 0, 0.5, 0.86); spring('y', 0, 0.5, 0.86); spring('s', 60, 0.5, 0.86); spring('bowl', 0, 0.35, 0.9); spring('feet', 0, 0.35, 0.9);
     spring('aL', 0.3, 0.3, 0.55); spring('aR', 0.3, 0.3, 0.55); spring('mouth', 0, 0.2, 0.8); spring('sleep', 0, 0.5, 1); spring('amp', 0, 0.4, 1);
-    spring('hop', 0, 0.3, 0.35); spring('rise', 1, 0.42, 0.55); spring('lid', 1, 0.55, 0.7); spring('tilt', 0, 0.5, 0.6); spring('sit', 0, 0.4, 0.9); spring('look', 0, 0.4, 1);
+    spring('hop', 0, 0.3, 0.35); spring('rise', 1, 0.42, 0.55); spring('lid', 1, 0.55, 0.7); spring('tilt', 0, 0.5, 0.6); spring('sit', 0, 0.4, 0.9); spring('look', 0, 0.4, 1); spring('press', 0, 0.34, 0.38);
     const jump = () => { for (const s of Object.values(S)) { s.v = s.t; s.d = 0; } };
     function step(dt) {
         if (calm) return jump();
         for (const s of Object.values(S)) { const w = 2 * Math.PI / s.r, h = dt / 3; for (let i = 0; i < 3; i++) { s.d += (w * w * (s.t - s.v) - 2 * s.z * w * s.d) * h; s.v += s.d * h; } }
     }
 
-    let me = null, now = 0, last = 0, frame = 0, seen = true, W = 1, H = 1, P = {}, wink = 0, blink = 2, px = 0, py = 0, lx = 0, ly = 0, busyUntil = 0, dropped = 0, timers = [];
-    const later = (f, ms) => timers.push(setTimeout(() => { f(); wake(); }, ms));
+    let me = null, now = 0, last = 0, frame = 0, seen = true, W = 1, H = 1, P = {}, wink = 0, blink = 2, px = 0, py = 0, lx = 0, ly = 0, busyUntil = 0, dropped = 0, timers = [], flight = null, actUntil = 0, nextAct = 4, nextNote = 0;
+    const later = (f, ms, stir = true) => { const id = setTimeout(() => { timers = timers.filter(t => t !== id); if (me) f(); if (stir) wake(); }, ms); timers.push(id); };
     const wake = (sec = 2) => { busyUntil = Math.max(busyUntil, now + sec); if (!frame && me && seen && !document.hidden) { last = performance.now(); frame = requestAnimationFrame(tick); } };
     function size() {
         W = Math.max(1, me.host.clientWidth);
@@ -269,19 +291,77 @@ function build() {
     function aim() {
         if (!me) return;
         P = { ...POSES[me.pose], ...STATES[me.state] };
-        const s = P.px ? Math.min(P.s, H * 0.45, W / 2.5) : P.sit ? Math.min((H - P.sit) / (0.83 + P.top), W / 2.9) : Math.min(H * P.s, W / (P.bowl ? 4.1 : 2.9));
+        const at = me.at;
+        const s = at ? at.s : P.px ? Math.min(P.s, H * 0.45, W / 2.5) : P.sit ? Math.min((H - P.sit) / (0.83 + P.top), W / 2.9) : Math.min(H * P.s, W / (P.bowl ? 4.1 : 2.9));
         S.s.t = s;
         const left = me.friend?.space || 0;   // dost için solda açılan pay
-        S.x.t = left + (P.x ?? 0.5) * (W - left);
-        S.y.t = P.sit ? H - P.sit - s * 0.83 : P.base ? H - P.base - s * 1.18 : P.y * H;
+        S.x.t = at ? at.x : Math.max(P.edge ? s * 1.42 : 0, left + (P.x ?? 0.5) * (W - left));
+        S.y.t = at ? H - at.base - s * (P.sit ? 0.83 : 1.18) : P.sit ? H - P.sit - s * 0.83 : P.base ? H - P.base - s * 1.18 : P.y * H;
         S.bowl.t = P.bowl ? 1 : 0;
         S.feet.t = P.feet || P.sit ? 1 : 0;
         S.sit.t = P.sit ? 1 : 0;
         for (const k of ['sleep', 'amp', 'mouth', 'look', 'tilt']) S[k].t = P[k] || 0;
         S.aL.t = P.armL;
         S.aR.t = P.armR;
+        if (flight) { Object.assign(flight, { x: S.x.t, y: S.y.t, s }); airborne(); }
         bring();
         wake();
+    }
+    // ---------- Zıplayarak yer değiştirme ----------
+    const airborne = () => { S.sit.t = 0; S.aL.t = S.aR.t = 1.75; };
+    function go(from) {
+        const was = from && { x: from.x, y: H - from.base - from.s * 0.83, s: from.s };
+        if (was && !calm) { S.x.v = was.x; S.y.v = was.y; S.s.v = was.s; S.x.d = S.y.d = S.s.d = 0; }
+        aim();
+        if (calm) { jump(); wake(0.3); return; }
+        const far = Math.hypot(S.x.t - S.x.v, S.y.t - S.y.v);
+        if (far < 34) return;       // yakınsa yaylanarak kayar
+        flight = { x0: S.x.v, y0: S.y.v, s0: S.s.v, x: S.x.t, y: S.y.t, s: S.s.t, t: was ? 0 : -0.1, len: clamp(0.34 + far / 1500, 0.4, 0.72), high: clamp(far * 0.2, 26, 96) };
+        if (!was) S.press.t = 0.2;  // önce çömelir
+        airborne();
+        wake(2);
+    }
+    function fly(dt) {
+        const f = flight;
+        f.t += dt;
+        if (f.t > 0) S.press.t = -0.1;
+        const u = clamp(f.t / f.len, 0, 1), e = u * u * (3 - 2 * u), put = (k, v) => { S[k].v = S[k].t = v; S[k].d = 0; };
+        put('x', f.x0 + (f.x - f.x0) * e);
+        put('y', f.y0 + (f.y - f.y0) * e - 4 * f.high * u * (1 - u));
+        put('s', f.s0 + (f.s - f.s0) * e);
+        S.tilt.t = u > 0 && u < 1 ? clamp((f.x0 - f.x) / 900, -0.3, 0.3) : 0;
+        if (u < 1) return;
+        flight = null;
+        S.press.t = 0;
+        S.press.d = 7;              // yere basınca ezilir
+        aim();
+    }
+    // ---------- Kendi hâline bırakılınca ----------
+    const ACTS = [
+        () => { S.tilt.t = Math.random() < 0.5 ? 0.17 : -0.17; return 1100; },
+        () => { S.aR.t = 1.9; S.amp.v = 1; api.notes(2); return 900; },
+        () => { S.aL.t = S.aR.t = 2.5; S.press.t = -0.09; S.mouth.t = 0.55; return 1000; },
+        () => { px = Math.random() < 0.5 ? 0.9 : -0.9; py = -0.2; return 1300; },
+        () => { S.press.d = 5; S.aL.t = S.aR.t = 0.9; return 600; }
+    ];
+    function act() {
+        nextAct = now + 5 + Math.random() * 6;
+        const ms = ACTS[Math.floor(Math.random() * ACTS.length)]();
+        actUntil = now + ms / 1000 + 0.6;
+        later(() => { S.press.t = flight ? S.press.t : 0; px = py = 0; if (!flight) aim(); }, ms, false);
+    }
+    function drawNotes(dt) {
+        if (me.at && P.amp > 0.1 && !calm && now > nextNote) { nextNote = now + 0.55; api.notes(1); }
+        for (const n of flying) {
+            n.at += dt;
+            const u = n.at / 1.5;
+            n.m.visible = u >= 0 && u < 1;
+            if (!n.m.visible) continue;
+            n.m.position.set(n.x + Math.sin(n.at * 4 + n.x * 9) * 0.13 + n.x * u * 0.9, 1.5 + u * 1.35, 0.3);
+            n.m.rotation.z = Math.sin(n.at * 3 + n.x * 5) * 0.35;
+            n.m.scale.setScalar(0.5 + Math.min(1, u * 4) * 0.5);
+            n.m.material.opacity = Math.min(1, u * 6) * (1 - u) * 1.3;
+        }
     }
     // ---------- Dost ----------
     const pals = new Map();
@@ -312,7 +392,9 @@ function build() {
         root.scale.setScalar(Math.max(0.01, S.s.v / 100));
         const br = calm ? 0 : Math.sin(t * (2.1 - z)) * (0.012 + z * 0.014), sq = clamp(S.hop.d * 0.018 + S.rise.d * 0.01, -0.14, 0.14);
         body.position.y = hop * 0.5 + b * (0.34 - (1 - S.rise.v) * 1.25) - z * b * 0.22;
-        body.scale.set(1 + br - sq * 0.6, 1 - br + sq, 1 + br - sq * 0.4);
+        const pr = clamp(S.press.v, -0.22, 0.3);
+        body.scale.set(1 + br - sq * 0.6 + pr * 0.55, 1 - br + sq - pr, 1 + br - sq * 0.4 + pr * 0.4);
+        body.position.y -= pr * 0.9;
         if (b > 0.01 && S.rise.v < 1) body.scale.multiplyScalar(0.72 + 0.28 * Math.max(0, S.rise.v));
         lx += (px - lx) * 0.08;
         ly += (py - ly) * 0.08;
@@ -347,7 +429,7 @@ function build() {
         lid.rotation.z = -l * 1.45;
         lid.scale.setScalar(1 - l * 0.24);
         sun.intensity = 2.6 * (1 - z * 0.4);
-        shade.visible = S.sit.v < 0.5;
+        shade.visible = S.sit.v < 0.5 && !flight;
         shade.position.y = b > 0.5 ? -1.45 : -1.22;
         shade.scale.x = (1 - Math.min(0.4, Math.max(0, hop) * 0.6)) * (0.7 + 0.3 * b);
         R.render(scene, cam);
@@ -356,12 +438,15 @@ function build() {
     function tick(ms) {
         frame = 0;
         if (!me || !seen || document.hidden) return;
-        const gap = (ms - last) / 1000, busy = now < busyUntil || P.amp > 0.1 || P.talk || pal?.busy;
+        const gap = (ms - last) / 1000, busy = flight || now < busyUntil || now < actUntil || P.amp > 0.1 || P.talk || pal?.busy;
         if (!busy && gap < (now - busyUntil > 25 ? 1 / 13 : 1 / 26)) { frame = requestAnimationFrame(tick); return; }
         const dt = clamp(gap, 0, 0.05);
         last = ms;
         now += dt;
+        if (P.sit && !P.sleep && !calm && !flight && me.state === 'idle' && now > nextAct) act();
         step(dt);
+        if (flight) fly(Math.min(gap, 0.12));       // kare kaçsa da havada asılı kalmaz
+        drawNotes(dt);
         drawPal(dt);
         draw();
         // Zayıf ekran kartında çözünürlük düşürülür
@@ -376,12 +461,15 @@ function build() {
     addEventListener('pointerdown', look, { passive: true });
     document.addEventListener('visibilitychange', shown);
     calmQuery.addEventListener('change', reduced);
-    const resized = new ResizeObserver(() => { if (me?.host.clientWidth) { size(); aim(); jump(); draw(); } });
+    const resized = new ResizeObserver(() => { if (me?.host.clientWidth) { flight = null; size(); aim(); jump(); draw(); } });
     const watched = new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; if (seen) wake(); });
     const lost = (e) => { e.preventDefault(); failed = true; me?.host.classList.remove('is-live'); clearTini(); };
     canvas.addEventListener('webglcontextlost', lost);
     const api = {
-        aim,
+        aim, go,
+        gaze(x, y) { if (calm) return; px = clamp(x, -1, 1); py = clamp(y, -1, 1); wake(0.8); },
+        pluck(v) { if (calm) return; S.amp.v = Math.max(S.amp.v, v); wake(0.6); },
+        notes(n) { if (calm || !me?.at) return; flying.filter(f => f.at > 1.5 || f.at < -1).slice(0, n).forEach((f, i) => { f.at = -i * 0.16; }); wake(1.8); },
         level(v) { S.amp.t = 0.25 + clamp(v, 0, 1) * 1.1; wake(0.5); },
         hop() { if (calm) return; S.hop.d += 4.2; S.mouth.t = 1; S.amp.v = Math.max(S.amp.v, 1.2); wake(); later(() => { S.mouth.t = P.mouth || 0; }, 900); },
         /** Kapak açılır, tekneden çıkar */
@@ -391,6 +479,9 @@ function build() {
             if (me === next) return;
             if (me) { me.host.classList.remove('is-live'); resized.unobserve(me.host); watched.unobserve(me.host); }
             me = next;
+            flight = null;
+            S.press.t = 0;
+            nextAct = now + 4;
             seen = true;
             me.host.append(canvas);
             size();
