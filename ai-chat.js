@@ -269,7 +269,7 @@ let steps = [];
 // Kayıt sayılmayan işler: ekran açma, sayaç başlatma, geri alma
 const NOT_A_RECORD = /^(open_|start_|control_|undo_|set_theme)/;
 const isRecord = (call) => !isReadOnlyAiToolCall(call) && !NOT_A_RECORD.test(call.name);
-const KIND_OF = { addWaterLog: 'water', update_water_goal: 'water', log_sleep: 'sleep', addCalorieLog: 'food', addFinanceTransaction: 'finance', addShoppingItems: 'shop', add_reminder: 'remind', add_task: 'study', update_profile_data: 'body', remember_note: 'note' };
+const KIND_OF = { addWaterLog: 'water', update_water_goal: 'water', log_sleep: 'sleep', addCalorieLog: 'food', addFinanceTransaction: 'finance', addShoppingItems: 'shop', add_reminder: 'remind', add_task: 'study', update_profile_data: 'body', remember_note: 'note', save_stash: 'note' };
 /** Yapılan işin fişi: { kind, label, text } */
 function slipOf(call, ok) {
     const line = describeCall(call).replace(/^[^\p{L}\p{N}]+/u, '').split('\n')[0], cut = line.indexOf(': '), gone = /^(delete_|remove_|forget_)/.test(call.name);

@@ -2289,8 +2289,8 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
     mask-image: linear-gradient(transparent, #000 74px, #000 48%, transparent);
 }
 /* Karşılama kartı: sohbetin zemini ve yazısı; Tını ve dostu çubuğun üstünde durur (hero.js place) */
-:is(.hero, .day-stage, .day-strip, #ai-chat-content) { --deep: color-mix(in srgb, var(--blue-fill) 62%, #03141b); --deep-2: color-mix(in srgb, var(--blue-fill) 32%, #020d13); --dawn: color-mix(in srgb, var(--blue-fill) 16%, #fff); }
-.dark-theme :is(.hero, .day-stage, .day-strip, #ai-chat-content) { --deep: color-mix(in srgb, var(--blue-fill) 44%, #03141b); --deep-2: color-mix(in srgb, var(--blue-fill) 20%, #020a0f); --dawn: color-mix(in srgb, var(--blue-fill) 34%, #0a1216); }
+:is(.hero, .day-stage, .day-strip, .stash-card, #dashboard-stash, #ai-chat-content) { --deep: color-mix(in srgb, var(--blue-fill) 62%, #03141b); --deep-2: color-mix(in srgb, var(--blue-fill) 32%, #020d13); --dawn: color-mix(in srgb, var(--blue-fill) 16%, #fff); }
+.dark-theme :is(.hero, .day-stage, .day-strip, .stash-card, #dashboard-stash, #ai-chat-content) { --deep: color-mix(in srgb, var(--blue-fill) 44%, #03141b); --deep-2: color-mix(in srgb, var(--blue-fill) 20%, #020a0f); --dawn: color-mix(in srgb, var(--blue-fill) 34%, #0a1216); }
 .hero { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 264px; margin: 0 -8px; padding: 20px 14px 14px; overflow: hidden; border-radius: 32px; background: linear-gradient(180deg, var(--deep), var(--deep-2) 52%, color-mix(in srgb, var(--deep-2) 45%, var(--dawn)) 76%, var(--dawn) 100%); box-shadow: var(--raised); }
 .hero.has-pal { min-height: 292px; }
 @media (max-width: 350px) { .hero.has-pal { min-height: 322px; } }
@@ -2316,12 +2316,12 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
 .day { width: 100%; max-width: 448px; margin: 0 auto; padding: 4px 16px 128px; }
 .day-stage { position: relative; min-height: 208px; padding: 14px 22px 56px; border-radius: 32px 32px 0 0; background: linear-gradient(180deg, var(--deep), var(--deep-2)); color: #fff; }
 .day-stage p { margin: 0; }
-#day-number { font-size: 92px; line-height: 88px; font-weight: 300; letter-spacing: -0.06em; font-variant-numeric: tabular-nums; }
+:is(#day-number, #stash-count) { font-size: 92px; line-height: 88px; font-weight: 300; letter-spacing: -0.06em; font-variant-numeric: tabular-nums; }
 #day-name { max-width: calc(100% - 128px); margin-top: 4px; font-size: 17px; line-height: 23px; font-weight: 500; }
-#day-line { max-width: calc(100% - 128px); min-height: 40px; margin-top: 4px; font-size: 15px; line-height: 20px; color: rgba(255, 255, 255, 0.84); overflow-wrap: anywhere; }
+:is(#day-line, #stash-line) { max-width: calc(100% - 128px); min-height: 40px; margin-top: 4px; font-size: 15px; line-height: 20px; color: rgba(255, 255, 255, 0.84); overflow-wrap: anywhere; }
 .day-sheet { position: relative; margin-top: -32px; padding: 26px 14px 18px; border-radius: 32px; background: var(--card); box-shadow: var(--raised); }
-#day-tini { z-index: 2; position: absolute; top: -170px; left: 0; right: 0; height: 210px; background: none; pointer-events: none; }
-#day-tap { z-index: 3; position: absolute; top: -118px; right: 20px; width: 108px; height: 112px; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
+:is(#day-tini, #stash-tini) { z-index: 2; position: absolute; top: -170px; left: 0; right: 0; height: 210px; background: none; pointer-events: none; }
+:is(#day-tap, #stash-tap) { z-index: 3; position: absolute; top: -118px; right: 20px; width: 108px; height: 112px; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
 .day-week { display: flex; align-items: center; }
 .day-week > button { flex: none; display: grid; place-items: center; width: 28px; height: 60px; padding: 0; border: 0; background: none; color: var(--label-2); }
 .day-week > button .material-symbols-rounded { font-size: 22px; }
@@ -2366,6 +2366,33 @@ ol.day-line { margin: 0; padding: 0; list-style: none; display: flex; flex-direc
 .day-badge { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(180deg, var(--deep), var(--deep-2)); color: #fff; font-size: 20px; font-weight: 500; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 #dash-day-name::first-letter { text-transform: uppercase; }
 @media (prefers-reduced-motion: reduce) { .day-line li { animation: none; } }
+/* ---------- Sakladıkların (stash.js) ---------- */
+.day-duo { display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: 12px; }
+#dashboard-stash { display: grid; place-items: center; min-height: 64px; padding: 0; border: 0; border-radius: 22px; background: linear-gradient(180deg, var(--deep), var(--deep-2)); color: #fff; box-shadow: var(--raised); }
+#dashboard-stash .material-symbols-rounded { font-size: 25px; }
+.stash-stage { min-height: 184px; }
+#stash-find { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
+#stash-find.hidden { display: none; }
+#stash-filters { margin: 0 -14px; padding-left: 14px; padding-right: 14px; }
+#stash-text { min-height: 116px; padding-top: 12px; padding-bottom: 12px; }
+.stash-main .is-long { -webkit-line-clamp: 9; margin-top: 0; font-size: 15px; line-height: 20px; color: inherit; }
+.stash-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.stash-cols > div { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.stash-card { min-width: 0; border-radius: 22px; background: color-mix(in srgb, var(--label) 5%, var(--card)); color: var(--label); overflow: hidden; }
+.stash-main { display: block; width: 100%; min-height: 56px; padding: 14px 14px 2px; border: 0; background: none; color: inherit; text-align: left; }
+.stash-main b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 16px; line-height: 21px; font-weight: 600; overflow-wrap: anywhere; }
+.stash-main small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; margin-top: 5px; font-size: 14px; line-height: 19px; color: var(--label-2); overflow-wrap: anywhere; white-space: pre-line; }
+.stash-acts { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 4px; }
+.stash-acts > * { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--label-2); }
+.stash-acts .material-symbols-rounded { font-size: 20px; }
+.stash-acts a { color: var(--blue); }
+.stash-acts .is-done { color: var(--green); }
+.stash-card.is-link { background: color-mix(in srgb, var(--blue) 10%, var(--card)); }
+.stash-card.is-secret { background: linear-gradient(180deg, var(--deep), var(--deep-2)); color: #fff; }
+.stash-card.is-secret :is(.stash-main small, .stash-acts > *) { color: rgba(255, 255, 255, 0.86); }
+.stash-card.is-open small { -webkit-line-clamp: none; display: block; user-select: text; -webkit-user-select: text; }
+.stash-main i { display: block; margin-top: 8px; font-style: normal; font-size: 17px; line-height: 20px; letter-spacing: 0.16em; color: rgba(255, 255, 255, 0.6); }
+@media (max-width: 359px) { .day-strip > .material-symbols-rounded { display: none; } }
 /* Pencerenin kenarına tutunan Tını (cling.js) */
 .tini-cling { z-index: 2; position: fixed; left: 0; top: 0; width: 150px; height: 168px; pointer-events: none; transition: opacity 0.18s ease; }
 

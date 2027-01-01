@@ -888,3 +888,18 @@ test('fotoğraf: önce güçlü model, hakkı dolunca hızlı model', async () =
     const go = async (strongStatus, strong = true) => { const seen = []; let limited = 0; const r = await P.analyzeFoodPhotoWithGemini({ base64Jpeg: 'AAAA', apiKey: 'k', retryDelays: [1, 1, 1], strong, onStrongLimit: () => limited++, fetchFn: async (url) => { const m = /models\/([^:]+)/.exec(url)[1], status = m === P.PHOTO_PRIMARY_MODEL ? strongStatus : 200; seen.push(m); return { ok: status === 200, status, json: async () => status === 200 ? body : { error: { message: 'quota' } } }; } }); return [seen.length, limited, r.totals.kcal]; };
     assert.deepEqual([await go(200), await go(429), await go(400), await go(200, false)], [[1, 0, 215], [2, 1, 215], [2, 0, 215], [1, 0, 215]]);
 });
+
+test('sakladıkların: tür, ad, arama; gizlinin içeriği hiçbir yere sızmaz', async () => {
+    const S = await import('../stash-core.js');
+    assert.equal(S.linkOf('bak: https://a.com/x).'), 'https://a.com/x');
+    assert.equal(S.linkOf('mizirap.github.io/mizirap'), 'https://mizirap.github.io/mizirap');
+    for (const t of ['1.250 TL', 'dosya.pdf', 'javascript:alert(1)', 'süt al']) assert.equal(S.linkOf(t), '');
+    const secret = { id: 's', text: 'kapi 4821', secret: true }, note = { id: 'n', text: 'Kargo kodu\nAB12' }, link = { id: 'l', text: 'https://www.ornek.com/uzun/yol' }, all = [secret, note, link];
+    assert.deepEqual(all.map(S.nameOf), ['Gizli kayıt', 'Kargo kodu', 'ornek.com']);
+    assert.deepEqual(all.map(S.kindOf), ['secret', 'note', 'link']);
+    assert.equal(S.pickStash(all, 'all', '4821').length, 0);
+    assert.equal(S.pickStash(all, 'all', 'ab12')[0].id, 'n');
+    assert.ok(!JSON.stringify(S.openOnly(all)).includes('4821'));
+    assert.equal(S.countText(all), '1 not, 1 bağlantı, 1 gizli');
+    assert.throws(() => S.buildStash({ text: '  ' }));
+});

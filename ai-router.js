@@ -51,6 +51,10 @@ export const GROUPS = {
         about: 'hatırlatıcıları listeleme, değiştirme, silme', words: /\b(hatirlat|alarm|bildirim|uyar)/,
         tools: ['list_reminders', 'update_reminder', 'delete_reminder'], rules: []
     },
+    stash: {
+        about: 'sakladıkları: kısa not, bağlantı, kod, fikir', words: /\b(sakla\w*|not (al|et|dus)\w*|notlar\w*|notum\w*|wifi|link\w*|kargo|kenarda dursun|bir yere yaz)/,
+        tools: ['save_stash', 'list_stash', 'update_stash', 'delete_stash'], rules: ['SAKLAMA']
+    },
     review: {
         about: 'haftalık özet, aylık karne, alanlar arası bağlantı', words: /\b(hafta(m|yi|nin|lik)|son 7 gun|son yedi gun|bu ay|gecen ay|ayim|aylik|karne|ozet|degerlendir|analiz|nasil git|nasil gec|gidisat|iliski|baglanti|bag var|etkili|etkiliyor|karsilastir|kiyasla|son iki ay|trend|egilim|ortalama)/,
         tools: ['get_weekly_overview', 'get_monthly_report', 'get_connections'], rules: ['BESLENME KALİTESİ', 'HAFTALIK ÖZET', 'BAĞLANTI', 'KARNE']

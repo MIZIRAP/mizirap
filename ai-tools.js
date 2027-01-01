@@ -14,6 +14,7 @@ import { buildReminder, isPast, nextTime, repeatText, REMINDER_KINDS } from "./r
 import { BUDGETS, TOTAL_BUDGET, budgetStatus, budgetText } from "./budget.js";
 import { GOALS, buildGoal, goalStatus } from "./goals.js";
 import { GROUPS } from "./ai-router.js";
+import { buildStash, nameOf, openOnly } from "./stash-core.js";
 import { MEASURES, SLEEP_FIELDS, logMeasures, sleepFields, sleepText } from "./body-log.js";
 import { finishEstimate, finishMark, readingRef, readingStats } from "./read-log.js";
 import { QUESTS } from "./quest-core.js";
@@ -181,7 +182,7 @@ export const SCREENS = {
     ilac: ['view-meds', 'İlaç ve takviye'], kitaplar: ['view-books', 'Kitaplar'], filmler: ['view-movies', 'Film ve dizi'],
     sinav: ['view-challenge', '100 Şınav', 'pushup'], mekik: ['view-challenge', '100 Mekik', 'situp'], barfiks: ['view-challenge', '50 Barfiks', 'pullup'],
     esneme: ['view-stretch', 'Esneme ve Fizyoterapi'], hatirlaticilar: ['view-reminders', 'Hatırlatıcılar'],
-    oyunlar: ['view-games', 'Oyunlar'], hizli_okuma: ['view-reading', 'Hızlı Okuma'], odevler: ['view-tasks', 'Ödevler'], gunluk_gorevler: ['view-quests', 'Günlük Görevler'], gun: ['view-day', 'Gün akışı'], dostlar: ['view-pals', 'Dostlar'], odak: ['view-focus', 'Odak Sayacı'], karne: ['view-report', 'Aylık Karne'], vucut: ['view-body', 'Vücut ve Uyku'], arama: ['view-search', 'Ara'], ingilizce: ['view-english', 'İngilizce'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
+    oyunlar: ['view-games', 'Oyunlar'], hizli_okuma: ['view-reading', 'Hızlı Okuma'], odevler: ['view-tasks', 'Ödevler'], gunluk_gorevler: ['view-quests', 'Günlük Görevler'], gun: ['view-day', 'Gün akışı'], sakladiklarim: ['view-stash', 'Sakladıkların'], dostlar: ['view-pals', 'Dostlar'], odak: ['view-focus', 'Odak Sayacı'], karne: ['view-report', 'Aylık Karne'], vucut: ['view-body', 'Vücut ve Uyku'], arama: ['view-search', 'Ara'], ingilizce: ['view-english', 'İngilizce'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
 };
 const PROFILE_PAGES = { personal: 'Kişisel Bilgiler', body: 'Ölçü ve Hedefler', ai: 'Tını ve Gemini', appearance: 'Görünüm', backup: 'Veri Yedekleme', security: 'Güvenlik', danger: 'Hesap ve Gizlilik' };
 const FOCUS_ACTS = { pause: 'duraklat', resume: 'sürdür', finish: 'bitir' };
@@ -1586,6 +1587,50 @@ export const extraTools = {
     },
 
     // ---------- Hatırlatıcılar ----------
+    // ---------- Sakladıkların (gizli kayıtlar asistana hiç verilmez) ----------
+    save_stash: {
+        description: "Kullanıcının elinin altında dursun istediği kısa bilgiyi, bağlantıyı ya da fikri Sakladıkların ekranına kaydeder ('şunu sakla', 'not al').",
+        props: { text: STR("Saklanacak metin, kullanıcının yazdığı gibi"), title: STR("Kısa başlık (örn. 'Kargo kodu')") },
+        required: ["text"], instant: true,
+        describe: a => `📌 Sakla: ${a.title || a.text}`,
+        async run(a, ctx) {
+            const data = buildStash({ title: a.title, text: a.text }), ref = doc(ctx.userCol("stash")), batch = writeBatch(db);
+            batch.set(ref, { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+            await batch.commit();
+            offerUndo('Saklandı', () => ctx.quietly(deleteDoc(ref)));
+            return `Saklandı: ${nameOf(data)}`;
+        }
+    },
+    list_stash: {
+        description: "Sakladıkların ekranındaki açık kayıtları okur. Gizli kayıtlar görünmez.",
+        props: { text: STR("Aranan sözcük; boşsa son kayıtlar") },
+        async run(a, ctx) {
+            const all = await ctx.readAll("stash"), open = openOnly(all).sort((x, y) => (y.createdAt?.toMillis?.() || 0) - (x.createdAt?.toMillis?.() || 0)), q = foldText(textOf(a.text));
+            const found = open.filter(i => foldText(`${i.name} ${i.text}`).includes(q)), note = all.length > open.length ? ' Gizli kayıtlar da var; onları göremezsin, kullanıcı ekranda açabilir.' : '';
+            return (found.length ? found.slice(0, 15).map(i => `${i.name}: ${i.text.slice(0, 300)}`).join('\n') : 'Açık kayıt bulunamadı.') + note;
+        }
+    },
+    update_stash: {
+        description: "Sakladıkların'daki açık bir kaydın metnini ya da başlığını değiştirir.",
+        props: { title: STR("Kaydın şimdiki adı"), text: STR("Yeni metin"), newTitle: STR("Yeni başlık") }, required: ["title"],
+        describe: a => `✏️ Kaydı Değiştir: ${a.title}${a.newTitle ? `, yeni başlık: ${a.newTitle}` : ''}${a.text ? `, yeni metin: ${a.text}` : ''}`,
+        async run(a, ctx) {
+            if (!textOf(a.text) && !textOf(a.newTitle)) throw new Error("Neyin değişeceği belirtilmedi.");
+            const old = ctx.findByName(openOnly(await ctx.readAll("stash")), a.title, 'kayıt'), data = buildStash({ title: textOf(a.newTitle) || old.title, text: textOf(a.text, 4000) || old.text });
+            await updateDoc(doc(ctx.userCol("stash"), old.id), { title: data.title, text: data.text, updatedAt: serverTimestamp() });
+            return `Değiştirildi: ${nameOf(data)}`;
+        }
+    },
+    delete_stash: {
+        description: "Sakladıkların'daki açık bir kaydı siler.",
+        props: { title: STR("Kaydın adı") }, required: ["title"],
+        describe: a => `🗑️ Kaydı Sil: ${a.title}`,
+        async run(a, ctx) {
+            const old = ctx.findByName(openOnly(await ctx.readAll("stash")), a.title, 'kayıt');
+            await deleteWithUndo([doc(ctx.userCol("stash"), old.id)], { label: 'Kayıt silindi' });
+            return `Silindi: ${old.name}`;
+        }
+    },
     add_reminder: {
         description: "Uygulama içi hatırlatıcı kurar. Bir kez için repeat='bir_kez' ve date; her gün için 'her_gun'; belirli günler için 'gunler' ve days. Gün içinde tekrarda every_hours ve until ver.",
         props: {
@@ -2024,7 +2069,7 @@ export const extraTools = {
 
     // ---------- Uygulama ----------
     search_records: {
-        description: "Uygulamanın bütün kayıtlarında ada göre arar: kitap, film, ödev, işlem, sabit gider, besin, alışveriş, hatırlatıcı, ilaç, notlar, altı çizilenler. Kaydın hangi bölümde olduğu belli değilse kullan.",
+        description: "Uygulamanın bütün kayıtlarında ada göre arar: kitap, film, ödev, işlem, sabit gider, besin, alışveriş, hatırlatıcı, ilaç, sakladıkları, notlar, altı çizilenler. Kaydın hangi bölümde olduğu belli değilse kullan.",
         props: { text: STR("Aranan sözcükler") }, required: ["text"],
         async run(a, ctx) {
             if (foldText(textOf(a.text)).length < 2) throw new Error("En az iki harf gerekli.");

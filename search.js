@@ -4,6 +4,7 @@ import "./screens/search.js";
 import { db } from "./firebase-config.js";
 import { collection, getDocs, limit, orderBy, query } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, foldText, formatDate, formatMoney, getFinanceCurrency } from "./utils.js";
+import { nameOf } from "./stash-core.js";
 
 const FRESH_MS = 2 * 60_000;
 const MAX_TX = 600;
@@ -13,7 +14,7 @@ const SCREENS = [
     ['Kalori', 'view-calories', 'restaurant', 'öğün beslenme makro protein'], ['Öğün Ekle', 'view-foods', 'nutrition', 'besin barkod yemek'], ['Su', 'view-water', 'water_drop', 'bardak içecek'],
     ['Spor', 'view-workout', 'fitness_center', 'antrenman program şınav mekik barfiks'], ['Esneme ve Fizyoterapi', 'view-stretch', 'self_improvement', 'ağrı egzersiz'], ['Vücut ve Uyku', 'view-body', 'monitor_weight', 'kilo ölçü bel boyun kalça uyku'],
     ['Finans', 'view-finance', 'account_balance_wallet', 'para harcama gelir gider'], ['Finans Detayı', 'view-finance-detail', 'monitoring', 'bütçe birikim taksit sabit gider analiz'], ['Alışveriş', 'view-shopping', 'shopping_cart', 'market liste fiyat kampanya'],
-    ['Gün', 'view-day', 'calendar_today', 'takvim ajanda akış plan bugün yarın'], ['Günlük Görevler', 'view-quests', 'flag', 'seri altın hedef takvim'], ['Dostlar', 'view-pals', 'pets', 'evcil hayvan besle sev büyüt mama'], ['Odak Sayacı', 'view-focus', 'timer', 'pomodoro çalışma süre mola'], ['Aylık Karne', 'view-report', 'monitoring', 'rapor karşılaştırma özet ay'],
+    ['Sakladıkların', 'view-stash', 'inventory_2', 'not bağlantı link gizli kod fikir wifi sakla'], ['Gün', 'view-day', 'calendar_today', 'takvim ajanda akış plan bugün yarın'], ['Günlük Görevler', 'view-quests', 'flag', 'seri altın hedef takvim'], ['Dostlar', 'view-pals', 'pets', 'evcil hayvan besle sev büyüt mama'], ['Odak Sayacı', 'view-focus', 'timer', 'pomodoro çalışma süre mola'], ['Aylık Karne', 'view-report', 'monitoring', 'rapor karşılaştırma özet ay'],
     ['Ödevler', 'view-tasks', 'assignment', 'teslim ders öğrenme'], ['İngilizce', 'view-english', 'school', 'kelime ders öğrenme'], ['Hızlı Okuma', 'view-reading', 'auto_stories', 'öğrenme egzersiz'],
     ['Kitaplar', 'view-books', 'menu_book', 'okuma sayfa pdf epub'], ['Film ve Dizi', 'view-movies', 'movie', 'izleme bölüm'], ['İlaç ve Takviye', 'view-meds', 'medication', 'vitamin doz'],
     ['Hatırlatıcılar', 'view-reminders', 'notifications', 'bildirim alarm'], ['Oyunlar', 'view-games', 'sports_esports', 'altın sudoku batak takım koşusu'], ['Araçlar', 'view-tools', 'build', 'hesap vki bazal'], ['Geçmiş', 'view-history', 'history', 'günlük kayıt'], ['Profil', 'view-profile', 'person', 'ayar yedek tema şifre asistan']
@@ -33,6 +34,7 @@ const SOURCES = [
     { title: 'Alışveriş', col: 'shoppingList', icon: 'shopping_cart', view: 'view-shopping', row: i => [i.title || i.name, i.done ? 'alındı' : 'listede'] },
     { title: 'Hatırlatıcılar', col: 'reminders', icon: 'notifications', view: 'view-reminders', row: r => r.taskId ? null : [r.title, join(r.dateStr && day(r.dateStr), (r.times || []).slice(0, 3).join(' '))] },
     { title: 'İlaç ve Takviye', col: 'meds_items', icon: 'medication', view: 'view-meds', row: m => [m.name, join(m.dosage || m.dose, (m.times || []).join(' ')), m.note] },
+    { title: 'Sakladıkların', col: 'stash', icon: 'inventory_2', view: 'view-stash', load: () => import('./stash.js'), row: i => [nameOf(i), i.secret ? 'Gizli' : i.title ? i.text : '', i.secret ? '' : i.text] },      // gizlinin içeriği aranmaz
     { title: 'Asistanın Notları', col: 'ai_notes', icon: 'edit_note', view: 'view-profile', row: n => [n.text || n.note, ''] }
 ];
 
@@ -76,7 +78,7 @@ export function findItems(list, text) {
 export async function searchRecords(uid, text) {
     if (currentUid !== uid) { currentUid = uid; readAt = 0; items = []; }
     if (Date.now() - readAt >= FRESH_MS / 4) { reading ||= read(uid).finally(() => { reading = null; }); await reading; }
-    return { found: findItems(items, text).filter(i => i.group !== 'Ekranlar'), broken };
+    return { found: findItems(items, text).filter(i => i.group !== 'Ekranlar' && !i.data?.secret), broken };
 }
 
 function render() {
@@ -84,7 +86,7 @@ function render() {
     if (!box) return;
     box.innerHTML = '';
     const say = (t) => { const p = document.createElement('p'); p.className = 'mzr-text lib-none'; p.textContent = t; box.append(p); };
-    if (foldText(text).length < 2) return say('Kitap, film, harcama, besin, ödev, alışveriş, hatırlatıcı ve notlarında arar. En az iki harf yaz.');
+    if (foldText(text).length < 2) return say('Kitap, film, harcama, besin, ödev, alışveriş, hatırlatıcı, sakladıkların ve notlarında arar. En az iki harf yaz.');
     if (!readAt) return say('Kayıtların okunuyor...');
     const found = findItems(items, text), groups = new Map();
     found.forEach(i => { if (!groups.has(i.group)) groups.set(i.group, []); groups.get(i.group).push(i); });

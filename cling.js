@@ -50,7 +50,7 @@ function enter(host) {
     }, 400);
 }
 
-function greet(el) { if (!el.matches('input, textarea, select')) return; now.tini.state(el.type === 'password' ? 'shy' : 'idle'); typing(el); }
+function greet(el) { if (!el.matches('input, textarea, select')) return; now.tini.state(el.type === 'password' || 'shy' in el.dataset ? 'shy' : 'idle'); typing(el); }
 const field = (e) => now?.tini && now.host.contains(e.target) && e.target.matches?.('input, textarea, select') ? e.target : null;
 function typing(el) {
     // Yazı ilerledikçe gözleri de soldan sağa gider
@@ -68,7 +68,7 @@ export function startCling(tiniModule) {
         else if (now?.host === host) { const mine = now; wake(900); setTimeout(() => { if (now === mine) leave(); }, 330); }
     });
     document.addEventListener('focusin', (e) => { const el = field(e); if (!el) return; greet(el); wake(900); });
-    document.addEventListener('input', (e) => { const el = field(e); if (el) typing(el); });
+    document.addEventListener('input', (e) => { const el = field(e); if (el) greet(el); });
     for (const name of ['touchstart', 'touchmove']) document.addEventListener(name, () => wake(700), { passive: true });
     window.addEventListener('resize', () => wake(700));
     window.visualViewport?.addEventListener('resize', () => wake(700));
