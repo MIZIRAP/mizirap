@@ -106,6 +106,12 @@ test('sohbet kartı: sayılar kayıtlardan', async () => {
     const month = composeCard('spendmonth', { txs, categories: [{ id: 'a', name: 'Market' }] }, now, money);
     assert.deepEqual([month.value, month.rows.map(r => `${r.name} ${r.text}`)], ['150.3 TL', ['Market 100.1 TL', 'Diğer 50.2 TL']]);
 });
+test('Tını günün hâline bürünür', async () => {
+    const { dayLook } = await import('../tini-day.js'), q = (id, done) => ({ id, done });
+    assert.equal(dayLook({ quests: [q('water', true), q('move', true), q('sleep', true)] }).wear, 'crown');
+    assert.deepEqual([dayLook({ trained: true, water: 2000, waterGoal: 2000 }).wear, dayLook({ water: 2000, waterGoal: 2000 }).wear, dayLook({ quests: [q('move', false)] }).warm, dayLook({}).wear], ['band', 'drop', true, '']);
+    assert.deepEqual([dayLook({ hour: 23 }).sleepy, dayLook({ hour: 4 }).sleepy, dayLook({ hour: 5 }).sleepy, dayLook({ hour: 1, quests: [q('move', false)] }).warm], [true, true, false, false]);
+});
 test('özet kartı: kapatılınca o gün bir daha çıkmaz, ertesi gün çıkar', async () => {
     const { closedToday } = await import('../brief.js');
     const evening = new Date('2026-12-29T19:00:00');

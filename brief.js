@@ -1,6 +1,6 @@
 // Ana ekrandaki sabah ve akşam özeti. Yalnızca kayıtlardan hesaplanır; Gemini'ye istek göndermez.
 import { db } from "./firebase-config.js";
-import { collection, doc, getDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, doc, getDoc, getDocs, query, setDoc, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { DEFAULT_GOALS, escapeHtml, formatLocalDateYMD, formatMoney, getFinanceCurrency, getNextSubscriptionDateStr, parseLocalDate, toMillisSafe } from "./utils.js";
 import { byDue, daysLeft, leftText } from "./task-log.js";
 import { backupAge } from "./backup-age.js";
@@ -31,6 +31,9 @@ const closedKey = () => `miz_brief_closed_${currentUid}`;
 export const closedToday = (saved, now) => String(saved || '').startsWith(`${formatLocalDateYMD(now)}_`);
 const isClosed = (now) => { try { return closedToday(localStorage.getItem(closedKey()), now); } catch { return false; } };
 
+/** Kapatılan kart bütün cihazlarda kapalı kalır: settings/cards { brief: 'YYYY-AA-GG', week: 'YYYY-AA-GG' } */
+export const shareClosed = (uid, card, day) => setDoc(doc(db, 'users', uid, 'settings', 'cards'), { [card]: day }, { merge: true }).catch(err => console.warn('Kapatılan kart paylaşılamadı:', err));
+
 // Yedek uyarısı haftada bir gün çıkar, her sabah tekrarlanmaz
 function nudgeToday(today) {
     const key = `miz_backup_nudge_${currentUid}`;
@@ -50,12 +53,12 @@ async function readData(uid, now) {
     const today = formatLocalDateYMD(now);
     const month = today.slice(0, 7);
     const since = dayStart(-1, now);
-    const [foods, water, cal, wat, meds, medLogs, subs, budgets, watch, tasks, backup] = await Promise.all([
+    const [foods, water, cal, wat, meds, medLogs, subs, budgets, watch, tasks, backup, cards] = await Promise.all([
         rows(query(col("calorieLogs"), where("createdAt", ">=", since))), rows(query(col("waterLogs"), where("createdAt", ">=", since))),
         settings("calories"), settings("water"),
         rows(col("meds_items")), rows(query(col("meds_logs"), where("dateStr", "==", today))),
         rows(col("finance_subscriptions")), rows(col(BUDGETS)), settings("priceWatch"),
-        rows(query(col("tasks"), where("done", "==", false))), settings("backup")
+        rows(query(col("tasks"), where("done", "==", false))), settings("backup"), settings("cards")
     ]);
     // Bütçe yoksa ayın işlemleri boşuna okunmaz
     const [txs, categories] = budgets.length ? await Promise.all([
@@ -63,7 +66,7 @@ async function readData(uid, now) {
     ]) : [[], []];
     // Ucuzlama kaydı varsa listede hâlâ durduğuna bakılır
     const names = watch.drops?.length ? (await rows(col("shoppingList"))).filter(i => !i.done).map(i => String(i.title || i.name || '')) : [];
-    return { foods, water, cal, wat, meds, medLogs, subs, budgets, txs, categories, watch, names, tasks, backup };
+    return { foods, water, cal, wat, meds, medLogs, subs, budgets, txs, categories, watch, names, tasks, backup, cards };
 }
 
 /** Okunan kayıtlardan özet satırları: { title, rows: [{ icon, text, view }], tip, ask } ya da null */
@@ -165,6 +168,7 @@ export function fillCard(el, { title, icon, rows, tip, ask }, onClose) {
 
 const draw = (brief, now) => fillCard(slotEl(), { ...brief, icon: briefPeriod(now) === 'sabah' ? 'wb_sunny' : 'bedtime' }, () => {
     try { localStorage.setItem(closedKey(), keyOf(now)); } catch {}
+    shareClosed(currentUid, 'brief', formatLocalDateYMD(now));
     hide();
 });
 
@@ -179,6 +183,11 @@ async function refresh(force = false) {
     const mine = ++run;
     try {
         const data = await readData(uid, now);
+        if (data.cards.brief === formatLocalDateYMD(now)) {      // başka cihazda kapatılmış
+            if (mine !== run || uid !== currentUid) return;
+            try { localStorage.setItem(closedKey(), keyOf(now)); } catch { /* depo kapalıysa kayıt her açılışta yeniden okunur */ }
+            return hide();
+        }
         const buildDosesFn = data.meds.length ? (await import("./meds.js")).buildDoses : null;
         if (mine !== run || uid !== currentUid || isClosed(now)) return;
         draw(composeBrief(data, now, (v) => formatMoney(v, getFinanceCurrency(uid), 0), buildDosesFn), now);

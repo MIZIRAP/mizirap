@@ -2,12 +2,12 @@
 // Üç boyutlu hâli (tini.js) ekran çizildikten sonra iner; o gelene kadar aynı duruşun resmi görünür.
 import { fetchSharedProfile } from "./sharedState.js";
 import { canRecord } from "./voice.js";
+import { dayLook } from "./tini-day.js";
 
 const $ = (id) => document.getElementById(id);
-let tini = null, hero = null, auth = null, name = '', bound = false, token = 0, authToken = 0, pals = null, shape = null, leave = null;
-const PAL_ROOM = 104;      // dost için Tını'nın solunda açılan pay (style.css .has-pal ile aynı)
+let tini = null, hero = null, auth = null, name = '', bound = false, token = 0, authToken = 0, pals = null, shape = null, leave = null, friends = null;
 
-const load = () => tini ? Promise.resolve(tini) : import('./tini.js').then(m => (tini = m));
+const load = () => tini ? Promise.resolve(tini) : import('./tini.js').then(m => { tini = m; paintDay(); return m; });
 // Veri tasarrufu açıksa yalnızca resim kalır
 const light = () => navigator.connection?.saveData === true;
 
@@ -18,7 +18,7 @@ export function helloFor(hour) {
     if (hour >= 18 && hour < 23) return 'İyi akşamlar';
     return 'İyi geceler';
 }
-const sleepy = () => { const h = new Date().getHours(); return h >= 23 || h < 5; };
+export const sleepy = () => { const h = new Date().getHours(); return h >= 23 || h < 5; };
 
 /** Su ve kalorinin bugünkü kalanı; veri yoksa boş döner */
 export function leftToday({ waterAmount, waterGoal, caloriesConsumed, caloriesGoal }) {
@@ -32,19 +32,41 @@ export function leftToday({ waterAmount, waterGoal, caloriesConsumed, caloriesGo
 
 function paintHello() {
     if ($('hero-hello')) $('hero-hello').textContent = helloFor(new Date().getHours()) + (name ? `, ${name}` : '');
-    hero?.pose(sleepy() ? 'nap' : 'sit');
-    $('hero-tini')?.classList.toggle('is-nap', sleepy());
+    place();
 }
-/** Seçili dost Tını'nın yanında durur; aç kalınca ya da büyüyünce görünüşü değişir */
+// ---------- Günün hâli ----------
+let day = {}, quests = [];
+function paintDay() {
+    const look = dayLook({ hour: new Date().getHours(), water: Number(day.waterAmount) || 0, waterGoal: Number(day.waterGoal) || 0, trained: Boolean(day.activeSplitName) && day.activeSplitName !== 'Yapılmadı', quests });
+    tini?.dressTini({ wear: look.wear, warm: look.warm });
+    if ($('hero-left')) $('hero-left').textContent = [look.wear === 'drop' ? leftToday(day).replace(/^Su tamam, k/, 'K') : leftToday(day), look.line].filter(Boolean).join(' ');
+}
+/** Tını çubuğun üstünde durur, seçili dost solunda; ölçüler kutudan okunur. Üç boyutlu çizim gelene kadar aynı yerde resimleri durur */
+function place() {
+    const host = $('hero-tini'), card = host?.parentElement;
+    if (!card?.clientWidth) return;
+    const W = host.clientWidth, H = host.clientHeight, base = H - card.querySelector('.hero-bar').offsetTop + host.offsetTop, slim = W < 290, next = pal();
+    const s = next ? (slim ? 34 : 40) : (slim ? 36 : 46), x = W - s * 1.75 - 14;
+    card.style.setProperty('--tini-x', `${x}px`);
+    card.style.setProperty('--tini-top', `${H - base}px`);
+    card.style.setProperty('--tini-s', `${s}px`);
+    $('hero-pal').style.cssText += `;left:${x - s * 1.5 - 86}px;top:${H - base - 88}px`;
+    hero?.spot({ x, base: base + 4, s });
+    hero?.pose(sleepy() ? 'doze' : 'perch');
+    hero?.friend(next && { ...next, x: x - s * 1.5 - 30 - next.grow * 20, base: base - 2, z: 0 });
+}
+const pal = () => friends ? shape?.(friends, 92) || null : null;
+/** Seçili dost; aç kalınca ya da büyüyünce görünüşü değişir */
 function paintPal(list) {
-    const next = list ? shape?.(list, 98) : null, pal = next && list.list[next.kind];
+    friends = list;
+    const next = pal(), mine = next && list.list[next.kind];
     $('hero-tini').parentElement.classList.toggle('has-pal', Boolean(next));
     $('hero-pal').classList.toggle('hidden', !next);
-    if (pal) {
-        $('hero-pal').setAttribute('aria-label', `${pal.name}: ${next.mood === 'hungry' ? 'acıktı, ' : ''}dostlar ekranını aç`);
+    if (mine) {
+        $('hero-pal').setAttribute('aria-label', `${mine.name}: ${next.mood === 'hungry' ? 'acıktı, ' : ''}dostlar ekranını aç`);
         $('hero-pal').style.backgroundImage = hero ? '' : `url("assets/pals/${next.kind}.webp?v=20270101-2")`;
     }
-    hero?.friend(next && { ...next, x: 66, base: 27, space: PAL_ROOM, z: 0 });
+    place();
 }
 function followPal(uid, mine) {
     import('./pals.js').then(m => {
@@ -55,8 +77,9 @@ function followPal(uid, mine) {
     }).catch(err => console.warn('Dost yüklenemedi:', err));
 }
 export function paintHero(data) {
+    day = { ...data };
     paintHello();
-    if ($('hero-left')) $('hero-left').textContent = leftToday(data);
+    paintDay();
 }
 
 async function ask(voice) {
@@ -69,7 +92,9 @@ function bind() {
     $('hero-ask').addEventListener('click', () => ask(false));
     $('hero-mic').addEventListener('click', () => ask(true));
     $('hero-mic').classList.toggle('hidden', !canRecord());
-    $('hero-tini').addEventListener('click', () => { if (hero?.live) tini.tapTini(); else ask(false); });
+    $('hero-tap').addEventListener('click', () => { if (hero?.live) tini.tapTini(); else ask(false); });
+    document.addEventListener('mizirap:questsChanged', (e) => { quests = e.detail || []; paintDay(); });
+    new ResizeObserver(place).observe($('hero-tini'));
     // Yeni kayıt girilince sevinirler
     document.addEventListener('mizirap:summaryChanged', () => { hero?.hop(); hero?.friendDo('love'); });
 }
@@ -84,8 +109,9 @@ export function startHero(uid) {
     if (light() || hero) return;
     setTimeout(() => later(() => load().then(m => {
         if (mine !== token || hero) return;
-        hero = m.mount($('hero-tini'), { pose: sleepy() ? 'nap' : 'wave' });
-        if (!sleepy()) setTimeout(paintHello, 3200);
+        hero = m.mount($('hero-tini'), { pose: sleepy() ? 'doze' : 'perch' });
+        place();
+        if (!sleepy()) setTimeout(() => hero?.hop(), 500);
     }).catch(err => console.warn('Tını yüklenemedi:', err)).finally(() => { if (mine === token) followPal(uid, mine); })), 900);
 }
 
@@ -111,6 +137,7 @@ export function clearHero() {
     pals?.clearPals();
     leave = pals = null;
     paintPal(null);
+    quests = []; day = {};
     hero?.release();
     hero = null;
     name = '';

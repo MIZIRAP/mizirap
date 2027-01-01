@@ -2282,37 +2282,36 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
 .tini-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 #view-dashboard, #auth-screen { isolation: isolate; }
-:is(#view-dashboard, #auth-screen)::before {
+#auth-screen::before {
     content: ''; position: absolute; z-index: -1; inset: 0 0 auto; height: 400px; pointer-events: none;
     background: radial-gradient(95% 62% at 76% 42%, var(--sky), transparent 100%), linear-gradient(var(--sky-2), var(--sky-2));
     -webkit-mask-image: linear-gradient(transparent, #000 74px, #000 48%, transparent);
     mask-image: linear-gradient(transparent, #000 74px, #000 48%, transparent);
 }
-#view-dashboard .page-bar { background: transparent; transition: background-color 0.2s ease; }
-#view-dashboard.is-scrolled .page-bar, .is-scrolled #view-dashboard .page-bar { background: var(--bg); }
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) 158px; align-items: center; margin-top: -4px; }
-.hero-text { padding-bottom: 18px; }
-.hero-text p { margin: 0; color: var(--label); }
-#hero-hello { font-size: clamp(24px, 7.4vw, 30px); line-height: 1.14; font-weight: 700; letter-spacing: -0.028em; overflow-wrap: anywhere; }
-#hero-left { min-height: 40px; margin-top: 8px; font-size: 15px; line-height: 20px; font-variant-numeric: tabular-nums; }
-#hero-tini { z-index: 2; grid-area: 1 / 2; place-self: end; width: 166px; height: 166px; margin: 0 -8px -30px 0; }
-.hero-bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-height: 58px; padding: 6px 6px 6px 8px; border-radius: 29px; background: var(--card); box-shadow: var(--raised); }
+/* Karşılama kartı: sohbetin zemini ve yazısı; Tını ve dostu çubuğun üstünde durur (hero.js place) */
+.hero, #ai-chat-content { --deep: color-mix(in srgb, var(--blue-fill) 62%, #03141b); --deep-2: color-mix(in srgb, var(--blue-fill) 32%, #020d13); --dawn: color-mix(in srgb, var(--blue-fill) 16%, #fff); }
+.dark-theme :is(.hero, #ai-chat-content) { --deep: color-mix(in srgb, var(--blue-fill) 44%, #03141b); --deep-2: color-mix(in srgb, var(--blue-fill) 20%, #020a0f); --dawn: color-mix(in srgb, var(--blue-fill) 34%, #0a1216); }
+.hero { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 264px; margin: 0 -8px; padding: 20px 14px 14px; overflow: hidden; border-radius: 32px; background: linear-gradient(180deg, var(--deep), var(--deep-2) 52%, color-mix(in srgb, var(--deep-2) 45%, var(--dawn)) 76%, var(--dawn) 100%); box-shadow: var(--raised); }
+.hero.has-pal { min-height: 292px; }
+@media (max-width: 350px) { .hero.has-pal { min-height: 322px; } }
+.hero-text { padding: 0 8px; }
+.hero-text p { margin: 0; color: #fff; }
+#hero-hello { font-size: clamp(27px, 8.2vw, 34px); line-height: 1.12; font-weight: 300; letter-spacing: -0.038em; overflow-wrap: anywhere; }
+#hero-left { margin-top: 8px; font-size: 15px; line-height: 20px; color: rgba(255, 255, 255, 0.84); font-variant-numeric: tabular-nums; text-wrap: pretty; }
+.hero:not(.has-pal) #hero-left { max-width: 54%; }
+#hero-tini { z-index: 2; position: absolute; inset: 0; background: none; pointer-events: none; }
+#hero-tini:not(.is-live)::before { content: ''; position: absolute; left: calc(var(--tini-x, 70%) - var(--tini-s, 0px) * 1.56); top: calc(var(--tini-top, 0px) - var(--tini-s, 0px) * 2.96); width: calc(var(--tini-s, 0px) * 3.125); height: calc(var(--tini-s, 0px) * 3.125); background: url("assets/tini/stand.webp?v=20270101-1") center/contain no-repeat; }
+#hero-tap { z-index: 3; position: absolute; left: calc(var(--tini-x, 70%) - var(--tini-s, 0px) * 1.2); top: calc(var(--tini-top, 0px) - var(--tini-s, 0px) * 2.7); width: calc(var(--tini-s, 0px) * 2.4); height: calc(var(--tini-s, 0px) * 2.6); padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
+#hero-pal { z-index: 3; position: absolute; width: 92px; height: 90px; padding: 0; border: 0; background: center bottom/contain no-repeat; -webkit-tap-highlight-color: transparent; }
+#hero-pal.hidden { display: none; }
+/* Çubuk ekranın altına değil kartın altına yaslanır */
+.hero-bar { z-index: 1; position: relative; margin-top: auto; display: flex; align-items: center; gap: 8px; min-height: 58px; padding: 6px 6px 6px 8px; border-radius: 29px; background: var(--card); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); }
 #hero-ask { flex: 1; min-width: 0; min-height: 46px; padding: 0 12px; border: 0; border-radius: 23px; background: none; color: var(--label-2); font-size: 16px; text-align: left; }
 #hero-mic { position: relative; z-index: 3; flex: none; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: var(--blue-fill); color: #fff; }
 #hero-mic.hidden { display: none; }
 /* Mikrofon: ince çizgili, yuvarlak uçlu */
 .mic-glyph { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .mic-glyph rect { fill: currentColor; fill-opacity: 0.22; }
-@media (max-width: 350px) { .hero { grid-template-columns: minmax(0, 1fr) 132px; } #hero-tini { width: 140px; height: 140px; } }
-
-
-/* Ana sayfada Tını'nın solundaki dost: çizim alanı sola genişler, yazı onun üstünde kalır */
-#hero-pal { display: none; }
-.hero.has-pal .hero-text { align-self: start; padding: 2px 0 88px; }
-.hero.has-pal #hero-tini { width: 270px; margin-left: -104px; background-position: 100% 0; background-size: 166px 166px; }
-.hero.has-pal #hero-pal { z-index: 3; grid-area: 1 / 2; align-self: end; display: block; width: 104px; height: 92px; margin: 0 0 -2px -92px; padding: 0; border: 0; background: center bottom/contain no-repeat; -webkit-tap-highlight-color: transparent; }
-@media (max-width: 350px) { .hero.has-pal #hero-tini { width: 244px; background-size: 140px 140px; } }
-
 /* ---------- Dostlar (pals.js, friends.js) ---------- */
 .pal-stage { position: relative; isolation: isolate; height: 360px; overflow: hidden; border-radius: 30px; box-shadow: var(--raised); background: radial-gradient(70% 16% at 54% 91%, color-mix(in srgb, var(--blue-fill) 30%, var(--sky-2)), transparent), linear-gradient(180deg, var(--sky), var(--sky-2) 78%, var(--card)); }
 .pal-head { position: absolute; z-index: 2; inset: 18px 20px auto; display: flex; flex-wrap: wrap; align-items: center; column-gap: 2px; }
@@ -2363,11 +2362,9 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
    Tını boş sohbette teknesinden çıkar, konuşurken yanıtın altında durur, onay isterken kartın köşesine oturur (ai-chat.js findSeat) */
 #ai-chat-content {
     --on: #fff; --on-2: rgba(255, 255, 255, 0.78);
-    --deep: color-mix(in srgb, var(--blue-fill) 62%, #03141b); --deep-2: color-mix(in srgb, var(--blue-fill) 32%, #020d13); --dawn: color-mix(in srgb, var(--blue-fill) 16%, #fff);
     width: 100%; max-width: 560px; height: 100%; max-height: none; margin-bottom: var(--ai-kb-offset, 0px); border-radius: 0;
     background: var(--deep-2); box-shadow: 0 -14px 50px rgba(0, 0, 0, 0.3);
 }
-.dark-theme #ai-chat-content { --deep: color-mix(in srgb, var(--blue-fill) 44%, #03141b); --deep-2: color-mix(in srgb, var(--blue-fill) 20%, #020a0f); --dawn: color-mix(in srgb, var(--blue-fill) 34%, #0a1216); }
 #ai-chat-panel.is-open > #ai-chat-content { transition: transform 0.72s cubic-bezier(0.24, 0.9, 0.2, 1); }
 #ai-chat-panel:not(.is-open) > #ai-chat-content { transition: transform 0.34s cubic-bezier(0.5, 0, 0.8, 0.4); }
 /* İki zemin üst üste: boşken ufuk yüksekte, konuşurken yazının altında */

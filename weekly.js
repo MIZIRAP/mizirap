@@ -2,7 +2,7 @@
 import { db } from "./firebase-config.js";
 import { collection, doc, getDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { DEFAULT_GOALS, dayAverage, formatLocalDateYMD, formatMoney, fromCents, getFinanceCurrency, toCents } from "./utils.js";
-import { fillCard } from "./brief.js";
+import { fillCard, shareClosed } from "./brief.js";
 import { sleepText } from "./body-log.js";
 import { readingStats } from "./read-log.js";
 
@@ -90,10 +90,14 @@ async function refresh() {
     if (document.visibilityState !== 'visible' || document.getElementById('view-dashboard')?.classList.contains('hidden') || Date.now() - drawnAt < STALE_MS) return;
     const mine = ++run;
     try {
+        if ((await getDoc(doc(db, 'users', uid, 'settings', 'cards'))).data()?.week === day) {      // başka cihazda kapatılmış
+            try { localStorage.setItem(closedKey(), day); } catch { /* yeniden okunur */ }
+            return hide();
+        }
         const card = composeWeek(await readWeek(uid, now), now, (v) => formatMoney(v, getFinanceCurrency(uid), 0));
         if (mine !== run || uid !== currentUid || isClosed(day)) return;
         if (!card) return hide();
-        fillCard(slot(), card, () => { try { localStorage.setItem(closedKey(), day); } catch {} hide(); });
+        fillCard(slot(), card, () => { try { localStorage.setItem(closedKey(), day); } catch {} shareClosed(uid, 'week', day); hide(); });
         drawnAt = Date.now();
     } catch (err) {
         console.warn('Haftalık özet hazırlanamadı:', err);

@@ -31,7 +31,7 @@
         "./profile.js": "./profile.js?v=20261231-11",
         "./finance.js": "./finance.js?v=20261231-1",
         "./tools.js": "./tools.js?v=20261231-1",
-        "./ai-chat.js": "./ai-chat.js?v=20270101-6",
+        "./ai-chat.js": "./ai-chat.js?v=20270101-7",
         "./activeSession.js": "./activeSession.js?v=20261229-9",
         "./reader.js": "./reader.js?v=20261229-7",
         "./reader-files.js": "./reader-files.js?v=20261229-1",
@@ -62,9 +62,9 @@
         "./reminders.js": "./reminders.js?v=20261229-6",
         "./ai-tools.js": "./ai-tools.js?v=20270101-2",
         "./undo.js": "./undo.js?v=20270101-1",
-        "./tini.js": "./tini.js?v=20270101-6",
+        "./tini.js": "./tini.js?v=20270101-7",
         "./friends.js": "./friends.js?v=20270101-2",
-        "./hero.js": "./hero.js?v=20270101-2",
+        "./hero.js": "./hero.js?v=20270101-7",
         "./slide.js": "./slide.js?v=20270101-5",
         "./swipe.js": "./swipe.js?v=20261230-1",
         "./exercise-list.js": "./exercise-list.js?v=20261227-1",
@@ -112,7 +112,7 @@
         "./english/toefl.js": "./english/toefl.js?v=20261226-1",
         "./english/ielts.js": "./english/ielts.js?v=20261226-1",
         "./english/sozluk.js": "./english/sozluk.js?v=20261226-1",
-        "./screens/ai-chat.js": "./screens/ai-chat.js?v=20270101-6",
+        "./screens/ai-chat.js": "./screens/ai-chat.js?v=20270101-7",
         "./screens/books.js": "./screens/books.js?v=20261231-1",
         "./screens/calories.js": "./screens/calories.js?v=20261231-11",
         "./screens/finance.js": "./screens/finance.js?v=20261231-1",
@@ -158,8 +158,8 @@
         "./rope-sim.js": "./rope-sim.js?v=20261227-9",
         "./assets/vendor/three-lite.js": "./assets/vendor/three-lite.js?v=20261231-2",
         "./price-watch.js": "./price-watch.js?v=20261228-9",
-        "./weekly.js": "./weekly.js?v=20261231-10",
-        "./brief.js": "./brief.js?v=20270101-3",
+        "./weekly.js": "./weekly.js?v=20270101-7",
+        "./brief.js": "./brief.js?v=20270101-7",
         "./backup-age.js": "./backup-age.js?v=20261229-6",
         "./body-log.js": "./body-log.js?v=20261229-6",
         "./body.js": "./body.js?v=20261229-7",
@@ -196,6 +196,7 @@
         "./screens/pals.js": "./screens/pals.js?v=20270101-3",
         "./screens/quests.js": "./screens/quests.js?v=20261230-7",
         "./screens/report.js": "./screens/report.js?v=20261229-11",
+        "./tini-day.js": "./tini-day.js?v=20270101-7",
         "./ai-cards.js": "./ai-cards.js?v=20270101-6",
         "./ai-motion.js": "./ai-motion.js?v=20270101-5",
         "./ai-habits.js": "./ai-habits.js?v=20261229-12",
@@ -211,7 +212,7 @@
     }
     </script>
     <link rel="modulepreload" href="app.js?v=20270101-3">
-    <link rel="modulepreload" href="hero.js?v=20270101-2">
+    <link rel="modulepreload" href="hero.js?v=20270101-7">
     <link rel="modulepreload" href="dashboard.js?v=20270101-1">
     <link rel="modulepreload" href="firebase-config.js?v=20261208-1">
     <link rel="modulepreload" href="auth.js?v=20261231-1">
@@ -279,7 +280,7 @@
     <link rel="icon" type="image/png" href="icon-192.png">
 
     <!-- Ana Stil Dosyası (Custom CSS) -->
-    <link href="style.css?v=20270101-6" rel="stylesheet" />
+    <link href="style.css?v=20270101-7" rel="stylesheet" />
     <script>
     (function(){
         function syncThemeUI(isDark) {
@@ -461,7 +462,8 @@
             <!-- Selam ve Tını (hero.js) -->
             <section class="hero" aria-label="Tını">
                 <div class="hero-text"><p id="hero-hello">Merhaba</p><p id="hero-left"></p></div>
-                <button type="button" id="hero-tini" class="tini-host" aria-label="Tını'ya dokun"></button>
+                <div id="hero-tini" class="tini-host" aria-hidden="true"></div>
+                <button type="button" id="hero-tap" aria-label="Tını'ya dokun"></button>
                 <button type="button" id="hero-pal" class="nav-tab hidden" data-target="view-pals" aria-label="Dostlar"></button>
                 <div class="hero-bar">
                     <button type="button" id="hero-ask">Tını'ya yaz ya da sor</button>

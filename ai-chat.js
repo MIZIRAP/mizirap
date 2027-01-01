@@ -11,7 +11,7 @@ import { aiTools } from "./ai-declarations.js";
 import { formatAiMarkdown } from "./ai-markdown.js";
 import { drawCard, loadCard } from "./ai-cards.js";
 import { clear, glide, melt, morph, reveal, rise, settleWords, slip, sweep, throwSlip } from "./ai-motion.js";
-import { helloFor } from "./hero.js";
+import { helloFor, sleepy } from "./hero.js";
 import { habitAsked, nextHabit } from "./ai-habits.js";
 import { systemInstruction } from "./ai-prompt.js";
 import { hasUnknownFood, provenSources } from "./food-ref.js";
@@ -107,7 +107,7 @@ function findSeat() {
     const hello = chatMessages.querySelector(HELLO);
     if (!chatHistory.length && hello) {
         const s = Math.min((H - base - (hello.getBoundingClientRect().bottom - box.top) - 20) / 3.6, W / 4.5, 84);
-        if (s >= 30) return { at: 'bowl', pose: 'bowl', x: W * 0.47, base: base + Math.max(12, (H - base - (hello.getBoundingClientRect().bottom - box.top) - s * 3.6) * 0.3), s };
+        if (s >= 30) return { at: 'bowl', pose: sleepy() && !chatInput.value ? 'bowlnap' : 'bowl', x: W * 0.47, base: base + Math.max(12, (H - base - (hello.getBoundingClientRect().bottom - box.top) - s * 3.6) * 0.3), s };
     }
     const card = $id('pending-func-card')?.querySelector('.ai-card'), edge = card && card.getBoundingClientRect().top - box.top;
     if (card && edge - 104 > headEnd - 12 && edge < H - base - 20) return { at: 'card', pose: 'seat', x: W - (slim ? 66 : 74), base: H - edge - 3, s: 36 };
@@ -116,6 +116,21 @@ function findSeat() {
     const wait = $id('ai-chat-loading'), room = roomLeft() + (wait ? Math.max(0, wait.offsetHeight - 30 - wait.querySelector('ul').offsetHeight) : 0), least = 34;
     if (chatHistory.length && !card && (WORKING.includes(mood) || room > least * (seat?.at === 'bar' ? 3.1 : 3.9))) return { at: 'bar', pose: 'perch', x: W / 2, base: base + 6, s: Math.max(least, Math.min(room / 3.3, 62)) };
     return { at: 'head', pose: 'perch', x: W / 2, base: H - headEnd + 8, s: slim ? 13 : 15 };
+}
+// ---------- Seçili dost ----------
+let pals = null, palList = null, leavePals = null;
+function followPal() {
+    import('./pals.js').then(m => { if (!isSheetOpen(chatPanel) || leavePals) return; pals = m; leavePals = m.watchPals(currentUid, (list) => { palList = list; placeTini(); }); }).catch(err => console.warn('Dost yüklenemedi:', err));
+}
+/** Dost Tını'nın solunda durur; yer yoksa (başlık, onay kartı, ses) çekilir */
+function palBeside(at) {
+    const low = at.at === 'bar' && $id('ai-undo-slot').querySelector('.is-open'), room = { bowl: at.s > 66 ? 104 : 62, bar: low ? 72 : at.s * 2.3, card: 70 }[at.at], f = at.pose !== 'seat' && room && pals?.palShape(palList, room);
+    if (!f) return null;
+    const half = f.size * 1.25;
+    // "Geri al" açıkken hapın soluna, doğrudan çubuğa basar
+    if (low) return { ...f, x: Math.max(half + 6, 40), base: chatContent.clientHeight - (chatForm.getBoundingClientRect().top - chatContent.getBoundingClientRect().top), z: 0.4 };
+    const x = Math.max(half + 8, at.x - (at.at === 'bowl' ? at.s * 1.15 + half * 0.5 : at.s * 1.35 + half));
+    return { ...f, x, base: at.at === 'bowl' ? at.base - (at.s > 66 ? 10 : 2) : at.base - 6, z: at.at === 'bowl' ? 1.7 : 0.4 };
 }
 const watchRoom = oncePerFrame(() => placeTini());
 new MutationObserver(watchRoom).observe(chatMessages, { childList: true, subtree: true, characterData: true });
@@ -134,26 +149,28 @@ function placeTini() {
     seat = next;
     chatContent.classList.toggle('at-head', next.at === 'head');
     for (const [k, v] of [['x', next.x], ['top', chatContent.clientHeight - next.base], ['s', next.s]]) chatContent.style.setProperty(`--tini-${k}`, `${Math.round(v * 10) / 10}px`);
-    if (tini) { tini.pose(next.pose); tini.spot({ x: next.x, base: next.base, s: next.s }); return; }
+    if (tini) { tini.pose(next.pose); tini.spot({ x: next.x, base: next.base, s: next.s }); tini.friend(palBeside(next)); return; }
     if (!tiniModule) return;
     tini = tiniModule.mount(tiniHost, { pose: next.pose });
     tini.state(POSE_OF[mood] || mood);
     tiniHost.classList.toggle('is-flat', !tini.live);
+    tini.friend(palBeside(next));
     // Boş sohbette teknesinden çıkar, sürende sağdan zıplayarak gelir
-    if (next.at === 'bowl') { tini.spot({ x: next.x, base: next.base, s: next.s }); tini.hatch(); }
+    if (next.at === 'bowl') { tini.spot({ x: next.x, base: next.base, s: next.s }); if (next.pose === 'bowl') tini.hatch(); }
     else tini.spot({ x: next.x, base: next.base, s: next.s }, { x: chatContent.clientWidth + next.s * 1.6, base: next.base + 30, s: next.s });
 }
 function showTini() {
     placeTini();
     if (navigator.connection?.saveData) { tiniHost.classList.add('is-flat'); return; }
+    followPal();
     import('./tini.js').then(m => { setTimeout(() => { tiniModule = m; placeTini(); }, 420); }).catch(err => { tiniHost.classList.add('is-flat'); console.warn('Tını yüklenemedi:', err); });
 }
-function hideTini() { clearTimeout(seatTimer); tini?.release(); tini = null; seat = null; tiniModule = null; }
+function hideTini() { clearTimeout(seatTimer); leavePals?.(); leavePals = palList = null; tini?.release(); tini = null; seat = null; tiniModule = null; }
 tiniTap.onclick = () => tiniModule?.tapTini();
 // Kart kayınca üstündeki Tını da onunla gider
 chatMessages.addEventListener('scroll', () => { if (seat?.at === 'card' || $id('pending-func-card') || chatMessages.querySelector('.ai-chart.is-stage')) watchRoom(); }, { passive: true });
 // Yazarken yazdığına bakar, telleri hafifçe titrer
-chatInput.addEventListener('input', () => { tini?.look(-0.9, 0.8); tini?.pluck(0.45); });
+chatInput.addEventListener('input', () => { if (seat?.pose?.startsWith('bowl')) placeTini(); tini?.look(-0.9, 0.8); tini?.pluck(0.45); });     // uyuyorsa uyanır
 /** Kayıt fişlerinin çıktığı yer: Tını'nın karnı */
 const handOut = () => { if (!seat) return null; const box = chatContent.getBoundingClientRect(); return { x: box.left + seat.x, y: box.bottom - seat.base - seat.s }; };
 document.getElementById('ai-ideas-btn').onclick = (e) => {
@@ -188,7 +205,7 @@ function addSlip(info, { into = null, order = 0 } = {}) {
     if (into) into.append(el);
     else { const wait = document.getElementById('ai-chat-loading'); if (wait) wait.before(el); else chatMessages.append(el); }
     throwSlip(el, seat?.at === 'head' ? null : handOut(), order);
-    if (info.kind !== 'fail') { tini?.hop(); tini?.notes(3); }
+    if (info.kind !== 'fail') { tini?.hop(); tini?.notes(3); tini?.friendDo('love'); }
     glide(chatMessages);
     return el;
 }

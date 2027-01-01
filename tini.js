@@ -16,6 +16,8 @@ const POSES = {
     stand: { y: 0.57, s: 0.32, feet: 1, armL: 0.55, armR: 0.55 },
     perch: { feet: 1, idle: 1, armL: 0.3, armR: 0.3 },      // yerini spot() söyler: sohbette çubuğun üstü ya da başlık
     show: { feet: 1, idle: 1, armL: 0.35, armR: 1.35, mouth: 0.5 },      // grafik kartının üstünde, onu gösterir
+    doze: { feet: 1, armL: 0.2, armR: 0.2, sleep: 1 },
+    bowlnap: { bowl: 1, armL: 1.5, armR: 1.5, sleep: 1 },
     seat: { sit: 1, top: 1.8, idle: 1, armL: 0.35, armR: 0.35 },      // onay kartının köşesi
     near: { y: 0.58, s: 0.2, feet: 1, armL: 0.5, armR: 0.5 },
     side: { px: 1, s: 41, x: 0.175, edge: 1, base: 30, feet: 1, armL: 0.5, armR: 0.5 }
@@ -31,7 +33,9 @@ const STATES = {
     shy: { shut: 1, look: -0.3, armL: 1.2, armR: 1.2 }
 };
 
-let stage = null, failed = false;
+let stage = null, failed = false, outfit = { wear: '', warm: false };
+/** Günün hâli (tini-day.js): bütün ekranlarda aynı şeyi takar */
+export function dressTini(next) { outfit = { ...outfit, ...next }; stage?.wake(); }
 const owners = [];
 
 /** Kutuda Tını'yı gösterir. En son istenen ekran sahibi olur; bırakınca önceki ekrana döner. */
@@ -217,6 +221,41 @@ function build() {
         root.add(m);
         return { m, at: -9, x: (i % 2 ? 1 : -1) * (0.15 + 0.13 * i) };
     });
+    // Uyurken notanın yerine z çıkar
+    const sleepMap = (() => {
+        const k = document.createElement('canvas'), g = k.getContext('2d');
+        k.width = k.height = 64;
+        g.strokeStyle = '#fff'; g.lineWidth = 8; g.lineCap = g.lineJoin = 'round';
+        g.beginPath(); g.moveTo(16, 16); g.lineTo(48, 16); g.lineTo(16, 48); g.lineTo(48, 48); g.stroke();
+        return new T.CanvasTexture(k);
+    })();
+    // Günün takıları: görevler bitince taç, antrenman günü saç bandı, su hedefi dolunca damla
+    const gem = (color, rough = 0.25, metal = 0) => new T.MeshPhysicalMaterial({ color, roughness: rough, metalness: metal, clearcoat: 0.9, clearcoatRoughness: 0.15 });
+    const wears = { crown: new T.Group(), band: new T.Group(), drop: new T.Group() };
+    {
+        const metal = gem(0xf2b530, 0.24, 0.4), base = new T.Mesh(new T.CylinderGeometry(0.34, 0.31, 0.16, 32), metal);
+        wears.crown.add(base);
+        for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, c = new T.Mesh(new T.ConeGeometry(0.085, 0.22, 12), metal); c.position.set(Math.sin(a) * 0.29, 0.17, Math.cos(a) * 0.29); wears.crown.add(c, ball(0.042, gem(i % 2 ? 0xee5a3c : 0x2f9fe0), Math.sin(a) * 0.29, 0.29, Math.cos(a) * 0.29)); }
+        wears.crown.position.set(0, 1.2, 0.14);
+        for (const [c, r, tall] of [[0xe8503a, 0.06, 2.5], [0xfff6e6, 0.067, 0.8]]) { const t = new T.Mesh(new T.TorusGeometry(1, r, 12, 64), gem(c, 0.8)); t.rotation.x = Math.PI / 2; t.scale.set(1.055, 0.95, tall); wears.band.add(t); }
+        wears.band.position.set(0, 0.62, 0);
+        wears.band.rotation.x = 0.1;
+        const g = new T.SphereGeometry(0.2, 28, 24), p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) { const u = (p.getY(i) + 0.2) / 0.4, k = u > 0.5 ? 1 - (u - 0.5) * 1.75 : 1; p.setX(i, p.getX(i) * Math.max(0.03, k)); p.setZ(i, p.getZ(i) * Math.max(0.03, k)); if (u > 0.5) p.setY(i, p.getY(i) * 1.5); }
+        g.computeVertexNormals();
+        wears.drop.add(new T.Mesh(g, gem(0x2f9fe0, 0.08)), ball(0.035, white, -0.07, 0.03, 0.17));
+        for (const w of Object.values(wears)) { w.visible = false; body.add(w); }
+    }
+    const worn = { crown: 0, band: 0, drop: 0 };
+    function dress(dt, t) {
+        for (const [k, w] of Object.entries(wears)) {
+            worn[k] += ((outfit.wear === k ? 1 : 0) - worn[k]) * (calm ? 1 : Math.min(1, dt * 7));
+            w.visible = worn[k] > 0.02;
+            w.scale.setScalar(Math.max(0.01, worn[k]));
+        }
+        // Damla tellerin üstünde seker
+        wears.drop.position.set(Math.sin(t * 0.9) * 0.22, 1.72 + Math.abs(Math.sin(t * 2.6)) * 0.26, 0.05);
+    }
     const gold = new T.MeshBasicMaterial({ color: 0xffc861 }), NS = 36;
     const wires = [0, 1, 2].map(() => {
         const g = new T.BufferGeometry(), ix = [];
@@ -340,6 +379,7 @@ function build() {
         aim();
     }
     // ---------- Kendi hâline bırakılınca ----------
+    const warmUp = () => { for (let i = 0; i < 3; i++) later(() => { S.press.t = 0.2; S.aL.t = S.aR.t = 2.5; }, i * 620, false), later(() => { S.press.t = -0.06; S.aL.t = S.aR.t = 1.1; }, i * 620 + 310, false); return 1950; };
     const ACTS = [
         () => { S.tilt.t = Math.random() < 0.5 ? 0.17 : -0.17; return 1100; },
         () => { S.aR.t = 1.9; S.amp.v = 1; api.notes(2); return 900; },
@@ -349,16 +389,18 @@ function build() {
     ];
     function act() {
         nextAct = now + 5 + Math.random() * 6;
-        const ms = ACTS[Math.floor(Math.random() * ACTS.length)]();
+        const ms = (outfit.warm && Math.random() < 0.6 ? warmUp : ACTS[Math.floor(Math.random() * ACTS.length)])();
         actUntil = now + ms / 1000 + 0.6;
         later(() => { S.press.t = flight ? S.press.t : 0; px = py = 0; if (!flight) aim(); }, ms, false);
     }
     function drawNotes(dt) {
+        if (me.at && P.sleep && !calm && now > nextNote) { nextNote = now + 1.5; const free = flying.find(f => f.at > 1.5 || f.at < -1); if (free) free.at = 0; }
         if (me.at && P.amp > 0.1 && !calm && now > nextNote) { nextNote = now + 0.55; api.notes(1); }
         for (const n of flying) {
             n.at += dt;
             const u = n.at / 1.5;
             n.m.visible = u >= 0 && u < 1;
+            if (n.m.visible && u < 0.06) { n.m.material.map = P.sleep ? sleepMap : noteMap; n.m.material.color.setHex(P.sleep ? 0xffffff : 0xf0a321); }
             if (!n.m.visible) continue;
             n.m.position.set(n.x + Math.sin(n.at * 4 + n.x * 9) * 0.13 + n.x * u * 0.9, 1.5 + u * 1.35, 0.3);
             n.m.rotation.z = Math.sin(n.at * 3 + n.x * 5) * 0.35;
@@ -368,11 +410,11 @@ function build() {
     }
     // ---------- Dost ----------
     const pals = new Map();
-    let pal = null, palSize = 0;
+    let pal = null, palSize = 0, palAt = null;
     function bring() {
         const want = me.friend?.kind || null;
         for (const [kind, p] of pals) if (p.group) p.group.visible = kind === want;
-        if (!want) { pal = null; return; }
+        if (!want) { pal = null; palAt = null; return; }
         if (!pals.has(want)) {
             pals.set(want, {});
             import('./friends.js').then(m => { const p = m.buildFriend(want); pals.set(want, p); scene.add(p.group); palSize = 0; if (me) bring(); wake(); }).catch(err => { pals.delete(want); console.warn('Dost çizilemedi:', err); });
@@ -386,7 +428,12 @@ function build() {
         const f = me.friend;
         palSize = calm || !palSize ? f.size * (calm ? 1 : 0.2) : palSize + (f.size - palSize) * Math.min(1, dt * 5);
         pal.update(dt, { grow: f.grow, mood: P.sleep ? 'sleep' : f.mood, calm, lookX: lx, lookY: ly });
-        pal.group.position.set((f.x - W / 2) / 100, (f.base - H / 2) / 100, f.z ?? 0.3);
+        // Yeri değişince Tını'nın ardından seke seke gider
+        if (!palAt || calm) palAt = { x: f.x, y: f.base };
+        const k = Math.min(1, dt * 6), dx = f.x - palAt.x, dy = f.base - palAt.y;
+        if (Math.hypot(dx, dy) > 30 && !pal.hopping) { pal.hopping = true; pal.do('hop'); } else if (Math.hypot(dx, dy) < 6) pal.hopping = false;
+        palAt.x += dx * k; palAt.y += dy * k;
+        pal.group.position.set((palAt.x - W / 2) / 100, (palAt.y - H / 2) / 100, f.z ?? 0.3);
         pal.group.scale.setScalar(Math.max(0.01, palSize / 100));
     }
     function draw() {
@@ -450,6 +497,7 @@ function build() {
         step(dt);
         if (flight) fly(Math.min(gap, 0.12));       // kare kaçsa da havada asılı kalmaz
         drawNotes(dt);
+        dress(dt, now);
         drawPal(dt);
         draw();
         // Zayıf ekran kartında çözünürlük düşürülür
@@ -469,7 +517,7 @@ function build() {
     const lost = (e) => { e.preventDefault(); failed = true; me?.host.classList.remove('is-live'); clearTini(); };
     canvas.addEventListener('webglcontextlost', lost);
     const api = {
-        aim, go,
+        aim, go, wake,
         gaze(x, y) { if (calm) return; px = clamp(x, -1, 1); py = clamp(y, -1, 1); wake(0.8); },
         pluck(v) { if (calm) return; S.amp.v = Math.max(S.amp.v, v); wake(0.6); },
         notes(n) { if (calm || !me?.at) return; flying.filter(f => f.at > 1.5 || f.at < -1).slice(0, n).forEach((f, i) => { f.at = -i * 0.16; }); wake(1.8); },
@@ -483,6 +531,7 @@ function build() {
             if (me) { me.host.classList.remove('is-live'); resized.unobserve(me.host); watched.unobserve(me.host); }
             me = next;
             flight = null;
+            palAt = null;
             S.press.t = 0;
             nextAct = now + 4;
             seen = true;
@@ -510,7 +559,7 @@ function build() {
             R.forceContextLoss();
         },
         friendDo(name) { pal?.do(name); wake(3); },
-        still() { jump(); lx = ly = now = 0; const was = calm; calm = true; drawPal(0); draw(); calm = was; return canvas; }
+        still() { jump(); dress(1, 0); lx = ly = now = 0; const was = calm; calm = true; drawPal(0); draw(); calm = was; return canvas; }
     };
     return api;
 }
