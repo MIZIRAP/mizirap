@@ -1,6 +1,7 @@
 // Tını: uygulamanın maskotu. Gövdesi bir mızrap, kulakları burgu, arasında üç tel; evi saz teknesi.
 // Tek çizici vardır, hangi ekran gösteriyorsa onun kutusuna taşınır: const t = mount(kutu, { pose: 'sit' }); t.state('think'); t.release().
 // 3B açılamazsa kutudaki durağan resim (assets/tini) görünür kalır. Yalnızca görününce yüklenir; ekranda değilken durur.
+import { soundContext } from "./pal-sound.js";
 import * as T from "./assets/vendor/three-lite.js";
 
 const calmQuery = matchMedia('(prefers-reduced-motion: reduce)');
@@ -78,12 +79,9 @@ function settle() {
 }
 
 // Tel sesi yalnızca dokununca çalar (Karplus-Strong)
-let audio = null;
 function note(volume) {
     try {
-        audio ||= new (window.AudioContext || window.webkitAudioContext)();
-        if (audio.state === 'suspended') audio.resume();
-        const rate = audio.sampleRate, size = Math.round(rate / [220, 247, 294, 330, 392][Math.floor(Math.random() * 5)]), ring = Float32Array.from({ length: size }, () => Math.random() * 2 - 1);
+        const audio = soundContext(), rate = audio.sampleRate, size = Math.round(rate / [220, 247, 294, 330, 392][Math.floor(Math.random() * 5)]), ring = Float32Array.from({ length: size }, () => Math.random() * 2 - 1);
         const buf = audio.createBuffer(1, Math.round(rate * 1.1), rate), out = buf.getChannelData(0);
         for (let i = 0; i < out.length; i++) { const a = i % size, v = ring[a]; out[i] = v * Math.min(1, (out.length - i) / 2000); ring[a] = (v + ring[(a + 1) % size]) * 0.4975; }
         const src = audio.createBufferSource(), gain = audio.createGain();

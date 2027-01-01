@@ -41,6 +41,7 @@ mountScreen(/* html */`
             <!-- Tını bütün sohbetin önünde dolaşır; yerini ai-chat.js findSeat söyler -->
             <div id="ai-tini-big" class="tini-host" aria-hidden="true"></div>
             <button type="button" id="ai-tini-tap" aria-label="Tını'ya dokun"></button>
+            <button type="button" id="ai-pal-tap" class="hidden" aria-label="Dostunu sev"></button>
 
             <!-- "Geri al" bildirimi sohbet açıkken burada durur (undo.js) -->
             <div id="ai-undo-slot"></div>

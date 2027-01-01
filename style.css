@@ -2362,7 +2362,9 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
    Tını boş sohbette teknesinden çıkar, konuşurken yanıtın altında durur, onay isterken kartın köşesine oturur (ai-chat.js findSeat) */
 #ai-chat-content {
     --on: #fff; --on-2: rgba(255, 255, 255, 0.78);
-    width: 100%; max-width: 560px; height: 100%; max-height: none; margin-bottom: var(--ai-kb-offset, 0px); border-radius: 0;
+    /* Üstte ince bir pay: yuvarlak köşelerin arkasında ana sayfa görünür */
+    --ai-top: calc(env(safe-area-inset-top, 0px) + 10px);
+    width: 100%; max-width: 560px; height: calc(100% - var(--ai-top)); max-height: none; margin-bottom: var(--ai-kb-offset, 0px); border-radius: 34px 34px 0 0;
     background: var(--deep-2); box-shadow: 0 -14px 50px rgba(0, 0, 0, 0.3);
 }
 #ai-chat-panel.is-open > #ai-chat-content { transition: transform 0.72s cubic-bezier(0.24, 0.9, 0.2, 1); }
@@ -2372,7 +2374,7 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
 #ai-chat-content::before { background: linear-gradient(180deg, var(--deep), var(--deep-2) 46%, color-mix(in srgb, var(--deep-2) 45%, var(--dawn)) 68%, var(--dawn) 88%); }
 #ai-chat-content::after { background: linear-gradient(180deg, var(--deep), var(--deep-2) 62%, var(--deep-2) calc(100% - 128px), var(--dawn) calc(100% - 20px)); opacity: 0; }
 #ai-chat-content:is(.has-talk, .is-low)::after { opacity: 1; }
-.ai-head { z-index: 3; position: relative; gap: 8px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 8px; }
+.ai-head { z-index: 3; position: relative; gap: 8px; padding: 14px 16px 8px; }
 .ai-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ai-head .mzr-titles { flex: 1; display: flex; }
 /* Ne yaptığını söyleyen hap; iş yokken ve Tını başlıktayken çekilir */
@@ -2565,9 +2567,12 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
 #ai-tini-big.is-flat::before { content: ''; position: absolute; left: calc(var(--tini-x) - var(--tini-s) * 1.56); top: calc(var(--tini-top) - var(--tini-s) * 2.96); width: calc(var(--tini-s) * 3.125); height: calc(var(--tini-s) * 3.125); background: url("assets/tini/stand.webp?v=20270101-1") center/contain no-repeat; transition: left 0.4s var(--spring), top 0.4s var(--spring); }
 #ai-tini-tap { --r: max(22px, var(--tini-s, 22px)); z-index: 3; position: absolute; left: calc(var(--tini-x, 50%) - var(--r)); top: calc(var(--tini-top, 0px) - var(--tini-s, 0px) * 1.18 - var(--r)); width: calc(var(--r) * 2); height: calc(var(--r) * 1.8); padding: 0; border: 0; border-radius: 50%; background: none; -webkit-tap-highlight-color: transparent; }
 
+#ai-pal-tap { z-index: 3; position: absolute; padding: 0; border: 0; border-radius: 50%; background: none; -webkit-tap-highlight-color: transparent; }
+#ai-pal-tap.hidden, .is-voice #ai-pal-tap { display: none; }
+
 /* Dinlerken: Tını öne gelir, sesin halkaları tellerinden yayılır; altta üç düğmeli küçük çubuk */
 .is-voice :is(#ai-chat-messages, #ai-quick-chips, #ai-ideas-btn, #ai-chat-clear-btn, #ai-tini-tap) { visibility: hidden; }
-#ai-voice-title { z-index: 2; position: absolute; top: calc(74px + env(safe-area-inset-top, 0px)); left: 22px; right: 22px; margin: 0; color: #fff; font-size: clamp(30px, 9.2vw, 38px); line-height: 1.12; font-weight: 300; letter-spacing: -0.04em; }
+#ai-voice-title { z-index: 2; position: absolute; top: 78px; left: 22px; right: 22px; margin: 0; color: #fff; font-size: clamp(30px, 9.2vw, 38px); line-height: 1.12; font-weight: 300; letter-spacing: -0.04em; }
 #ai-voice-rings { display: none; z-index: 1; position: absolute; left: var(--tini-x); top: calc(var(--tini-top) - var(--tini-s) * 2.5); width: 0; height: 0; pointer-events: none; }
 .is-voice #ai-voice-rings { display: block; }
 #ai-voice-rings i { position: absolute; left: 0; top: 0; width: calc(var(--tini-s) * 1.5); height: calc(var(--tini-s) * 1.5); translate: -50% -50%; border-radius: 50%; background: rgba(255, 255, 255, 0.09); scale: calc(0.8 + var(--level, 0) * 0.5); transition: scale 0.14s ease-out; }

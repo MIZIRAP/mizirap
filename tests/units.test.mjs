@@ -106,6 +106,10 @@ test('sohbet kartı: sayılar kayıtlardan', async () => {
     const month = composeCard('spendmonth', { txs, categories: [{ id: 'a', name: 'Market' }] }, now, money);
     assert.deepEqual([month.value, month.rows.map(r => `${r.name} ${r.text}`)], ['150.3 TL', ['Market 100.1 TL', 'Diğer 50.2 TL']]);
 });
+test('her dostun sesi var', async () => {
+    const { KINDS } = await import('../pals-core.js'), { hasVoice } = await import('../pal-sound.js');
+    assert.deepEqual(Object.keys(KINDS).filter(k => !hasVoice(k)), []);
+});
 test('Tını günün hâline bürünür', async () => {
     const { dayLook } = await import('../tini-day.js'), q = (id, done) => ({ id, done });
     assert.equal(dayLook({ quests: [q('water', true), q('move', true), q('sleep', true)] }).wear, 'crown');

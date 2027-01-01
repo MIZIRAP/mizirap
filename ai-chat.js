@@ -132,6 +132,14 @@ function palBeside(at) {
     const x = Math.max(half + 8, at.x - (at.at === 'bowl' ? at.s * 1.15 + half * 0.5 : at.s * 1.35 + half));
     return { ...f, x, base: at.at === 'bowl' ? at.base - (at.s > 66 ? 10 : 2) : at.base - 6, z: at.at === 'bowl' ? 1.7 : 0.4 };
 }
+/** Dostu çizer, dokunma alanını üstüne koyar */
+function showPal(f) {
+    const tap = $id('ai-pal-tap'), r = f ? Math.max(24, f.size * 1.3) : 0;
+    tini.friend(f);
+    tap.classList.toggle('hidden', !f || !tini.live);
+    if (f) tap.style.cssText = `left:${f.x - r}px;top:${chatContent.clientHeight - f.base - r * 1.8}px;width:${r * 2}px;height:${r * 1.8}px`;
+}
+$id('ai-pal-tap').onclick = () => { tini?.friendDo('love'); pals?.speak(); };
 const watchRoom = oncePerFrame(() => placeTini());
 new MutationObserver(watchRoom).observe(chatMessages, { childList: true, subtree: true, characterData: true });
 new ResizeObserver(watchRoom).observe(chatMessages);
@@ -149,12 +157,12 @@ function placeTini() {
     seat = next;
     chatContent.classList.toggle('at-head', next.at === 'head');
     for (const [k, v] of [['x', next.x], ['top', chatContent.clientHeight - next.base], ['s', next.s]]) chatContent.style.setProperty(`--tini-${k}`, `${Math.round(v * 10) / 10}px`);
-    if (tini) { tini.pose(next.pose); tini.spot({ x: next.x, base: next.base, s: next.s }); tini.friend(palBeside(next)); return; }
+    if (tini) { tini.pose(next.pose); tini.spot({ x: next.x, base: next.base, s: next.s }); showPal(palBeside(next)); return; }
     if (!tiniModule) return;
     tini = tiniModule.mount(tiniHost, { pose: next.pose });
     tini.state(POSE_OF[mood] || mood);
     tiniHost.classList.toggle('is-flat', !tini.live);
-    tini.friend(palBeside(next));
+    showPal(palBeside(next));
     // Boş sohbette teknesinden çıkar, sürende sağdan zıplayarak gelir
     if (next.at === 'bowl') { tini.spot({ x: next.x, base: next.base, s: next.s }); if (next.pose === 'bowl') tini.hatch(); }
     else tini.spot({ x: next.x, base: next.base, s: next.s }, { x: chatContent.clientWidth + next.s * 1.6, base: next.base + 30, s: next.s });
@@ -507,8 +515,8 @@ function _syncAiChatViewport() {
         chatContent.style.setProperty('--ai-kb-offset', `${bottomOffset}px`);
         document.body.style.setProperty('--ai-kb-offset', `${bottomOffset}px`);   // "Geri al" klavyenin üstünde kalsın
 
-        // Çentik payı başlığın kendi iç boşluğundadır
-        chatContent.style.height = `${Math.round(vvHeight)}px`;
+        // Üstteki pay (--ai-top) klavye açıkken de kalır
+        chatContent.style.height = `calc(${Math.round(vvHeight)}px - var(--ai-top))`;
 
         // Klavye yeni açıldığında en son mesaj görünür kalsın (kullanıcı kaydırırken zorlama yapma)
         if (!wasKeyboardOpen && chatMessages) {

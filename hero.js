@@ -3,6 +3,7 @@
 import { fetchSharedProfile } from "./sharedState.js";
 import { canRecord } from "./voice.js";
 import { dayLook } from "./tini-day.js";
+import { palSound } from "./pal-sound.js";
 
 const $ = (id) => document.getElementById(id);
 let tini = null, hero = null, auth = null, name = '', bound = false, token = 0, authToken = 0, pals = null, shape = null, leave = null, friends = null;
@@ -93,6 +94,7 @@ function bind() {
     $('hero-mic').addEventListener('click', () => ask(true));
     $('hero-mic').classList.toggle('hidden', !canRecord());
     $('hero-tap').addEventListener('click', () => { if (hero?.live) tini.tapTini(); else ask(false); });
+    $('hero-pal').addEventListener('click', () => { const p = pal(); if (p) palSound(p.kind, { grow: p.grow, quiet: sleepy() }); });     // ekranını nav-tab açar
     document.addEventListener('mizirap:questsChanged', (e) => { quests = e.detail || []; paintDay(); });
     new ResizeObserver(place).observe($('hero-tini'));
     // Yeni kayıt girilince sevinirler

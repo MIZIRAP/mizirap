@@ -1,5 +1,6 @@
 // Dostlar: Tını'nın yanındaki canlılar. Ekran, ana sayfadaki dost, besleme, sevme, sahiplenme ve asistanın kullandığı işler.
 // Mama ve sevgiyi biten görevler verir (quests.js), kurallar pals-core.js, çizim friends.js dosyasındadır.
+import { palSound } from "./pal-sound.js";
 import { db } from "./firebase-config.js";
 import { doc, getDoc, increment, onSnapshot, serverTimestamp, setDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { escapeHtml, foldText, formatLocalDateYMD, settleSave } from "./utils.js";
@@ -76,6 +77,12 @@ export async function palSummary(uid) {
     return `${rows.length ? rows.join('. ') : 'Henüz dost yok'}. Mama ${all.food}, sevgi ${all.love}. Her mama ${FEED}, her sevgi ${LOVE} puan büyütür; ikisi de yalnızca biten günlük görevlerden gelir.${free.length ? ` Sahiplenilebilir: ${free.map(id => KINDS[id].name).join(', ')}.` : ''}${next ? ` Sıradaki: ${KINDS[next[0]].name}, ${next[1]} görev sonra.` : ''}`;
 }
 
+/** Dostu konuşturur; id verilmezse seçili olan. Henüz sahiplenilmemiş dost yavru sesiyle duyulur */
+export function speak(id = pals?.active, wait = 0) {
+    const mine = pals?.list[id], hour = new Date().getHours();
+    if (id) palSound(id, { grow: mine ? growth(mine.points).grow : 0, quiet: hour >= 23 || hour < 5, wait });
+}
+
 // ---------- Ekran ----------
 function paint() {
     if (!visible('view-pals') || !pals) return;
@@ -145,11 +152,12 @@ async function care(what) {
     if (!have) {
         $('pal-mood').textContent = what === 'food' ? 'Mama bitti. Bir görev bitir, yenisi gelsin.' : 'Sevgi bitti. Bir görev bitir, yenisi gelsin.';
         // Hakkı kalmasa da okşanınca sevinir; yalnızca büyümez
-        if (what === 'love') stage?.friendDo('love');
+        if (what === 'love') { stage?.friendDo('love'); speak(); }
         return;
     }
     stage?.friendDo(what === 'food' ? 'eat' : 'love');
     if (what === 'love') hearts('favorite', 7); else setTimeout(() => hearts('favorite', 3), 1300);
+    speak(pals.active, what === 'food' ? 1.3 : 0);      // yerken değil, doyunca
     navigator.vibrate?.(12);
     try { await carePal(currentUid, what); } catch (err) { $('pal-mood').textContent = err.message; }
 }
@@ -189,6 +197,7 @@ export async function initPals(uid) {
             else if (b.dataset.view) { history.pushState({ view: b.dataset.view }, '', `?view=${b.dataset.view}`); window.showView(b.dataset.view); }
             else if (b.dataset.pal) {
                 const id = b.dataset.pal;
+                speak(id);
                 if (pals.list[id]) { if (id !== pals.active) changePal(currentUid, { name: pals.list[id].name, show: true }).catch(err => alert(err.message)); $('view-pals').scrollIntoView({ block: 'start' }); }
                 else if (canAdopt(pals, id).ok) askName(id, true);
                 else $('pal-mood').textContent = `${KINDS[id].name} için ${canAdopt(pals, id).left} görev daha bitir.`;
