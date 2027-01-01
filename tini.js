@@ -15,6 +15,7 @@ const POSES = {
     bowl: { bowl: 1, x: 0.44, y: 0.585, s: 0.275, armL: 1.9, armR: 1.9, mouth: 0.7 },
     stand: { y: 0.57, s: 0.32, feet: 1, armL: 0.55, armR: 0.55 },
     perch: { feet: 1, idle: 1, armL: 0.3, armR: 0.3 },      // yerini spot() söyler: sohbette çubuğun üstü ya da başlık
+    show: { feet: 1, idle: 1, armL: 0.35, armR: 1.35, mouth: 0.5 },      // grafik kartının üstünde, onu gösterir
     seat: { sit: 1, top: 1.8, idle: 1, armL: 0.35, armR: 0.35 },      // onay kartının köşesi
     near: { y: 0.58, s: 0.2, feet: 1, armL: 0.5, armR: 0.5 },
     side: { px: 1, s: 41, x: 0.175, edge: 1, base: 30, feet: 1, armL: 0.5, armR: 0.5 }

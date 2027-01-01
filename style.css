@@ -2485,6 +2485,45 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
 :is([data-kind="gone"], [data-kind="fail"]) .material-symbols-rounded { animation-name: slip-shake; animation-duration: 0.5s; }
 @keyframes slip-shake { 20% { translate: -4px 0; } 45% { translate: 4px 0; } 70% { translate: -2px 0; } }
 
+/* Grafik kartı (ai-cards.js): yanıtın altından yükselir, çubuklar sırayla büyür; güncel kartın üstünde Tını durur */
+.ai-chart { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; padding: 16px 18px; border-radius: 26px; background: var(--card); color: var(--label); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); transition: margin-top 0.3s var(--ease-out); animation: ai-card 0.6s var(--spring) backwards !important; }
+.ai-chart.is-stage { margin-top: 104px; }
+.ch-head { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 19px; color: var(--label-2); }
+.ch-value { margin-top: -10px; font-size: 32px; line-height: 38px; font-weight: 400; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.ch-bars { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.ch-bars button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--label-2); }
+.ch-bars button > span { display: flex; align-items: flex-end; width: 74%; height: 92px; }
+.ch-bars i { width: 100%; border-radius: 8px; background: color-mix(in srgb, var(--label) 16%, var(--card)); transform-origin: 50% 100%; transition: background-color 0.2s ease; animation: ch-grow 0.6s var(--spring) calc(0.3s + var(--i) * 55ms) backwards; }
+@keyframes ch-grow { from { scale: 1 0; } }
+.ch-bars b { font-size: 12px; line-height: 16px; font-weight: 500; }
+.ch-bars [aria-pressed="true"] { color: var(--label); }
+.ch-bars [aria-pressed="true"] b { font-weight: 700; }
+.ch-bars [aria-pressed="true"] i { background: linear-gradient(180deg, color-mix(in srgb, var(--c) 62%, #fff), var(--c)); }
+.ch-goal { position: absolute; left: 0; right: 0; top: calc(92px * (1 - var(--at))); border-top: 1.5px dashed color-mix(in srgb, var(--label) 30%, transparent); pointer-events: none; }
+.ch-rings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ch-rings > div { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.ch-rings svg { width: 76px; height: 76px; fill: none; stroke: var(--fill); stroke-width: 8; rotate: -90deg; }
+.ch-arc { stroke: var(--c); stroke-linecap: round; animation: ch-arc 0.9s var(--spring) calc(0.3s + var(--i) * 0.12s) backwards; }
+.ch-arc[hidden] { display: none; }
+@keyframes ch-arc { from { stroke-dasharray: 0 100; } }
+.ch-rings em { position: absolute; top: 28px; font-size: 15px; line-height: 20px; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ch-rings b { margin-top: 6px; font-size: 14px; line-height: 19px; }
+.ch-rings small, .ch-tiles small { font-size: 12px; line-height: 16px; color: var(--label-2); }
+.ch-rows { display: flex; flex-direction: column; gap: 11px; margin: 0; padding: 0; list-style: none; }
+.ch-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; font-size: 15px; line-height: 20px; }
+.ch-rows li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-rows b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ch-rows li > i { grid-column: 1 / -1; height: 7px; overflow: hidden; border-radius: 4px; background: var(--fill); }
+.ch-rows i i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 62%, #fff)); transform-origin: 0 50%; animation: tr-fill 0.6s var(--spring) calc(0.3s + var(--i) * 70ms) backwards; }
+.ch-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ch-tiles > div { min-width: 0; padding: 11px 13px; border-radius: 16px; background: color-mix(in srgb, var(--c) 11%, var(--card)); animation: ai-in 0.4s var(--ease-out) calc(0.25s + var(--i) * 70ms) backwards; }
+.ch-tiles b { display: block; font-size: 21px; line-height: 27px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ai-chart .tr-box { margin-top: 14px; }
+.ch-acts { display: flex; gap: 10px; margin-top: 2px; }
+.ch-acts button { flex: 1; min-height: 46px; padding: 0 12px; border: 0; border-radius: 23px; background: color-mix(in srgb, var(--label) 7%, var(--card)); color: var(--label); font-size: 15px; font-weight: 600; transition: scale 0.12s ease; }
+.ch-acts button:active { scale: 0.96; }
+.ch-acts [data-open] { background: var(--label); color: var(--card); }
+
 /* Kelimeler bulanıktan netleşir (gölgeyle: yazıyı tek tek bulanıklaştırmak telefonu yorar) */
 .ai-word { animation: ai-word 0.42s ease-out both; }
 @keyframes ai-word { from { color: transparent; text-shadow: 0 0 14px rgba(255, 255, 255, 0.55); } 55% { color: rgba(255, 255, 255, 0.35); text-shadow: 0 0 7px rgba(255, 255, 255, 0.5); } }
@@ -2547,6 +2586,7 @@ html.is-theming :is(*, *::before, *::after):not(body, #app-container) { transiti
 @media (prefers-reduced-motion: reduce) {
     #ai-chat-messages > *, .ai-ask { animation: none !important; }
     #ai-tini-big.is-flat::before, #ai-voice-rings i { transition: none !important; }
+    .ai-chart, .ai-chart * { animation: none !important; transition: none !important; }
     :is(.ai-word, .ai-idea, .ai-slip *, .ai-strings path, #ai-chat-form, #ai-voice-bar, #ai-image-preview, #ai-chat-form button, #ai-tini-status), #ai-tini-status::before { animation: none !important; }
 }
 

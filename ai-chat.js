@@ -9,13 +9,14 @@ import { EDIT_FIELDS, buildEditor, callValidationError, describeCall, editableFi
 import { buildAiContext, invalidateAiContextCache, setContextUser } from "./ai-context.js";
 import { aiTools } from "./ai-declarations.js";
 import { formatAiMarkdown } from "./ai-markdown.js";
+import { drawCard, loadCard } from "./ai-cards.js";
 import { clear, glide, melt, morph, reveal, rise, settleWords, slip, sweep, throwSlip } from "./ai-motion.js";
 import { helloFor } from "./hero.js";
 import { habitAsked, nextHabit } from "./ai-habits.js";
 import { systemInstruction } from "./ai-prompt.js";
 import { hasUnknownFood, provenSources } from "./food-ref.js";
 import { portionsOf } from "./food-portions.js";
-import { groupOfTool, isHard, pickGroups, pickRules, pickTools, quickCall } from "./ai-router.js";
+import { groupOfTool, isHard, pickCard, pickGroups, pickRules, pickTools, quickCall } from "./ai-router.js";
 import { readStream } from "./ai-stream.js";
 import { AI_NOTES, SCREENS, extraTools } from "./ai-tools.js";
 import { closeSheet, isSheetOpen, openSheet, showConfirm } from "./sheet.js";
@@ -110,6 +111,8 @@ function findSeat() {
     }
     const card = $id('pending-func-card')?.querySelector('.ai-card'), edge = card && card.getBoundingClientRect().top - box.top;
     if (card && edge - 104 > headEnd - 12 && edge < H - base - 20) return { at: 'card', pose: 'seat', x: W - (slim ? 66 : 74), base: H - edge - 3, s: 36 };
+    const chart = WORKING.includes(mood) ? null : chatMessages.querySelector('.ai-chart.is-stage'), rim = chart && chart.getBoundingClientRect().top - box.top;
+    if (chart && !card && rim - 92 > headEnd - 8 && rim < H - base - 60) return { at: 'card', pose: 'show', x: W / 2, base: H - rim + 4, s: 31 };
     const wait = $id('ai-chat-loading'), room = roomLeft() + (wait ? Math.max(0, wait.offsetHeight - 30 - wait.querySelector('ul').offsetHeight) : 0), least = 34;
     if (chatHistory.length && !card && (WORKING.includes(mood) || room > least * (seat?.at === 'bar' ? 3.1 : 3.9))) return { at: 'bar', pose: 'perch', x: W / 2, base: base + 6, s: Math.max(least, Math.min(room / 3.3, 62)) };
     return { at: 'head', pose: 'perch', x: W / 2, base: H - headEnd + 8, s: slim ? 13 : 15 };
@@ -148,7 +151,7 @@ function showTini() {
 function hideTini() { clearTimeout(seatTimer); tini?.release(); tini = null; seat = null; tiniModule = null; }
 tiniTap.onclick = () => tiniModule?.tapTini();
 // Kart kayınca üstündeki Tını da onunla gider
-chatMessages.addEventListener('scroll', () => { if (seat?.at === 'card' || $id('pending-func-card')) watchRoom(); }, { passive: true });
+chatMessages.addEventListener('scroll', () => { if (seat?.at === 'card' || $id('pending-func-card') || chatMessages.querySelector('.ai-chart.is-stage')) watchRoom(); }, { passive: true });
 // Yazarken yazdığına bakar, telleri hafifçe titrer
 chatInput.addEventListener('input', () => { tini?.look(-0.9, 0.8); tini?.pluck(0.45); });
 /** Kayıt fişlerinin çıktığı yer: Tını'nın karnı */
@@ -188,6 +191,25 @@ function addSlip(info, { into = null, order = 0 } = {}) {
     if (info.kind !== 'fail') { tini?.hop(); tini?.notes(3); }
     glide(chatMessages);
     return el;
+}
+// ---------- Grafik kartı ----------
+// Kayıtlar soru gönderilince okunmaya başlar, kart yanıtın kelimeleri biterken altına gelir
+let nextCard = null;
+function showCard(wait) {
+    const loading = nextCard, epoch = chatEpoch;
+    nextCard = null;
+    if (!loading) return;
+    Promise.all([loading, new Promise(r => setTimeout(r, wait))]).then(([card]) => {
+        if (!card || epoch !== chatEpoch || _isRequestInFlight || pendingFunctionCalls.length) return;
+        const el = drawCard(card, {
+            onAsk: (text) => window.fillAiPrompt(text, true),
+            onOpen: (view) => { window.toggleAiChatPanel(); history.pushState({ view }, '', `?view=${view}`); window.showView(view); }
+        });
+        chatMessages.append(el);
+        // Üstünde Tını'nın duracağı yer, ekran yetiyorsa açılır
+        el.classList.toggle('is-stage', chatMessages.clientHeight > el.offsetHeight + 190);
+        glide(chatMessages);
+    });
 }
 function addStep(call, ok) {
     const [icon, text] = isReadOnlyAiToolCall(call) ? LOOKED[groupOfTool(call.name)] || ['search', 'Kayıtlarına baktım'] : [ok ? 'check' : 'error', describeCall(call).replace(/^[^\p{L}\p{N}]+/u, '').split('\n')[0].slice(0, 90)];
@@ -832,6 +854,7 @@ function appendMessage(role, text, isWarning = false, imageUrl = null) {
 function say(role, text, { warning = false, image = null } = {}) {
     dropHello();
     chatMessages.querySelectorAll('.is-asking').forEach(q => q.classList.remove('is-asking'));
+    if (role === 'user') chatMessages.querySelectorAll('.is-stage').forEach(c => c.classList.remove('is-stage'));
     if (role === 'user') chatMessages.querySelectorAll('.ai-say.is-big').forEach(a => a.classList.remove('is-big'));      // iri yazı yalnızca güncel yanıtta
     const el = appendMessage(role, text, warning, image);
     if (role === 'user') {
@@ -1186,6 +1209,8 @@ window.sendAiMessage = async function() {
 
     // Add user message to UI
     steps = [];
+    const cardId = hasImage ? null : pickCard(rawText);
+    nextCard = cardId ? loadCard(currentUid, cardId) : null;
     say('user', displayText, { image: imgUrl });
     chatInput.value = '';
     window.clearAiPendingImage();
@@ -1259,9 +1284,10 @@ async function runModelTurn() {
             // Modelin çağrısı geçmişe olduğu gibi eklenir (Gemini şartı)
             chatHistory.push({ role: "model", parts: candidate.content.parts });
             if (runsWithoutApproval(pendingFunctionCalls)) window.confirmFunctionCall(true);
-            else showFunctionConfirmation(pendingFunctionCalls);
+            else { nextCard = null; showFunctionConfirmation(pendingFunctionCalls); }
         } else if (text) {
             const talking = live.finish(text);
+            showCard(talking * 0.7);
             // Kelimeler bitene kadar konuşur
             if (!talking) setMood('idle');
             else { setMood('answer'); moodTimer = setTimeout(() => { if (epoch === chatEpoch && mood === 'answer') setMood('idle'); }, talking); }

@@ -108,6 +108,26 @@ const HARD = /\b(degerlendir|analiz|karsilastir|strateji|detayli|ayrintili|karne
 /** Düşünme isteyen iş mi; kısa kayıtlar ve sorular hızlı modelde kalır */
 export function isHard(text) { const t = foldText(text); return HARD.test(t) || t.length > 280; }
 
+// ---------- Yanıtın altındaki grafik kartı ----------
+const CARD_TOPICS = {
+    water: /\bsu(yu|yum|yumu|ya|dan)?\b/, food: /\b(kalori|kcal|protein|makro|beslen|yedikler)/, spend: /\b(harca|gider(im|ler)|para(m|mi|yi)?\b|masraf)/, sleep: /\b(uyku|uyudu|uyumus)/, weight: /\b(kilom|kilomu|kilo (ver|al|degis|grafi)|tarti)/,
+    workout: /\b(antrenman|spor)/, reading: /\b(sayfa|okudum|okumus|okuma duzen)/
+};
+/** Durum sorusuna uyan kart (ai-cards.js) ya da null. Kayıt, plan, öneri ve kartın göstermediği dönem soruları kartsız kalır */
+export function pickCard(text) {
+    const t = foldText(text);
+    if (t.length > 140 || /\b(ekle|kaydet|sil|hatirlat|planla|hazirla|olustur|degistir|duzelt|baslat|ac)\b|\b(dun|gecen|onceki|evvelki|yarin|gelecek|yillik|yil|son (iki|uc|alti|\d+) (ay|hafta)|ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)\b|liste|market|kitap oner|ne demek|neden|nicin|kac (kalori|kcal|protein) (var|eder|yakar)/.test(t)) return null;
+    if (!/\?|\b(nasil\w*|ne kadar|kac|goster\w*|ozet\w*|grafi\w*|durum\w*|toplam\w*|en cok|neye|nereye|ortalama\w*|kaldi|kalan|ne yesem)\b/.test(t)) return null;
+    const found = Object.keys(CARD_TOPICS).filter(k => CARD_TOPICS[k].test(t)), month = /\b(bu ay|ayin|aylik)\b/.test(t), all = /\bhafta(m|lik|mi|yi)?\b/.test(t);
+    if (!found.length) return /\b(bugun nasil\w*|gunum nasil|nasil gidiyorum|bugunum nasil|bugunku durum\w*)/.test(t) ? 'today' : all && /nasil|ozet|goster|durum/.test(t) ? 'week' : null;
+    if (found.every(k => k === 'water' || k === 'food') && (found.length > 1 || /ne yesem/.test(t))) return all || month ? null : 'today';
+    if (found.length > 1) return null;
+    // 'Muz kaç kalori?' besini sorar, günü değil
+    if (found[0] === 'food' && /\bkac\b/.test(t) && !/(aldim|yedim|kaldi|kalorim|hedef)/.test(t)) return null;
+    if (found[0] === 'spend') return all || /\bbugun\b/.test(t) ? 'spendweek' : 'spendmonth';
+    return month && found[0] !== 'weight' ? null : found[0];
+}
+
 // ---------- Anında yapılan basit kayıtlar ----------
 const number = (s) => Number(s.replace(',', '.'));
 const clock = (s) => { const m = /^(\d{1,2})[:.](\d{2})$/.exec(s); return m && m[1] < 24 && m[2] < 60 ? `${m[1].padStart(2, '0')}:${m[2]}` : null; };

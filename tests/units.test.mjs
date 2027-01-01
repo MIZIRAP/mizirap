@@ -85,6 +85,27 @@ test('sabah özeti: ödev ve yedek satırı', async () => {
     assert.match(text, /Sunum: yarın teslim/);
     assert.match(text, /Son yedeğin 89 günlük/);
 });
+test('sohbet kartı: durum sorusunda çıkar, kayıt ve geçmiş dönemde çıkmaz', async () => {
+    const { pickCard } = await import('../ai-router.js');
+    const cases = {
+        'Bugün nasıl gidiyorum? Kalan kalori, protein ve suyu söyle': 'today', 'Kalan kalorime ve proteinime göre akşama ne yesem?': 'today', 'bugün nasılım?': 'today', 'Bu haftam nasıl geçti?': 'week',
+        'bu hafta ne kadar su içtim?': 'water', 'kalorim nasıl gidiyor': 'food', 'Bu ay en çok neye harcadım?': 'spendmonth', 'bu hafta ne kadar harcadım': 'spendweek', 'uykum nasıl?': 'sleep', 'kilom nasıl değişti?': 'weight',
+        'bu hafta kaç antrenman yaptım?': 'workout', 'sporum nasıl gidiyor': 'workout', 'kaç sayfa okudum?': 'reading',
+        '250 ml su içtim': null, '120 lira kahve aldım': null, 'geçen ay ne kadar harcadım?': null, 'muz kaç kalori?': null, 'Bana hatırlat: su iç': null, 'Okuma hızım nasıl gidiyor?': null, 'merhaba': null, 'Alışveriş listemde ne var?': null,
+        'Son iki ayıma bak: sporum, beslenmem, suyum ve harcamam arasında nasıl bir bağ var?': null
+    };
+    for (const [q, want] of Object.entries(cases)) assert.equal(pickCard(q), want, q);
+});
+test('sohbet kartı: sayılar kayıtlardan', async () => {
+    const { composeCard } = await import('../ai-cards.js');
+    const now = at('2026-12-29'), money = (v) => `${v} TL`;
+    const water = composeCard('water', { days: [{ day: '2026-12-29', waterAmount: 1250 }, { day: '2026-12-28', waterAmount: 2000 }], water: { dailyGoal: 2500 } }, now, money);
+    assert.deepEqual([water.bars.length, water.bars.at(-1).text, water.bars.at(-2).name, water.goal], [7, '1,25 L', 'Dün', 2500]);
+    assert.equal(composeCard('water', { days: [], water: {} }, now, money), null);
+    const txs = [{ dateStr: '2026-12-02', amount: 100.1, categoryId: 'a' }, { dateStr: '2026-12-29', amount: 50.2, categoryId: 'b' }, { dateStr: '2026-12-29', amount: 900, type: 'income' }, { dateStr: '2026-11-30', amount: 70, categoryId: 'a' }];
+    const month = composeCard('spendmonth', { txs, categories: [{ id: 'a', name: 'Market' }] }, now, money);
+    assert.deepEqual([month.value, month.rows.map(r => `${r.name} ${r.text}`)], ['150.3 TL', ['Market 100.1 TL', 'Diğer 50.2 TL']]);
+});
 test('özet kartı: kapatılınca o gün bir daha çıkmaz, ertesi gün çıkar', async () => {
     const { closedToday } = await import('../brief.js');
     const evening = new Date('2026-12-29T19:00:00');
