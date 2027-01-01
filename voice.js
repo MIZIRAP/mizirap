@@ -10,16 +10,17 @@ export async function startRecording() {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     const release = () => stream.getTracks().forEach(t => t.stop());
     try {
-        const recorder = new MediaRecorder(stream);
+        const recorder = new MediaRecorder(stream), level = levelOf(stream);
         const chunks = [];
         const stopped = new Promise(done => {
             recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-            recorder.onstop = () => { release(); done(); };
+            recorder.onstop = () => { level.stop(); release(); done(); };
         });
         recorder.start();
         const stop = () => { if (recorder.state !== 'inactive') recorder.stop(); return stopped; };
         return {
             stopped,
+            level: level.read,
             cancel: stop,
             async finish() {
                 await stop();
@@ -30,6 +31,19 @@ export async function startRecording() {
         release();
         throw err;
     }
+}
+
+/** O anki ses düzeyi (0-1). Ölçülemezse 0 döner, kaydı etkilemez */
+function levelOf(stream) {
+    try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)(), meter = ctx.createAnalyser(), data = new Uint8Array(256);
+        meter.fftSize = 256;
+        ctx.createMediaStreamSource(stream).connect(meter);
+        return {
+            read() { meter.getByteTimeDomainData(data); return Math.min(1, data.reduce((m, v) => Math.max(m, Math.abs(v - 128)), 0) / 60); },
+            stop() { ctx.close().catch(() => {}); }
+        };
+    } catch { return { read: () => 0, stop() {} }; }
 }
 
 async function toWav(blob) {

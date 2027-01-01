@@ -8,6 +8,7 @@ import { shouldAutoStartTour } from "./tourCore.js";
 import { fetchSharedProfile, updateSharedProfile } from "./sharedState.js";
 import { registerFirestoreListener } from "./listenerManager.js";
 import { openSheet, closeSheet } from "./sheet.js";
+import { clearHero, paintHero, startHero } from "./hero.js";
 
 // Silinen kaydı günün özetinden düşer. Özet bu kaydı içermiyorsa (alan yok ya da küçük) eksiye düşmesin diye
 // günün kalan kayıtlarından fark hesaplanıp increment ile yazılır; böylece o sırada eklenen başka kayıt ezilmez.
@@ -69,6 +70,7 @@ export async function initDashboard(uid) {
     currentUid = uid;
 
     // Kayıtlı özet cihazdaki önbellekten hemen çizilir; aşağıdaki ağ okumaları ekranı bekletmez
+    startHero(uid);
     startDashboardListener(uid);
     initWidgetSorting(uid);
     startGamesBox(uid);
@@ -331,6 +333,7 @@ export function clearDashboard() {
     _onboardingLoading = false;
     _tourAutoTriggered = false;
     hideOnboardingSlot();
+    clearHero();
     currentDashboardData = {
         waterAmount: 0,
         waterGoal: 2000,
@@ -464,6 +467,8 @@ function renderDashboard() {
             dashMoviesText.innerHTML = '<b>Film ya da dizi ekle</b><small>İzlenen bir şey yok</small>';
         }
     }
+
+    paintHero(currentDashboardData);
 
     // Spor
     const statWorkout = document.getElementById("stat-workout-split");

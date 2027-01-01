@@ -15,6 +15,9 @@ export const CASES = [
     ['İngilizce konuşma pratiği yapalım', 'get_english_progress'], ['ingilizce ders açalım', 'start_english_lesson'], ['sustainable kelimesini ekle', 'add_english_words'], ['günlük ingilizce hedefimi 30 dakika yap', 'set_english_plan'], ['charter party kelime olarak ne demek', 'search_english_words'],
     ['yarın 9\'da dişçiyi hatırlat', 'add_reminder'], ['hatırlatıcılarımı göster', 'list_reminders'], ['dişçi hatırlatmasını 10\'a al', 'update_reminder'], ['alarmı sil', 'delete_reminder'],
     ['Bu haftam nasıl geçti?', 'get_weekly_overview'], ['bu ayım nasıl geçti', 'get_monthly_report'], ['aralık karnemi değerlendir', 'get_monthly_report'], ['Son iki ayıma bak: sporum, beslenmem, suyum ve harcamam arasında nasıl bir bağ var?', 'get_connections'], ['az uyuduğum günlerde daha mı çok yiyorum', 'get_body_history'],
+    ['az önce sildiğimi geri al', 'undo_last'], ['dişçi diye bir şey yazmıştım, nerede', 'search_records'], ['tatil birikim hedefimi sil', 'delete_savings_goal'],
+    ['dünkü antrenmanı sil', 'delete_workout'], ['bench press ilerlememi sil', 'delete_exercise_progress'], ['100 şınav programını sıfırla', 'reset_challenge'], ['dünkü uyku kaydımı sil', 'delete_body_record'],
+    ['sayacı durdur', 'control_focus'], ['son odak çalışmamı sil', 'delete_focus_session'], ['günlük görevlerden uykuyu kapat', 'set_daily_quests'], ['bu yıl 30 kitap okumak istiyorum', 'set_book_goal'], ['altını çizdiğim yerleri göster', 'get_book_marks'], ['şifremi değiştirmek istiyorum', 'open_profile_section'],
     ['sudoku açar mısın', 'start_game'], ['oyun rekorlarım neler', 'get_game_records'], ['karanlık temaya geç', 'set_theme'], ['finans ekranını aç', 'open_screen'], ['laktozsuz besleniyorum bunu unutma', 'remember_note'], ['akşama ne yesem', 'get_day_details']
 ];
 // Modele sormadan yapılanlar ve modele kalması gerekenler (null)

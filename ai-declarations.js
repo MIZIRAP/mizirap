@@ -465,12 +465,12 @@ export const aiTools = [{
         },
         {
             name: "log_med_dose",
-            description: "Bir ilaç, takviye veya vitamin dozunu 'taken' (alındı), 'snoozed' (15 dk ertelendi) veya 'skipped' (atlandı) olarak işaretler. Alındı işaretlenince varsa stok otomatik 1 azalır.",
+            description: "Bir ilaç, takviye veya vitamin dozunu 'taken' (alındı), 'snoozed' (15 dk ertelendi) veya 'skipped' (atlandı) olarak işaretler, 'pending' ile yanlış işareti kaldırır. Alındı işaretlenince varsa stok otomatik 1 azalır.",
             parameters: {
                 type: "OBJECT",
                 properties: {
                     name: { type: "STRING", description: "Ürün adı (örn. 'D3 Vitamini', 'Magnezyum')" },
-                    status: { type: "STRING", enum: ["taken", "snoozed", "skipped"], description: "Doz durumu: 'taken' (alındı), 'snoozed' (ertele), 'skipped' (atla)" },
+                    status: { type: "STRING", enum: ["taken", "snoozed", "skipped", "pending"], description: "Doz durumu: 'taken' (alındı), 'snoozed' (ertele), 'skipped' (atla), 'pending' (işareti kaldır)" },
                     time: { type: "STRING", description: "Opsiyonel planlı saat (HH:MM). Birden fazla saati varsa ayırt etmek için." },
                     dateStr: { type: "STRING", description: "Opsiyonel tarih (YYYY-MM-DD). Varsayılan bugün." }
                 },

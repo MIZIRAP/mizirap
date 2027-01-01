@@ -2,6 +2,7 @@ import { auth } from "./firebase-config.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { setupAuthUI } from "./auth.js";
 import { initDashboard, clearDashboard, paintRingBox } from "./dashboard.js";
+import { hideAuthTini, showAuthTini } from "./hero.js";
 import { clearAllListeners, clearAllFirestoreListeners } from "./listenerManager.js";
 import { clearSharedState, fetchSharedProfile } from "./sharedState.js";
 import { initFluid } from "./fluid.js";
@@ -174,6 +175,7 @@ onAuthStateChanged(auth, async (user) => {
 
             authScreen.classList.add("hidden");
             authScreen.classList.remove("flex");
+            hideAuthTini();
             appScreen.classList.remove("hidden");
             const bottomNav = document.getElementById("main-bottom-navbar");
             if (bottomNav) bottomNav.classList.remove("hidden");
@@ -242,6 +244,7 @@ onAuthStateChanged(auth, async (user) => {
         // Oturum açılmamışsa auth-screen zaten default olarak açıktır.
         authScreen.classList.remove("hidden");
         authScreen.classList.add("flex");
+        showAuthTini();
         appScreen.classList.add("hidden");
         document.getElementById("verification-screen").classList.add("hidden");
         document.getElementById("verification-screen").classList.remove("flex");

@@ -117,6 +117,16 @@ export function chooseFocus(next, { length, begin = false } = {}) {
     return true;
 }
 export const focusTargets = targets;
+/** Asistandan: süren sayacı durdurur, sürdürür ya da bitirir. Ne yaptığını döndürür, sayaç yoksa null. */
+export async function controlFocus(act) {
+    if (!timer) return null;
+    const paused = timer.left !== null, rest = timer.mode === 'break';
+    if (act === 'pause') { if (paused) return 'Sayaç zaten durmuş.'; set(pauseTimer(timer)); return 'Sayaç durdu.'; }
+    if (act === 'resume') { if (!paused) return 'Sayaç zaten sürüyor.'; set(resumeTimer(timer)); return 'Sayaç sürüyor.'; }
+    await finish(false);
+    if (timer) return 'Sayaç sürüyor, kullanıcı bitirmekten vazgeçti.';
+    return rest ? 'Mola bitti.' : last ? `Sayaç bitti: ${minutesText(last.minutes)} çalışma kaydedildi.` : 'Sayaç durdu, bir dakikadan kısa olduğu için kaydedilmedi.';
+}
 
 function listen() {
     const col = (name) => collection(db, 'users', currentUid, name), rows = (s) => s.docs.map(d => ({ id: d.id, ...d.data() })), warn = (err) => console.error('Odak kayıtları okunamadı:', err);

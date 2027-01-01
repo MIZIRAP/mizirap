@@ -725,7 +725,7 @@ export async function executeAiTool(funcCall) {
                 const ref = doc(userCol("challenges"), cfg.id);
                 const existing = await getDoc(ref);
                 if (existing.exists() && existing.data().history?.length) {
-                    throw new Error(`${cfg.title} programı zaten sürüyor (Gün ${existing.data().currentDay}). Baştan başlamak ilerlemeyi siler; bunu yalnızca program ekranındaki Sıfırla düğmesi yapar.`);
+                    throw new Error(`${cfg.title} programı zaten sürüyor (Gün ${existing.data().currentDay}). Baştan başlamak ilerlemeyi siler; kullanıcı bunu istiyorsa önce reset_challenge kullan.`);
                 }
                 await setDoc(ref, { type: cfg.id, initialMax, currentDay: 1, totalReps: 0, history: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
                 message = `${cfg.title} programı başlangıç max ${initialMax} ile 1. günden başlatıldı.`;
@@ -904,7 +904,7 @@ export async function executeAiTool(funcCall) {
 
             } else if (funcCall.name === "log_med_dose") {
                 const targetStatus = funcCall.args.status;
-                if (!['taken', 'snoozed', 'skipped'].includes(targetStatus)) throw new Error("Geçersiz doz durumu.");
+                if (!['taken', 'snoozed', 'skipped', 'pending'].includes(targetStatus)) throw new Error("Geçersiz doz durumu.");
                 const reqDate = validDateStr(funcCall.args.dateStr) || formatLocalDateYMD();
                 const med = findByName((await readAll("meds_items")).filter(m => m.active !== false), funcCall.args.name, 'ilaç/takviye');
                 const logsSnap = await getDocs(query(userCol("meds_logs"), where("dateStr", "==", reqDate)));
@@ -913,13 +913,14 @@ export async function executeAiTool(funcCall) {
 
                 const [reqTime] = normalizeTimes([funcCall.args.time || '']) || [];
                 const dose = doses.find(d => d.time === reqTime)
+                    || (targetStatus === 'pending' && doses.filter(d => d.status !== 'pending').pop())
                     || doses.find(d => d.status === 'pending' || d.status === 'snoozed')
                     || (doses.length === 1 ? doses[0] : null);
                 if (!dose) throw new Error(`'${med.name}' için ${reqDate} günündeki bütün dozlar zaten işaretli. Hangi saatin değişeceğini sor: ${doses.map(d => d.time).join(', ')}`);
 
                 const { snoozedUntil, stock } = await writeDose(currentUid, dose, targetStatus);
                 await refreshDashboardMedsWidget(currentUid).catch(() => {});
-                const stLabel = targetStatus === 'taken' ? 'alındı' : targetStatus === 'snoozed' ? `15 dk ertelendi (${snoozedUntil})` : 'atlandı';
+                const stLabel = targetStatus === 'taken' ? 'alındı' : targetStatus === 'snoozed' ? `15 dk ertelendi (${snoozedUntil})` : targetStatus === 'pending' ? 'alınmadı' : 'atlandı';
                 message = `'${med.name}' (${dose.time}, ${reqDate}) ${stLabel} olarak işaretlendi${stock !== null ? ` (kalan stok: ${stock})` : ''}.`;
 
             } else if (funcCall.name === "restock_med_item") {

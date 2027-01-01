@@ -18,6 +18,7 @@ import { readStream } from "./ai-stream.js";
 import { AI_NOTES, SCREENS, extraTools } from "./ai-tools.js";
 import { closeSheet, isSheetOpen, openSheet, showConfirm } from "./sheet.js";
 import { offerUndo, placeUndo } from "./undo.js";
+import { slideToConfirm } from "./slide.js";
 import { MAX_SECONDS, canRecord, startRecording } from "./voice.js";
 
 // State
@@ -34,7 +35,7 @@ let pendingImageBase64 = null;
 let pendingImagePreviewUrl = null;
 let voice = null;                // süren kayıt: { rec, timer, busy }
 let _uiListenersBound = false;
-const WELCOME_MSG = 'Merhaba! Ne yediğini, içtiğini, harcadığını yaz, kaydedeyim. Fiş ya da yemek fotoğrafı da gönderebilirsin.';
+const WELCOME_MSG = 'Merhaba, ben Tını! Ne yediğini, içtiğini, harcadığını yaz ya da söyle, kaydedeyim. Fiş ya da yemek fotoğrafı da gönderebilirsin.';
 // DOM Elements
 const chatPanel = document.getElementById('ai-chat-panel');
 const chatContent = document.getElementById('ai-chat-content');
@@ -46,6 +47,39 @@ const chatImageInput = document.getElementById('ai-chat-image-input');
 const chatImagePreview = document.getElementById('ai-image-preview');
 const chatImagePreviewThumb = document.getElementById('ai-image-preview-thumb');
 const chatMicBtn = document.getElementById('ai-chat-mic-btn');
+
+// ---------- Tını ----------
+// Sohbet yeniyken ve dinlerken büyük, konuşma sürerken başlıkta küçük durur (style.css "TINI")
+const FACE = '<img class="ai-face" src="assets/tini/face.webp?v=20270101-1" width="32" height="32" alt="">';
+const MOODS = { idle: 'Gemini ile çalışıyor', listen: 'Seni dinliyorum', write: 'Yazıya döküyorum', think: 'Düşünüyorum', look: 'Kayıtlarına bakıyorum', save: 'Kaydediyorum', answer: 'Yanıtlıyorum', ask: 'Onayını bekliyorum', sad: 'Bir sorun çıktı' };
+const POSE_OF = { write: 'think', look: 'think', save: 'think' };
+let tiniModule = null, tini = null, tiniHost = null, mood = 'idle';
+function setMood(next) {
+    mood = next;
+    const line = document.getElementById('ai-tini-status');
+    if (line.textContent !== MOODS[next]) line.textContent = MOODS[next];
+    chatContent.classList.toggle('is-voice', next === 'listen' || next === 'write');
+    placeTini();
+    tini?.state(POSE_OF[next] || next);
+}
+function placeTini() {
+    chatContent.classList.toggle('has-talk', chatHistory.length > 0);
+    if (!tiniModule || !isSheetOpen(chatPanel)) return;
+    const big = document.getElementById('ai-tini-big'), host = big.offsetWidth ? big : document.getElementById('ai-tini-small');
+    if (host === tiniHost) return;
+    const old = tini;
+    tiniHost = host;
+    tini = tiniModule.mount(host, { pose: 'stand' });
+    old?.release();
+    host.onclick = () => tiniModule.tapTini();
+    tini.state(POSE_OF[mood] || mood);
+}
+function showTini() {
+    placeTini();
+    if (navigator.connection?.saveData) return;
+    import('./tini.js').then(m => { tiniModule = m; placeTini(); }).catch(err => console.warn('Tını yüklenemedi:', err));
+}
+function hideTini() { tini?.release(); tini = tiniHost = null; }
 
 const profileApiKeyInput = () => document.getElementById('profile-gemini-apikey');   // Profil ekranı sonradan gelebilir
 
@@ -213,6 +247,7 @@ window.clearAiChat = async function() {
         appendMessage('model', "Önce Profil'den Gemini anahtarı ekle.", true);
     }
     syncAiQuickChipsVisibility();
+    setMood('idle');
 };
 
 function syncAiQuickChipsVisibility() {
@@ -314,6 +349,7 @@ function _syncAiChatViewport() {
 
     const wasKeyboardOpen = _chatKeyboardOpen;
     _chatKeyboardOpen = isKeyboardOpen;
+    if (wasKeyboardOpen !== isKeyboardOpen) requestAnimationFrame(placeTini);
 
     if (isKeyboardOpen) {
         const vvBottom = vvTop + vvHeight;
@@ -482,10 +518,16 @@ async function beginVoice() {
     };
     tick();
     mine.timer = setInterval(tick, 250);
+    const meter = setInterval(() => tini?.level(mine.rec.level()), 80);
+    mine.rec.stopped.then(() => clearInterval(meter));
     showVoiceBar(true);
+    setMood('listen');
     // Telefon görüşmesi gibi bir durumda sistem kaydı keserse o ana kadarki ses gönderilir
     mine.rec.stopped.then(() => { if (voice === mine && !mine.busy) sendVoice(); });
 }
+
+/** Ana sayfadaki mikrofon: panel açılınca klavye yerine doğrudan dinler */
+window.startAiVoice = () => { clearTimeout(_chatFocusTimer); _chatFocusTimer = null; return beginVoice(); };
 
 function cancelVoice() {
     if (!voice) return;
@@ -494,6 +536,7 @@ function cancelVoice() {
     voice = null;
     rec?.cancel();
     showVoiceBar(false);
+    setMood('idle');
 }
 
 async function sendVoice() {
@@ -503,6 +546,7 @@ async function sendVoice() {
     clearInterval(mine.timer);
     voiceBar.classList.add('is-busy');
     voiceStatus.textContent = 'Yazıya dökülüyor';
+    setMood('write');
     let text = '';
     let problem = '';
     try {
@@ -525,6 +569,7 @@ async function sendVoice() {
     if (voice !== mine) return;          // bu arada iptal edildi
     voice = null;
     showVoiceBar(false);
+    setMood('idle');
     if (problem) return void appendMessage('model', problem);
     chatInput.value = [chatInput.value.trim(), text].filter(Boolean).join(' ');
     window.sendAiMessage();
@@ -598,6 +643,7 @@ window.toggleAiChatPanel = function() {
 
         openSheet(chatPanel);
         placeUndo();
+        showTini();
         // İlk mesaj beklemesin diye günün durumu şimdiden okunur
         buildAiContext().catch(() => {});
         setTimeout(suggestHabit, 1500);
@@ -634,6 +680,7 @@ window.toggleAiChatPanel = function() {
         closeSheet(chatPanel, () => {
             _resetChatPanelLayout();
             document.body.classList.remove('ai-chat-open');
+            hideTini();
             placeUndo();
             const curViewId = document.querySelector('#app-screen .view:not(.hidden)')?.id || null;
             if (appContainer && (!_savedActiveViewId || curViewId === _savedActiveViewId)) {
@@ -651,11 +698,7 @@ function appendMessage(role, text, isWarning = false, imageUrl = null) {
     
     let avatar = '';
     if (role === 'model') {
-        avatar = `
-            <div class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center neo-surface-small mt-1" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
-                <span class="material-symbols-rounded text-purple text-sm">smart_toy</span>
-            </div>
-        `;
+        avatar = FACE;
     }
 
     let bubbleClasses = `p-3 rounded-2xl text-sm ${role === 'user' ? 'bg-blue text-white rounded-tr-sm shadow-sm font-medium' : 'bg-page text-ink rounded-tl-sm'}`;
@@ -747,6 +790,8 @@ async function runQuick(text) {
     } finally { _isRequestInFlight = false; }
     if (call.name === 'addWaterLog') reply = `${call.args.amount} ml su eklendi.`;
     invalidateAiContextCache();
+    setMood('idle');
+    tini?.hop();
     appendMessage('user', text);
     appendMessage('model', reply);
     chatInput.value = '';
@@ -806,9 +851,7 @@ function appendLoading() {
     msgDiv.id = 'ai-chat-loading';
     msgDiv.className = `flex items-start gap-2 max-w-[85%]`;
     msgDiv.innerHTML = `
-        <div class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center neo-surface-small mt-1" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
-            <span class="material-symbols-rounded text-purple text-sm">smart_toy</span>
-        </div>
+        ${FACE}
         <div class="bg-page p-3 rounded-2xl rounded-tl-sm text-sm text-ink flex items-center gap-1 h-[44px]" style="box-shadow: var(--inset);">
             <div class="w-2 h-2 bg-purple rounded-full animate-bounce"></div>
             <div class="w-2 h-2 bg-purple rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
@@ -909,9 +952,7 @@ function _appendErrorWithRetry(onRetry, text = 'Asistan şu an yanıt veremiyor,
     const msgDiv = document.createElement('div');
     msgDiv.className = 'flex items-start gap-2 max-w-[85%]';
     msgDiv.innerHTML = `
-        <div class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center neo-surface-small mt-1" style="background-color: var(--bg); box-shadow: var(--raised-sm);">
-            <span class="material-symbols-rounded text-purple text-sm">smart_toy</span>
-        </div>
+        ${FACE}
         <div class="bg-page p-3 rounded-2xl rounded-tl-sm text-sm text-ink" style="box-shadow: var(--inset);">
             <p class="mb-2">${escapeHtml(text)}</p>
             <button type="button" class="px-3 py-1 bg-page text-purple rounded-full text-xs font-bold neo-surface-small">Tekrar dene</button>
@@ -1082,6 +1123,7 @@ function setChatInputEnabled(on) {
 async function runModelTurn() {
     const epoch = chatEpoch, live = liveMessage();
     appendLoading();
+    setMood('think');
     setChatInputEnabled(false);
     _isRequestInFlight = true;
 
@@ -1097,7 +1139,7 @@ async function runModelTurn() {
         // Model araçlar arasında dönüp durursa elindekiyle yanıt vermesi istenir
         if (toolRounds() >= MAX_TOOL_ROUNDS) payload.tool_config = { function_calling_config: { mode: 'NONE' } };
 
-        const data = await _geminiRequestWithRetry(payload, { strong: isHard(ask) || needsBetterGuess(ask), onText: (text) => { if (epoch === chatEpoch) live.show(text); } });
+        const data = await _geminiRequestWithRetry(payload, { strong: isHard(ask) || needsBetterGuess(ask), onText: (text) => { if (epoch !== chatEpoch) return; live.show(text); if (text && mood !== 'answer') setMood('answer'); } });
         let candidate = data.candidates?.[0];
         const callsOf = (c) => c?.content?.parts?.filter(p => p.functionCall) || [];
 
@@ -1135,6 +1177,7 @@ async function runModelTurn() {
     } catch (err) {
         if (epoch !== chatEpoch) return;
         live.drop();
+        setMood('sad');
         console.error("Gemini request failed:", err);
         if (err.isPermanent && err.status === 400 && (err.apiErrorData?.error?.message || '').includes('API key not valid')) {
             appendMessage('model', 'API anahtarın geçersiz görünüyor, Profil\'den kontrol et.', true);
@@ -1150,6 +1193,7 @@ async function runModelTurn() {
             _isRequestInFlight = false;
             // Onay bekleyen işlem varken yeni mesaj yazılırsa sohbet sırası bozulur
             if (pendingFunctionCalls.length === 0) {
+                if (mood !== 'sad') setMood('idle');
                 setChatInputEnabled(true);
                 _safeFocusChatInput();
             }
@@ -1164,7 +1208,6 @@ export function showFunctionConfirmation(funcCalls) {
     msgDiv.style.boxShadow = "var(--raised)";
     msgDiv.innerHTML = `
         <div class="flex items-center gap-2 mb-1">
-            <span class="material-symbols-rounded text-purple text-lg">psychology</span>
             <span class="font-bold text-sm text-ink">${funcCalls.length === 1 ? 'Bu işlem yapılsın mı?' : 'Bu işlemler yapılsın mı?'}</span>
         </div>
         ${funcCalls.map((call, i) => `
@@ -1173,10 +1216,8 @@ export function showFunctionConfirmation(funcCalls) {
                 <p class="text-xs text-red font-semibold mt-1 hidden" data-call-warn="${i}"></p>
                 <div class="ai-edit" hidden></div>
             </div>`).join('')}
-        <div class="flex gap-3">
-            <button type="button" data-ok class="flex-1 py-2 rounded-xl bg-purple text-white text-xs font-bold transition-transform active:scale-95" style="box-shadow: var(--raised-sm);">Evet</button>
-            <button type="button" data-no class="flex-1 py-2 rounded-xl bg-page text-ink-2 text-xs font-bold transition-transform active:scale-95" style="box-shadow: var(--inset);">Hayır</button>
-        </div>
+        <button type="button" data-ok class="slide-ok" aria-label="Onayla"><i class="slide-fill"></i><span>Onaylamak için kaydır</span><b class="slide-knob"><span class="material-symbols-rounded" aria-hidden="true">chevron_right</span></b></button>
+        <button type="button" data-no class="slide-no">Vazgeç</button>
     `;
     const texts = msgDiv.querySelectorAll('.ai-call > span');
     const warns = msgDiv.querySelectorAll('[data-call-warn]');
@@ -1197,7 +1238,7 @@ export function showFunctionConfirmation(funcCalls) {
         okBtn.style.opacity = okBtn.disabled ? '0.45' : '';
     };
     describe();
-    okBtn.addEventListener('click', () => window.confirmFunctionCall());
+    slideToConfirm(okBtn, () => window.confirmFunctionCall());
     msgDiv.querySelector('[data-no]').addEventListener('click', () => window.rejectFunctionCall());
     msgDiv.querySelectorAll('[data-edit]').forEach(btn => btn.addEventListener('click', async () => {
         const i = Number(btn.dataset.edit);
@@ -1222,6 +1263,7 @@ export function showFunctionConfirmation(funcCalls) {
     }));
 
     chatMessages.appendChild(msgDiv);
+    setMood('ask');
     setTimeout(() => { chatMessages.scrollTop = chatMessages.scrollHeight; }, 50);
 }
 
@@ -1231,6 +1273,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
     // Çift dokunuş aynı işlemi iki kez yapmasın
     if (pendingFunctionCalls.length === 0 || executingCalls === pendingFunctionCalls) return;
     const calls = executingCalls = pendingFunctionCalls;
+    setMood(calls.every(isReadOnlyAiToolCall) ? 'look' : 'save');
     if (!isSilent) {
         const card = document.getElementById("pending-func-card");
         if (card) card.innerHTML = `<p class="text-xs text-purple font-bold text-center py-2">Onaylandı, işleniyor...</p>`;
@@ -1267,6 +1310,7 @@ window.confirmFunctionCall = async function(isSilent = false) {
         allResponses.push(responsePart);
     }
 
+    if (!calls.every(isReadOnlyAiToolCall) && allResponses.every(r => r.functionResponse.response.status === 'success')) tini?.hop();
     const card = isSilent ? null : document.querySelector('#pending-func-card p');
     if (card) {
         const failed = allResponses.filter(r => r.functionResponse.response.status === 'error').length;

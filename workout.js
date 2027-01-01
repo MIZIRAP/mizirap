@@ -879,6 +879,37 @@ document.getElementById('delete-progress-select-all')?.addEventListener('click',
     syncDeleteProgressUI();
 });
 
+/** Seçilen hareketlerin ilerlemesini dizinle birlikte siler; "Geri al" ikisini de geri getirir */
+async function removeProgress(picked) {
+    const all = progressIndex.exercises || [];
+    const kept = all.filter(ex => !picked.has(ex.exerciseId));
+    // Dizinde ay bazlı döküm yok: yalnızca kayıtlı aya ait son hacim düşülür
+    const month = progressIndex.lastMonthStr || formatLocalDateYMD().slice(0, 7);
+    const removed = all
+        .filter(ex => picked.has(ex.exerciseId) && String(ex.lastDate || '').startsWith(month))
+        .reduce((n, ex) => n + (ex.lastVolume || 0), 0);
+    const thisMonthVolume = Math.max(0, (progressIndex.thisMonthVolume || 0) - removed);
+    const last = progressIndex.lastMonthVolume || 0;
+    const changes = {
+        exercises: kept,
+        trackedExerciseCount: kept.length,
+        thisMonthVolume,
+        volumeChangePercent: last > 0 ? Math.round(((thisMonthVolume - last) / last) * 100) : (thisMonthVolume > 0 ? 100 : 0)
+    };
+    const index = progressIndex;
+    const old = Object.fromEntries(Object.keys(changes).filter(key => index[key] !== undefined).map(key => [key, index[key]]));
+    await deleteWithUndo([...picked].map(id => doc(db, 'users', currentUid, 'exerciseProgress', id)), {
+        label: 'İlerleme silindi',
+        extra: batch => batch.set(indexRef(), changes, { merge: true }),
+        undoExtra: batch => batch.set(indexRef(), old, { merge: true }),
+        onUndo: () => {
+            if (progressIndex) Object.assign(progressIndex, old);
+            renderProgress();
+        }
+    });
+    Object.assign(progressIndex, changes);
+}
+
 document.getElementById('btn-delete-progress')?.addEventListener('click', openDeleteProgress);
 document.getElementById('delete-progress-backdrop')?.addEventListener('click', () => closeSheet('deleteProgressModal'));
 document.getElementById('delete-progress-submit')?.addEventListener('click', async () => {
@@ -887,34 +918,7 @@ document.getElementById('delete-progress-submit')?.addEventListener('click', asy
     const btn = document.getElementById('delete-progress-submit');
     btn.disabled = true;
     try {
-        const all = progressIndex.exercises || [];
-        const kept = all.filter(ex => !selectedProgress.has(ex.exerciseId));
-        // Dizinde ay bazlı döküm yok: yalnızca kayıtlı aya ait son hacim düşülür
-        const month = progressIndex.lastMonthStr || formatLocalDateYMD().slice(0, 7);
-        const removed = all
-            .filter(ex => selectedProgress.has(ex.exerciseId) && String(ex.lastDate || '').startsWith(month))
-            .reduce((n, ex) => n + (ex.lastVolume || 0), 0);
-        const thisMonthVolume = Math.max(0, (progressIndex.thisMonthVolume || 0) - removed);
-        const last = progressIndex.lastMonthVolume || 0;
-        const changes = {
-            exercises: kept,
-            trackedExerciseCount: kept.length,
-            thisMonthVolume,
-            volumeChangePercent: last > 0 ? Math.round(((thisMonthVolume - last) / last) * 100) : (thisMonthVolume > 0 ? 100 : 0)
-        };
-        const index = progressIndex;
-        const old = Object.fromEntries(Object.keys(changes).filter(key => index[key] !== undefined).map(key => [key, index[key]]));
-        await deleteWithUndo([...selectedProgress].map(id => doc(db, 'users', currentUid, 'exerciseProgress', id)), {
-            label: 'İlerleme silindi',
-            extra: batch => batch.set(indexRef(), changes, { merge: true }),
-            undoExtra: batch => batch.set(indexRef(), old, { merge: true }),
-            onUndo: () => {
-                if (progressIndex) Object.assign(progressIndex, old);
-                renderProgress();
-            }
-        });
-
-        Object.assign(progressIndex, changes);
+        await removeProgress(new Set(selectedProgress));
         selectedProgress.clear();
         closeSheet('deleteProgressModal');
         renderProgress();
@@ -1015,6 +1019,16 @@ export async function aiStartWorkout(splitId, dayId) {
     startActiveSession();
 }
 
+/** Bir hareketin ilerleme geçmişini siler; geçmiş antrenman kayıtlarına dokunmaz */
+export async function aiDeleteProgress(find) {
+    await aiEnsureWorkoutLoaded();
+    const snap = await getDoc(indexRef());
+    progressIndex = snap.data() || {};
+    const target = find((progressIndex.exercises || []).map(ex => ({ ...ex, name: progressName(ex) })));
+    await removeProgress(new Set([target.exerciseId]));
+    if (!document.getElementById('view-progress')?.classList.contains('hidden')) renderProgress();
+    return target.name;
+}
 export async function aiRenameProgram(splitId, { name, note, dayIdx, dayName }) {
     const { split, day } = aiDay(splitId, dayIdx);
     const next = { ...(name && { name }), ...(note !== undefined && { note }), ...(day && dayName && { days: daysOf(split).map(d => d === day ? { ...d, name: dayName } : d) }) };

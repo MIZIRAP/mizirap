@@ -1,12 +1,14 @@
 // Silinen her şey için ortak "Geri al". Kayıt silinmeden önce okunur; geri alınınca aynı kimlikle, aynen yazılır.
-// Hiçbir yerde ayrıca saklanmaz: bildirim kapanınca ya da oturum değişince geri alma hakkı biter.
+// Hiçbir yerde ayrıca saklanmaz: bildirim kapanınca düğme, iki dakika sonra ya da oturum değişince asistanın "geri al" hakkı biter.
 import { db } from "./firebase-config.js";
 import { getDoc, getDocFromCache, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { settleSave } from "./utils.js";
 
 const SHOW_MS = 7000;
 const CHUNK = 400;              // tek toplu yazmanın sınırı 500
-let stack = [];                 // [{ label, undo }]: art arda silinenler sondan başa geri gelir
+const RECENT_MS = 2 * 60_000;   // bildirim kapansa da "az öncekini geri al" denebilsin
+let stack = [];                 // [{ label, undo, at }]: art arda silinenler sondan başa geri gelir
+let recent = [];                // aynı kayıtlar, asistan için biraz daha uzun
 let el = null;
 let timer = null;
 
@@ -24,11 +26,7 @@ function show() {
         el.type = 'button';
         el.className = 'mzr-undo';
         el.innerHTML = '<span class="material-symbols-rounded" aria-hidden="true">undo</span><span role="status"></span><b></b>';
-        el.onclick = () => {
-            const last = stack.pop();
-            show();
-            last?.undo();
-        };
+        el.onclick = () => use(stack[stack.length - 1]);
     }
     placeUndo();
     el.querySelector('[role]').textContent = top.label;
@@ -36,6 +34,24 @@ function show() {
     el.classList.add('is-open');
     clearTimeout(timer);
     timer = setTimeout(hide, SHOW_MS);
+}
+
+function drop(entry) {
+    stack = stack.filter(e => e !== entry);
+    recent = recent.filter(e => e !== entry);
+    show();
+}
+function use(entry) {
+    if (!entry) return;
+    drop(entry);
+    entry.undo();
+}
+/** Asistandan "geri al": en son silinen ya da eklenen kaydı geri alır ve adını döndürür; bir şey yoksa null */
+export function undoLast() {
+    const last = recent[recent.length - 1];
+    if (!last || Date.now() - last.at > RECENT_MS) return null;
+    use(last);
+    return last.label;
 }
 
 /** Sohbet açıkken bildirim mesajların altındaki kendi yerinde durur; onay düğmelerini örtmez. */
@@ -49,17 +65,14 @@ export function placeUndo() {
 
 /** Silme zaten yapıldıysa yalnızca geri alma düğmesini gösterir. Geri çekmek için kullanılan işlevi döndürür. */
 export function offerUndo(label, undo) {
-    const entry = { label, undo };
+    const entry = { label, undo, at: Date.now() };
     stack.push(entry);
+    recent = [...recent, entry].slice(-10);
     show();
-    return () => {
-        if (!stack.includes(entry)) return;
-        stack = stack.filter(e => e !== entry);
-        show();
-    };
+    return () => { if (recent.includes(entry) || stack.includes(entry)) drop(entry); };
 }
 
-export const clearUndo = hide;
+export function clearUndo() { recent = []; hide(); }
 
 // Yazmalar beklenmeden sıraya girer: çevrimdışıyken de ekranda hemen görünür
 function commitAll(list, apply, extra) {

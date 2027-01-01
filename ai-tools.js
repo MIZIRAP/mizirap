@@ -2,20 +2,22 @@
 // Her araç: description, props (JSON şeması), required, instant (onaysız çalışır, "Geri al" çıkar),
 // describe (onay kartı metni) ve run(args, ctx) -> modele dönen metin.
 import { db } from "./firebase-config.js";
-import { collection, doc, addDoc, deleteDoc, getDoc, getDocs, setDoc, updateDoc, writeBatch, increment, serverTimestamp, Timestamp, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { collection, doc, addDoc, deleteDoc, deleteField, getDoc, getDocs, setDoc, updateDoc, writeBatch, increment, serverTimestamp, Timestamp, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { DEFAULT_GOALS, calculateAgeFromDob, dayAverage, foldText, formatLocalDateYMD, parseDayNames, parseLocalDate, getLastActiveBookId, pickActiveBook, bookSummary, pickActiveMovie, movieSummary, toMillisSafe } from "./utils.js";
 import { prepareDayRemoval } from "./dashboard.js";
-import { aiEnsureWorkoutLoaded, aiGetSplits, aiCreateFullProgram, aiDeleteProgram, aiActivateProgram, aiStartWorkout, aiRenameProgram } from "./workout.js";
+import { aiEnsureWorkoutLoaded, aiGetSplits, aiCreateFullProgram, aiDeleteProgram, aiActivateProgram, aiStartWorkout, aiRenameProgram, aiDeleteProgress } from "./workout.js";
 import { logWorkout } from "./activeSession.js";
 import { restoreExercises, ensureMuscleMap, exerciseNames, exerciseInCategory, exerciseCategory } from "./exercises.js";
 import { normalizeTimes, refreshDashboardMedsWidget } from "./meds.js";
-import { deleteWithUndo, offerUndo } from "./undo.js";
+import { deleteWithUndo, offerUndo, undoLast } from "./undo.js";
 import { buildReminder, isPast, nextTime, repeatText, REMINDER_KINDS } from "./reminders.js";
 import { BUDGETS, TOTAL_BUDGET, budgetStatus, budgetText } from "./budget.js";
 import { GOALS, buildGoal, goalStatus } from "./goals.js";
 import { GROUPS } from "./ai-router.js";
-import { MEASURES, logMeasures, sleepFields, sleepText } from "./body-log.js";
-import { finishEstimate, finishMark, readingStats } from "./read-log.js";
+import { MEASURES, SLEEP_FIELDS, logMeasures, sleepFields, sleepText } from "./body-log.js";
+import { finishEstimate, finishMark, readingRef, readingStats } from "./read-log.js";
+import { QUESTS } from "./quest-core.js";
+import { CHALLENGE_CONFIGS } from "./challenges.js";
 import { buildTask, byDue, dueText, leftText, remindersChanged, syncTaskReminders } from "./task-log.js";
 import { checkFoodArgs, correctedLog, parseAmount, portionFrom, referenceRows, sameFood, saneKcal, suspectLogs } from "./food-ref.js";
 import { PORTIONS, loadPortions, portionsOf } from "./food-portions.js";
@@ -180,6 +182,8 @@ export const SCREENS = {
     esneme: ['view-stretch', 'Esneme ve Fizyoterapi'], hatirlaticilar: ['view-reminders', 'Hatırlatıcılar'],
     oyunlar: ['view-games', 'Oyunlar'], hizli_okuma: ['view-reading', 'Hızlı Okuma'], odevler: ['view-tasks', 'Ödevler'], gunluk_gorevler: ['view-quests', 'Günlük Görevler'], odak: ['view-focus', 'Odak Sayacı'], karne: ['view-report', 'Aylık Karne'], vucut: ['view-body', 'Vücut ve Uyku'], arama: ['view-search', 'Ara'], ingilizce: ['view-english', 'İngilizce'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
 };
+const PROFILE_PAGES = { personal: 'Kişisel Bilgiler', body: 'Ölçü ve Hedefler', ai: 'Tını ve Gemini', appearance: 'Görünüm', backup: 'Veri Yedekleme', security: 'Güvenlik', danger: 'Hesap ve Gizlilik' };
+const FOCUS_ACTS = { pause: 'duraklat', resume: 'sürdür', finish: 'bitir' };
 const toMinutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
 // ---------- Her zamanki öğünler ----------
@@ -596,6 +600,16 @@ export const extraTools = {
             return `${goal.name}: ${goalStatus(goal, ctx.money).text}.`;
         }
     },
+    delete_savings_goal: {
+        description: "Birikim hedefini siler.",
+        props: { name: STR("Hedefin adı") }, required: ["name"],
+        describe: a => `🗑️ Birikim Hedefini Sil: ${a.name}`,
+        async run(a, ctx) {
+            const goal = ctx.findByName(await ctx.readAll(GOALS), a.name, 'birikim hedefi');
+            await deleteWithUndo([doc(ctx.userCol(GOALS), goal.id)], { label: 'Hedef silindi' });
+            return `'${goal.name}' birikim hedefi silindi.`;
+        }
+    },
     add_to_savings: {
         description: "Birikim hedefine para ekler; eksi tutar geri alır. Harcama kaydı oluşturmaz.",
         props: { name: STR("Hedefin adı"), amount: NUM("Eklenen tutar") }, required: ["name", "amount"],
@@ -951,6 +965,25 @@ export const extraTools = {
             return `'${next.title || book.title}' güncellendi.`;
         }
     },
+    set_book_goal: {
+        description: "Bu yıl okunacak kitap hedefini değiştirir; 0 hedefi kaldırır.",
+        props: { books: NUM("Kitap sayısı, 0 ile 500") }, required: ["books"],
+        describe: a => `🎯 Yıllık Kitap Hedefi: ${a.books}`,
+        async run(a, ctx) {
+            const n = Math.round(Number(a.books));
+            if (!(n >= 0 && n <= 500)) throw new Error("Hedef 0 ile 500 arasında olmalı.");
+            await setDoc(readingRef(ctx.uid, 'goal'), { books: n, updatedAt: serverTimestamp() }, { merge: true });
+            return n ? `Yıllık hedef ${n} kitap oldu.` : 'Yıllık kitap hedefi kaldırıldı.';
+        }
+    },
+    get_book_marks: {
+        description: "Uygulamada okunan kitaplarda altı çizilen yerler ve yanlarına yazılan notlar.",
+        props: { title: STR("Opsiyonel: kitabın adı") },
+        async run(a, ctx) {
+            const books = await ctx.readAll("books"), list = (textOf(a.title) ? [ctx.findByName(books.map(b => ({ ...b, name: b.title })), a.title, 'kitap')] : books).filter(b => b.marks?.length);
+            return list.length ? list.map(b => `${b.title}: ${b.marks.slice(-25).map(m => `"${textOf(m.text, 240)}"${m.note ? ` (not: ${textOf(m.note, 160)})` : ''}`).join(' | ')}`).join('\n').slice(0, 8000) : 'Altı çizilmiş yer yok.';
+        }
+    },
     get_reading_stats: {
         description: "Son 7 günde okunan sayfa, okuma hızı, okunan kitabın tahmini bitişi ve yıllık kitap hedefi.",
         async run(a, ctx) {
@@ -1045,6 +1078,49 @@ export const extraTools = {
             return `${length} dakikalık sayaç başladı${next.label ? `: ${next.label}` : ''}.`;
         }
     },
+    control_focus: {
+        description: "Süren odak sayacını duraklatır, sürdürür ya da bitirip kaydeder; Odak ekranı açılır.",
+        props: { action: ONE_OF(Object.keys(FOCUS_ACTS), "pause: duraklat, resume: sürdür, finish: bitir") }, required: ["action"], instant: true,
+        describe: a => `⏱️ Odak sayacını ${FOCUS_ACTS[a.action] || a.action}`,
+        async run(a, ctx) {
+            if (!FOCUS_ACTS[a.action]) throw new Error("Geçersiz işlem.");
+            await openView(ctx, 'view-focus');
+            const said = await (await import("./focus.js")).controlFocus(a.action);
+            if (!said) throw new Error("Süren bir sayaç yok.");
+            return said;
+        }
+    },
+    delete_focus_session: {
+        description: "Kayıtlı bir odak çalışmasını siler. Hangisi olduğu söylenmediyse o günün son çalışması.",
+        props: { dateStr: DATE, target: STR("Ödevin, kitabın ya da dersin adı"), minutes: NUM("Dakikası (aynı gün birden çoksa)") },
+        describe: a => `🗑️ Odak Çalışmasını Sil: ${a.target || 'son çalışma'}${a.minutes ? `, ${a.minutes} dk` : ''}${datePart(a)}`,
+        async run(a, ctx) {
+            const date = dayOf(a, ctx), name = foldText(textOf(a.target)), when = (s) => Number(String(s.id).slice(2)) || toMillisSafe(s.createdAt);
+            const list = (await getDocs(query(ctx.userCol("focus_sessions"), where("dateStr", "==", date)))).docs.map(d => ({ id: d.id, ...d.data() }))
+                .filter(s => (!name || foldText(`${s.label || ''} ${s.course || ''}`).includes(name)) && (!num(a.minutes) || num(s.minutes) === num(a.minutes))).sort((x, y) => when(x) - when(y));
+            const hit = list.at(-1);
+            if (!hit) throw new Error(`${date} günü için böyle bir çalışma yok.`);
+            await deleteWithUndo([doc(ctx.userCol("focus_sessions"), hit.id)], { label: 'Çalışma silindi' });
+            return `Silindi: ${date}, ${hit.label || 'Serbest çalışma'}, ${num(hit.minutes)} dakika.`;
+        }
+    },
+    set_daily_quests: {
+        description: "Günlük görev tercihlerini değiştirir: görev kapatma ve açma, okuma ve odak hedefi.",
+        props: {
+            off: { type: "ARRAY", items: { type: "STRING", enum: Object.keys(QUESTS) }, description: "Kapatılacak görevler (water su, meals öğün, read okuma, english İngilizce, move spor, task ödev, focus odak, sleep uyku)" },
+            on: { type: "ARRAY", items: { type: "STRING", enum: Object.keys(QUESTS) }, description: "Açılacak görevler" },
+            pages: NUM("Günlük okuma hedefi, 5 ile 200 sayfa"), focus: NUM("Günlük odak hedefi, 10 ile 240 dakika")
+        },
+        describe: a => {
+            const names = (list) => [].concat(list || []).filter(id => QUESTS[id]).map(id => ({ read: 'okuma', english: 'İngilizce', focus: 'odak' })[id] || QUESTS[id].name).join(', ');
+            return `🚩 Günlük Görevler: ${[names(a.off) && `kapat: ${names(a.off)}`, names(a.on) && `aç: ${names(a.on)}`, num(a.pages) && `okuma ${a.pages} sayfa`, num(a.focus) && `odak ${a.focus} dk`].filter(Boolean).join('; ')}`;
+        },
+        async run(a, ctx) {
+            const ids = (list) => [].concat(list || []).filter(id => QUESTS[id]), change = { off: ids(a.off), on: ids(a.on), pages: num(a.pages), focus: num(a.focus) };
+            if (!change.off.length && !change.on.length && !change.pages && !change.focus) throw new Error("Neyin değişeceği söylenmedi.");
+            return (await import("./quests.js")).changeQuests(ctx.uid, change);
+        }
+    },
     get_focus_stats: {
         description: "Odak sayacıyla çalışılan süre: derslere ve kitaplara göre toplam.",
         props: { days: NUM("Kaç gün geriye (varsayılan 7, en fazla 90)") },
@@ -1088,6 +1164,20 @@ export const extraTools = {
             return `Kaydedildi: ${date}, ${sleepText(data.sleepMin)} uyku.`;
         }
     },
+    delete_body_record: {
+        description: "Bir günün kilo ve ölçü kaydını ya da uyku kaydını siler. Ötekine dokunmaz.",
+        props: { kind: ONE_OF(['measure', 'sleep'], "measure: kilo ve ölçüler, sleep: uyku"), dateStr: DATE }, required: ["kind"],
+        describe: a => `🗑️ ${a.kind === 'sleep' ? 'Uyku' : 'Kilo ve Ölçü'} Kaydını Sil${datePart(a) || ' [bugün]'}`,
+        async run(a, ctx) {
+            if (!['measure', 'sleep'].includes(a.kind)) throw new Error("Ölçü mü uyku mu olduğu belli değil.");
+            const date = dayOf(a, ctx), ref = doc(ctx.userCol("body_logs"), date), old = (await getDoc(ref)).data(), sleep = a.kind === 'sleep';
+            const mine = sleep ? SLEEP_FIELDS : Object.keys(MEASURES), other = sleep ? Object.keys(MEASURES) : SLEEP_FIELDS, has = (keys) => keys.some(k => given(old?.[k]));
+            if (!has(mine)) throw new Error(`${date} günü için böyle bir kayıt yok.`);
+            await (has(other) ? updateDoc(ref, { ...Object.fromEntries(mine.map(k => [k, deleteField()])), updatedAt: serverTimestamp() }) : deleteDoc(ref));
+            offerUndo('Kayıt silindi', () => ctx.quietly(setDoc(ref, old)));
+            return `${date} gününün ${sleep ? 'uyku' : 'kilo ve ölçü'} kaydı silindi.${sleep ? '' : ' Profildeki güncel değer değişmedi.'}`;
+        }
+    },
     get_body_history: {
         description: "Kilo, bel, boyun, kalça ve uyku kayıtlarının geçmişi.",
         props: { days: NUM("Kaç gün geriye (varsayılan 60, en fazla 365)") },
@@ -1129,6 +1219,40 @@ export const extraTools = {
     },
 
     // ---------- Antrenman ----------
+    delete_workout: {
+        description: "Kayıtlı bir antrenmanı geçmişten siler. Hareket rekorları ayrı tutulur, onun için delete_exercise_progress.",
+        props: { dateStr: DATE, name: STR("Antrenmanın ya da günün adı (aynı gün birden çoksa)") },
+        describe: a => `🗑️ Antrenman Kaydını Sil${a.name ? `: ${a.name}` : ''}${datePart(a) || ' [bugün]'}`,
+        async run(a, ctx) {
+            await aiEnsureWorkoutLoaded();
+            const date = dayOf(a, ctx), splits = aiGetSplits(), name = foldText(textOf(a.name));
+            const all = (await getDocs(query(ctx.userCol("workout_logs"), where("dateStr", "==", date)))).docs.map(d => ({ id: d.id, ...d.data() })).filter(w => w.status === 'completed')
+                .map(w => ({ id: w.id, name: splits.find(s => s.id === w.splitId)?.days?.find(d => d.id === w.dayId)?.name || w.dayName || 'Antrenman' }));
+            const list = name ? all.filter(w => foldText(w.name).includes(name)) : all;
+            if (!list.length) throw new Error(`${date} günü için böyle bir antrenman yok.${all.length ? ` O gün: ${all.map(w => w.name).join(', ')}.` : ''}`);
+            if (list.length > 1) throw new Error(`O gün birden çok antrenman var, hangisi olduğunu sor: ${list.map(w => w.name).join(', ')}.`);
+            await deleteWithUndo([doc(ctx.userCol("workout_logs"), list[0].id)], { label: 'Antrenman silindi' });
+            return `${date} günündeki '${list[0].name}' silindi. Hareket rekorları değişmedi.`;
+        }
+    },
+    delete_exercise_progress: {
+        description: "Bir hareketin ilerleme geçmişini ve rekorunu siler.",
+        props: { name: STR("Hareketin adı") }, required: ["name"],
+        describe: a => `🗑️ Hareket İlerlemesini Sil: ${a.name}`,
+        async run(a, ctx) { return `'${await aiDeleteProgress(list => ctx.findByName(list, a.name, 'hareket'))}' ilerlemesi silindi.`; }
+    },
+    reset_challenge: {
+        description: "100 Şınav, 100 Mekik ya da 50 Barfiks programının ilerlemesini sıfırlar; yeniden başlamak için sonra start_challenge gerekir.",
+        props: { type: ONE_OF(Object.keys(CHALLENGE_CONFIGS), "pushup şınav, situp mekik, pullup barfiks") }, required: ["type"],
+        describe: a => `🗑️ İlerlemeyi Sıfırla: ${CHALLENGE_CONFIGS[a.type]?.title || a.type}`,
+        async run(a, ctx) {
+            const cfg = CHALLENGE_CONFIGS[a.type], ref = cfg && doc(ctx.userCol("challenges"), cfg.id);
+            if (!cfg) throw new Error("Geçersiz program.");
+            if (!(await getDoc(ref)).exists()) throw new Error(`${cfg.title} programı başlatılmamış.`);
+            await deleteWithUndo([ref], { label: 'İlerleme sıfırlandı' });
+            return `${cfg.title} ilerlemesi sıfırlandı.`;
+        }
+    },
     get_workout_history: {
         description: "Son antrenmanları set, kilo ve tekrarlarıyla, ayrıca hareket rekorlarını okur. 'Bench press'te ilerledim mi', 'en son ne çalıştım', 'bugün kaç kilo kaldırayım' sorularında kullan.",
         props: { exerciseName: STR("Opsiyonel: yalnızca bu hareket"), maxResults: NUM("Kaç antrenman (varsayılan 8, en fazla 20)") },
@@ -1867,6 +1991,25 @@ export const extraTools = {
     },
 
     // ---------- Uygulama ----------
+    search_records: {
+        description: "Uygulamanın bütün kayıtlarında ada göre arar: kitap, film, ödev, işlem, sabit gider, besin, alışveriş, hatırlatıcı, ilaç, notlar, altı çizilenler. Kaydın hangi bölümde olduğu belli değilse kullan.",
+        props: { text: STR("Aranan sözcükler") }, required: ["text"],
+        async run(a, ctx) {
+            if (foldText(textOf(a.text)).length < 2) throw new Error("En az iki harf gerekli.");
+            const { found, broken } = await (await import("./search.js")).searchRecords(ctx.uid, textOf(a.text));
+            return `${found.length ? found.slice(0, 20).map(i => `${i.group}: ${i.title}${i.sub ? ` (${i.sub})` : ''}`).join(' | ') : 'Kayıt bulunamadı.'}${found.length > 20 ? ` ve ${found.length - 20} kayıt daha.` : ''}${broken ? ' Bazı bölümler okunamadı.' : ''}`;
+        }
+    },
+    undo_last: {
+        description: "Son iki dakikada silinen ya da hızlı eklenen son kaydı geri alır ('geri al', 'yanlış oldu, geri getir').",
+        instant: true,
+        describe: () => '↩️ Son işlemi geri al',
+        async run() {
+            const label = undoLast();
+            if (!label) throw new Error("Geri alınabilecek yeni bir işlem yok. Kaydı düzeltmek için ilgili güncelleme ya da silme aracını kullan.");
+            return `Geri alındı: ${label}.`;
+        }
+    },
     get_more_tools: {
         description: `Listende olmayan araçları açar. Gruplar: ${Object.entries(GROUPS).map(([id, g]) => `${id} (${g.about})`).join('; ')}.`,
         props: { groups: { type: "ARRAY", items: { type: "STRING", enum: Object.keys(GROUPS) }, description: "Gereken gruplar" } },
@@ -1888,6 +2031,17 @@ export const extraTools = {
             if (screen[2]) { ctx.closePanel(); await window.openChallenge(screen[2]); }
             else await openView(ctx, screen[0]);
             return `${screen[1]} açıldı.`;
+        }
+    },
+    open_profile_section: {
+        description: "Profildeki bir ayar sayfasını açar ve sohbeti kapatır. Şifre, yedek ve hesap işlemlerini kullanıcı orada kendisi yapar.",
+        props: { section: ONE_OF(Object.keys(PROFILE_PAGES), Object.entries(PROFILE_PAGES).map(([id, t]) => `${id}: ${t}`).join(', ')) }, required: ["section"], instant: true,
+        describe: a => `📱 Ayarı Aç: ${PROFILE_PAGES[a.section] || a.section}`,
+        async run(a, ctx) {
+            if (!PROFILE_PAGES[a.section]) throw new Error("Böyle bir ayar sayfası yok.");
+            ctx.closePanel();
+            await window.openProfileSection(a.section);
+            return `${PROFILE_PAGES[a.section]} açıldı.`;
         }
     },
     set_theme: {

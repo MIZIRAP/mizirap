@@ -182,11 +182,14 @@ function drawSettings() {
         <div class="mzr-group">${step('pages', 'Okuma hedefi', 'sayfa')}${step('focus', 'Odak hedefi', 'dk')}</div>
         <p class="mzr-note">Açık bıraktıklarından her gün en çok 5 görev seçilir. Bugün bitirdiklerin listede kalır.</p>`;
 }
-async function saveSettings() {
-    const uid = currentUid, day = formatLocalDateYMD();
+function saveSettings() {
     if (draft.off.length > Object.keys(QUESTS).length - 1) { alert('En az bir görev açık kalmalı.'); return; }
-    settings = cleanSettings(draft);
     closeSheet('quests-modal');
+    return applySettings(draft);
+}
+async function applySettings(next) {
+    const uid = currentUid, day = formatLocalDateYMD();
+    settings = cleanSettings(next);
     setDoc(questRef(uid, 'settings'), { ...settings, updatedAt: serverTimestamp() }).catch(err => { console.error('Görev tercihi kaydedilemedi:', err); alert('Kaydedilemedi.'); });
     try {
         const data = await readDay(uid, day), rec = recordOf(day) || { done: [] }, next = { ids: pickQuests(day, data, settings, rec.done), done: rec.done, coins: rec.coins || 0 };
@@ -240,6 +243,17 @@ export async function questSummary(uid) {
     await refresh();
     if (!today) return 'Günlük görevler okunamadı.';
     return `Bugün ${today.done}/${today.total} görev tamam, seri ${streak} gün. ${today.list.map(q => `${q.name}: ${q.done ? 'tamam' : q.text}`).join(' ; ')}`;
+}
+/** Asistan için: görev tercihlerini değiştirir. off ve on görev kimlikleri, pages ve focus hedeflerdir */
+export async function changeQuests(uid, { off = [], on = [], pages, focus }) {
+    if (!currentUid) currentUid = uid;
+    await refresh();
+    if (failed) throw new Error('Günlük görevler okunamadı.');
+    const next = cleanSettings({ off: [...new Set([...settings.off, ...off])].filter(id => !on.includes(id)), pages: pages || settings.pages, focus: focus || settings.focus });
+    if (next.off.length >= Object.keys(QUESTS).length) throw new Error('En az bir görev açık kalmalı.');
+    await applySettings(next);
+    const nameOf = (id) => typeof QUESTS[id].name === 'function' ? QUESTS[id].name(id === 'read' ? next.pages : id === 'focus' ? next.focus : 20) : QUESTS[id].name;
+    return `Açık görevler: ${Object.keys(QUESTS).filter(id => !next.off.includes(id)).map(nameOf).join(', ')}.${next.off.length ? ` Kapalı: ${next.off.map(nameOf).join(', ')}.` : ''}`;
 }
 export function clearQuests() {
     clearTimeout(timer);

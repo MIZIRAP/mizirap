@@ -137,6 +137,12 @@ test('günlük görevler: seçim, altın, seri', async () => {
     assert.deepEqual(Q.monthGrid('2026-12').slice(0, 3), [null, '01', '02']);
     assert.equal(Q.shiftMonth('2026-01', -1), '2025-12');
 });
+test('ana sayfa selamı ve günün kalanı', async () => {
+    const H = await import('../hero.js'), left = (waterAmount, caloriesConsumed) => H.leftToday({ waterAmount, caloriesConsumed, waterGoal: 2500, caloriesGoal: 1900 });
+    assert.deepEqual([4, 5, 11, 18, 23].map(H.helloFor), ['İyi geceler', 'Günaydın', 'İyi günler', 'İyi akşamlar', 'İyi geceler']);
+    assert.deepEqual([left(750, 310), left(2500, 310), left(2600, 2000), left(2500, 1900)], ['Bugün 1.750 ml su ve 1.590 kcal kaldı.', 'Bugün 1.590 kcal kaldı.', 'Su tamam, kalori hedefini 100 kcal aştın.', 'Su ve kalori hedefin tamam.']);
+    assert.equal(H.leftToday({}), '');
+});
 test('odak sayacı: duraklatma ve sayılan dakika', async () => {
     const F = await import('../focus-log.js'), t = F.newTimer(25, { label: 'Yöntem' }, 'work', 0), min = 60_000;
     assert.equal(F.spentMinutes(t, 10.5 * min), 10);

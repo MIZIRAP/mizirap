@@ -93,7 +93,7 @@ export function describeCall(funcCall) {
     } else if (funcCall.name === "delete_med_item") {
         desc = `🗑️ İlaç/Takviye Sil: ${args.name || ''}`;
     } else if (funcCall.name === "log_med_dose") {
-        const sLabels = { taken: 'Alındı', snoozed: '15 dk Ertelendi', skipped: 'Atlandı' };
+        const sLabels = { taken: 'Alındı', snoozed: '15 dk Ertelendi', skipped: 'Atlandı', pending: 'İşareti kaldır' };
         desc = `✅ Doz İşaretle: ${args.name || ''} → ${sLabels[args.status] || args.status}${args.time ? ` (${args.time})` : ''}`;
     } else if (funcCall.name === "restock_med_item") {
         desc = `📦 Stok Ekle: ${args.name || ''} (+${args.amount || 0})`;

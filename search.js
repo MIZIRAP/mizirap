@@ -72,6 +72,13 @@ export function findItems(list, text) {
     return list.filter(i => words.every(w => i.text.includes(w))).map(i => ({ i, s: score(i) })).sort((a, b) => a.s - b.s).map(x => x.i);
 }
 
+/** Asistan için: ekran açılmadan aynı kayıtlarda arar */
+export async function searchRecords(uid, text) {
+    if (currentUid !== uid) { currentUid = uid; readAt = 0; items = []; }
+    if (Date.now() - readAt >= FRESH_MS / 4) { reading ||= read(uid).finally(() => { reading = null; }); await reading; }
+    return { found: findItems(items, text).filter(i => i.group !== 'Ekranlar'), broken };
+}
+
 function render() {
     const box = $('search-results'), text = $('search-input')?.value.trim() || '';
     if (!box) return;

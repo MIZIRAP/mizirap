@@ -3,7 +3,7 @@
 import { foldText } from "./utils.js";
 
 /** Her istekte giden araçlar: en sık kayıtlar ve eksik aracı isteme yolu */
-export const CORE_TOOLS = ['addWaterLog', 'addCalorieLog', 'get_day_details', 'get_usual_meals', 'addFinanceTransaction', 'addShoppingItems', 'add_reminder', 'add_task', 'update_profile_data', 'remember_note', 'forget_note', 'open_screen', 'get_calculation', 'get_more_tools'];
+export const CORE_TOOLS = ['addWaterLog', 'addCalorieLog', 'get_day_details', 'get_usual_meals', 'addFinanceTransaction', 'addShoppingItems', 'add_reminder', 'add_task', 'update_profile_data', 'remember_note', 'forget_note', 'open_screen', 'get_calculation', 'search_records', 'undo_last', 'get_more_tools'];
 
 // words: sadeleştirilmiş (küçük harf, Türkçe işaretsiz) metinde aranır. about: get_more_tools tarifinde modele gösterilir.
 export const GROUPS = {
@@ -13,7 +13,7 @@ export const GROUPS = {
     },
     finance: {
         about: 'harcama, gelir, bütçe, sabit gider, taksit, birikim', words: /\b(harca|gider|gelir|para|maas|odeme|odedi|odey|kart|nakit|kira|fatura|abone|taksit|butce|sinir|limit|birikim|birikti|biriktir|ayirdim|tasarruf|bakiye|finans|kenara|kazan(di|c)|zamlan|kategori|harcama turu|iban|borc|tl\b|lira|euro|avro|dolar|sterlin|satin al|aldim|tuttu|netflix|spotify|islem)|₺|€|\$|\d+\s?(tl|lira)/,
-        tools: ['get_finance_summary', 'get_finance_transactions', 'delete_finance_transaction', 'update_finance_transaction', 'list_finance_categories', 'add_finance_category', 'delete_finance_category', 'list_payment_methods', 'add_payment_method', 'delete_payment_method', 'list_subscriptions', 'add_subscription', 'toggle_subscription', 'delete_subscription', 'update_subscription', 'set_finance_currency', 'get_budgets', 'set_budget', 'delete_budget', 'set_savings_goal', 'add_to_savings', 'get_savings_goals'], rules: ['FİNANS', 'TAKSİT VE BİRİKİM', 'BÜTÇE']
+        tools: ['get_finance_summary', 'get_finance_transactions', 'delete_finance_transaction', 'update_finance_transaction', 'list_finance_categories', 'add_finance_category', 'delete_finance_category', 'list_payment_methods', 'add_payment_method', 'delete_payment_method', 'list_subscriptions', 'add_subscription', 'toggle_subscription', 'delete_subscription', 'update_subscription', 'set_finance_currency', 'get_budgets', 'set_budget', 'delete_budget', 'set_savings_goal', 'delete_savings_goal', 'add_to_savings', 'get_savings_goals'], rules: ['FİNANS', 'TAKSİT VE BİRİKİM', 'BÜTÇE']
     },
     shop: {
         about: 'alışveriş listesi, market fiyatı, kampanya', words: /\b(liste|alisveris|market|fiyat|indirim|kampanya|ucuz|pahali|a101|bim\b|sok\b|migros|carrefour|semt|nere\w* (al|ucuz)|kac para|aldim|alinacak|ne kadar)/,
@@ -21,7 +21,7 @@ export const GROUPS = {
     },
     workout: {
         about: 'antrenman, program, hareket, şınav/mekik/barfiks hedefi', words: /\b(antren|spor|idman|program|hareket|egzersiz|set\b|setl|tekrar|agirlik|bench|squat|deadlift|press|curl|row\b|gogus|sirt|bacak|omuz|biceps|triceps|kol gunu|ppl|full body|split|sinav (gun|hedef|seri|prog|cek)|sinavi (tamam|bitir)|\d+ sinav|100 sinav|mekik|barfiks|kosu|kostum|yurudum|1rm|kardiyo|gun(u|unu) (ekle|sil))/,
-        tools: ['create_new_program', 'create_full_program', 'activate_program', 'delete_program', 'rename_program', 'add_day_to_program', 'add_exercise_to_day', 'delete_day', 'list_programs', 'get_user_workout_context', 'remove_exercise_from_day', 'update_exercise_sets', 'get_challenge_status', 'start_challenge', 'log_challenge_day', 'get_workout_history', 'start_workout', 'log_workout', 'add_library_exercise', 'list_exercises'], rules: ['PROGRAM OLUŞTURMA', 'HEDEF PROGRAMLAR']
+        tools: ['create_new_program', 'create_full_program', 'activate_program', 'delete_program', 'rename_program', 'add_day_to_program', 'add_exercise_to_day', 'delete_day', 'list_programs', 'get_user_workout_context', 'remove_exercise_from_day', 'update_exercise_sets', 'get_challenge_status', 'start_challenge', 'reset_challenge', 'delete_workout', 'delete_exercise_progress', 'log_challenge_day', 'get_workout_history', 'start_workout', 'log_workout', 'add_library_exercise', 'list_exercises'], rules: ['PROGRAM OLUŞTURMA', 'HEDEF PROGRAMLAR']
     },
     stretch: {
         about: 'esneme, fizyoterapi, ağrı', words: /\b(esne|rahatlat|gevset|fizyo|agri|agriyor|tutul|sakat|bel\b|boyun|boynum|belim|dizim|omzum|sirtim|gergin|postur|masaj|isinma|seans)/,
@@ -33,15 +33,15 @@ export const GROUPS = {
     },
     body: {
         about: 'kilo ve ölçü geçmişi, uyku, VKİ gibi hesaplar', words: /\b(kilo|tarti|bel olcu|olcu|bel\b|kalca|boyun cev|uyku|uyudu|uyuyor|yatti|yatiyor|kalkti|uyandi|vki|bki|yag oran|ideal|bazal|metaboliz|kalori ihtiyac|1rm|nabiz|boyum|yasim)/,
-        tools: ['log_body_measure', 'log_sleep', 'get_body_history', 'get_health_summary'], rules: ['ÖLÇÜM', 'UYKU VE OKUMA']
+        tools: ['log_body_measure', 'log_sleep', 'delete_body_record', 'get_body_history', 'get_health_summary'], rules: ['ÖLÇÜM', 'UYKU VE OKUMA']
     },
     study: {
-        about: 'ödev, odak sayacı, günlük görevler', words: /\b(odev|teslim|sunum|makale|tez(i|in|im|imin|e)?\b|rapor|ders|sinav(im|a|i var| var| tarih)|vize|final|proje|odak|pomodoro|calis|dakika.*(say|baslat)|adim|gorev|seri(m|yi)?\b|ne yap(ay|sam|mali)|planla|gunum|elimde ne|yapilacak)/,
-        tools: ['list_tasks', 'update_task', 'delete_task', 'get_daily_quests', 'start_focus', 'get_focus_stats'], rules: ['ÖDEV', 'GÜN']
+        about: 'ödev, odak sayacı, günlük görevler', words: /\b(sayac|sayaci|mola|odev|teslim|sunum|makale|tez(i|in|im|imin|e)?\b|rapor|ders|sinav(im|a|i var| var| tarih)|vize|final|proje|odak|pomodoro|calis|dakika.*(say|baslat)|adim|gorev|seri(m|yi)?\b|ne yap(ay|sam|mali)|planla|gunum|elimde ne|yapilacak)/,
+        tools: ['list_tasks', 'update_task', 'delete_task', 'get_daily_quests', 'set_daily_quests', 'start_focus', 'control_focus', 'get_focus_stats', 'delete_focus_session'], rules: ['ÖDEV', 'GÜN']
     },
     media: {
-        about: 'kitap, film, dizi, okuma hızı', words: /\b(kitap|kitab|sayfa|oku|roman|yazar|film|dizi|sezon|bolum|izle|seyret|hizli okuma|egzersiz)/,
-        tools: ['add_book', 'update_book_progress', 'list_books', 'update_book', 'delete_book', 'get_reading_stats', 'add_media', 'update_media_status', 'list_media', 'delete_media', 'get_reading_progress', 'start_reading_exercise'], rules: ['HIZLI OKUMA', 'UYKU VE OKUMA']
+        about: 'kitap, film, dizi, okuma hızı', words: /\b(alti(ni)? ciz|kitap|kitab|sayfa|oku|roman|yazar|film|dizi|sezon|bolum|izle|seyret|hizli okuma|egzersiz)/,
+        tools: ['add_book', 'update_book_progress', 'list_books', 'update_book', 'delete_book', 'get_reading_stats', 'add_media', 'update_media_status', 'list_media', 'delete_media', 'get_reading_progress', 'start_reading_exercise', 'set_book_goal', 'get_book_marks'], rules: ['HIZLI OKUMA', 'UYKU VE OKUMA']
     },
     english: {
         about: 'İngilizce dersi, kelime, konuşma pratiği', words: /\b(ingilizce|english|practice|speak|let'?s|kelime|yds|toefl|ielts|konusma pratig|pratik yap|cevir|ceviri|gramer|beni sina|telaffuz)/,
@@ -56,8 +56,8 @@ export const GROUPS = {
         tools: ['get_weekly_overview', 'get_monthly_report', 'get_connections'], rules: ['BESLENME KALİTESİ', 'HAFTALIK ÖZET', 'BAĞLANTI', 'KARNE']
     },
     play: {
-        about: 'oyunlar ve uygulama teması', words: /\b(oyun|oyna|satranc|otobus|durak|sudoku|batak|solitaire|mayin|2048|nonogram|takim kosusu|kale nobeti|kule savunma|hafiza kart|ip cozme|rekor|altin(im)?\b|tema|gece mod|modu|koyu|acik mod|karanlik|palet|renk)/,
-        tools: ['get_game_records', 'start_game', 'set_theme'], rules: ['OYUN']
+        about: 'oyunlar, uygulama teması, ayar sayfaları', words: /\b(ayar|profil|sifre|parola|yedek|hesabim|gemini|anahtar|oyun|oyna|satranc|otobus|durak|sudoku|batak|solitaire|mayin|2048|nonogram|takim kosusu|kale nobeti|kule savunma|hafiza kart|ip cozme|rekor|altin(im)?\b|tema|gece mod|modu|koyu|acik mod|karanlik|palet|renk)/,
+        tools: ['get_game_records', 'start_game', 'set_theme', 'open_profile_section'], rules: ['OYUN']
     }
 };
 const PHOTO_GROUPS = ['food', 'finance', 'shop', 'media', 'meds'];

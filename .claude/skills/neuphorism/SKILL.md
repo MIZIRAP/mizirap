@@ -71,7 +71,8 @@ Bu tarzın zayıf yanı düşük karşıtlıktır. Bu yüzden:
   onu 10. bölümdeki listeye de yaz.
 - `prefers-reduced-motion` açıkken hareket durur, gölge değişimi kalır.
 - Hareketler `motion.js`'ten gelir (300 ms altı, `--ease-out`). Yalnızca durum değişimini ya da
-  yerini anlatan şey hareket eder; süs için dönen, sürekli oynayan öğe ekleme.
+  yerini anlatan şey hareket eder; süs için dönen, sürekli oynayan öğe ekleme. Tek istisna maskot Tını'dır
+  (`tini.js`); ekranda değilken ve `prefers-reduced-motion` açıkken durur.
 
 ## 6. Koyu tema
 
