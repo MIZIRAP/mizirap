@@ -60,7 +60,7 @@ mountScreen(/* html */`
                     <input type="file" id="ai-chat-image-input" accept="image/*" class="hidden">
                     <input type="text" id="ai-chat-input" placeholder="Tını'ya yaz" aria-label="Tını'ya yaz" autocomplete="off" enterkeyhint="send">
                     <button type="button" id="ai-chat-camera-btn" aria-label="Fotoğraf ekle" title="Yemek, fiş ya da etiket fotoğrafı"><span class="material-symbols-rounded">photo_camera</span></button>
-                    <button type="button" id="ai-chat-mic-btn" class="hidden" aria-label="Sesli mesaj" title="Sesli mesaj"><span class="material-symbols-rounded">mic</span></button>
+                    <button type="button" id="ai-chat-mic-btn" class="hidden" aria-label="Sesli mesaj" title="Sesli mesaj"><svg class="mic-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.75" width="7" height="12" rx="3.5"/><path d="M4.75 11.5a7.25 7.25 0 0 0 14.5 0M12 18.75v2.5"/></svg></button>
                     <button type="submit" id="ai-chat-send" aria-label="Gönder"><span class="material-symbols-rounded">arrow_upward</span></button>
                 </form>
             </div>

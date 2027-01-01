@@ -50,7 +50,7 @@ const chatImagePreviewThumb = document.getElementById('ai-image-preview-thumb');
 const chatMicBtn = document.getElementById('ai-chat-mic-btn');
 
 // ---------- Tını ----------
-// Çubuğun üstünde oturur. Konuşma uzayıp yer kalmayınca başlığa zıplar, düşünürken yine çubuğa iner (style.css "TINI")
+// Çubuğun üstünde durur, düğmelere değmez. Konuşma uzayıp yer kalmayınca başlığa zıplar, düşünürken yine çubuğa iner (style.css "TINI")
 const MOODS = { idle: 'Gemini ile çalışıyor', listen: 'Seni dinliyorum', write: 'Yazıya döküyorum', think: 'Düşünüyorum', look: 'Kayıtlarına bakıyorum', save: 'Kaydediyorum', answer: 'Yanıtlıyorum', ask: 'Onayını bekliyorum', sad: 'Bir sorun çıktı' };
 const POSE_OF = { write: 'think', look: 'think', save: 'think' };
 const WORKING = ['think', 'look', 'save'];
@@ -83,13 +83,13 @@ function findSeat() {
         .filter(el => el?.offsetHeight).map(el => el.getBoundingClientRect().top + (el.id === 'ai-quick-chips' ? 8 : 0) - box.top);
     const base = H - Math.min(H, ...tops);
     if (chatContent.classList.contains('is-voice')) return { at: 'voice', x: W / 2, base: base + 34, s: Math.min(slim ? 92 : 122, (H - base) * 0.2) };
-    if (!chatHistory.length && H > 430) return { at: 'bar', x: W - (slim ? 118 : 138), base: base + 3, s: slim ? 44 : 60 };
-    const s = slim ? 34 : 42, need = s * 2.62;
-    if (chatHistory.length && (WORKING.includes(mood) || roomLeft() > (seat?.at === 'bar' ? need : need + 34))) return { at: 'bar', x: W - 118, base: base + 2, s }      // ayakları kamera düğmesinin soluna sarkar;
+    if (!chatHistory.length && H > 430) return { at: 'bar', x: W - (slim ? 118 : 138), base: base + 6, s: slim ? 40 : 56 };
+    const s = slim ? 32 : 40, need = s * 3;
+    if (chatHistory.length && (WORKING.includes(mood) || roomLeft() > (seat?.at === 'bar' ? need : need + 34))) return { at: 'bar', x: W - 118, base: base + 5, s };
     // Başlıkta yazının solunda durur
     const line = document.createRange(), head = $id('ai-chat-title').getBoundingClientRect();
     line.selectNodeContents($id('ai-tini-status'));
-    return { at: 'head', x: Math.max(slim ? 79 : 82, line.getBoundingClientRect().left - box.left - 25), base: H - (head.bottom - box.top) - 15, s: slim ? 12 : 14 };
+    return { at: 'head', x: Math.max(slim ? 79 : 82, line.getBoundingClientRect().left - box.left - 25), base: H - (head.bottom - box.top) - 20, s: slim ? 12 : 14 };
 }
 const watchRoom = oncePerFrame(() => placeTini());
 new MutationObserver(watchRoom).observe(chatMessages, { childList: true, subtree: true, characterData: true });
