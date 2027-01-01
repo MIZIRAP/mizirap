@@ -7,6 +7,7 @@ import { byDue, daysLeft } from "./task-log.js";
 import { addGamesBoxCoins } from "./dashboard.js";
 import { settleFocus } from "./focus-log.js";
 import { grow } from "./motion.js";
+import { questGift } from "./pals-core.js";
 import { ALL_COINS, DAY_NEEDS, QUESTS, QUEST_COINS, cleanSettings, dayDone, monthGrid, pickQuests, questCoins, questState, questStreak, shiftMonth } from "./quest-core.js";
 
 const $ = (id) => document.getElementById(id);
@@ -58,6 +59,9 @@ async function pay(uid, day, ids, done) {
         const rec = { ids, done: after, coins: (Number(old.coins) || 0) + coins };
         tx.set(month, { days: { [key]: rec }, updatedAt: serverTimestamp() }, { merge: true });
         if (coins) tx.set(doc(db, 'users', uid, 'games', 'progress'), { coins: increment(coins), updatedAt: serverTimestamp() }, { merge: true });
+        // Dostların maması ve sevgisi de aynı işlemde verilir (pals.js)
+        const gift = questGift(ids, before, after);
+        tx.set(doc(db, 'users', uid, 'games', 'pals'), { food: increment(gift.food), love: increment(gift.love), quests: increment(gift.quests), updatedAt: serverTimestamp() }, { merge: true });
         return { rec, coins };
     });
 }
@@ -108,6 +112,7 @@ async function refresh() {
     busy = null;
     if (uid !== currentUid) return;
     paintStrip();
+    document.dispatchEvent(new CustomEvent('mizirap:questsChanged', { detail: today?.list || [] }));
     if (visible('view-quests')) render();
     if (again) { again = false; schedule(300); }
 }
@@ -126,7 +131,7 @@ function drawStrip({ done, total, streak: run, next }) {
     if (!el) return;
     el.classList.remove('hidden');
     el.classList.toggle('is-full', done >= total);
-    el.innerHTML = `${icon(done >= total ? 'emoji_events' : 'flag')}<span class="qs-text"><b>Bugün ${done}/${total}</b><small>${escapeHtml(justWon ? `+${justWon} altın kazandın` : next)}</small></span>${run > 1 ? `<span class="qs-run" aria-label="${run} günlük seri">${icon('local_fire_department')}${run}</span>` : ''}${icon('chevron_right')}<i class="lib-bar"><i style="width:${total ? done / total * 100 : 0}%"></i></i>`;
+    el.innerHTML = `${icon(done >= total ? 'emoji_events' : 'flag')}<span class="qs-text"><b>Bugün ${done}/${total}</b><small>${escapeHtml(justWon ? `+${justWon} altın ve mama kazandın` : next)}</small></span>${run > 1 ? `<span class="qs-run" aria-label="${run} günlük seri">${icon('local_fire_department')}${run}</span>` : ''}${icon('chevron_right')}<i class="lib-bar"><i style="width:${total ? done / total * 100 : 0}%"></i></i>`;
     if (lastDone === done) return;
     grow(el.querySelector('.lib-bar i'), { from: lastDone || 0, to: done, axis: 'x' });
     if (lastDone !== null && done > lastDone && done >= total) cheerDue = true;
@@ -169,6 +174,7 @@ function render() {
             <span class="mzr-icon text-${q.done ? 'green' : q.tone}">${icon(q.done ? 'check' : q.icon)}</span><span class="lib-text"><b>${escapeHtml(q.name)}</b><small>${escapeHtml(q.text)}</small>${q.part > 0 && !q.done ? `<i class="lib-bar"><i style="width:${q.part * 100}%"></i></i>` : ''}</span><span class="lib-side qs-coin" aria-label="${q.done ? 'Tamam' : `${QUEST_COINS} altın`}">${q.done ? 'Tamam' : `${icon('paid')}+${QUEST_COINS}`}</span></button>`).join('')}
             ${doses.total ? `<button type="button" class="lib-row lib-main is-hit qs-row" data-view="view-meds"><span class="mzr-icon text-${doses.taken >= doses.total ? 'green' : 'blue'}">${icon('medication')}</span><span class="lib-text"><b>İlaç ve takviye</b><small>${doses.taken} / ${doses.total} doz alındı, altın vermez</small></span></button>` : ''}</div>
             <p class="mzr-note">Ayrıca işaretlemen gerekmez, kaydını girince görev kendiliğinden biter.</p></section>
+        <section><div class="mzr-group"><button type="button" class="lib-row lib-main is-hit" data-view="view-pals"><span class="mzr-icon text-purple">${icon('pets')}</span><span class="lib-text"><b>Dostlar</b><small>Her görev 1 mama ve 1 sevgi getirir</small></span>${icon('chevron_right')}</button></div></section>
         ${calendarHtml()}
         <p class="mzr-note">Bir gün, en az ${DAY_NEEDS} görev bitince seriye sayılır. Yedi günde bir gün boş geçersen seri bozulmaz.</p>`;
 }
@@ -237,6 +243,12 @@ export async function initQuests(uid) {
 }
 function open() { shownMonth = formatLocalDateYMD().slice(0, 7); render(); schedule(0); }
 
+/** Dostlar ekranı için: bugünün görev listesi */
+export async function questsToday(uid) {
+    if (!currentUid) startQuests(uid);
+    if (!today) await refresh();
+    return today?.list || [];
+}
 /** Asistan için: bugünün görevleri tek metin */
 export async function questSummary(uid) {
     if (!currentUid) currentUid = uid;

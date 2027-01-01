@@ -137,6 +137,21 @@ test('günlük görevler: seçim, altın, seri', async () => {
     assert.deepEqual(Q.monthGrid('2026-12').slice(0, 3), [null, '01', '02']);
     assert.equal(Q.shiftMonth('2026-01', -1), '2025-12');
 });
+test('dostlar: mama ve sevgi görevden gelir, büyüme ve sahiplenme', async () => {
+    const P = await import('../pals-core.js'), ids = ['water', 'meals', 'move'];
+    assert.deepEqual(P.questGift(ids, [], ['water']), { food: 1, love: 1, quests: 1 });
+    assert.deepEqual(P.questGift(ids, ['water'], ids), { food: 2 + P.ALL_FOOD, love: 2, quests: 2 });
+    assert.deepEqual(P.questGift(ids, ids, ids), { food: 0, love: 0, quests: 0 });
+    assert.deepEqual([0, 99, 100, 350, 5000].map(p => P.growth(p).name), ['Yavru', 'Yavru', 'Çocuk', 'Genç', 'Usta']);
+    assert.equal(P.growth(0).grow, 0); assert.equal(P.growth(900).grow, 1); assert.equal(P.growth(90).left, 10);
+    for (let p = 0; p < 1000; p += 7) assert.ok(P.growth(p + 7).grow >= P.growth(p).grow, 'büyürken küçülmez');
+    const none = P.cleanPals(null), one = P.cleanPals({ food: -4, quests: 3, active: 'yok', list: { cingir: { name: 'Fıstık', points: 20 }, kedi: {} } });
+    assert.equal(none.active, null); assert.deepEqual([one.food, one.active, Object.keys(one.list).length], [0, 'cingir', 1]);
+    assert.ok(P.canAdopt(none, 'pufur').ok); assert.equal(P.canAdopt(none, 'zilo').ok, false);
+    assert.deepEqual(P.canAdopt(one, 'pufur'), { ok: false, left: 2 }); assert.equal(P.canAdopt(one, 'cingir').ok, false);
+    assert.equal(P.moodOf({ fed: '2026-12-31', loved: '' }, '2027-01-01').id, 'hungry'); assert.equal(P.moodOf({ fed: '2027-01-01', loved: '' }, '2027-01-01').id, 'ok');
+    assert.match(P.moodOf({ fed: '2026-12-20' }, '2027-01-01').text, /özledi/);
+});
 test('ana sayfa selamı ve günün kalanı', async () => {
     const H = await import('../hero.js'), left = (waterAmount, caloriesConsumed) => H.leftToday({ waterAmount, caloriesConsumed, waterGoal: 2500, caloriesGoal: 1900 });
     assert.deepEqual([4, 5, 11, 18, 23].map(H.helloFor), ['İyi geceler', 'Günaydın', 'İyi günler', 'İyi akşamlar', 'İyi geceler']);

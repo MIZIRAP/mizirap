@@ -55,6 +55,10 @@ export const GROUPS = {
         about: 'haftalık özet, aylık karne, alanlar arası bağlantı', words: /\b(hafta(m|yi|nin|lik)|son 7 gun|son yedi gun|bu ay|gecen ay|ayim|aylik|karne|ozet|degerlendir|analiz|nasil git|nasil gec|gidisat|iliski|baglanti|bag var|etkili|etkiliyor|karsilastir|kiyasla|son iki ay|trend|egilim|ortalama)/,
         tools: ['get_weekly_overview', 'get_monthly_report', 'get_connections'], rules: ['BESLENME KALİTESİ', 'HAFTALIK ÖZET', 'BAĞLANTI', 'KARNE']
     },
+    pets: {
+        about: 'evcil dostlar: besleme, sevme, sahiplenme', words: /\b(evcil|hayvan\w*|dost(um|lar|u|una|unu|larim|a)\w*|mama(si|m|yi|lar\w*)?\b|besle(r|yelim|yeyim|sene|di\w*)?\b|sahiplen\w*|cingir\w*|gumbur\w*|pufur\w*|zilo\w*|sikir\w*|tikir\w*|oksa\w*)/,
+        tools: ['get_pals', 'care_pal', 'adopt_pal', 'update_pal'], rules: ['DOSTLAR']
+    },
     play: {
         about: 'oyunlar, uygulama teması, ayar sayfaları', words: /\b(ayar|profil|sifre|parola|yedek|hesabim|gemini|anahtar|oyun|oyna|satranc|otobus|durak|sudoku|batak|solitaire|mayin|2048|nonogram|takim kosusu|kale nobeti|kule savunma|hafiza kart|ip cozme|rekor|altin(im)?\b|tema|gece mod|modu|koyu|acik mod|karanlik|palet|renk)/,
         tools: ['get_game_records', 'start_game', 'set_theme', 'open_profile_section'], rules: ['OYUN']

@@ -4,7 +4,8 @@ import { fetchSharedProfile } from "./sharedState.js";
 import { canRecord } from "./voice.js";
 
 const $ = (id) => document.getElementById(id);
-let tini = null, hero = null, auth = null, name = '', bound = false, token = 0, authToken = 0;
+let tini = null, hero = null, auth = null, name = '', bound = false, token = 0, authToken = 0, pals = null, shape = null, leave = null;
+const PAL_ROOM = 104;      // dost için Tını'nın solunda açılan pay (style.css .has-pal ile aynı)
 
 const load = () => tini ? Promise.resolve(tini) : import('./tini.js').then(m => (tini = m));
 // Veri tasarrufu açıksa yalnızca resim kalır
@@ -34,6 +35,25 @@ function paintHello() {
     hero?.pose(sleepy() ? 'nap' : 'sit');
     $('hero-tini')?.classList.toggle('is-nap', sleepy());
 }
+/** Seçili dost Tını'nın yanında durur; aç kalınca ya da büyüyünce görünüşü değişir */
+function paintPal(list) {
+    const next = list ? shape?.(list, 98) : null, pal = next && list.list[next.kind];
+    $('hero-tini').parentElement.classList.toggle('has-pal', Boolean(next));
+    $('hero-pal').classList.toggle('hidden', !next);
+    if (pal) {
+        $('hero-pal').setAttribute('aria-label', `${pal.name}: ${next.mood === 'hungry' ? 'acıktı, ' : ''}dostlar ekranını aç`);
+        $('hero-pal').style.backgroundImage = hero ? '' : `url("assets/pals/${next.kind}.webp?v=20270101-2")`;
+    }
+    hero?.friend(next && { ...next, x: 66, base: 27, space: PAL_ROOM, z: 0 });
+}
+function followPal(uid, mine) {
+    import('./pals.js').then(m => {
+        if (mine !== token) return;
+        pals = m; shape = m.palShape;
+        leave?.();
+        leave = m.watchPals(uid, paintPal);
+    }).catch(err => console.warn('Dost yüklenemedi:', err));
+}
 export function paintHero(data) {
     paintHello();
     if ($('hero-left')) $('hero-left').textContent = leftToday(data);
@@ -50,8 +70,8 @@ function bind() {
     $('hero-mic').addEventListener('click', () => ask(true));
     $('hero-mic').classList.toggle('hidden', !canRecord());
     $('hero-tini').addEventListener('click', () => { if (hero?.live) tini.tapTini(); else ask(false); });
-    // Yeni kayıt girilince sevinir
-    document.addEventListener('mizirap:summaryChanged', () => hero?.hop());
+    // Yeni kayıt girilince sevinirler
+    document.addEventListener('mizirap:summaryChanged', () => { hero?.hop(); hero?.friendDo('love'); });
 }
 
 export function startHero(uid) {
@@ -59,13 +79,14 @@ export function startHero(uid) {
     bind();
     paintHello();
     fetchSharedProfile(uid).then(p => { if (mine === token) { name = String(p?.name || '').trim().split(/\s+/)[0].slice(0, 16); paintHello(); } }).catch(() => {});
-    if (light() || hero) return;
     const later = window.requestIdleCallback || ((f) => setTimeout(f, 200));
+    if (light()) followPal(uid, mine);
+    if (light() || hero) return;
     setTimeout(() => later(() => load().then(m => {
         if (mine !== token || hero) return;
         hero = m.mount($('hero-tini'), { pose: sleepy() ? 'nap' : 'wave' });
         if (!sleepy()) setTimeout(paintHello, 3200);
-    }).catch(err => console.warn('Tını yüklenemedi:', err))), 900);
+    }).catch(err => console.warn('Tını yüklenemedi:', err)).finally(() => { if (mine === token) followPal(uid, mine); })), 900);
 }
 
 /** Giriş ekranı: teknesinin kapağı açılır ve çıkar. Şifre yazılırken gözlerini kapatır */
@@ -86,6 +107,10 @@ export function hideAuthTini() { authToken++; auth?.release(); auth = null; }
 
 export function clearHero() {
     token++;
+    leave?.();
+    pals?.clearPals();
+    leave = pals = null;
+    paintPal(null);
     hero?.release();
     hero = null;
     name = '';

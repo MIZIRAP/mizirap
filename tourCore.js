@@ -20,7 +20,7 @@ export const TOUR_STEPS = [
         title: 'Finans', text: 'Gelir ve giderini yaz. Bütçe ve birikim hedefi koy, taksitlerini ve gelecek ayların giderini gör.' },
     { id: 'nav-shopping', icon: 'shopping_cart', selector: '#main-bottom-navbar [data-target="view-shopping"]', placement: 'top',
         title: 'Alışveriş', text: 'Listeni tut, market fiyatlarını karşılaştır, kampanyalara bak. Listendeki ürün ucuzlarsa haber verir.' },
-    { id: 'ai-fab', icon: 'smart_toy', selector: '#ai-chat-fab', placement: 'top',
+    { id: 'tini', icon: 'smart_toy', selector: '#view-dashboard .hero-bar', placement: 'auto',
         title: 'Tını, asistanın', text: "Yazarak ya da sesle kayıt ekle: \"Öğlen 2 yumurta yedim\". Önce Profil'den Gemini anahtarını eklemen gerekir." },
     { id: 'header', icon: 'search', selector: '#view-dashboard header .page-btn:not(#dashboard-photo)', placement: 'bottom',
         title: 'Arama ve kısayollar', text: 'Büyüteç bütün kayıtlarında arar. Saat geçmişini ve aylık karneni, zil hatırlatıcılarını, anahtar hesaplayıcıları açar.' },

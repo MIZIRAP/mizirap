@@ -13,7 +13,10 @@ const POSES = {
     wave: { sit: 30, top: 1.8, armL: 0.3, armR: 2.25, mouth: 0.8 },
     nap: { sit: 30, top: 1.8, armL: 0.25, armR: 0.25, sleep: 1 },
     bowl: { bowl: 1, x: 0.44, y: 0.585, s: 0.275, armL: 1.9, armR: 1.9, mouth: 0.7 },
-    stand: { y: 0.57, s: 0.32, feet: 1, armL: 0.55, armR: 0.55 }
+    stand: { y: 0.57, s: 0.32, feet: 1, armL: 0.55, armR: 0.55 },
+    peek: { px: 1, s: 88, y: 0.7, armL: 0.5, armR: 0.5 },
+    near: { px: 1, s: 128, y: 0.58, feet: 1, armL: 0.5, armR: 0.5 },
+    side: { px: 1, s: 41, x: 0.175, base: 30, feet: 1, armL: 0.5, armR: 0.5 }
 };
 /* Asistanın durumu duruşun üstüne eklenir */
 const STATES = {
@@ -41,6 +44,9 @@ export function mount(host, { pose = 'stand', onTap = null } = {}) {
         level(v) { act(s => s.level(v)); },
         hop() { act(s => s.hop()); },
         hatch() { act(s => s.hatch()); },
+        /** Yanındaki dost: { kind, grow, mood, size, x, base } ya da null. x ve base kutunun solundan ve altından piksel, size birimin pikseli */
+        friend(f) { me.friend = f; act(s => s.aim()); },
+        friendDo(name) { act(s => s.friendDo(name)); },
         release() { const i = owners.indexOf(me); if (i >= 0) { owners.splice(i, 1); settle(); } },
         get live() { return Boolean(stage) && owners.at(-1) === me; }
     };
@@ -104,10 +110,11 @@ vec3 col=mix(lo,mid,smoothstep(0.,.55,h));col=mix(col,hi,h*.45+smoothstep(.2,1.2
 col+=vec3(1.,.86,.72)*rim*h*.5*(1.-night*.7);col=mix(col,col*vec3(.62,.66,.78),night);gl_FragColor=vec4(col,1.);
 #include <colorspace_fragment>
 }`;
-function fur(f, len, n, w, h) {
+const TINI_FUR = ['#c9491f', '#ff8a52', '#ffd9b4'];
+export function fur(f, len, n, w, h, [lo, mid, hi] = TINI_FUR) {
     const m = new T.MeshBasicMaterial();
     m.onBeforeCompile = (s) => {
-        Object.assign(s.uniforms, { L: { value: len }, N: { value: n }, D: { value: 23 }, night, lo: { value: new T.Color('#c9491f') }, mid: { value: new T.Color('#ff8a52') }, hi: { value: new T.Color('#ffd9b4') } });
+        Object.assign(s.uniforms, { L: { value: len }, N: { value: n }, D: { value: 23 }, night, lo: { value: new T.Color(lo) }, mid: { value: new T.Color(mid) }, hi: { value: new T.Color(hi) } });
         s.vertexShader = FUR_VERTEX;
         s.fragmentShader = FUR_FRAGMENT;
     };
@@ -115,7 +122,7 @@ function fur(f, len, n, w, h) {
     mesh.frustumCulled = false;
     return mesh;
 }
-const soft = (c, opacity) => {
+export const soft = (c, opacity) => {
     const k = document.createElement('canvas');
     k.width = k.height = 64;
     const g = k.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -262,17 +269,42 @@ function build() {
     function aim() {
         if (!me) return;
         P = { ...POSES[me.pose], ...STATES[me.state] };
-        const s = P.sit ? Math.min((H - P.sit) / (0.83 + P.top), W / 2.9) : Math.min(H * P.s, W / (P.bowl ? 4.1 : 2.9));
+        const s = P.px ? Math.min(P.s, H * 0.45, W / 2.5) : P.sit ? Math.min((H - P.sit) / (0.83 + P.top), W / 2.9) : Math.min(H * P.s, W / (P.bowl ? 4.1 : 2.9));
         S.s.t = s;
-        S.x.t = (P.x ?? 0.5) * W;
-        S.y.t = P.sit ? H - P.sit - s * 0.83 : P.y * H;
+        const left = me.friend?.space || 0;   // dost için solda açılan pay
+        S.x.t = left + (P.x ?? 0.5) * (W - left);
+        S.y.t = P.sit ? H - P.sit - s * 0.83 : P.base ? H - P.base - s * 1.18 : P.y * H;
         S.bowl.t = P.bowl ? 1 : 0;
         S.feet.t = P.feet || P.sit ? 1 : 0;
         S.sit.t = P.sit ? 1 : 0;
         for (const k of ['sleep', 'amp', 'mouth', 'look', 'tilt']) S[k].t = P[k] || 0;
         S.aL.t = P.armL;
         S.aR.t = P.armR;
+        bring();
         wake();
+    }
+    // ---------- Dost ----------
+    const pals = new Map();
+    let pal = null, palSize = 0;
+    function bring() {
+        const want = me.friend?.kind || null;
+        for (const [kind, p] of pals) if (p.group) p.group.visible = kind === want;
+        if (!want) { pal = null; return; }
+        if (!pals.has(want)) {
+            pals.set(want, {});
+            import('./friends.js').then(m => { const p = m.buildFriend(want); pals.set(want, p); scene.add(p.group); palSize = 0; if (me) bring(); wake(); }).catch(err => { pals.delete(want); console.warn('Dost çizilemedi:', err); });
+        }
+        const next = pals.get(want);
+        if (next !== pal) palSize = 0;
+        pal = next.group ? next : null;
+    }
+    function drawPal(dt) {
+        if (!pal || !me.friend) return;
+        const f = me.friend;
+        palSize = calm || !palSize ? f.size * (calm ? 1 : 0.2) : palSize + (f.size - palSize) * Math.min(1, dt * 5);
+        pal.update(dt, { grow: f.grow, mood: P.sleep ? 'sleep' : f.mood, calm, lookX: lx, lookY: ly });
+        pal.group.position.set((f.x - W / 2) / 100, (f.base - H / 2) / 100, f.z ?? 0.3);
+        pal.group.scale.setScalar(Math.max(0.01, palSize / 100));
     }
     function draw() {
         const t = calm ? 0 : now, z = S.sleep.v, b = Math.max(0, S.bowl.v), hop = S.hop.v;
@@ -324,12 +356,13 @@ function build() {
     function tick(ms) {
         frame = 0;
         if (!me || !seen || document.hidden) return;
-        const gap = (ms - last) / 1000, busy = now < busyUntil || P.amp > 0.1 || P.talk;
+        const gap = (ms - last) / 1000, busy = now < busyUntil || P.amp > 0.1 || P.talk || pal?.busy;
         if (!busy && gap < (now - busyUntil > 25 ? 1 / 13 : 1 / 26)) { frame = requestAnimationFrame(tick); return; }
         const dt = clamp(gap, 0, 0.05);
         last = ms;
         now += dt;
         step(dt);
+        drawPal(dt);
         draw();
         // Zayıf ekran kartında çözünürlük düşürülür
         if (busy && gap > 0.034 && gap < 0.3) { if (++dropped === 40 && R.getPixelRatio() > 1) { R.setPixelRatio(1); R.setSize(W, H, false); } } else if (busy) dropped = Math.max(0, dropped - 1);
@@ -382,7 +415,8 @@ function build() {
             R.dispose();
             R.forceContextLoss();
         },
-        still() { jump(); lx = ly = now = 0; draw(); return canvas; }
+        friendDo(name) { pal?.do(name); wake(3); },
+        still() { jump(); lx = ly = now = 0; const was = calm; calm = true; drawPal(0); draw(); calm = was; return canvas; }
     };
     return api;
 }

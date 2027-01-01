@@ -17,6 +17,7 @@ import { GROUPS } from "./ai-router.js";
 import { MEASURES, SLEEP_FIELDS, logMeasures, sleepFields, sleepText } from "./body-log.js";
 import { finishEstimate, finishMark, readingRef, readingStats } from "./read-log.js";
 import { QUESTS } from "./quest-core.js";
+import { KINDS as PALS } from "./pals-core.js";
 import { CHALLENGE_CONFIGS } from "./challenges.js";
 import { buildTask, byDue, dueText, leftText, remindersChanged, syncTaskReminders } from "./task-log.js";
 import { checkFoodArgs, correctedLog, parseAmount, portionFrom, referenceRows, sameFood, saneKcal, suspectLogs } from "./food-ref.js";
@@ -180,7 +181,7 @@ export const SCREENS = {
     ilac: ['view-meds', 'İlaç ve takviye'], kitaplar: ['view-books', 'Kitaplar'], filmler: ['view-movies', 'Film ve dizi'],
     sinav: ['view-challenge', '100 Şınav', 'pushup'], mekik: ['view-challenge', '100 Mekik', 'situp'], barfiks: ['view-challenge', '50 Barfiks', 'pullup'],
     esneme: ['view-stretch', 'Esneme ve Fizyoterapi'], hatirlaticilar: ['view-reminders', 'Hatırlatıcılar'],
-    oyunlar: ['view-games', 'Oyunlar'], hizli_okuma: ['view-reading', 'Hızlı Okuma'], odevler: ['view-tasks', 'Ödevler'], gunluk_gorevler: ['view-quests', 'Günlük Görevler'], odak: ['view-focus', 'Odak Sayacı'], karne: ['view-report', 'Aylık Karne'], vucut: ['view-body', 'Vücut ve Uyku'], arama: ['view-search', 'Ara'], ingilizce: ['view-english', 'İngilizce'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
+    oyunlar: ['view-games', 'Oyunlar'], hizli_okuma: ['view-reading', 'Hızlı Okuma'], odevler: ['view-tasks', 'Ödevler'], gunluk_gorevler: ['view-quests', 'Günlük Görevler'], dostlar: ['view-pals', 'Dostlar'], odak: ['view-focus', 'Odak Sayacı'], karne: ['view-report', 'Aylık Karne'], vucut: ['view-body', 'Vücut ve Uyku'], arama: ['view-search', 'Ara'], ingilizce: ['view-english', 'İngilizce'], gecmis: ['view-history', 'Geçmiş'], araclar: ['view-tools', 'Araçlar'], profil: ['view-profile', 'Profil']
 };
 const PROFILE_PAGES = { personal: 'Kişisel Bilgiler', body: 'Ölçü ve Hedefler', ai: 'Tını ve Gemini', appearance: 'Görünüm', backup: 'Veri Yedekleme', security: 'Güvenlik', danger: 'Hesap ve Gizlilik' };
 const FOCUS_ACTS = { pause: 'duraklat', resume: 'sürdür', finish: 'bitir' };
@@ -1120,6 +1121,37 @@ export const extraTools = {
             if (!change.off.length && !change.on.length && !change.pages && !change.focus) throw new Error("Neyin değişeceği söylenmedi.");
             return (await import("./quests.js")).changeQuests(ctx.uid, change);
         }
+    },
+    // ---------- Dostlar ----------
+    get_pals: {
+        description: "Evde yaşayan kurgu dostların (evcil canlılar) durumu: adları, boyları, açlıkları, kalan mama ve sevgi, sahiplenilebilecekler.",
+        async run(a, ctx) { return (await import("./pals.js")).palSummary(ctx.uid); }
+    },
+    care_pal: {
+        description: "Bir dostu besler ya da sever; ikisi de onu büyütür. Mama ve sevgi yalnızca biten günlük görevlerden gelir, hak yoksa yapılamaz.",
+        props: { what: { type: "STRING", enum: ["food", "love"], description: "food besle, love sev" }, name: STR("Dostun adı; söylenmediyse boş bırak"), count: NUM("Kaç mama ya da sevgi, söylenmediyse 1") },
+        required: ["what"], instant: true,
+        describe: a => `🐾 ${a.what === 'love' ? 'Dostunu Sev' : 'Dostunu Besle'}${a.name ? `: ${a.name}` : ''}`,
+        async run(a, ctx) {
+            const r = await (await import("./pals.js")).carePal(ctx.uid, a.what === 'love' ? 'love' : 'food', { name: a.name, count: num(a.count) || 1 });
+            return `${r.name} ${a.what === 'love' ? `${r.n} kez sevildi` : `${r.n} mama yedi`}. ${r.grew ? `Büyüdü, artık ${r.grew}! ` : ''}Kalan ${a.what === 'love' ? 'sevgi' : 'mama'}: ${r.left}.`;
+        }
+    },
+    adopt_pal: {
+        description: "Yeni bir dost sahiplendirir. Kilitli olanlar biten görev sayısıyla açılır.",
+        props: { kind: { type: "STRING", enum: Object.keys(PALS), description: Object.entries(PALS).map(([id, k]) => `${id}: ${k.name}`).join(', ') }, name: STR("Verilecek ad; söylenmediyse boş bırak") },
+        required: ["kind"],
+        describe: a => `🐾 Dost Sahiplen: ${PALS[a.kind]?.name || ''}${a.name ? ` (adı ${a.name})` : ''}`,
+        async run(a, ctx) {
+            if (!PALS[a.kind]) throw new Error("Böyle bir dost türü yok.");
+            return `${await (await import("./pals.js")).adoptPal(ctx.uid, a.kind, a.name)} artık yanında.`;
+        }
+    },
+    update_pal: {
+        description: "Dostun adını değiştirir ya da onu ana sayfada Tını'nın yanına getirir.",
+        props: { name: STR("Dostun şimdiki adı"), new_name: STR("Yeni adı"), show: { type: "BOOLEAN", description: "true ise ana sayfada bu dost görünür" } },
+        describe: a => `🐾 Dost: ${a.name || ''}${a.new_name ? `, yeni adı ${a.new_name}` : ''}${a.show ? ', ana sayfaya gelsin' : ''}`,
+        async run(a, ctx) { return `${await (await import("./pals.js")).changePal(ctx.uid, { name: a.name, newName: a.new_name, show: a.show === true })} güncellendi.`; }
     },
     get_focus_stats: {
         description: "Odak sayacıyla çalışılan süre: derslere ve kitaplara göre toplam.",
